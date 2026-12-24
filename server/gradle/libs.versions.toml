@@ -1,0 +1,11 @@
+# Central version list (readiness plan §3, D-32, D-83).
+# Libraries managed by the Spring Boot BOM get no own version here.
+[versions]
+spring-boot = "4.2.1"
+archunit = "1.5.1"
+
+[libraries]
+archunit-junit5 = { module = "com.tngtech.archunit:archunit-junit5", version.ref = "archunit" }
+
+[plugins]
+spring-boot = { id = "org.springframework.boot", version.ref = "spring-boot" }

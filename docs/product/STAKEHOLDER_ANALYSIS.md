@@ -325,6 +325,22 @@ This diagram shows primary relationships. It does not define permissions or data
 
 **Success measures:** enrollment completion, self-service success, privacy complaints, support satisfaction, time to resolve access issues. `PROPOSED`
 
+### SH-10 — Teacher (candidate role)
+
+**Status.** `PROPOSED`. This role was not in the Phase 01 brief. It is needed only if the classroom scenario is approved (OQ-008).
+
+| Classroom role | Who | May do | May not do |
+|---|---|---|---|
+| Administrator (SH-04) | School IT | Enroll devices, create rules, assign teachers to rooms | — |
+| **Teacher (SH-10)** | Teacher or instructor | Start and end an approved rule set in an assigned room; grant a temporary site within permitted limits (WEB-05, planned for R2.2); see whether devices received the rule | Create policies, run scripts, connect remotely, view browsing history, see other rooms |
+| Student (SH-09) | Student | Use the device; see that rules are active | Change or remove rules |
+
+**Boundaries and risks**
+
+- A teacher sees device state, not a record of what an individual student does. `PROPOSED`
+- Every teacher action is recorded. `PROPOSED`
+- Whether the school needs this role, and what teachers expect from it, has not been checked with any teacher. `OPEN`
+
 ## 5. Adjacent stakeholders
 
 These roles are not primary platform users but directly affect requirements. `PROPOSED`

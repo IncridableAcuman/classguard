@@ -1,0 +1,310 @@
+# ClassGuard — Product Owner Decision Register
+
+| Field | Value |
+|---|---|
+| Date | 2026-12-24 |
+| Status | **Valid list of all decisions.** 41 `APPROVED` on 2026-12-24 (18 in §1, 14 in §1.1, 9 in §1.2). 7 more are `APPROVED WITH CONDITIONS` (§1.3); they are **not final** before an independent check. D-70 to D-76 (§1.4): D-71 `APPROVED`, five `APPROVED WITH CONDITIONS`, D-75 `REVISE` at first; in the second answer (§1.5), D-75 and D-77 (K-21) `APPROVED WITH CONDITIONS`, and the conditions of D-70, D-72, D-73, and D-76 were named. **None of them is final.** D-10 (second answer) and D-78 to D-81 (answers to Q-1 to Q-4): §1.6, not final. D-82 to D-97 (fourth answer, §1.7): decision records and OQ-1 to OQ-9, not final. D-98 to D-103 (fifth answer, §1.8): AQ-1 to AQ-6, not final. D-104 to D-106 (sixth answer, §1.9): module rule, secret files, administrator file, not final. D-107 to D-114 (seventh answer, §1.10): U-1 to U-6, permissions of secret files, tests of part 2, not final. D-115 (ninth answer, §1.11): answer to plain HTTP on the HTTPS port, not final. D-116 (tenth answer, §1.12): acceptance of M1 part 2. The others are not decided. |
+| Phase 04 | **M1 parts 1 to 5 permitted with conditions (D-10, second answer, §1.6). No code before the ADR approval gate is closed.** First answer: not permitted. |
+
+Background, options, and limits of each question are in `docs/product/PRODUCT_OWNER_DECISION_PACKET.md`. If another document differs, this register is valid.
+
+## 1. Approved by the Product Owner
+
+| ID | Question | Decision | Status | Entered in |
+|---|---|---|---|---|
+| D-01 | Is `MVP_DEFINITION.md` the valid scope of the MVP? | Approved, together with D-21, D-26, and D-27 | `APPROVED` | MVP definition |
+| D-02 | May the reviewed corrections be entered in the requirements? | Approved: all corrections in the wording of `PHASE_02_CORRECTION_REVIEW.md` | `APPROVED` | SRS, stories, tests, traceability |
+| D-03 | Which language does the server use? | Java 21 with Spring Boot | `APPROVED` | ADR-002, `BACKEND_ARCHITECTURE.md` |
+| D-04 | Which language does the agent use? | Go | `APPROVED` | ADR-002, `AGENT_ARCHITECTURE.md` |
+| D-05 | How does the system find the account at sign-in? | A: unique sign-in name of the organization, address, password | `APPROVED` | FR-IAM-001, FR-ORG-001 |
+| D-06 | Which backup method is used? | A: continuous archiving with completeness check | `APPROVED` | NFR-REL-002, ADR-023 |
+| D-07 | What happens if turning on the firewall would block remote access? | A: do not turn on the firewall, report service and port; only system services count | `APPROVED` | FR-POL-005/5, `AGENT_ARCHITECTURE.md` §6 |
+| D-08 | Are the other architecture decisions valid (ADR-001, ADR-003 to ADR-026)? | **Direction approved.** Existing decision records are not finally approved before they are corrected and checked again. | `APPROVED` (direction only) | All decision records |
+| D-20 | How far may the operator help to recover an owner account? | A: contact recorded in advance, only the lost credential, notice to all users, 24 or 72 hours | `APPROVED` | FR-IAM-006 |
+| D-21 | Is password reset a new must-have (FR-IAM-009)? | Yes, FR-IAM-009 is a must-have. If time is short, FR-AGENT-011 is delayed. | `APPROVED` | FR-IAM-009, AC-01.7 |
+| D-22 | How much data may be lost if the server fails? | A: at most 5 minutes, for the pilot | `APPROVED` | NFR-REL-002 |
+| D-23 | How are failed sign-ins limited? | A: three counts and known browsers | `APPROVED` | FR-IAM-003 |
+| D-25 | When does a release with a faulty agent version stop? | A: first failure in small groups; a lost connection counts if the earlier version connects again | `APPROVED` | FR-AGENT-009 |
+| D-26 | May devices be shown as "being checked" for up to 8 minutes after a server failure? | Yes, at most 8 minutes | `APPROVED` | FR-MON-002/4, AC-06.2 |
+| D-27 | How deep shall copy detection, hourly correction of settings, and the load test with 1,000 devices go? | **B.** Copy detection and automatic correction stay. The performance test with 1,000 devices is not a must for the MVP. Before the pilot, a test with 100 simulated devices is run and an approved limit is set. | `APPROVED` | NFR-SCALE-001, AT-089, AT-093, SRS §10 |
+| D-32 | Which target versions are used? | Approved as **target versions**. Final versions are set after the foundation build and the integration tests. **Liquibase** is the migration tool; migration is a separate step with its own database user. | `APPROVED` (target versions) | Readiness plan §3, ADR-006 |
+| D-33 | What do the first milestone and the first slice contain? | A: ten parts of the foundation, nine steps of the slice | `APPROVED` | MVP definition §6, test plan §2 |
+| D-34 | Which modules does the server have? | A: seven modules | `APPROVED` | `BACKEND_ARCHITECTURE.md` §2 |
+
+**Two more statements of the Product Owner (2026-12-24)**
+
+| Topic | Decision | Status | Entered in |
+|---|---|---|---|
+| Docker Compose | Only for local development | `APPROVED` | ADR-022, `DEPLOYMENT_ARCHITECTURE.md` |
+| Method for production and for installation at a customer | Left for a later architecture decision; new number D-35 | `OPEN` | ADR-022 |
+
+### 1.1 Decisions for the start of the implementation
+
+D-36 to D-40 were initial decisions first. The Product Owner approved them with their conditions on 2026-12-24, together with nine recommendations (D-41 to D-49). The old and new texts are in `docs/implementation/PHASE_04_DECISION_ENTRY_CHANGELOG.md`.
+
+| ID | Question | Decision | Status | Entered in |
+|---|---|---|---|---|
+| D-36 | What does a refused sign-in answer when a limit is reached? | Always the same neutral 401. The internal limits stay. **At overload, D-52 comes first.** | `APPROVED` | FR-IAM-001, FR-IAM-003, NFR-SEC-005, ADR-014 |
+| D-37 | Which form does the sign-in name of an organization have? | `a` to `z`, `0` to `9`, `-`; 3 to 40 characters; it can never be changed | `APPROVED` | FR-ORG-001, SRS §6.1 |
+| D-38 | How is the first operator account completed? | Only an account that the server command created can be completed, with a token for one use and a limited time | `APPROVED` | FR-IAM-008, SRS §6.2 |
+| D-39 | Which tests are added to the foundation? | AT-012 and AT-013 | `APPROVED` | Test plan §2, readiness plan §1 |
+| D-40 | Which tests are added to the first slice? | The needed parts of AT-011 and AT-016 | `APPROVED` | Test plan §2, readiness plan §6 |
+| D-41 | How long are failed sign-ins kept? | 24 hours. **Made exact by D-53.** | `APPROVED` | SRS §7.1, ADR-013 |
+| D-42 | When does a known browser end? | After 90 days or a password change; not at sign-out. **Conditions:** it can be ended on the server; safe cookie and storage; sign-out ends the session; rules for suspicious activity, reset of the second factor, and recovery. **Added separately:** D-50, D-51. | `APPROVED` | FR-IAM-003, `SECURITY_ARCHITECTURE.md` §2.1 |
+| D-43 | How are capital letters and `-` treated? | No difference between capital and small letters in address and sign-in name; `-` not at the beginning or end. **Condition:** one canonical rule | `APPROVED` | SRS §6.1 |
+| D-44 | Is there a separate test build without the second factor, and does TLS belong to the foundation? | Yes to both. **Condition:** only in an isolated test environment; no way around the second factor in production | `APPROVED` | FR-IAM-002, `SECURITY_ARCHITECTURE.md` §2.2 |
+| D-45 | When does CI on GitHub start? | With M2, after separate permission to push | `APPROVED` | Readiness plan §1, ADR-026 |
+| D-46 | Are FR-IAM-003/4 and /5, FR-ORG-001/4, and FR-ORG-002/4 confirmed? | Yes | `APPROVED` | SRS (no change of text) |
+| D-47 | Which log records the creation of an organization? | The log of the organization and the platform log. **Condition:** defined fields, no secrets | `APPROVED` | SRS §7.5, ADR-015 |
+| D-48 | What does sign-in answer when the server is overloaded? | 503, equal for everyone. **Made exact by D-52.** | `APPROVED` | FR-IAM-001, ADR-012 |
+| D-49 | How does AT-013 run in the foundation? | Inside the server without a route; the answer 409 is checked in M2 | `APPROVED` | AT-013, readiness plan §1 |
+
+**`REVIEW REQUIRED`, not approved:** the texts for PA-11, PA-14, PA-15, and PA-31. **`OPEN`:** RA-08 (effect of a suspension on open sessions) and the points in `docs/implementation/PHASE_04_FINAL_READINESS_AUDIT_V2.md` §3.
+
+### 1.2 Decisions about the ten rules
+
+The Product Owner answered `docs/product/PHASE_04_SECTION_5_PRODUCT_OWNER_REVIEW.md` on 2026-12-24. R5-01 to R5-10 are the numbers of the rules there.
+
+| ID | Rule | Decision with its conditions | Status | Entered in |
+|---|---|---|---|---|
+| D-50 | R5-01 | A known browser ends after 5 own failures in 15 minutes. **Conditions:** password and second-factor failures count together; the longer lock-out during a continuing attack is named as an accepted risk | `APPROVED` | FR-IAM-003, T-15, AT-113 |
+| D-51 | R5-02 | The 90 days of a known browser are not extended by later sign-ins | `APPROVED` | FR-IAM-003, AT-113 |
+| D-52 | R5-03 | Variant B. Refusal because of credentials, state of the account, or a limit: the same neutral 401. Overload: 503 for all sign-in requests; it comes before the 401. **Conditions:** no answer shows whether a user exists or an internal security state; no `Retry-After` or other addition without a security analysis. **This is version 1; version 2 adds D-62 and D-66.** | `APPROVED` | FR-IAM-001/5 and /6, SRS §6.1, AT-002 |
+| D-53 | R5-04 | Failed sign-ins are not used after 24 hours; the next daily run deletes them. **Conditions:** the text names 48 hours in normal operation and 35 days in backups | `APPROVED` | SRS §7.1, AT-021 |
+| D-54 | R5-05 | Unknown organizations and accounts are recorded without the typed text. **Conditions:** see the note below; made exact by D-61 | `APPROVED` | FR-IAM-001/3, AT-003 |
+| D-55 | R5-06 | A sign-in ends an earlier session in the same browser. **Conditions:** only a complete sign-in; own criterion and test; other browsers stay | `APPROVED` | FR-IAM-004/4, AT-007 |
+| D-56 | R5-07 | The address of the first owner stands only in the log of the organization | `APPROVED` | SRS §7.5, AT-013 |
+| D-58 | R5-09 | A sign-in waits at most 2 seconds for a password calculation. **Conditions:** a setting, not a promise; upper limit for waiting sign-ins; confirmed on the real server. Criteria for overload: D-63 | `APPROVED` | FR-IAM-001/5, AT-002 |
+| D-59 | R5-10 | AT-004 and AT-021 belong to the slice in part | `APPROVED` | Test plan §2 |
+
+**Note on D-54.** The review offered two ways to fulfill the condition: a hash with an own key that is never shown, or no hash. The answer did not name one. **No hash** was entered, because it fulfills both and was the proposal of the review. The Product Owner can still change this.
+
+R5-08 is D-57 (`DEFERRED`), see §2. D-52 also replaces the words "for everyone" of RA-24 in the first readiness audit; that report stays unchanged as history.
+
+### 1.3 Decisions about the audit log and related points
+
+The Product Owner answered `docs/product/PHASE_04_D60_PRODUCT_OWNER_REVIEW.md` on 2026-12-24. **None of these decisions is final.** Their texts are entered as `PROPOSED` in `SRS.md`, `ACCEPTANCE_TESTS.md`, the traceability, and ADR-005, 014, 015, and 025 (`docs/implementation/PHASE_04_D60_CHANGE_SPECIFICATION.md`, version 3). A separate AI reviewer read them for `PHASE_04_FINAL_IMPLEMENTATION_GATE_REPORT.md`; that is not the independent check that would make them final, and no person outside the project has checked them (D-16).
+
+**D-60: volume of the audit log**
+
+| Part | Decision | Conditions of the Product Owner | Status |
+|---|---|---|---|
+| D-60/1 | Variant C: single records up to the limit, then counting and a summary | — | `APPROVED WITH CONDITIONS` |
+| D-60/2 | Summary at the end of each waiting time of 15 minutes | If the server stops or the count is not complete, the state `INCOMPLETE` is kept | `APPROVED WITH CONDITIONS` |
+| D-60/3 | 200 single records per hour and 2,000 per day for each log | In addition a common limit for the whole server; its value is `OPEN` | `APPROVED WITH CONDITIONS` |
+| D-60/4 | Retention of 1 year | Temporary technical rule until D-15 is answered; then checked again | `APPROVED WITH CONDITIONS` |
+| D-60/5 | Variant F3: reserve for important events | F1 is permitted temporarily in local tests of M1. **F3 is mandatory before the pilot.** | `APPROVED WITH CONDITIONS` |
+| D-60/6 | No audit record for a 503; one combined record for each hour with overload | The combined record is operational and security telemetry, not audit | `APPROVED WITH CONDITIONS` |
+| D-60/7 | Starts of waiting times may be combined; the first one per account and day stays single | The account is stored as a protected hash. Normal audit and server logs contain nothing that shows whether an account exists. | `APPROVED WITH CONDITIONS` |
+| D-60/8 | Normal attempts may be recorded after the answer | Important security and lifecycle events are stored reliably before a successful answer is given | `APPROVED WITH CONDITIONS` |
+
+**Related decisions**
+
+| ID | Question | Decision with its conditions | Status |
+|---|---|---|---|
+| D-60 | How are repeated blocked sign-ins recorded without filling the audit log? | D-60/1 to D-60/8 above | `APPROVED WITH CONDITIONS` |
+| D-61 | Is a hash of an unknown account kept (I-1)? | Not in audit and server logs. **Condition:** the table for counting failures must keep a protected hash | `APPROVED WITH CONDITIONS` |
+| D-62 | May the response time show a reached limit during a large attack (I-2)? | Yes, as a documented exception to D-52. **Condition:** exhaustion of resources and denial of service are tested separately | `APPROVED WITH CONDITIONS` |
+| D-63 | When is the server overloaded (I-3)? | Measurable criteria: length of the queue, longest waiting time, number of parallel requests, and limits for start and end. Values that are not measured are `OPEN` | `APPROVED WITH CONDITIONS` |
+| D-64 | What happens if the setup link of the first operator expires (I-4)? | Variant S3: while the account is not completed, the server command creates a new single-use link, the old one ends at once, and a wrong address can be corrected. **Conditions:** an existing operator account cannot be replaced or taken over; its password and other sign-in data are not changed; each use is recorded in the platform log | `APPROVED WITH CONDITIONS` |
+| D-65 | Where are a refused creation and a 503 recorded (I-5)? | Refused creation: platform log. 503: operational telemetry | `APPROVED WITH CONDITIONS` |
+| D-66 | What does sign-in answer when the storage for the audit log is nearly used up? | **Addition to D-52, version 2.** If the risk is detected that the reserve will be used up, every sign-in gets the same 503 before any check of account or password. **Conditions:** the answer shows neither account nor password; the state is visible in telemetry; it needs no new audit record when the storage is used up; after the reserve is restored, the service returns safely | `APPROVED WITH CONDITIONS` |
+
+**Answers to K-1 to K-5 of the change specification**
+
+These are additions to D-60 and D-64. They were given on 2026-12-24 and are **not final.**
+
+| Part | Question | Decision with its conditions | Status |
+|---|---|---|---|
+| D-60/K-1 | Which accounts keep their first start of the day? | Only accounts that really exist, and only in the log of their own organization. **Conditions:** no such record for unknown accounts; the record also counts for the limit of the organization; no organization sees records of another one; many accounts cannot fill the log without end | `APPROVED WITH CONDITIONS` |
+| D-60/K-2 | May the log of an organization name a real account? | Yes, with its sign-in address. **Conditions:** only an account that exists; unknown typed text never enters audit or server logs; visible only for this organization; the right to read is limited, and reading is recorded too; the protected hash stays separate in the table for counting | `APPROVED WITH CONDITIONS` |
+| D-60/K-3 | What works while the reserve is used up? | Sign-out, ending a session, revoking a device, and removing a user. **Conditions:** no successful answer before the security result is stored reliably; F3, the return to normal, and a controlled way to free the reserve on the server are written down and tested before the pilot | `APPROVED WITH CONDITIONS` |
+| D-60/K-4 | How large is the server limit? | No number now. After the measurement in M1 these are set: guaranteed size for each organization, size for platform log, size for telemetry, reserve, server limit, warnings, and steps when a limit is reached | `APPROVED WITH CONDITIONS`; values `OPEN` |
+| D-60/K-5 | What is an "existing account" in D-64? | Only a completed and activated operator account; S3 cannot touch it. For an unfinished setup: the old link ends, a new single-use link is created, the address can be corrected, temporary credentials end, and a stored password hash is deleted. No password is ever stored as plain text. **Preferred:** the final credentials are created only when the setup is completed | `APPROVED WITH CONDITIONS` |
+
+**Answers to K-12 to K-17 of the change specification**
+
+Given on 2026-12-24, after K-1 to K-5. **Not final.** The texts are entered as `PROPOSED` in SRS, tests, and decision records.
+
+| Part | Question | Decision with its conditions | Status |
+|---|---|---|---|
+| D-60/K-12 | How are failures of unknown accounts recorded? | No single first record of the day. Normal failures may be recorded up to the limit, without the typed text. Unknown typed text never enters audit or server logs. Only the table for counting contains the protected hash. Checked against D-54 and D-61: no contradiction | `APPROVED WITH CONDITIONS` |
+| D-60/K-13 | How is reading the audit log recorded? | At most one record per user and hour. Pages create no own record. Combining must not lose the fact of reading. The record contains user, organization, time range, and kind of action. Permission and separation of organizations stay | `APPROVED WITH CONDITIONS` |
+| D-60/K-14 | What does "removing a user" mean? | The existing function for disabling. No delete function and no new state. The same word is used in requirements, tests, and decision records. Disabling is recorded | `APPROVED WITH CONDITIONS` |
+| D-60/K-15 | Does the repeated check of the second factor work while the reserve is used up? | Yes, for signed-in users, within their session and permission. A successful check does not make the revocation successful; its result must be stored reliably | `APPROVED WITH CONDITIONS` |
+| D-60/K-16 | What happens when the last reserve is used up too? | A new important action is refused with 503 and never confirmed. Rules for repetition and return after a partly finished or unclear result. Every change of a security state is stored before success is answered | `APPROVED WITH CONDITIONS` |
+| D-60/K-17 | How are records about existing accounts protected? | Own share inside the limit of the organization. Other records cannot use it. It has its own upper limit. Size after the measurement in M1. The behavior at the limit is documented (FR-AUD-004/10) | `APPROVED WITH CONDITIONS`; size `OPEN` |
+
+D-64 was taken out of D-57. Recovery of a completed operator account stays `DEFERRED`.
+
+### 1.4 Answers to F-1 to F-7 of the final gate report
+
+The Product Owner answered `docs/implementation/PHASE_04_FINAL_IMPLEMENTATION_GATE_REPORT.md` §8.2 on 2026-12-24. **None of these decisions is final.** Texts: `docs/implementation/PHASE_04_F_DECISIONS_AND_CORRECTIONS_REPORT.md`; entered as `PROPOSED`.
+
+| ID | Point | Decision with its conditions | Status |
+|---|---|---|---|
+| D-70 | F-1: place of the hourly records (K-11) | Own store with a fixed maximum size, apart from audit log and server log; retention 90 days; not audit evidence (D-60/6). Size after the measurement in M1. The Product Owner named no further condition in writing. | `APPROVED WITH CONDITIONS` |
+| D-71 | F-2: work of D-60 in M1 | The plan of M1 is extended (readiness plan §1.1). The ten parts and their order of D-33 stay. | `APPROVED` (not final; the added texts are checked independently) |
+| D-72 | F-3: audit tables divided by time (H-1) | Yes. **Conditions:** design requirements for partition strategy, creation and closing, retention, indexes, backup and restore, and a missing or failed part (`DATABASE_ARCHITECTURE.md` §5.1). Decided before M1 part 7. | `APPROVED WITH CONDITIONS` |
+| D-73 | F-4: share of K-17 | **Inside** the limit: total = failures + share ≤ limit. AT-142, AT-170, AT-171 corrected. Size of the share `OPEN` (K-17). | `APPROVED WITH CONDITIONS` |
+| D-74 | F-5: K-7, K-8 | One summary per log and fixed 15-minute window in UTC; at most 96 per day and log; changes D-60/2. **Conditions:** UTC window; 96 per day per log; no repeated summary; overflow; summary not written (FR-AUD-004/2, /3). `INCOMPLETE` of D-60/2 stays. | `APPROVED WITH CONDITIONS` |
+| D-75 | F-6: exact F1 (H-8) | **The first proposal is not approved.** It refused sign-out and the other actions of K-3 as soon as no record could be stored. Version 2 (in line with K-3, K-15, K-16, D-66) is proposed in the report §3; conflict K-21 is `OPEN`. | `REVISE` (first answer; see §1.5) |
+| D-76 | F-7: full table for counting (K-10) | Every sign-in gets 503, so that limits never become weaker. **Conditions:** 503 for all sign-in requests; no way around the limits; 503 telemetry in an own limited resource; written recovery steps (`OBSERVABILITY_AND_OPERATIONS.md` §3.1). Values `OPEN` (D-68). | `APPROVED WITH CONDITIONS` |
+
+### 1.5 Second answer: D-75, K-21, and conditions of F-1, F-3, F-4, F-7
+
+The Product Owner answered `docs/implementation/PHASE_04_F_DECISIONS_AND_CORRECTIONS_REPORT.md` §3 and §9 on 2026-12-24. **None of these decisions is final.** Texts: `docs/implementation/PHASE_04_D75_K21_DECISIONS_REPORT.md`; entered as `PROPOSED`. §1.4 stays unchanged as the first answer.
+
+| ID | Point | Decision with its conditions | Status |
+|---|---|---|---|
+| D-75 | F-6, version 2: F1 in M1 | Levels **N** (normal), **S** (storage problem has begun, records can still be stored), **Z** (no audit record can be stored). Sign-in: N normal; S and Z 503; a sign-in without a stored audit record gives no session and no token. Sign-out, ending a session, revoking a device, disabling a user: in S with the conditions of K-3; in Z 503 if the security state cannot be stored reliably. Success only after the change and its audit record are stored reliably. | `APPROVED WITH CONDITIONS` |
+| D-77 | K-21: sign-in when the audit record cannot be stored | The same 503 for a correct and a wrong password. **Conditions:** the result of the credentials is never visible from outside; a 503 is never a successful authentication; consistency with D-52, D-66, and D-36 is checked. Findings of that check: K-22, K-23 (§2). | `APPROVED WITH CONDITIONS` |
+| D-70 | F-1: telemetry | **Conditions:** storage apart from the audit log; 90 days; own bounded quota (value `OPEN`); never the critical reserve of the audit log; no secret credentials; a full telemetry store never breaks a security action; volume and limits measured in M1 | `APPROVED WITH CONDITIONS` |
+| D-73 | F-4: share of K-17 | **Conditions:** inside the own audit log of each organization; never beyond the limit of the log; never the quota of another organization; normal records cannot take the share; the share is bounded; size `OPEN` until the measurement in M1 | `APPROVED WITH CONDITIONS` |
+| D-72 | F-3: partition strategy | Confirmed. **Additional conditions:** a new database account in M1 part 3, only for the lifecycle of parts; not superuser; separate from the application and Liquibase accounts; own protected credential; permission tests in M1; a failed creation leads to a safe state S. Privilege model: `DATABASE_ARCHITECTURE.md` §3.1 | `APPROVED WITH CONDITIONS` |
+| D-71 | F-2: work of D-60 in M1 | Confirmed | `APPROVED` (not final) |
+| D-76 | F-7: full table for counting | Confirmed: 503 for every sign-in | `APPROVED WITH CONDITIONS` |
+
+### 1.6 Third answer: D-10 and the questions Q-1 to Q-4
+
+The Product Owner answered `docs/implementation/PHASE_04_FOUNDATION_IMPLEMENTATION_REPORT.md` §11 and §12 on 2026-12-24. Details: `docs/implementation/PHASE_04_PRODUCT_OWNER_DECISIONS_UPDATE.md`. **None of these decisions is final. No code is written before the ADR approval gate is closed** (`docs/implementation/PHASE_04_ADR_APPROVAL_GATE_REPORT.md`). The first answer to D-10 ("not permitted for now", `OPEN`) stays in §2 and in the changelog.
+
+| ID | Point | Decision with its conditions | Status |
+|---|---|---|---|
+| D-10 | May Phase 04 start? (second answer) | **Only M1 parts 1 to 5.** Conditions: order and bounds of the parts (D-33) unchanged; no move to parts 6 to 10; nothing that depends on a decision record is built before that record has its final judgment; no security decision without approval is built on an assumption; the frontend is not in M1; decisions about production stay open; no permission to commit or push | `APPROVED WITH CONDITIONS` |
+| D-78 | Q-1: frontend foundation in M1 | **Rejected.** No React foundation and no web console in M1; Node.js and frontend dependencies are not installed for M1; the frontend starts only after a separate decision of the Product Owner. D-33 unchanged; nothing of the frontend is added to parts 1 to 5 | `REJECTED` (the request) |
+| D-79 | Q-2: local TLS in M1 part 1 | TLS with a local test authority. Conditions: only an isolated development and test environment; the private key of the test authority is never added to the repository; no production certificates; no production TLS configuration; TLS tests must later really run; the TLS rules of console and agent are not mixed. Valid only for M1 | `APPROVED WITH CONDITIONS` |
+| D-80 | Q-3: partition account in M1 part 3 | May be built within its bounds: own partition owner role; own partition login account; least rights; `EXECUTE` removed from `PUBLIC`; safe `search_path`; separate from the Liquibase and application accounts; the partition login account is never a member of the owner role; no superuser. NV-1 to NV-6 (`DATABASE_ARCHITECTURE.md` §3.2) stay **NOT VERIFIED** until AT-193 and its tests have really run | `APPROVED WITH CONDITIONS` |
+| D-81 | Q-4: local development model | PostgreSQL in Docker Compose; server in a local JVM; no frontend and no agent in M1; no server or frontend service in Docker Compose. Production: D-35 (`OPEN`) | `APPROVED` |
+
+### 1.7 Fourth answer: decision records and open questions OQ-1 to OQ-9
+
+The Product Owner answered `docs/implementation/PHASE_04_NEXT_GATE_REPORT.md` §2 on 2026-12-24. All rows were added on that day; earlier states and full texts: `docs/implementation/PHASE_04_PRODUCT_OWNER_DECISIONS_FINALIZATION_REPORT.md`. **None of these decisions is final. `APPROVED WITH CONDITIONS` never means final.** A decision does not prove a technical behavior: every NOT VERIFIED point stays NOT VERIFIED until its trial has run. OQ-5 has no own ID (answered by D-72); OQ-8 has no own ID (answered by D-89).
+
+| ID | Title | Context | Decision | Conditions | Scope | Related | Status |
+|---|---|---|---|---|---|---|---|
+| D-82 | ADR-001 modular monolith | B-2 | Approved with conditions | The permitted links between modules are written in M1 part 1, before the module check; no link is permitted by default | M1 part 1 onward | ADR-001; NFR-MAINT-003; AT-086 | `APPROVED WITH CONDITIONS` |
+| D-83 | ADR-002 server technology | B-2 | Approved with conditions | Covers only the server choice; the agent technology is judged again before M3; Java version and distribution are checked again at the start of M1 and the distribution is named in the documents; no version is changed without a check | M1 | ADR-002; D-03, D-04, D-32; NFR-SEC-008 | `APPROVED WITH CONDITIONS` |
+| D-84 | ADR-004 PostgreSQL 18 | B-2; finding A-4 | Approved with conditions | A-4 corrected: "18.1" is the installed `psql` client, not the server in the container; client and server versions are not mixed | M1 parts 3 to 5 | ADR-004; D-32, D-81; AT-099, AT-107 | `APPROVED WITH CONDITIONS` |
+| D-85 | ADR-006 written SQL, Liquibase | B-2 | Approved with conditions | OQ-6 and OQ-7 are decided first (D-94, D-95); NV-6 is tried before part 7 starts; until its result exists the behavior stays NOT VERIFIED | M1 parts 3, 4, 7 | ADR-006; OQ-6, OQ-7; AT-107, AT-193 | `APPROVED WITH CONDITIONS` |
+| D-86 | ADR-009 TLS | B-2 | Approved with conditions | In M1 only console TLS and local test TLS. Agent TLS: M3. Production TLS: separate decision (D-35). M1 scope not extended | M1 parts 1, 5 | ADR-009; D-79, D-90, D-91; NFR-SEC-001; AT-080 | `APPROVED WITH CONDITIONS` |
+| D-87 | ADR-026 repository | B-2 | Approved with conditions | One repository; local build and test commands; CI from M2 (D-45); no CI workflow in M1 | M1 | ADR-026; D-45; NFR-MAINT-001; AT-086 | `APPROVED WITH CONDITIONS` |
+| D-88 | ADR-005 revision | Finding `REVISE`; `docs/architecture/ADR_005_REVISION_PROPOSAL.md` | Revision proposal accepted: ADR-005 (core ownership and privilege model) and ADR-005A (additional privilege rules) | No rule of ADR-005A becomes final by this; each rule is marked approved by an existing decision, proposed, NOT VERIFIED, or deferred (`docs/architecture/ADR_005A_PRIVILEGE_EXTENSIONS.md`); D-64 and D-72 keep their real states; ownership in `DATABASE_ARCHITECTURE.md` is aligned in the text only; rules that need a PostgreSQL trial are not written as approved | M1 part 3 onward | ADR-005, ADR-005A; D-64, D-72, D-80; OQ-5; AT-107, AT-121, AT-180, AT-193 | `APPROVED WITH CONDITIONS` (the revision) |
+| D-89 | ADR-024 OpenAPI | `docs/architecture/ADR_024_OPTIONS_ANALYSIS.md` | Option A: deferred | Judged again before part 8; parts 1 to 5 have only `/health`, checked by AT-099; no OpenAPI file for M1 parts 1 to 5. Also answers OQ-8 | M1 parts 1 to 5 | ADR-024; OQ-8; NFR-OBS-002; AT-099 | `APPROVED` (decision to defer); ADR-024 `DEFERRED` |
+| D-90 | OQ-1 test authority | D-79 | Variant B | New test authority for each relevant run; material outside the repository; never in a system or browser trust store; never a production authority; private key never in the repository | M1 part 1 | ADR-009; D-79; NFR-SEC-001, NFR-SEC-003; AT-080 | `APPROVED WITH CONDITIONS` |
+| D-91 | OQ-2 plain HTTP | NFR-SEC-001 | Variant A | No plain HTTP port in M1, no redirect port; HTTPS is the only transport, also for `/health`; no fallback to HTTP when TLS fails | M1 | ADR-009; NFR-SEC-001, NFR-OBS-002; AT-080, AT-099 | `APPROVED` |
+| D-92 | OQ-3 partition functions | D-72, D-80; D-10 | Variant D | Part 3: roles, the minimal structure of the audit schema, rights, AT-193 trials in a separate test database. No partition function in part 3; the two functions are built with the audit tables in part 7. The bounds of parts 3 and 7 are not redrawn otherwise. AT-193 has not run; every untested behavior stays NOT VERIFIED | M1 parts 3, 7 | ADR-005, ADR-005A; D-72, D-80; FR-AUD-004/11; AT-180, AT-193 | `APPROVED WITH CONDITIONS` |
+| D-93 | OQ-4 local database secrets | D-81 | Variant B | One random secret file per account outside the repository; no default password; never in logs or git history; least file rights; administrator, Liquibase, application, and partition credentials separate; backup of the files handled separately. **L-1, L-2, L-3 NOT VERIFIED** | Local development only | ADR-005; D-81; NFR-SEC-003 | `APPROVED WITH CONDITIONS` |
+| D-94 | OQ-6 Liquibase step | ADR-006 | Variant B | Own small program in the same build, own entry point; the server never migrates at start; own database account; the application account has no migration right; the result is checked; the server does not start before the migration has ended | M1 part 4 | ADR-006; D-85; AT-107 | `APPROVED WITH CONDITIONS` |
+| D-95 | OQ-7 change files | ADR-006 | Variant A | The real change files of parts 3 and 4 are the main artefact; responsibility, part, order, recovery, ownership and rights, and tests are written for each (`DATABASE_ARCHITECTURE.md` §6) | M1 parts 3, 4 | ADR-006; D-85; AT-107 | `APPROVED WITH CONDITIONS` |
+| D-96 | OQ-9 health route | SRS §6.4 | Variant A | One route `/health`, as in the SRS; no `/readiness`, no `/live`; meaning as in SRS and AT-099; served over TLS | M1 part 5 | NFR-OBS-002; AT-099 | `APPROVED` |
+| D-97 | A-26 backup of the documents | `docs/implementation/PHASE_04_DOCUMENT_BACKUP_OPTIONS.md` | Encrypted archive now; local commit later; push only after the privacy of the repository is checked | Commit and push each need a separate permission; a commit is not an independent backup. No archive, commit, or push was made | Documents | ADR-026; D-45 | `APPROVED` (direction) |
+
+### 1.8 Fifth answer: AQ-1 to AQ-6
+
+The Product Owner answered `docs/implementation/PHASE_04_IMPLEMENTATION_AUTHORIZATION_REPORT.md` §6 on 2026-12-24. Evidence of the permitted checks: `docs/implementation/PHASE_04_AQ_DECISIONS_AND_EVIDENCE_REPORT.md`. **None of these decisions is final, and none authorizes building.** D-72, D-88, and D-97 keep their meaning.
+
+| ID | Title | Context | Decision | Conditions | Scope | Related | Status |
+|---|---|---|---|---|---|---|---|
+| D-98 | AQ-1 ADR-005 core | D-88; D-10 | D-88 accepted the revision proposal; **it is not the final approval of the ADR-005 core** | ADR-005 stays `PROPOSED`; the rules of ADR-005A keep their own states; the core needs its own approval of the Product Owner; until then it blocks M1 part 3 | M1 part 3 | ADR-005, ADR-005A; D-88 | `APPROVED` (clarification) |
+| D-99 | AQ-2 instance for AT-193 | D-92; assumption NV-10 | AT-193 runs in a **separate temporary PostgreSQL instance**, not in a separate database of the development instance | Not the existing development instance; a temporary container; test role names differ from product names; container and test roles are removed afterwards; no product schema, database, or role is touched; results shown with evidence | AT-193 | D-92; AT-193 | `APPROVED WITH CONDITIONS` |
+| D-100 | AQ-3 Java distribution | D-32, D-83 | **Chosen (2026-12-24): Ubuntu OpenJDK 21.0.13.1** (vendor Ubuntu; package `openjdk-21-jre-headless`; `JAVA_HOME=/usr/lib/jvm/java-21-openjdk-amd64`). Earlier answer: Eclipse Temurin 21 LTS recommended, final choice after the check | The difference in build and vendor to Temurin is kept on record; the Temurin target of D-32 stays in the history; the installation and the system configuration are not changed | M1 | ADR-002; D-32, D-83 | `APPROVED` (choice made; earlier `APPROVED WITH CONDITIONS` with the choice open) |
+| D-101 | AQ-4 parts 1 and 2 | D-10 | After the ADR gate conditions are checked, parts 1 and 2 may move to the request for implementation authorization | Building does not start now | M1 parts 1, 2 | ADR-001, 002, 004, 009, 026 | `APPROVED WITH CONDITIONS` |
+| D-102 | AQ-5 checks with Docker and PostgreSQL | D-93, D-99 | Permitted: reading versions; trials L-1 to L-3; AT-193 in a separate instance | Only fake random test secrets; files outside the repository and removed; no real credential; no secret value in a report; temporary resources removed | Checks only | D-93, D-99; AT-193 | `APPROVED WITH CONDITIONS` |
+| D-103 | AQ-6 encrypted archive | D-97 | The archive is made before the first building starts; responsible: the owner and developer; it is carried out by an AI agent only with a separate permission; stored outside the repository; the key never in the repository. **Changed by the Product Owner on 2026-12-24 (instruction "M1 Backend Implementation, Part 1"):** connecting an external HDD, SSD, or USB device is **not** required to start M1; the archive is no longer a blocker of the start of building. GitHub is not declared a disaster recovery system; the backup and restore requirements of PostgreSQL (NFR-REL-002) are unchanged | No archive, key, or destination in this step. Remote `origin` (GitHub) exists; nothing is pushed; the work exists only on this computer (risk recorded) | Documents | D-97 | `APPROVED WITH CONDITIONS` (blocker of the start removed by the Product Owner) |
+
+### 1.9 Sixth answer: rules for M1 parts 1 and 2
+
+The Product Owner decided on 2026-12-24. Report: `docs/implementation/PHASE_04_M1_FINAL_DECISIONS_AND_BACKUP_GATE.md`. **None of these decisions is final; none authorizes building or a backup.**
+
+| ID | Title | Context | Decision | Conditions | Scope | Related | Status |
+|---|---|---|---|---|---|---|---|
+| D-104 | Module dependencies (condition of D-82) | `BACKEND_ARCHITECTURE.md` §2 | Basis: the graph of §2. (1) A module talks to another only through an approved **direct** dependency. (2) Using the API of another module through a transitive dependency is forbidden. (3) `identity → organization → audit` does not give identity the use of the audit API. (4) A needed direct link, for example `identity → audit`, must be in the graph and approved by the Product Owner. (5) No module reaches the inner packages or repositories of another. (6) Every permitted dependency is checked by architecture tests. | No new link is added by assumption; unclear links are listed and decided by the Product Owner (report §2) | M1 part 1 onward | ADR-001; D-82; NFR-MAINT-003; AT-086 | `APPROVED WITH CONDITIONS` |
+| D-105 | Secret files | L-1 to L-3 (D-102) | Server and Liquibase read their secret from a file; never an environment variable or a command argument; never in logs, error messages, `docker inspect`, or Compose metadata; files outside the repository; files 600, directory 700; one secret file per account | Evidence only for `postgres:18.7` and Docker 29.1.5; other images and runtimes may need their own check | M1 parts 2 onward; local development | D-93, D-102; NFR-SEC-003 | `APPROVED WITH CONDITIONS` |
+| D-106 | Administrator secret file | D-93 | Not removed automatically after the first start; removed only under an approved lifecycle and recovery process; permission and owner are controlled; whether it belongs to a backup is a separate security decision; a secret is never backed up in plaintext | No file is made now | M1 part 3 onward | D-93, D-103 | `APPROVED WITH CONDITIONS` |
+
+### 1.10 Seventh answer: U-1 to U-6, D-113, D-114
+
+The Product Owner decided on 2026-12-24 (source: Instruction "Final M1 Decisions & Part 1 Readiness Closure" (2026-12-24); analysis: `docs/implementation/PHASE_04_U1_U6_PRODUCT_OWNER_DECISION_PACKET.md`, `docs/implementation/PHASE_04_U1_U6_DECISION_CLOSURE_CHECKLIST.md`). **None is final; none authorizes building.** D-103 stays open.
+
+| ID | Title | Basis | Decision | Remaining conditions | M1 part | Documents | Status |
+|---|---|---|---|---|---|---|---|
+| D-107 | U-1: identity → audit | D-104; FR-IAM-001/3; D-66, D-77 | Variant A: identity has a direct dependency on the audit API; the audit record is written synchronously in the same transaction; if it is not stored, the sign-in is not successful; D-66 and D-77 hold; writing later through events is not chosen | — | 7, 8 | ADR-001; readiness plan §2 | `APPROVED` |
+| D-108 | U-2: dependencies on platform | D-104 | Every module uses `platform.api` only through an explicitly approved direct dependency; no transitive use; no module uses `platform.internal`; platform depends on no business module; checked by ArchUnit | **Eighth answer (2026-12-24):** every module has a direct dependency on `platform.api`, only as far as it needs it; approved for M1: identity, organization, audit → `platform.api`; device, enrollment, policy → `platform.api` when they are built. Earlier condition: arrows approved per module before first use | 1 onward | ADR-001; readiness plan §2 | `APPROVED` |
+| D-109 | U-3: bounds of platform | Readiness plan §2 ("only technical basis") | Platform holds only technical basis and common contracts; no business rules; imports no business module; never a general service in place of a business module | — | 1 onward | ADR-001; readiness plan §2 | `APPROVED` |
+| D-110 | U-4: enrollment → audit, policy → audit | D-104 | Deferred: enrollment → audit before M3; policy → audit before the implementation of policy; no new dependency now | Decision before M3, and before policy | Not M1 | — | `APPROVED` (the items themselves are `DEFERRED`) |
+| D-111 | U-5: tasks and releases | D-34 | D-34 unchanged; tasks and releases are not part of M1; decided before the first task type or agent update | Decision at that time | Not M1 | — | `APPROVED` (the items themselves are `DEFERRED`) |
+| D-112 | U-6: Gradle and packages | D-104; ADR-001; readiness plan §3 | One Gradle project; no subprojects; per module `<base>.<module>.api` and `<base>.<module>.internal`; ArchUnit checks the bounds; no access from outside to `internal` | **The Java namespace `<base>` is `OPEN`** and must be approved before code needing a package name is written in part 1 | 1 onward | ADR-001; readiness plan §2; `BACKEND_ARCHITECTURE.md` §9 | `APPROVED` (eighth answer, 2026-12-24: Java namespace **`uz.classguard`**, e.g. `uz.classguard.identity.api`, `uz.classguard.identity.internal`; earlier `APPROVED WITH CONDITIONS` with the namespace open) |
+| D-113 | Permissions of secret files | D-105; L-1 to L-3 | The start is refused if (1) the file, or (2) its directory, gives any right to group or others; (3) the owner of the file must be the user that runs the program; (4) a secret file or directory reached through a symlink is refused; (5) no exception for root | Applies only to the secret files of the server and Liquibase; delivery into the PostgreSQL container is outside and is decided with part 3 | 2 onward | `SECURITY_ARCHITECTURE.md` §6.2 (entered in the eighth answer); ACCEPTANCE_TESTS §4; readiness plan §1 | `APPROVED` |
+| D-114 | Tests of part 2 | Part 2 criterion; D-105; D-113; NFR-SEC-003 | Mandatory for part 2: AT-194 (missing required value refused; only the key named), AT-195 (invalid value refused; no secret value shown), AT-196 (secret read from a file), AT-197 (no secret accepted from an environment variable or a command argument), AT-198 (no secret in logs or error messages). AT-199 (replacing a secret without a new build) is recommended, not mandatory; its coverage is compared with AT-081 later | The IDs are **not reserved** and no test text is written; steps and expected results are written with part 2 | 2 | ACCEPTANCE_TESTS §4; readiness plan §1 | `APPROVED` |
+
+**Open in this answer:** the Java namespace (D-112); the arrows to `platform.api` per module (D-108); D-103 (backup) unchanged: storage, executor, encryption and key custody, content, permission to create. **Eighth answer (2026-12-24):** namespace `uz.classguard` and the M1 arrows to `platform.api` decided; D-103 stays open and remains the condition "archive before the first building".
+
+### 1.11 Ninth answer: AT-080 and plain HTTP
+
+| ID | Title | Basis | Decision | Conditions | Scope | Related | Status |
+|---|---|---|---|---|---|---|---|
+| D-115 | Plain HTTP request on the HTTPS port | AT-080 result of M1 part 1 (`PHASE_04_M1_FINAL_READINESS_REPORT.md` §7d) | The fixed answer `HTTP/1.1 400` of Tomcat ("requires TLS") to a plain HTTP request on the HTTPS port is **accepted**. Reasons: no separate plain HTTP listener is opened; the server works only over HTTPS on 127.0.0.1 or ::1; TLS 1.0 and 1.1 are refused, TLS 1.2 and 1.3 work; the plain request is not performed; no redirect and no unprotected API answer is given; the answer states that HTTPS is required | Valid for the local M1 server; a change of the server, the address rules, or the hosting (D-35) needs a new check | M1 | NFR-SEC-001; D-91; AT-080 | `APPROVED` |
+
+### 1.12 Tenth answer: acceptance of M1 part 2
+
+| ID | Title | Basis | Decision | Conditions | Scope | Related | Status |
+|---|---|---|---|---|---|---|---|
+| D-116 | Acceptance of M1 part 2 (P3-0) | Product Owner, instructions of 2026-12-24: "M1 Part 3 — Comprehensive Readiness …" §1 ("M1 Part 2: ACCEPTED") and "M1 Part 3 — Final Decision Resolution …" §2 ("Men Part 2 ni ACCEPTED deb aniq e'lon qilganman"). Evidence: `./gradlew cleanTest build` 95 tests, 95 PASS, 0 skipped; AT-194 to AT-198 PASS; AT-199 OPTIONAL; hard-link weakness corrected with a regression test (`docs/implementation/PHASE_04_M1_FINAL_READINESS_REPORT.md` §7f) | M1 part 2 (configuration and secret checks) is **accepted** | A later change of part 2 code (for example P3-3) is a new decision with its own regression tests and does not reopen this one | M1 part 2 | D-105, D-113, D-114; `ACCEPTANCE_TESTS.md` §4 | `APPROVED` |
+
+## 2. Not decided
+
+| ID | Question | Recommendation or answer | Latest point | Status |
+|---|---|---|---|---|
+| D-09 | Does macOS come after the pilot (ADR-027)? | Confirm | Before macOS work | `DEFERRED` |
+| D-10 | May Phase 04 start? | **First answer: not permitted for now** (`OPEN`). Second answer (2026-12-24, §1.6): M1 parts 1 to 5 only, with conditions; no code before the ADR approval gate is closed | After the conditions in the readiness plan §8 | Answered with conditions (§1.6) |
+| D-11 | Does the pilot run hosted on one server? | A | Before hosting is bought | `PROPOSED` |
+| D-12 | Which launch model is used (OQ-003)? | Decide after the pilot | Before the launch | `OPEN` |
+| D-13 | What is the budget (OQ-018)? | State an upper limit | Before the pilot | `OPEN` |
+| D-14 | Which ownership models of devices are valid (OQ-032)? | Confirm | Before the pilot | `PROPOSED` |
+| D-15 | Which rules apply to retention and privacy (OQ-015, OQ-027)? | Legal advice | Before the pilot | `OPEN` |
+| D-16 | Does a person outside the project review security? | Yes, before outside devices | Before outside devices | `OPEN` |
+| D-17 | Which market comes first (OQ-002)? | Decide with pilot customers | Before the pilot | `OPEN` |
+| D-18 | Do software deployment and patching belong to the MVP (OQ-031, OQ-034)? | Release 2 | After the Windows agent | `OPEN` |
+| D-19 | Is there a deadline (OQ-033), and what is the role of Guardo (OQ-001)? | After the first slice | Any time | `OPEN` |
+| D-24 | What happens if an attacker controls an owner account and stops each recovery? | A | Before the pilot | `OPEN` |
+| D-28 | What is the Windows milestone, and is Windows 10 included? | Stays open. Decided from customer needs before the Windows milestone starts. | Before the Windows milestone | `OPEN` |
+| D-29 | Which availability is promised, and how does the operator learn of failures? | A | Before the pilot | `OPEN` |
+| D-30 | Is the role Read-only Operator needed in the pilot? | Keep until pilot customers were asked | Before the pilot | `OPEN` |
+| D-31 | What happens if the state after a restore cannot be proven? | A | Before the pilot | `PROPOSED` |
+| D-57 | How does an existing Platform Operator get access again after losing password or second factor (R5-08, PA-50, question 15)? | Variant C: decided later. Not built until then. An account that was never completed is no longer part of this question: D-64. Variants: `docs/product/PHASE_04_OPERATOR_RECOVERY_OPTIONS.md` | Before the second factor | `DEFERRED` |
+| D-67 | May F1 (stop when no record can be stored) also be used in the first slice? | F1 is permitted only in local tests of M1 (D-60/5). The slice needs an own decision. | Before the slice | `OPEN` |
+| D-68 | Which size limits do the server log and the table for counting failures get? | After the measurement in M1; retention, indexes, parallel writing, and a full disk are tested | Before the pilot | `OPEN` |
+| D-69 | How is a device revoked if storage is used up and nobody can sign in? | **Known risk, not solved.** Proposal: `docs/implementation/PHASE_04_STORAGE_RECOVERY_PROPOSAL.md` | **Blocker before the pilot** | `OPEN` |
+| D-35 | Which method is used for production and for installation at a customer? | No recommendation yet; candidates in ADR-022 | Before the pilot is prepared; with D-11 and D-13 | `OPEN` |
+| D-75 | F-6: exact behavior of F1 in M1 | First proposal not approved; version 2 in `docs/implementation/PHASE_04_F_DECISIONS_AND_CORRECTIONS_REPORT.md` §3 | Before M1 part 8 | Was `REVISE`; version 2 answered with conditions (§1.5) |
+| P3-0 to P3-13 | M1 part 3: ADR-005 core variant (D-98), AT-193 specification, connection tests, server account only, dependencies, test instances, passwords into PostgreSQL, TLS of the database connection, system users, B-STORE contract | `docs/implementation/PHASE_04_M1_PART_3_DECISION_PACKAGE.md` §14.4; recommendation for D-98: variant B | Before M1 part 3 | `READY FOR PRODUCT OWNER DECISION` |
+
+**Open points of the change specification (E-5).** They were in `SRS.md` §11.3 only; this list is valid for all decisions, so they are here too. Answered points keep their row.
+
+| ID | Question | Answer or proposal | Latest point | Status |
+|---|---|---|---|---|
+| K-6 | One organization uses up its part of the reserve | Proposal: common part of the platform for its sign-ins; changes refused | Before F3 is built | `OPEN` |
+| K-7 | Attack that starts no waiting time | D-74: counted in the summary of the window | M1 | Answered with conditions (D-74) |
+| K-8 | Limit for combined starts and summaries | D-74: at most 96 summaries per log and day | M1 | Answered with conditions (D-74) |
+| K-9 | A signed-in user fills the log with refusals | Proposal: combine equal refusals | Before the slice | `OPEN` |
+| K-10 | Limit of the table for counting and behavior at the limit | Behavior: D-76. Value: D-68 | Behavior M1; value before the pilot | Behavior answered with conditions (D-76); value `OPEN` |
+| K-11 | Storage and retention of the hourly records | D-70 | M1 | Answered with conditions (D-70) |
+| K-18 | May an owner start to read the audit log in the storage state? | Proposal: reading record uses the last part | Before F3 is built | `OPEN` |
+| K-19 | Retention and freeing storage need a place for their own record | Proposal: small own place | Before F3 is built | `OPEN` |
+| K-20 | "Time range" of a reading record | Entered: clock hour; confirm | Before reading is built | `OPEN` |
+| K-21 | Unexpected storage failure after a correct password gives 503, a wrong password 401 | D-77: same 503 for both (FR-IAM-001/8) | Before M1 part 8 | Answered with conditions (D-77) |
+| K-22 | Remaining gap of D-77: above the limits, a wrong password writes no audit record, so one request can still show a correct password before the storage state begins | Not solved. Variants and recommendation (variant 3, **not approved**): `docs/implementation/PHASE_04_K22_K23_RESOLUTION_REPORT.md` §2 | Before M1 part 8 | `OPEN` |
+| K-23 | D-77 extends D-52 version 2, which is not final; D-36 and version 1 name only overload | Decide together with D-52 version 2. Classification and proposals: `docs/implementation/PHASE_04_K22_K23_RESOLUTION_REPORT.md` §3 | Before D-52 version 2 is final | `OPEN` |
+| K-24 | "Present part cannot accept a record → S" (D-72) and Z of FR-AUD-004/12 name the same state differently | Entered: storage state at once, level Z while nothing can be stored | Before M1 part 7 | `OPEN` |
+
+## 3. What the approvals do not contain
+
+- **D-08** approves no single decision record.
+- **D-02** covers the 44 corrections. It does not cover the 29 findings without a text (SRS §11).
+- **D-32** fixes no final version.
+- **Nothing** permits code, dependencies, a database schema, or a migration yet. D-10 (second answer, §1.6) permits M1 parts 1 to 5 only after the ADR approval gate is closed. Six records are `APPROVED WITH CONDITIONS` (D-82 to D-87) and none is final; D-88 is **not** the final approval of the ADR-005 core (D-98); the core needs its own approval before M1 part 3. Building needs a separate authorization. Earlier text: "Nothing permits code, dependencies, a database schema, or the start of Phase 04."
+
+## 4. History
+
+The first version of this list contained D-01 to D-19 with older recommendations. D-20 to D-34 came from `docs/requirements/PHASE_02_PRODUCT_OWNER_DECISIONS.md`. D-35 to D-60 were added on 2026-12-24. The sentence about the 90 days stood in the row of D-42 before the Product Owner had confirmed it; it was moved to D-51. D-60 was `OPEN` in §2 until the Product Owner answered it; D-61 to D-66 were added with the same answer. The answers to K-1 to K-5 and the open questions D-67 and D-68 followed later on the same day, then the answers to K-12 to K-17 and the open question D-69. Version 1 of D-52 stays unchanged in §1.2. Still on 2026-12-24, the answers to F-1 to F-7 of the final gate report followed as D-70 to D-76 (§1.4), and the open points K-6 to K-11 and K-18 to K-21 were added to §2 (E-5). Then the second answer followed (§1.5): D-75 version 2, D-77 for K-21, and the conditions of D-70, D-72, D-73, D-76; K-22 and K-23 were added to §2.

@@ -41,13 +41,13 @@ Each segment includes:
 
 ## 2. Market context
 
-The reviewed market shows five pressures that shape demand. `ANALYSIS` based on `COMPETITOR_ANALYSIS.md`
+The reviewed market shows five pressures that shape demand. Finding type: analysis, based on `COMPETITOR_ANALYSIS.md`.
 
 1. **Management is consolidating.** Buyers compare UEM platforms with separate patching, remote support, security, and identity tools. (Sources: S06, S09, S24, S25, S27)
-2. **Cloud-first is common, but local control remains a requirement.** Intune, JumpCloud, Miradore, Action1, NinjaOne, and Iru are cloud-based in the reviewed sources. Endpoint Central, Fleet, and Ivanti offer on-premises or flexible deployment. (Sources: S03, S06, S07, S12, S16, S19, S25, S30, S31)
+2. **Cloud-first is common, but local control remains a requirement.** Intune, JumpCloud, Miradore, Action1, NinjaOne, and Iru are cloud-based in the reviewed sources. Endpoint Central, Fleet, and Ivanti offer on-premises or flexible deployment. (Sources: S03, S06, S07, S12, S16, S19, S25, S30, S32)
 3. **Free tiers and low entry prices set price expectations.** Action1 offers 200 endpoints free, Miradore up to 50, and Endpoint Central up to 25. (Sources: S06, S15, S18)
 4. **Education has a visible low-cost specialist offer.** Guardo PC offers classroom web blocking at 5,000 UZS per computer per month. It validates a need, but it is not a full UEM benchmark. (Source: S01)
-5. **Ownership and privacy are unresolved in many deployments.** BYOD, shared, and kiosk devices raise different legal and trust questions. The reviewed sources show BYOD support, but not a uniformly ownership-aware product model. `ANALYSIS`
+5. **Ownership and privacy are unresolved in many deployments.** BYOD, shared, and kiosk devices raise different legal and trust questions. Intune and NinjaOne already treat personal and organization-owned devices differently (S02, S03, S25). Whether buyers want stronger, fixed limits is unknown. `ASSUMPTION`
 
 No reliable market-size estimate, growth rate, or share figure is used in this phase. Those numbers require a separate market-sizing exercise with sourced data. `OPEN`
 
@@ -211,7 +211,7 @@ This is a go-to-market and requirements-focus recommendation, not a removal of a
 
 | Wave | Segments | Rationale | Evidence required to proceed |
 |---|---|---|---|
-| Wave 1 — Design partners | Medium-sized mixed-OS organizations; schools and training centers; one regulated/public pilot | These groups expose mixed-OS, ownership, privacy, offline, and deployment constraints early. They are reachable for feedback and have concrete pain. | 8–12 active design partners; documented workflows; willingness to pay signal; privacy and security review. |
+| Wave 1 — Design partners | Medium-sized mixed-OS organizations; schools and training centers; one regulated/public pilot | These groups expose mixed-OS, ownership, privacy, offline, and deployment constraints early. They are reachable for feedback and have concrete pain. | 8–12 active design partners; documented workflows; willingness to pay signal; privacy and security review. **Schools and training centers join Wave 1 only if the complete classroom scenario is approved** (scope document §4.1, OQ-008); otherwise they move to Wave 2. |
 | Wave 2 — Commercial expansion | Small businesses; more schools and training centers; distributed SMBs; public institutions with local-data needs | Validate onboarding, support cost, pricing, self-hosted operations, and channel fit. | Repeatable onboarding, acceptable support cost, positive unit economics, referenceable customers. |
 | Wave 3 — Enterprise and university | Universities and large enterprises | Requires stronger RBAC, integrations, scale evidence, certifications, and support commitments. | Scale tests, security assessment, integration coverage, enterprise support model, and migration playbook. |
 | Wave 4 — Specialized and global | Regulated global enterprises, partner-managed fleets, assisted public-sector programs | Needs localization, data-residency regions, partner tooling, and formal compliance evidence. | Approved business case per region and segment; partner and compliance readiness. |
@@ -246,5 +246,5 @@ Use these criteria to compare opportunities when resources are limited:
 | Decision requested | Recommendation | Owner decision | Date |
 |---|---|---|---|
 | Approve the segment definitions and requirement profiles as Phase 01 working baselines. | Approve; mark as hypotheses until buyer interviews are complete. | Pending | — |
-| Approve Wave 1 design-partner mix. | Medium mixed-OS organizations, schools/training centers, and one regulated pilot. | Pending | — |
+| Approve Wave 1 design-partner mix. | Medium mixed-OS organizations, schools/training centers (only with a complete classroom scenario, OQ-008), and one regulated pilot. | Pending | — |
 | Approve primary and secondary research in Phase 02. | Budget and run the interviews and price tests in `PRODUCT_MISSION_AND_POSITIONING.md` §12. | Pending | — |

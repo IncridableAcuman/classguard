@@ -8,7 +8,7 @@
 | Depends on | `PRODUCT_VISION.md` (AD-05), `STAKEHOLDER_ANALYSIS.md`, `PRODUCT_CAPABILITY_MAP.md` |
 | Boundary | Business-level lifecycle. State machines, protocols, and data models are `DEFERRED` to later phases. |
 
-> **Status tags:** `APPROVED`, `PROPOSED`, `ASSUMPTION`, `OPEN`, `DEFERRED`. The eleven stages and four ownership models are `APPROVED` (Phase 01 brief, AD-05). All rules below are `PROPOSED` unless marked otherwise. Facts are `VERIFIED: Sxx`.
+> **Status tags:** `APPROVED`, `PROPOSED`, `ASSUMPTION`, `OPEN`, `DEFERRED`. The eleven stages come from the structure requested in the Phase 01 brief and are `PROPOSED`. The four ownership models are `PROPOSED` until confirmed (AD-05, OQ-032). All rules below are `PROPOSED` unless marked otherwise. Facts are `VERIFIED: Sxx`.
 
 ## 1. Lifecycle overview
 
@@ -47,11 +47,11 @@ Two states exist to keep the record honest: **Stale** (the last known state may 
 
 | # | Stage | Goal | Entry | Exit | Main roles | Capabilities | First release |
 |---|---|---|---|---|---|---|---|
-| 1 | Discovery | Know which devices should be managed. | Asset list, import, or detection. | Approved or excluded. | SH-04 | DEV-10 | Manual list and import at MVP; detection in R2 |
-| 2 | Enrollment | Start management through an approved route. | Valid invitation, code, or installer. | Agent or management profile installed. | SH-04, SH-09 | DEV-01, AGT-01, MDM-01 | MVP |
+| 1 | Discovery | Know which devices should be managed. | Asset list, import, or detection. | Approved or excluded. | SH-04 | DEV-10, DEV-13 | Manual list at MVP; import and detection in R2 |
+| 2 | Enrollment | Start management through an approved route. | Valid invitation, code, or installer. | Agent or management profile installed. | SH-04, SH-09 | DEV-01, AGT-01, DEV-12, MDM-01 (macOS, conditional) | MVP |
 | 3 | Authentication | Prove that the device and the enrolling person are entitled. | Enrollment request. | Unique device identity issued, or rejection logged. | SH-04, SH-09 | AGT-02, IAM-01 | MVP |
 | 4 | Registration | Create the record and fix the ownership model. | Verified identity. | Owner, unit, and ownership recorded. | SH-04 | DEV-02, DEV-03 | MVP |
-| 5 | Configuration | Bring the device to its baseline. | Registered. | Baseline applied, or failures listed. | SH-04, SH-05 | POL-01, SEC-02 | MVP |
+| 5 | Configuration | Bring the device to its baseline. | Registered. | Baseline applied, or failures listed. | SH-04, SH-05 | POL-01, SEC-02, SEC-11 (macOS) | MVP |
 | 6 | Policy assignment | Apply the correct policies by group and ownership. | Baseline in place. | Every policy shows applied, failed, or not supported. | SH-04, SH-05 | POL-02 to POL-04 | MVP |
 | 7 | Monitoring | Keep state, posture, and alerts current. | Active. | Continuous. | SH-04, SH-05, SH-08 | MON-01 to MON-04, CMP-01 | MVP |
 | 8 | Maintenance | Change the device safely. | Planned change or alert. | Change verified or reverted. | SH-04 | RMT-01, POL-06, SEC-04, SWD-02 | Scripts at MVP; patching and software in R2 |
@@ -121,9 +121,43 @@ This is the starting point for the published boundary matrix required by USP-02.
 
 Phones offer platform features that separate work and personal areas. Desktop systems do not offer an equivalent that is consistent across Windows, macOS, and Linux. An agent with system-level rights on a personal laptop is technically powerful even when the product limits itself. `ASSUMPTION`
 
-In addition, the Windows built-in management client is not listed for Windows Home, which is common on personal laptops. `VERIFIED: S42` for the edition list; the prevalence is an `ASSUMPTION`.
+Two Windows limits also matter for personal laptops:
+
+- **Windows Home: NOT VERIFIED.** Microsoft's management overview and policy reference list Pro, Enterprise, and Education, but not Home. `VERIFIED: S42, S51` Intune lists Windows 11 Home as supported. `VERIFIED: S02` FC-2 must test which functions work.
+- **Enrollment rights.** Standard users and the built-in administrator account cannot enroll through the built-in client. `VERIFIED: S47` A person without administrator rights on the laptop may need help.
 
 **Recommendation:** at MVP, offer BYOD on desktops as a reduced *compliance check* mode: no scripts, no remote desktop, no software inventory. Present full work/personal separation only with mobile support in Release 3. `PROPOSED` (OQ-009)
+
+### 4.5 Differences by platform
+
+Platforms do not offer the same management mechanisms. This table states what is known and what must be tested. `ASSUMPTION` unless a source is given.
+
+| Stage | Windows, macOS, Linux computers | Servers (R2.3) | Android, iOS/iPadOS (R3) | IoT (R4) |
+|---|---|---|---|---|
+| Enrollment | Agent; built-in Windows client and Apple framework where used | Agent, installed by an administrator or by automation; no end user | Only through platform-owner programs. `VERIFIED: S34, S39` | `DEFERRED` |
+| Identity | One device, usually one user | Machine only; linked to an owner team | Device, often with a separate work area | `DEFERRED` |
+| Policy | Depth differs by OS; see capability map §5 | Stricter change control; no user-facing settings | Limited to what the platform allows | `DEFERRED` |
+| Monitoring | Posture and health | Service availability is most important | Compliance; limited technical detail | `DEFERRED` |
+| Maintenance | Outside working hours | Agreed maintenance windows; restart needs approval | OS updates controlled by the platform | `DEFERRED` |
+| Transfer | Cleanup, then reassign | Change of owner team or purpose; no user cleanup | Usually reset and enroll again | `DEFERRED` |
+| Removal | Agent removal; full wipe depends on the OS. A competitor states that script-based actions on computers are not equivalent to a secure wipe. `VERIFIED: S25` | Wipe is exceptional and needs approval; data retention is checked first | Work data only on personal devices | `DEFERRED` |
+| Isolated network | Windows and Linux agent functions expected to work; Apple channel not available | Same as Windows and Linux | Not available | `DEFERRED` |
+
+### 4.6 Security response
+
+Security response can start in any managed state. It is a path, not a twelfth stage. `PROPOSED`
+
+| Step | What happens | Who | Capability | Available |
+|---|---|---|---|---|
+| 1. Detect | An alert, user report, or external tool signals a problem | SH-04, SH-05, SH-09 | MON-03; SEC-09 later | MVP; tool integration in R2 |
+| 2. Assess | Review device record, ownership model, and recent actions | SH-05 | DEV-04, AUD-01 | MVP |
+| 3. Contain | Mark as Suspended, lock, and revoke the device's access to ClassGuard | SH-04, SH-05 | RMT-02, AGT-02 | MVP |
+| 4. Correct | Run an approved action or re-enroll | SH-04 | RMT-01 within its interim limits; SEC-04, SWD-02 later | Limited at MVP |
+| 5. Erase, if required | Wipe organization-owned devices; remove only work data on personal devices | SH-05 with approval | DEV-07, IAM-09, MDM-06 | R2 and R3 |
+| 6. Recover | Return to Active after a verified check, or retire | SH-04, SH-05 | CMP-01, DEV-05 | MVP |
+| 7. Record | Keep the timeline and evidence | SH-05, SH-06 | AUD-01, CMP-02 | MVP |
+
+**Limit at MVP:** ClassGuard can support a response, but it cannot isolate a device from the network (SEC-10, `DEFERRED`) or wipe it. Customers need another tool for that.
 
 ## 5. Key scenarios
 
@@ -188,6 +222,7 @@ Targets are set in Phase 02. `OPEN`
 | OQ-011 | How long does the last policy stay valid offline, and what happens afterwards? |
 | OQ-015 | Which consent, notice, and child-data rules apply? |
 | OQ-027 | What are the default retention periods? |
+| OQ-032 | Are the four ownership models approved? |
 
 ## 8. Approval
 

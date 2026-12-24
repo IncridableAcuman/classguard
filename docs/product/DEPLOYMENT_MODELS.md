@@ -18,6 +18,15 @@
 | **Self-hosted** | The customer runs the complete product in its own data center or private cloud and operates it with vendor documentation and support. | Public institutions, regulated enterprises, some universities |
 | **Hybrid** | Part of the service runs in the vendor cloud and part runs on the customer's premises. | Multi-site organizations, enterprises, universities |
 
+**Tenancy inside SaaS.** SaaS can be offered in two forms:
+
+| Form | Description | Benefit | Cost |
+|---|---|---|---|
+| Multi-tenant (baseline above) | Customers share one service with logical separation | Lowest price and simplest operation | Strong isolation tests are essential |
+| Single-tenant | The vendor runs a separate instance for one customer | Stronger separation; own update window or region possible | Higher price; more versions to operate |
+
+Single-tenant SaaS is not self-hosting: the vendor still operates it and processes the data. Whether to offer it is `OPEN` (OQ-013). It is not part of any release. If it is offered later, it should reuse the self-hosted version experience instead of becoming a separate product. `PROPOSED`
+
 ### 1.1 "Hybrid" needs one agreed meaning
 
 The approved strategy names hybrid deployment but does not define it. Four different products could be meant: `OPEN` (OQ-004)
@@ -85,12 +94,13 @@ ClassGuard processes personal data in every model: administrator accounts, devic
 
 | Topic | Finding | Status |
 |---|---|---|
-| Uzbekistan: localization | A March 2026 amendment reportedly limits mandatory in-country storage to biometric data, genetic data, and data of telecom-operator subscribers. Other personal data may be processed abroad under conditions. | Third-party sources S45, S46. **The official legal text was not reviewed.** `OPEN` |
-| Uzbekistan: transfers | A July 2026 resolution reportedly lists 49 countries with adequate protection, including the United States, the United Kingdom, Germany, and Singapore. Breaches in cross-border transfers reportedly require notice within 24 hours. | Third-party source S45. `OPEN` |
+| Uzbekistan: localization | Law ZRU-1125 of 26 March 2026 restates Article 27¹. Storage in Uzbekistan is mandatory for biometric data, genetic data, and data of users of telecom operators working in the country. Other personal data may be stored abroad if one of three conditions is met: the country is recognized as adequate; standard contractual clauses or binding corporate rules are followed; or listed international standards are followed. | Official text, S48, read in Russian through a tool. Legal interpretation is `OPEN`. |
+| Uzbekistan: registration | Databases that fall under mandatory local storage must be registered in the State Register of Personal Databases. | Official text, S48. Whether ClassGuard or a customer would ever hold such data is `OPEN`. |
+| Uzbekistan: transfers | A July 2026 resolution reportedly lists 49 countries with adequate protection, including the United States, the United Kingdom, Germany, and Singapore. Breaches in cross-border transfers reportedly require notice within 24 hours. | Third-party source S45; the resolution itself was not reviewed. `OPEN` |
 | European Union | Personas UP-05 and UP-06 assume EU customers. Processor terms, transfer rules, and employee-monitoring rules will apply. | Not researched in Phase 01. `OPEN` |
 | Children's data | Schools raise duties in every jurisdiction. | Not researched in Phase 01. `OPEN` |
 
-**Implication for strategy.** If the reported change is confirmed, Uzbek law no longer forces most private customers to choose local hosting. Demand for self-hosting would then come from internal policy, public-sector procurement, connectivity, and trust, rather than from a general legal duty. This weakens a purely legal argument for self-hosting in that market and makes assumption A-01 more important to test. `ASSUMPTION`
+**Implication for strategy.** On the wording of S48, Uzbek law appears no longer to force most private customers to choose local hosting. Counsel must confirm this, including any separate rules for public bodies. Demand for self-hosting would then come from internal policy, public-sector procurement, connectivity, and trust, rather than from a general legal duty. This weakens a purely legal argument for self-hosting in that market and makes assumption A-01 more important to test. `ASSUMPTION`
 
 No statement about legal compliance may be published without local legal review. `PROPOSED`
 
@@ -164,7 +174,7 @@ These are requirements for the architecture, not design choices.
 |---|---|
 | OQ-003 | Which model is generally available at MVP? |
 | OQ-004 | What does "hybrid" mean? |
-| OQ-013 | Which hosting regions and residency options are needed? |
+| OQ-013 | Which hosting regions, residency options, and tenancy forms (shared or single-tenant) are needed? |
 | OQ-016 | Is air-gapped operation a commitment, and for which platforms? |
 | OQ-019 | Who supports self-hosted customers, when, and in which languages? |
 

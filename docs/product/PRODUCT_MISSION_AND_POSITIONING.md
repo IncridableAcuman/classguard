@@ -5,7 +5,7 @@
 | Phase | 01 — Product Discovery & Product Vision |
 | Document status | Draft for product owner review |
 | Date | 2026-12-24 |
-| Depends on | `PRODUCT_VISION.md` (approved baseline AD-01 to AD-09) |
+| Depends on | `PRODUCT_VISION.md` (baseline AD-01 to AD-09) |
 | Companion documents | `TARGET_MARKET_AND_CUSTOMER_SEGMENTS.md`, `COMPETITOR_ANALYSIS.md`, `PRODUCT_CAPABILITY_MAP.md` |
 
 > **Status tags:** `APPROVED` = decided by the product owner; `PROPOSED` = recommended, awaiting approval; `ASSUMPTION` = temporary assumption; `OPEN` = requires clarification; `DEFERRED` = postponed. Sourced facts are marked `VERIFIED` and are not decisions.
@@ -28,10 +28,10 @@ ClassGuard's mission is to give an organization one trustworthy place to manage 
 
 ## 3. Category and frame of reference
 
-ClassGuard competes in the **Unified Endpoint Management (UEM)** category. The category sits between device management, endpoint security, and IT operations. Buyers compare it with:
+ClassGuard competes in the category that the market calls **Unified Endpoint Management (UEM)**. The approved name for the product direction is *Universal* Endpoint Management (AD-03). The category sits between device management, endpoint security, and IT operations. Buyers compare it with:
 
 - Cloud UEM suites such as Microsoft Intune, JumpCloud, and Miradore. `VERIFIED: S02, S03, S09, S10, S15, S16`
-- Deployment-flexible UEM and endpoint tools such as ManageEngine Endpoint Central, Fleet, and Ivanti solutions. `VERIFIED: S06, S07, S08, S11, S12, S13, S30, S31, S33`
+- Deployment-flexible UEM and endpoint tools such as ManageEngine Endpoint Central, Fleet, and Ivanti solutions. `VERIFIED: S06, S07, S08, S11, S12, S13, S30, S32, S33`
 - IT-operations and patch-first platforms such as NinjaOne and Action1. `VERIFIED: S18, S20, S21, S23, S24`
 - Apple-focused and expanding endpoint platforms such as Iru, formerly Kandji. `VERIFIED: S27, S28, S29`
 - Narrow classroom-management tools such as Guardo PC. `VERIFIED: S01`
@@ -64,13 +64,13 @@ quadrantChart
 
 **How to read the chart.** Positions are a qualitative assessment by the author from the reviewed public sources, not a measured score. The horizontal axis shows the primary go-to-market deployment mode, not every possible option. A product can support more than one mode. The chart must be refreshed after hands-on trials. `ASSUMPTION`
 
-The upper-right area is not empty: ManageEngine, Fleet, and Ivanti already offer broad management with self-hosted or flexible deployment. ClassGuard cannot claim "the only flexible UEM." Its differentiation must be narrower and evidence-based: ownership-aware privacy, deployment parity, Linux and mixed-fleet depth, transparent commercial terms, and fit for SMB, education, and public institutions. `PROPOSED`
+The upper-right area is not empty: ManageEngine, Fleet, and Ivanti already offer broad management with self-hosted or flexible deployment. ClassGuard cannot claim "the only flexible UEM." Its differentiation must be narrower and evidence-based. The candidates, all unvalidated, are: fixed privacy limits (USP-02), deployment parity, Linux and mixed-fleet depth, transparent commercial terms, and fit for SMB, education, and public institutions. `PROPOSED`
 
 ## 4. Positioning statement
 
 > **For** IT administrators, security administrators, and organization owners in small, medium, and large organizations, schools, universities, IT training centers, and public institutions  
 > **who** must manage mixed Windows, Linux, and macOS fleets across corporate, personal, shared, and kiosk devices, and may need management data to stay in a chosen location,  
-> **ClassGuard** is a **Unified Endpoint Management platform**  
+> **ClassGuard** is a **Universal Endpoint Management platform**  
 > **that** provides ownership-aware enrollment, inventory, policy, security posture, monitoring, remote operations, audit, and reporting from one product, available as SaaS, self-hosted, or hybrid.  
 > **Unlike** cloud-only endpoint tools, or suites tied to a single identity or productivity ecosystem,  
 > **ClassGuard** is designed to make deployment location a customer choice, keep personal-device boundaries explicit, and provide predictable commercial terms. `PROPOSED`
@@ -126,7 +126,7 @@ Each pillar must be supported by product evidence before external use.
 ### 8.1 Where ClassGuard should compete
 
 1. **Deployment-flexible core, not cloud-only with exceptions.** The product must make SaaS, self-hosted, and hybrid a real choice for the core management functions. `PROPOSED`
-2. **Ownership-aware privacy.** Corporate, BYOD, shared, and kiosk models must have distinct enrollment, data-collection, action, and offboarding rules. This is both a product capability and a trust differentiator. `PROPOSED`
+2. **Ownership-aware privacy.** Corporate, BYOD, shared, and kiosk models must have distinct enrollment, data-collection, action, and offboarding rules. This is a required product capability. It is not unique in itself, because competitors already manage personal and organization-owned devices differently (`VERIFIED: S02, S03, S25`). Only the narrower idea in USP-02, limits that no administrator can switch on, may differentiate, and it is an untested hypothesis. `ASSUMPTION`
 3. **Linux-first class coverage.** Linux should not be a checkbox. It must cover the daily operational jobs that competing products often leave to scripts. `PROPOSED`
 4. **Mid-market usability with enterprise controls.** The product must be operable by a small team and still support delegated administration, approval, and audit. `PROPOSED`
 5. **Transparent commercial model.** A per-device subscription with clear editions and no mandatory productivity-suite bundle is a strong fit for SMB, education, and public buyers. `PROPOSED`
@@ -137,8 +137,8 @@ Each pillar must be supported by product evidence before external use.
 | Competitor strength | Recommended response | Status |
 |---|---|---|
 | Microsoft Intune is bundled with Microsoft 365 and tied to Entra ID. | Do not attack Microsoft ecosystems directly. Win where the identity suite is absent, mixed, too costly, or where self-hosted/air-gapped control is required. | `PROPOSED` |
-| ManageEngine Endpoint Central has broad UEM and on-premises depth at low per-endpoint prices. | Do not compete only on price or feature count. Compete on ownership-aware privacy, deployment parity, usability, support experience, and transparent packaging. | `PROPOSED` |
-| Fleet is open source, API-first, and has strong technical trust. | Do not copy its open-source model by default. Compete on commercial usability, supported SMB/education onboarding, ownership-aware privacy, and predictable support; integrate rather than dismiss. | `PROPOSED` |
+| ManageEngine Endpoint Central has broad UEM and on-premises depth at low per-endpoint prices. | Do not compete only on price or feature count. Test whether ClassGuard can compete on fixed privacy limits (USP-02), deployment parity, usability, support experience, and transparent packaging. | `PROPOSED` |
+| Fleet is open source, API-first, and has strong technical trust. | Do not copy its open-source model by default. Test whether ClassGuard can compete on commercial usability, supported SMB/education onboarding, fixed privacy limits (USP-02), and predictable support; integrate rather than dismiss. | `PROPOSED` |
 | JumpCloud combines identity and device management. | Do not become an identity provider. Integrate with identity providers and position ClassGuard as the endpoint control plane. | `PROPOSED` |
 | NinjaOne and Action1 offer strong patch and IT-operations workflows. | Do not position ClassGuard as an RMM or patch-only tool. Integrate with ITSM and security tools; match the core operational workflows first. | `PROPOSED` |
 | Guardo PC has a simple classroom web-blocking offer at a low local price. | Treat it as an adjacent product and a lesson in simplicity, not as the definition of ClassGuard. Do not dismiss the education need; offer a broader UEM platform where web control is one capability among many. | `PROPOSED` |
@@ -169,7 +169,7 @@ These criteria must be tested through interviews in Phase 02. They are not valid
 
 - "ClassGuard" suggests education and protection. That can help in schools but may make enterprise buyers question whether the product is a serious UEM platform. `ASSUMPTION`
 - The name must be checked for trademark, domain, and existing-product conflicts in target markets before brand investment. `OPEN` (OQ-017)
-- The brand should avoid visual or verbal similarity to Guardo or any named competitor. This follows AD-06. `APPROVED`
+- The brand should avoid visual or verbal similarity to Guardo or any named competitor. This follows the no-copy rule in the Phase 01 brief, which applies whatever is decided about Guardo's role (AD-06). `APPROVED`
 - Product messaging for enterprise and public-sector buyers should lead with the UEM category and platform scope, then show education as one supported market. `PROPOSED`
 - The brand should not promise "complete protection" or "total control," because endpoint management cannot guarantee security against all threats. `PROPOSED`
 

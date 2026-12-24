@@ -1,0 +1,2 @@
+org.springframework.context.ApplicationContextInitializer=\
+uz.classguard.platform.internal.config.StartupConfigurationInitializer

@@ -16,21 +16,28 @@ This document defines the long-term intent, boundaries, principles, and strategi
 
 This is a discovery document. It does not select an architecture, technology stack, hosting provider, or implementation approach. `APPROVED`
 
-## 2. Approved baseline
+## 2. Phase 01 baseline
 
-The following product-owner decisions are fixed inputs for Phase 01. Later documents refer to these identifiers.
+The following items form the Phase 01 baseline. Items marked `APPROVED` are fixed product-owner decisions; items marked `PROPOSED` await confirmation. Later documents refer to these identifiers.
 
-| ID | Approved decision | Status |
-|---|---|---|
-| AD-01 | Target market is universal: small businesses, medium-sized businesses, enterprises, schools, universities, IT training centers, government and public institutions, and organizations with distributed endpoint infrastructure. | `APPROVED` |
-| AD-02 | Deployment strategy is hybrid: cloud SaaS, self-hosted/on-premise, and hybrid cloud plus local infrastructure. The product should aim to keep a shared application codebase across deployment models. | `APPROVED` |
-| AD-03 | Product direction is a Universal Endpoint Management platform. Core responsibilities are centralized device management, endpoint security, application management, web filtering, policy management, device monitoring, remote administration, software deployment, compliance management, and automation. | `APPROVED` |
-| AD-04 | Long-term device scope includes desktops/laptops (Windows, Linux, macOS), servers (Windows Server, Linux Server), mobile (Android, iOS/iPadOS), and future IoT where commercially and technically feasible. Initial implementation focus is Windows, Linux, and macOS endpoints. | `APPROVED` |
-| AD-05 | Ownership models are corporate-owned, BYOD, shared, and kiosk. Each model must eventually have different management permissions and privacy boundaries. | `APPROVED` |
-| AD-06 | Guardo PC at `https://guardo.uz/#features` is the reference product. ClassGuard must analyze its positioning but must not copy its branding, UI, implementation, or proprietary features. | `APPROVED` |
-| AD-07 | Proposed release frame: MVP (Windows, Linux, macOS desktop/laptop), Release 2 (advanced endpoint management, software deployment, server management, additional security), Release 3 (Android and iOS/iPadOS), Release 4 (IoT and Edge). Stages are proposed, not rigid commitments. | `APPROVED` as a planning frame; stage content is `PROPOSED` |
-| AD-08 | Phase 01 is documentation-only. It must not create application code, projects, agents, migrations, containers, APIs, production configuration, or commits. | `APPROVED` |
-| AD-09 | The eight customer groups listed in AD-01 are all in scope. No segment is excluded at the product-definition level. | `APPROVED` |
+| ID | Decision | Status | Source | Date |
+|---|---|---|---|---|
+| AD-01 | Target market is universal: small businesses, medium-sized businesses, enterprises, schools, universities, IT training centers, government and public institutions, and organizations with distributed endpoint infrastructure. | `APPROVED` | Phase 01 brief | Not recorded |
+| AD-02 | Deployment strategy is hybrid: cloud SaaS, self-hosted/on-premise, and hybrid cloud plus local infrastructure. The product should aim to keep a shared application codebase across deployment models. | `APPROVED` | Phase 01 brief | Not recorded |
+| AD-03 | Product direction is a Universal Endpoint Management platform. Core responsibilities are centralized device management, endpoint security, application management, web filtering, policy management, device monitoring, remote administration, software deployment, compliance management, and automation. | `APPROVED` | Phase 01 brief | Not recorded |
+| AD-04 | Long-term device scope includes desktops/laptops (Windows, Linux, macOS), servers (Windows Server, Linux Server), mobile (Android, iOS/iPadOS), and future IoT where commercially and technically feasible. Initial implementation focus is Windows, Linux, and macOS endpoints. | `APPROVED` | Phase 01 brief | Not recorded |
+| AD-05 | Ownership models are corporate-owned, BYOD, shared, and kiosk. Each model must eventually have different management permissions and privacy boundaries. | `PROPOSED` | Phase 01 brief §3.5. Not in the later lists of approved decisions; the latest Product Owner brief keeps it `PROPOSED` (OQ-032). | Not recorded |
+| AD-06 | Guardo PC at `https://guardo.uz/#features` is the reference product named in the Phase 01 brief. Its role as the main benchmark is not confirmed. In any case, ClassGuard must analyze its positioning but must not copy its branding, UI, implementation, or proprietary features. | `OPEN` | Phase 01 brief. The finalization brief of 2026-12-24 lists the benchmark role as `OPEN` (OQ-001). | Not recorded |
+| AD-07 | Proposed release frame: MVP (Windows, Linux, macOS desktop/laptop), Release 2 (advanced endpoint management, software deployment, server management, additional security), Release 3 (Android and iOS/iPadOS), Release 4 (IoT and Edge). Stages are proposed, not rigid commitments. | `PROPOSED` | Phase 01 brief, which describes the stages as proposed, not as commitments | Not recorded |
+| AD-08 | Phase 01 is documentation-only. It must not create application code, projects, agents, migrations, containers, APIs, production configuration, or commits. | `APPROVED` | Phase 01 brief | Not recorded |
+| AD-09 | The eight customer groups listed in AD-01 are all in scope. No segment is excluded at the product-definition level. | `APPROVED` | Phase 01 brief | Not recorded |
+| AD-10 | Initial team size is one developer. | `APPROVED` | Product Owner brief "Phase 01 Product Owner Decisions & Finalization" | Recorded 2026-12-24 |
+| AD-11 | The development model is solo development. | `APPROVED` | Product Owner brief "Phase 01 Product Owner Decisions & Finalization" | Recorded 2026-12-24 |
+| AD-12 | Claude Ultra is the AI development assistant. It is a development resource, not a monetary budget. | `APPROVED` | Product Owner brief "Phase 01 Product Owner Decisions & Finalization" | Recorded 2026-12-24 |
+
+"Recorded" is the date on which the decision was written down here. The approval dates of the earlier decisions are not known.
+
+**Vision and first implementation are separate.** AD-10 to AD-12 limit the speed and size of the first implementation. They do not reduce the long-term scope in AD-01 to AD-04 and AD-09.
 
 ## 3. What ClassGuard is — and what it is not
 
@@ -68,7 +75,7 @@ The mission has four commitments:
 
 **For** IT administrators, security administrators, and organization owners in small, medium, and large organizations, schools, universities, training centers, and public institutions,  
 **who** must manage mixed Windows, Linux, and macOS fleets across corporate, personal, shared, and kiosk devices,  
-**ClassGuard** is a **Unified Endpoint Management platform**  
+**ClassGuard** is a **Universal Endpoint Management platform**  
 **that** provides asset, configuration, policy, security-posture, monitoring, and remote-operations control from one product, and can run as cloud SaaS, self-hosted, or hybrid.  
 **Unlike** cloud-only endpoint tools, or suites that depend on a specific identity or productivity ecosystem,  
 **ClassGuard** is designed around deployment choice, ownership-aware privacy, and transparent commercial terms. `PROPOSED`
@@ -95,7 +102,7 @@ These are **candidate** differentiators. They are not approved marketing claims 
 | ID | Candidate differentiator | Customer value | Evidence required before use | Status |
 |---|---|---|---|---|
 | USP-01 | Deployment choice without second-class core features | Customers can start on SaaS and move to self-hosted or hybrid without changing ownership boundaries or relearning the product. | Published parity matrix; same-release regression tests for each deployment model; migration guide. | `PROPOSED` |
-| USP-02 | Ownership-aware management as a first-class model | BYOD and shared devices can be managed without granting IT blanket access to personal data. | Documented data boundary per ownership model; selective removal tested; privacy review. | `PROPOSED` |
+| USP-02 | Fixed privacy limits by ownership model, including desktops | Certain actions and data collection are never available on personal devices, and no administrator can switch them on. | Documented data boundary per ownership model; selective removal tested; privacy review; **buyer research showing that this matters**; comparison with Intune, NinjaOne, and platform-native controls. | `ASSUMPTION` — unvalidated hypothesis. Managing personal and organization-owned devices differently is **not** unique: Intune and NinjaOne already do so (`VERIFIED: S02, S03, S25`). |
 | USP-03 | Strong Linux endpoint and server coverage | Organizations with Linux desktops and servers avoid a separate tool or an "unsupported" platform. | Feature-by-feature Linux matrix; supported-distribution list; server use cases tested. | `PROPOSED` |
 | USP-04 | Data sovereignty and air-gapped operation | Public institutions and regulated customers keep management data and control inside approved boundaries. | Self-hosted and air-gapped deployments; offline licensing; no undocumented egress; security review. | `PROPOSED` |
 | USP-05 | Transparent per-device commercial model for SMB and education | Buyers can forecast cost and pay for what they manage, without a mandatory productivity-suite bundle. | Published price list; trial and education/public-sector policy; no hidden add-on dependency for core claims. | `PROPOSED` |
@@ -155,7 +162,7 @@ Phase 01 does not set numerical targets. It defines the measures that Phase 02 m
 
 ### 12.1 Minimum viable scope direction
 
-The MVP should prove one trustworthy core: identity and access, tenant and site structure, ownership-aware enrollment, inventory, baseline policy, baseline security posture, monitoring, remote commands/scripts, audit, reporting, and the licensing and lifecycle foundation. It should target Windows, Linux, and macOS endpoints as approved in AD-04 and AD-07. All MVP content is `PROPOSED` until the product owner approves `PRODUCT_SCOPE_AND_RELEASE_STRATEGY.md`.
+The MVP should prove one trustworthy core: identity and access, tenant and site structure, ownership-aware enrollment, inventory, baseline policy, baseline security posture, monitoring, remote commands/scripts, audit, reporting, and the licensing and lifecycle foundation. It should target Windows, Linux, and macOS endpoints as approved in AD-04; the release frame in AD-07 is `PROPOSED`. All MVP content is `PROPOSED` until the product owner approves `PRODUCT_SCOPE_AND_RELEASE_STRATEGY.md`.
 
 ### 12.2 Explicitly deferred from the first release
 
@@ -183,7 +190,7 @@ The MVP should prove one trustworthy core: identity and access, tenant and site 
 
 ## 14. Traceability and change control
 
-- Any change to AD-01 through AD-09 requires explicit product-owner approval and a new baseline version. `PROPOSED`
+- Any change to AD-01 through AD-12 requires explicit product-owner approval and a new baseline version. `PROPOSED`
 - Any proposed change to release content must update `PRODUCT_SCOPE_AND_RELEASE_STRATEGY.md`, `PRODUCT_CAPABILITY_MAP.md`, `PRODUCT_RISKS.md`, and the traceability table in `PHASE_01_DISCOVERY_REPORT.md`. `PROPOSED`
 - Assumptions are not promoted to decisions by appearing in several documents. A promotion needs an explicit approval record. `APPROVED`
 

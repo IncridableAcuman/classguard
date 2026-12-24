@@ -1,0 +1,11 @@
+/build/
+/.gradle/
+/.kotlin/
+*.log
+# Secrets and TLS material never live in the repository (D-79, D-90, D-105).
+*.key
+*.pem
+*.p12
+*.jks
+.env
+.env.*

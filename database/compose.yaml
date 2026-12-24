@@ -1,0 +1,76 @@
+# Local development database only (D-81). The server runs in a local JVM; no server, console, or agent
+# service belongs here. Not for production (D-35).
+#
+# Use the scripts, not this file directly (M1 part 3):
+#   export CLASSGUARD_SECRETS_DIR=~/.config/classguard/local-secrets   # mode 700, files mode 600
+#   database/scripts/start.sh    # new TLS material, start, wait until healthy
+#   database/scripts/setup.sh    # roles, rights, password of the application account (SCRAM verifier)
+# Secret files in that directory: postgres-admin, app-db; postgres-tls/ is made by start.sh.
+#
+# Docker rights are equal to root rights (C-19). Only the developer manages this container; the server
+# process never uses Docker (P3-15).
+name: classguard-local
+
+services:
+  postgres:
+    # Official image, pinned by the digest of its index (read from Docker Hub on 2026-12-24, P3-9).
+    image: postgres:18.7@sha256:5bf055c7e002b432aea71501b03b09c53097f68e4456a87529efb48637fae579
+    # Copies the secrets for the PostgreSQL user, then starts with TLS only (postgres/entrypoint.sh).
+    entrypoint: ["/bin/sh", "/etc/classguard/entrypoint.sh"]
+    command: []
+    environment:
+      POSTGRES_DB: classguard
+    secrets:
+      - postgres_admin
+      - postgres_tls_cert
+      - postgres_tls_key
+    ports:
+      # Loopback only; one port. 5432 and 5433 are used by PostgreSQL clusters of the host.
+      - "127.0.0.1:5442:5432"
+    volumes:
+      - classguard-pgdata:/var/lib/postgresql
+      - ./postgres/entrypoint.sh:/etc/classguard/entrypoint.sh:ro
+      - ./postgres/pg_hba.conf:/etc/classguard/pg_hba.conf:ro
+    tmpfs:
+      - /run/classguard:size=1m,mode=700
+      - /run/postgresql:size=1m
+      - /tmp:size=64m
+    read_only: true
+    cap_drop:
+      - ALL
+    cap_add:
+      # Needed only by the start as root: copy secrets, set owners, switch to the PostgreSQL user.
+      - CHOWN
+      - DAC_OVERRIDE
+      - FOWNER
+      - SETGID
+      - SETUID
+    security_opt:
+      - no-new-privileges:true
+    mem_limit: 1g
+    pids_limit: 256
+    shm_size: 128m
+    restart: unless-stopped
+    stop_grace_period: 30s
+    logging:
+      driver: json-file
+      options:
+        max-size: "10m"
+        max-file: "3"
+    healthcheck:
+      test: ["CMD", "pg_isready", "-U", "postgres", "-d", "classguard", "-h", "127.0.0.1"]
+      interval: 5s
+      timeout: 3s
+      retries: 12
+      start_period: 20s
+
+secrets:
+  postgres_admin:
+    file: ${CLASSGUARD_SECRETS_DIR:?set CLASSGUARD_SECRETS_DIR to the local secret directory}/postgres-admin
+  postgres_tls_cert:
+    file: ${CLASSGUARD_SECRETS_DIR:?set CLASSGUARD_SECRETS_DIR to the local secret directory}/postgres-tls/server.crt
+  postgres_tls_key:
+    file: ${CLASSGUARD_SECRETS_DIR:?set CLASSGUARD_SECRETS_DIR to the local secret directory}/postgres-tls/server.key
+
+volumes:
+  classguard-pgdata:
