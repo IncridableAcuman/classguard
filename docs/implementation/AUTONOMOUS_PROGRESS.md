@@ -66,6 +66,8 @@ this file does not replace them. Newest entry last.
 | 2026-12-25 | Decisions | Part 8 accepted (D-136), choices C-1 to C-8 confirmed (D-137) | none needed (documentation) | see `git log` | BLOCKED (B-2) | Part 9 |
 | 2026-12-25 | RBAC + Organization, M2 (slice step 1) | Per-route permission table (C-8, AT-011/AT-012), "V" check, routes POST/GET/PATCH `/api/v1/organizations`, change file 0011 | 268 non-Docker tests PASS; 0011 checked on native PostgreSQL 18.1; Docker tests DEFERRED | `0f07250` | BLOCKED (B-2) | user management |
 | 2026-12-25 | Users, M2 (slice step 2) | Users list and change (last-owner rule under parallel requests), invitations create/cancel/accept, password rule, change file 0012 | 296 non-Docker tests PASS; 0012 and the locking checked on native PostgreSQL 18.1; Docker tests DEFERRED | `3f2256f` | BLOCKED (B-2) | R-5 after B-7 |
+| 2026-12-25 | Audit, M2 (mission 2) | Reading the organization's audit log `GET /api/v1/audit-events` (FR-AUD-003/1, /2, /4): filters, newest first, cursor; read record once per user and clock hour, before content | 306 non-Docker tests PASS; queries checked on native PostgreSQL 18.1 as `classguard_app`; Docker tests DEFERRED | `4f35f65` | BLOCKED (B-2) | storage state |
+| 2026-12-25 | Organization + users, M2 (mission 2) | Storage state (FR-AUD-004/12, FR-ORG-003/4): only disabling a user is performed; every other administrative change gets 503 before storage | 308 non-Docker tests PASS; Docker tests DEFERRED | `7f8779c` | BLOCKED (B-2) | B-7 proposal |
 
 ## M2 session of 2026-12-25 (Product Owner mission "2-hour autonomous backend")
 
@@ -89,3 +91,26 @@ the new SQL were applied to a temporary native PostgreSQL 18.1 cluster (no Docke
 | # | Blocker | Affects | What unblocks it |
 |---|---|---|---|
 | B-7 | Rights of the operator command for an account that is not completed are only "a proposal in ADR-005" (DATABASE_ARCHITECTURE §3, D-64); completion of the setup needs the second factor (FR-IAM-002) in the normal build | R-5 / FR-IAM-008 (first Platform Operator) | PO approval of the operator command's role and rights; part 10 acceptance (its files `roles.sql`, `pg_hba.conf`, `setup.sh`, `build.gradle.kts` carry uncommitted changes) |
+
+### Mission 2 (2026-12-25, second autonomous session)
+
+Docker and VM checks are again **DEFERRED** by PO instruction. M2-C1 to M2-C8 stay unconfirmed and unchanged.
+
+**Choices to confirm:**
+
+| # | Choice | Basis |
+|---|---|---|
+| M2-C9 | The reading record (`audit.read`) is stored in the organization log with details `hour_start`, `hour_end` (UTC clock hour) and `kind` = `list`. "Before the first content" means the same transaction, committed before the answer is sent. Uniqueness per hour is checked without and then under the organization's chain lock (no new table, no change file). | FR-AUD-003/4; K-20 (time range entered as the clock hour) |
+| M2-C10 | The API shows only the fields of SRS §6.3. `details` stay hidden until PA-19 and the detail redaction are decided. Cursor = chain position. | SRS §6.3 |
+| M2-C11 | In the storage state, the refused changes are: role change, re-activation, invitation, cancellation, acceptance, creation of an organization, suspension and reactivation. Only `state=disabled` passes. | FR-AUD-004/12; D-75 |
+
+**Blockers found:**
+
+| # | Blocker | Affects | What unblocks it |
+|---|---|---|---|
+| B-8 | Second factor: ADR-011 (time-based codes first) is `PROPOSED`. SRS §6.1 gives the answer of the second-factor step as `OPEN`. FR-IAM-002 says the kind is "chosen in Phase 03". The encryption key for the stored factor value is not specified. Nothing was built; `register_factor` and `verification_required` stay as they are. | FR-IAM-002 (4), FR-IAM-005 (3), FR-IAM-004/3, every "V" route, invitation completion, B-7 | PO approval of ADR-011, the §6.1 step answer and the key custody of the factor value |
+| B-9 | Device enrollment: D-108 adds the enrollment → platform arrow only "when built"; D-110 defers enrollment → audit to "before M3", but FR-DEV-001/002 need audit records. No enrollment or device table exists. Nothing was built. | FR-DEV-001 to FR-DEV-008 | PO decision on D-108 (enrollment, device → platform) and D-110 |
+| B-10 | FR-ORG-004/3 (foreign access attempts recorded): which log holds the record of an unknown identifier is `OPEN` (DATABASE_ARCHITECTURE). Today a foreign identifier gives 404 and no record. | FR-ORG-004/3 | PO decision on the log |
+| B-7 | Unchanged; proposal written: `B7_OPERATOR_BOOTSTRAP_PROPOSAL.md` (nothing built) | — | as above |
+
+**FR-AUD-003/3** (owners see Platform Operator actions concerning their organization) is met for the actions that exist (creation, suspension, reactivation stand in the organization log and are returned). Release stages (M5) do not exist yet, so the criterion is not counted as complete.
