@@ -454,6 +454,19 @@ function AssignDialog({ policy, onClose, onDone }: { policy: Policy; onClose: ()
     setBusy(true);
     setError(null);
     try {
+      // PA-36 is open: assignments carry no revision, so the server replaces the set as sent. Re-read the policy
+      // first so that a change made by someone else after this dialog opened is not overwritten unseen. This
+      // narrows the window; only a revision on the server (PA-36) would close it.
+      const fresh = await api.policy(policy.id);
+      const before = new Set(policy.groups.map((g) => g.id));
+      if (fresh.groups.length !== before.size || fresh.groups.some((g) => !before.has(g.id))) {
+        setError(
+          'Someone else changed the assignments of this policy after you opened this dialog. Nothing was saved. Close the dialog to see the current groups, then try again.',
+        );
+        setPreview(null);
+        onDone();
+        return;
+      }
       const answer = await api.assignPolicy(policy.id, [...chosen], false);
       toast('success', answer.changed ? `Assignments of ${policy.name} saved.` : 'Nothing changed.');
       onDone();

@@ -135,7 +135,7 @@ test('IT Administrator: assign with preview, group delete removes the assignment
   const remove = page.getByRole('dialog', { name: 'Delete group' });
   await expect(remove.getByText(name)).toBeVisible();
   await expect(remove.getByRole('button', { name: 'Delete group' })).toBeDisabled();
-  await remove.getByRole('checkbox', { name: /Remove the policy assignment/ }).check();
+  await remove.getByRole('checkbox', { name: /End the policy assignment/ }).check();
   await remove.getByRole('button', { name: 'Delete group' }).click();
   await expect(page).toHaveURL(/\/groups$/);
 

@@ -45,7 +45,11 @@ export const api = {
   createGroup: (name: string) => request<Group>('/api/v1/groups', { method: 'POST', body: { name } }),
   renameGroup: (id: string, name: string, revision: number) =>
     request<Group>(`/api/v1/groups/${encodeURIComponent(id)}`, { method: 'PATCH', body: { name, revision } }),
-  deleteGroup: (id: string) => request<void>(`/api/v1/groups/${encodeURIComponent(id)}`, { method: 'DELETE' }),
+  deleteGroup: (id: string, confirm = false) =>
+    request<void>(`/api/v1/groups/${encodeURIComponent(id)}`, {
+      method: 'DELETE',
+      query: confirm ? { confirm: true } : undefined,
+    }),
   changeMembers: (id: string, change: { add?: string[]; remove?: string[]; previewOnly?: boolean }) =>
     request<MemberChange>(`/api/v1/groups/${encodeURIComponent(id)}/members`, { method: 'POST', body: change }),
 

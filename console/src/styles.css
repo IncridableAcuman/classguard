@@ -171,3 +171,4 @@ input[type='search'] { min-width: 220px; }
 .step-done { background: var(--ok-bg); border-color: #b7dfc3; }
 .step-open { background: #fafbfc; }
 .step-unavailable { background: #f3f4f6; color: var(--muted); border-style: dashed; }
+.policy-links li { display: flex; gap: 8px; align-items: center; padding: 2px 0; }

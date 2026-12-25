@@ -128,25 +128,75 @@ describe('group details', () => {
     expect(server.callsTo('DELETE /api/v1/groups/g-1')).toHaveLength(1);
   });
 
-  it('names the assigned policies and needs a confirmation before deleting (FR-DEV-007)', async () => {
+  it('shows the policies the server names for the group, linked to their pages', async () => {
+    groupServer({
+      'GET /api/v1/groups': page([group({ deviceCount: 1, revision: 2, policies: ['Lab policy'] })]),
+      'GET /api/v1/policies': page([{ id: 'p-2', name: 'Lab policy', currentVersion: 2, groups: [{ id: 'g-1', name: 'Room 101' }] }]),
+    });
+    renderAt('/groups/g-1');
+    const card = await screen.findByRole('region', { name: 'Assigned policies' });
+    expect(await within(card).findByRole('link', { name: 'Lab policy' })).toHaveAttribute('href', '/policies/p-2');
+    expect(within(card).getByText('Version 2')).toBeInTheDocument();
+    expect(within(card).getByText(/No device has received or applied them yet/)).toBeInTheDocument();
+  });
+
+  it('shows the names without links and without asking the policy list when policy.read is missing', async () => {
+    const server = groupServer(
+      { 'GET /api/v1/groups': page([group({ deviceCount: 1, revision: 2, policies: ['Lab policy'] })]) },
+      ['device.read'],
+    );
+    renderAt('/groups/g-1');
+    const card = await screen.findByRole('region', { name: 'Assigned policies' });
+    expect(within(card).getByText('Lab policy')).toBeInTheDocument();
+    expect(within(card).queryByRole('link')).not.toBeInTheDocument();
+    expect(server.callsTo('GET /api/v1/policies')).toHaveLength(0);
+  });
+
+  it('says when no policy is assigned', async () => {
+    groupServer();
+    renderAt('/groups/g-1');
+    const card = await screen.findByRole('region', { name: 'Assigned policies' });
+    expect(within(card).getByText(/No policy is assigned to this group/)).toBeInTheDocument();
+  });
+
+  it('a group with assigned policies is deleted only with confirm=true (FR-DEV-007)', async () => {
     const server = groupServer({
+      'GET /api/v1/groups': page([group({ deviceCount: 1, revision: 2, policies: ['Lab policy'] })]),
+      'GET /api/v1/policies': page([]),
       'DELETE /api/v1/groups/g-1': { status: 204 },
-      'GET /api/v1/policies': (call) =>
-        call.query.get('cursor') === null
-          ? page([{ id: 'p-1', name: 'Other', currentVersion: 1, groups: [{ id: 'g-9', name: 'X' }] }], 'next')
-          : page([{ id: 'p-2', name: 'Lab policy', currentVersion: 2, groups: [{ id: 'g-1', name: 'Room 101' }] }]),
     });
     renderAt('/groups/g-1');
     const user = userEvent.setup();
     await user.click(await screen.findByRole('button', { name: 'Delete…' }));
     const dialog = screen.getByRole('dialog', { name: 'Delete group' });
-    expect(await within(dialog).findByText('Lab policy')).toBeInTheDocument();
-    expect(within(dialog).queryByText('Other')).not.toBeInTheDocument();
+    expect(within(dialog).getByText('Lab policy')).toBeInTheDocument();
     const remove = within(dialog).getByRole('button', { name: 'Delete group' });
     expect(remove).toBeDisabled();
-    await user.click(within(dialog).getByRole('checkbox', { name: /Remove the policy assignment/ }));
+    await user.click(within(dialog).getByRole('checkbox', { name: /End the policy assignment/ }));
     await user.click(remove);
-    await waitFor(() => expect(server.callsTo('DELETE /api/v1/groups/g-1')).toHaveLength(1));
+    await waitFor(() => expect(screen.getByTestId('location')).toHaveTextContent(/^\/groups$/));
+    expect(server.callsTo('DELETE /api/v1/groups/g-1')[0]?.query.get('confirm')).toBe('true');
+  });
+
+  it('a policy assigned meanwhile: the server refuses (409 confirm) and the dialog shows it', async () => {
+    let assigned = false;
+    const server = groupServer({
+      'GET /api/v1/groups': () => page([group({ deviceCount: 1, revision: 2, policies: assigned ? ['Exam policy'] : [] })]),
+      'GET /api/v1/policies': page([]),
+      'DELETE /api/v1/groups/g-1': () => {
+        assigned = true;
+        return error(409, 'state_conflict', 'confirm');
+      },
+    });
+    renderAt('/groups/g-1');
+    const user = userEvent.setup();
+    await user.click(await screen.findByRole('button', { name: 'Delete…' }));
+    const dialog = screen.getByRole('dialog', { name: 'Delete group' });
+    await user.click(within(dialog).getByRole('button', { name: 'Delete group' }));
+    expect(await within(dialog).findByText(/assigned to this group in the meantime/)).toBeInTheDocument();
+    expect(await within(dialog).findByText('Exam policy')).toBeInTheDocument();
+    expect(within(dialog).getByRole('button', { name: 'Delete group' })).toBeDisabled();
+    expect(server.callsTo('DELETE /api/v1/groups/g-1')[0]?.query.get('confirm')).toBeNull();
   });
 
   it('adds devices: only pending or active are offered, preview first, then confirm', async () => {

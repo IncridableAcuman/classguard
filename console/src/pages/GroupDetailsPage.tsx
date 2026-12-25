@@ -2,7 +2,7 @@ import { useState, type FormEvent } from 'react';
 import { Link, useNavigate, useParams } from 'react-router';
 import { api } from '../api/endpoints';
 import { ApiError, describeError } from '../api/client';
-import type { Device, Group, MemberChange } from '../api/types';
+import type { Device, Group, ListedPolicy, MemberChange } from '../api/types';
 import { useAuth } from '../auth/AuthContext';
 import { useLoad } from '../components/useLoad';
 import { EmptyState, ErrorState, Loading } from '../components/States';
@@ -64,8 +64,8 @@ export function GroupDetailsPage() {
         <div>
           <h1 id="group-title">{g.name}</h1>
           <p className="muted">
-            {g.deviceCount} {g.deviceCount === 1 ? 'device' : 'devices'} · Policies: none assigned (the policy module
-            is not built yet)
+            {g.deviceCount} {g.deviceCount === 1 ? 'device' : 'devices'} ·{' '}
+            {g.policies.length === 0 ? 'no policy assigned' : `${g.policies.length} ${g.policies.length === 1 ? 'policy' : 'policies'} assigned`}
           </p>
         </div>
         {manage && (
@@ -75,6 +75,8 @@ export function GroupDetailsPage() {
           </div>
         )}
       </div>
+
+      <AssignedPolicies group={g} />
 
       <section className="card section" aria-labelledby="members-title">
         <div className="card-head">
@@ -156,7 +158,7 @@ export function GroupDetailsPage() {
       </section>
 
       {open === 'rename' && <RenameDialog group={g} onClose={() => setOpen(null)} onDone={refresh} />}
-      {open === 'delete' && <DeleteDialog group={g} onClose={() => setOpen(null)} />}
+      {open === 'delete' && <DeleteDialog group={g} onClose={() => setOpen(null)} onStale={group.reload} />}
       {open === 'add' && <AddDevicesDialog group={g} onClose={() => setOpen(null)} onDone={refresh} />}
       {open && typeof open === 'object' && (
         <RemoveDialog group={g} devices={open.remove} onClose={() => setOpen(null)} onDone={refresh} />
@@ -211,64 +213,110 @@ function RenameDialog({ group, onClose, onDone }: { group: Group; onClose: () =>
   );
 }
 
-/** Policies assigned to a group, read through the policy list (the group answer does not carry them, D-151). */
-async function policiesOf(groupId: string, signal: AbortSignal): Promise<string[]> {
-  const names: string[] = [];
+/**
+ * The policies assigned to the group, as the server names them (`policies` of GET /api/v1/groups, FR-DEV-007).
+ * With policy.read the names link to the policy pages: only policies that are not archived can be assigned, and
+ * their names are unique, so the policy list resolves each name.
+ */
+function AssignedPolicies({ group }: { group: Group }) {
+  const { can } = useAuth();
+  const readPolicies = can('policy.read');
+  const list = useLoad(
+    (signal) => (readPolicies && group.policies.length > 0 ? allPolicies(signal) : Promise.resolve([])),
+    [group.id, group.policies.join('\u0000')],
+  );
+  const byName = new Map((list.data ?? []).map((p) => [p.name, p]));
+  return (
+    <section className="card section" aria-labelledby="group-policies-title">
+      <h2 id="group-policies-title">Assigned policies</h2>
+      {group.policies.length === 0 ? (
+        <p className="muted">
+          No policy is assigned to this group.
+          {can('policy.manage') && (
+            <> Assign one from its page under <Link to="/policies">Policies</Link>.</>
+          )}
+        </p>
+      ) : (
+        <>
+          <ul className="plain policy-links">
+            {group.policies.map((name) => {
+              const policy = byName.get(name);
+              return (
+                <li key={name}>
+                  {policy ? <Link to={`/policies/${policy.id}`}>{name}</Link> : <span>{name}</span>}
+                  {policy?.currentVersion != null && (
+                    <span className="badge badge-state-active">Version {policy.currentVersion}</span>
+                  )}
+                </li>
+              );
+            })}
+          </ul>
+          <p className="muted small">
+            Assigned means the devices of this group are meant to receive these policies. No device has received or
+            applied them yet: delivery needs the ClassGuard agent.
+          </p>
+        </>
+      )}
+    </section>
+  );
+}
+
+async function allPolicies(signal: AbortSignal): Promise<ListedPolicy[]> {
+  const items: ListedPolicy[] = [];
   let cursor: string | undefined;
   do {
     const page = await api.policies(cursor, signal);
-    for (const p of page.items) if (p.groups.some((g) => g.id === groupId)) names.push(p.name);
+    items.push(...page.items);
     cursor = page.nextCursor ?? undefined;
   } while (cursor);
-  return names;
+  return items;
 }
 
-function DeleteDialog({ group, onClose }: { group: Group; onClose: () => void }) {
+function DeleteDialog({ group, onClose, onStale }: { group: Group; onClose: () => void; onStale: () => void }) {
   const toast = useToast();
   const navigate = useNavigate();
-  const { can } = useAuth();
   const [busy, setBusy] = useState(false);
   const [error, setError] = useState<string | null>(null);
   const [confirmed, setConfirmed] = useState(false);
-  const readPolicies = can('policy.read');
-  const assigned = useLoad((signal) => (readPolicies ? policiesOf(group.id, signal) : Promise.resolve([])), [group.id]);
-  const policies = assigned.data ?? [];
+  const policies = group.policies;
 
   async function onDelete() {
     setBusy(true);
     setError(null);
     try {
-      await api.deleteGroup(group.id);
-      toast('success', `Group ${group.name} deleted.`);
+      await api.deleteGroup(group.id, policies.length > 0 && confirmed);
+      toast('success', policies.length > 0 && confirmed
+        ? `Group ${group.name} deleted; its policy assignments ended.`
+        : `Group ${group.name} deleted.`);
       navigate('/groups', { replace: true });
     } catch (failure) {
-      setError(describeError(failure));
+      if (failure instanceof ApiError && failure.code === 'state_conflict' && failure.field === 'confirm') {
+        // A policy was assigned after this page loaded: the server refused (409 confirmation missing).
+        setError('A policy was assigned to this group in the meantime. Check the list below and confirm again.');
+        setConfirmed(false);
+        onStale();
+      } else {
+        setError(describeError(failure));
+      }
       setBusy(false);
     }
   }
 
-  const needsConfirmation = policies.length > 0 && !confirmed;
   return (
     <Dialog title="Delete group" onClose={onClose} busy={busy}>
       <p>
         Delete <strong>{group.name}</strong>? Its {group.deviceCount} {group.deviceCount === 1 ? 'membership' : 'memberships'}{' '}
         are removed. The devices themselves are not changed.
       </p>
-      {assigned.loading && readPolicies && <Loading label="Checking assigned policies" />}
-      {assigned.error !== null && (
-        <p className="notice notice-warning" role="alert">
-          Could not check which policies are assigned to this group: {describeError(assigned.error)}
-        </p>
-      )}
       {policies.length > 0 && (
         <div className="notice notice-warning" role="alert">
           <p>
             {policies.length === 1 ? 'This policy is' : 'These policies are'} assigned to the group:{' '}
-            <strong>{policies.join(', ')}</strong>. Deleting the group removes {policies.length === 1 ? 'this assignment' : 'these assignments'}.
+            <strong>{policies.join(', ')}</strong>. Deleting the group ends {policies.length === 1 ? 'this assignment' : 'these assignments'}.
           </p>
           <label className="pick">
             <input type="checkbox" checked={confirmed} onChange={(e) => setConfirmed(e.target.checked)} />
-            Remove the policy {policies.length === 1 ? 'assignment' : 'assignments'} with the group
+            End the policy {policies.length === 1 ? 'assignment' : 'assignments'} with the group
           </label>
         </div>
       )}
@@ -276,7 +324,7 @@ function DeleteDialog({ group, onClose }: { group: Group; onClose: () => void })
       <div className="dialog-actions">
         <button type="button" className="button" onClick={onClose} disabled={busy} data-autofocus>Cancel</button>
         <button type="button" className="button button-danger" onClick={onDelete}
-          disabled={busy || (readPolicies && assigned.loading) || needsConfirmation}>
+          disabled={busy || (policies.length > 0 && !confirmed)}>
           {busy ? 'Deleting…' : 'Delete group'}
         </button>
       </div>

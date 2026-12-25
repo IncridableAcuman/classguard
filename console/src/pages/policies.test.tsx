@@ -234,6 +234,28 @@ describe('policy details', () => {
     ]);
   });
 
+  it('does not overwrite assignments changed by someone else after the dialog opened (PA-36 open)', async () => {
+    let reads = 0;
+    const server = policyServer(published(), {
+      'GET /api/v1/policies/p-1': () => {
+        reads += 1;
+        return { status: 200, body: reads === 1 ? published() : published({ groups: [{ id: 'g-2', name: 'Room 102' }] }) };
+      },
+      'GET /api/v1/groups': page([group(), group({ id: 'g-2', name: 'Room 102' })]),
+      'PUT /api/v1/policies/p-1/assignments': { status: 200, body: { affectedDevices: {}, totalDevices: 0, groups: [], changed: false } },
+    });
+    renderAt('/policies/p-1');
+    const user = userEvent.setup();
+    await user.click(await screen.findByRole('button', { name: 'Change…' }));
+    const dialog = screen.getByRole('dialog', { name: 'Assign Lab policy' });
+    await user.click(await within(dialog).findByRole('checkbox', { name: /Room 101/ }));
+    await user.click(within(dialog).getByRole('button', { name: 'Preview' }));
+    await user.click(await within(dialog).findByRole('button', { name: 'Confirm assignment' }));
+    expect(await within(dialog).findByText(/Someone else changed the assignments/)).toBeInTheDocument();
+    // Only the preview went to the server; the real change was not sent.
+    expect(server.callsTo('PUT /api/v1/policies/p-1/assignments').map((c) => (c.body as { previewOnly: boolean }).previewOnly)).toEqual([true]);
+  });
+
   it('cannot assign a policy without a published version', async () => {
     policyServer(policy());
     renderAt('/policies/p-1');
