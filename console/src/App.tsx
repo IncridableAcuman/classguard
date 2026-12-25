@@ -9,6 +9,7 @@ import { DeviceDetailsPage } from './pages/DeviceDetailsPage';
 import { GroupsPage } from './pages/GroupsPage';
 import { GroupDetailsPage } from './pages/GroupDetailsPage';
 import { ErrorState } from './components/States';
+import { EnrollmentTokensPage } from './pages/EnrollmentTokensPage';
 import { PoliciesPage } from './pages/PoliciesPage';
 import { PolicyDetailsPage } from './pages/PolicyDetailsPage';
 
@@ -30,6 +31,7 @@ export function AppRoutes() {
         <Route path="/groups/:id" element={<RequireAuth permission="device.read"><GroupDetailsPage /></RequireAuth>} />
         <Route path="/policies" element={<RequireAuth permission="policy.read"><PoliciesPage /></RequireAuth>} />
         <Route path="/policies/:id" element={<RequireAuth permission="policy.read"><PolicyDetailsPage /></RequireAuth>} />
+        <Route path="/enrollment-tokens" element={<RequireAuth permission="device.enroll"><EnrollmentTokensPage /></RequireAuth>} />
         <Route path="*" element={<ErrorState title="Page not found" message="This page does not exist." />} />
       </Route>
     </Routes>

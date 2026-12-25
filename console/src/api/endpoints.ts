@@ -5,11 +5,14 @@ import type {
   ListedPolicy,
   Policy,
   PolicySettings,
+  CreatedEnrollmentToken,
   Device,
   DeviceChange,
   DeviceDetails,
   DeviceEvent,
   DeviceFilter,
+  EnrollmentToken,
+  EnrollmentTokenState,
   Group,
   Me,
   MemberChange,
@@ -84,4 +87,14 @@ export const api = {
 
   auditForTarget: (target: string, signal?: AbortSignal) =>
     request<Page<AuditEvent>>('/api/v1/audit-events', { query: { target, limit: 50 }, signal }),
+
+  enrollmentTokens: (state: EnrollmentTokenState | undefined, cursor?: string, signal?: AbortSignal) =>
+    request<Page<EnrollmentToken>>('/api/v1/enrollment-tokens', { query: { state, cursor, limit: 50 }, signal }),
+  createEnrollmentTokens: (count: number, label: string | null) =>
+    request<{ tokens: CreatedEnrollmentToken[] }>('/api/v1/enrollment-tokens', {
+      method: 'POST',
+      body: label ? { count, label } : { count },
+    }),
+  cancelEnrollmentToken: (id: string) =>
+    request<void>(`/api/v1/enrollment-tokens/${encodeURIComponent(id)}`, { method: 'DELETE' }),
 };

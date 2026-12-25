@@ -55,6 +55,7 @@ class At107RightsListTest {
                         "app.device_group " + ORG,
                         "app.device_group_member " + ORG,
                         "app.invitation " + ORG,
+                        "app.enrollment_token " + ORG,
                         "app.policy " + ORG,
                         "app.policy_assignment " + ORG,
                         "app.policy_version " + ORG,
@@ -103,6 +104,7 @@ class At107RightsListTest {
                         "app.device_group classguard_app DELETE,INSERT,SELECT",
                         "app.device_group_member classguard_app DELETE,INSERT,SELECT",
                         "app.invitation classguard_app INSERT,SELECT",
+                        "app.enrollment_token classguard_app INSERT,SELECT",
                         "app.policy classguard_app INSERT,SELECT",
                         "app.policy_assignment classguard_app DELETE,INSERT,SELECT",
                         "app.policy_version classguard_app INSERT,SELECT",
@@ -150,6 +152,7 @@ class At107RightsListTest {
                         "app.device_credential classguard_app UPDATE end_reason,ended_at",
                         "app.device_group classguard_app UPDATE name,revision",
                         "app.invitation classguard_app UPDATE revision,state",
+                        "app.enrollment_token classguard_app UPDATE cancelled_at,cancelled_by_name,state",
                         "app.policy classguard_app UPDATE archived_at,current_version,draft_changed_at,"
                                 + "draft_changed_by_name,draft_firewall,draft_screen_lock_minutes,name,revision",
                         "app.password_reset classguard_app UPDATE ended_at,state",

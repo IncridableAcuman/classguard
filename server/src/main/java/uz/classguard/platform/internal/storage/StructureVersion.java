@@ -15,7 +15,7 @@ import java.util.OptionalInt;
 public final class StructureVersion {
 
     /** Raised by every new change file; equal to the version that the last change file sets. */
-    public static final int EXPECTED = 15;
+    public static final int EXPECTED = 16;
 
     static final String QUERY = "SELECT version FROM app.structure_version";
 

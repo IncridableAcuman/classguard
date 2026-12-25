@@ -25,4 +25,5 @@
     <include file="0013-password-reset.sql" relativeToChangelogFile="true"/>
     <include file="0014-device.sql" relativeToChangelogFile="true"/>
     <include file="0015-policy.sql" relativeToChangelogFile="true"/>
+    <include file="0016-enrollment-token.sql" relativeToChangelogFile="true"/>
 </databaseChangeLog>

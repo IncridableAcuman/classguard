@@ -104,6 +104,11 @@ class ConsoleFiles {
         return page();
     }
 
+    @GetMapping("/enrollment-tokens")
+    ResponseEntity<?> enrollmentTokens() {
+        return page();
+    }
+
     private ResponseEntity<?> page() {
         if (directory == null) {
             return notFound();

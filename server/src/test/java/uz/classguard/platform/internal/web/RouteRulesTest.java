@@ -52,6 +52,7 @@ class RouteRulesTest {
             Map.entry("GET /groups/{id}", "OPEN"),
             Map.entry("GET /policies", "OPEN"),
             Map.entry("GET /policies/{id}", "OPEN"),
+            Map.entry("GET /enrollment-tokens", "OPEN"),
             Map.entry("GET /assets/{name}", "OPEN"),
             Map.entry("POST /api/v1/session", "OPEN"),
             Map.entry("POST /api/v1/operator-session", "OPEN"),
@@ -87,7 +88,11 @@ class RouteRulesTest {
             Map.entry("DELETE /api/v1/policies/{id}", "policy.manage"),
             Map.entry("POST /api/v1/policies/{id}/versions", "policy.manage+V"),
             // SRS: "Session, V (not for preview)": the controller checks V for a real change (PolicyControllerTest).
-            Map.entry("PUT /api/v1/policies/{id}/assignments", "policy.manage")));
+            Map.entry("PUT /api/v1/policies/{id}/assignments", "policy.manage"),
+            // M4-0 (D-155): token management only; no agent route (D-110).
+            Map.entry("POST /api/v1/enrollment-tokens", "device.enroll"),
+            Map.entry("GET /api/v1/enrollment-tokens", "device.enroll"),
+            Map.entry("DELETE /api/v1/enrollment-tokens/{id}", "device.enroll")));
 
     private static final RecentVerification NEVER = p -> false;
     private static final RecentVerification ALWAYS = p -> true;

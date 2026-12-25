@@ -58,6 +58,7 @@ export function Layout() {
             </>
           )}
           {can('policy.read') && <NavLink to="/policies">Policies</NavLink>}
+          {can('device.enroll') && <NavLink to="/enrollment-tokens">Enrollment tokens</NavLink>}
         </nav>
         <main id="main" className="content" tabIndex={-1}>
           <Outlet />

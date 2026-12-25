@@ -166,3 +166,27 @@ export interface AssignmentAnswer {
   groups: GroupRef[];
   changed: boolean;
 }
+
+/** FR-DEV-001: "expired" is an open token after its end; the server derives it. */
+export type EnrollmentTokenState = 'open' | 'expired' | 'used' | 'cancelled';
+
+/** Metadata of an enrollment token; the value is never listed (GET /api/v1/enrollment-tokens). */
+export interface EnrollmentToken {
+  id: string;
+  label: string | null;
+  state: EnrollmentTokenState;
+  createdAt: string;
+  createdByName: string;
+  expiresAt: string;
+  cancelledAt: string | null;
+  cancelledByName: string | null;
+  usedAt: string | null;
+}
+
+/** A new token as answered once by POST /api/v1/enrollment-tokens; kept in memory only, never stored. */
+export interface CreatedEnrollmentToken {
+  id: string;
+  token: string;
+  label: string | null;
+  expiresAt: string;
+}

@@ -13,10 +13,11 @@ import java.util.List;
 import org.junit.jupiter.api.Test;
 
 /**
- * D-110 is not decided, so enrollment (FR-DEV-002) is not built: no class of the server may create a device or a
- * device credential. The console side of M3 only reads and changes devices that enrollment will create. The database
- * enforces the same: the application account has no INSERT right on these tables (change file 0014,
- * {@code At107RightsListTest}).
+ * D-110 still holds for enrollment itself (FR-DEV-002): no class of the server may create a device or a device
+ * credential, and no agent route exists. D-155 authorizes only token management (M4-0): the three routes of
+ * {@code /api/v1/enrollment-tokens}, and no code that marks a token as used (redemption). The database enforces the
+ * same: the application account has no INSERT right on the device tables and no right on {@code used_at} or
+ * {@code device_id} of tokens (change files 0014 and 0016, {@code At107RightsListTest}).
  */
 class NoEnrollmentBypassTest {
 
@@ -44,21 +45,36 @@ class NoEnrollmentBypassTest {
     }
 
     @Test
-    void noRouteForEnrollmentOrAgentsExists() {
-        List<String> routes = new ArrayList<>();
-        for (JavaClass c : SERVER) {
-            String text = c.getFullName();
-            if (c.getPackageName().startsWith("uz.classguard.enrollment")) {
-                routes.add(text);
-            }
-        }
-        assertThat(routes).isEmpty();
-        assertThat(SERVER.stream().flatMap(c -> c.getMethods().stream())
+    void onlyTokenManagementRoutesExistAndNoAgentRoute() {
+        List<String> routes = SERVER.stream().flatMap(c -> c.getMethods().stream())
                 .flatMap(m -> m.getAnnotations().stream())
                 .filter(a -> a.getRawType().getPackageName().equals("org.springframework.web.bind.annotation"))
                 .flatMap(a -> a.getProperties().values().stream())
                 .map(v -> v instanceof Object[] array ? String.join(",", java.util.Arrays.stream(array)
                         .map(String::valueOf).toList()) : String.valueOf(v))
-                .filter(v -> v.contains("/agent/") || v.contains("enrollment"))).isEmpty();
+                .filter(v -> v.startsWith("/") && (v.contains("/agent") || v.contains("enroll")))
+                .sorted().toList();
+        // The three API routes and the console page that shows them; nothing under /agent.
+        assertThat(routes).containsExactly("/api/v1/enrollment-tokens", "/api/v1/enrollment-tokens",
+                "/api/v1/enrollment-tokens/{id}", "/enrollment-tokens");
+    }
+
+    @Test
+    void noClassMarksATokenAsUsed() throws Exception {
+        List<String> users = new ArrayList<>();
+        for (JavaClass c : SERVER) {
+            byte[] bytes;
+            try (InputStream in = c.getSource().orElseThrow().getUri().toURL().openStream()) {
+                bytes = in.readAllBytes();
+            }
+            String text = new String(bytes, StandardCharsets.ISO_8859_1).toLowerCase(java.util.Locale.ROOT)
+                    .replaceAll("\\s+", " ");
+            if (text.contains("app.enrollment_token") && (text.contains("used_at =") || text.contains("device_id =")
+                    || text.contains("state = 'used'"))) {
+                users.add(c.getName());
+            }
+        }
+        assertThat(SERVER.containPackage("uz.classguard.enrollment")).isTrue();
+        assertThat(users).isEmpty();
     }
 }

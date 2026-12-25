@@ -172,3 +172,14 @@ input[type='search'] { min-width: 220px; }
 .step-open { background: #fafbfc; }
 .step-unavailable { background: #f3f4f6; color: var(--muted); border-style: dashed; }
 .policy-links li { display: flex; gap: 8px; align-items: center; padding: 2px 0; }
+
+/* Enrollment tokens (M4-0) */
+.badge-token-open { background: var(--ok-bg); color: var(--ok); }
+.badge-token-expired { background: #eceef1; color: #4a5361; }
+.badge-token-used { background: #eef3fb; color: var(--primary-dark); }
+.badge-token-cancelled { background: var(--danger-bg); color: var(--danger); }
+.reveal { border-color: var(--warning); }
+.token-list { list-style: none; padding: 0; margin: 12px 0; display: grid; gap: 8px; }
+.token-list li { display: flex; flex-wrap: wrap; gap: 10px; align-items: center; }
+.token-value { font-family: ui-monospace, monospace; font-size: 0.95rem; padding: 6px 10px; border-radius: 6px;
+  background: #f4f5f7; user-select: all; word-break: break-all; }
