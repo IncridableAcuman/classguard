@@ -72,6 +72,8 @@ this file does not replace them. Newest entry last.
 | 2026-12-25 | Identity, auth mission | Own password change `PUT /api/v1/me/password` (FR-IAM-004/3, FR-IAM-003/6), users and operators | 326 non-Docker tests PASS; operator statements checked on native PostgreSQL; Docker tests DEFERRED | `51b17ab` | BLOCKED (B-2) | B-8 request |
 | 2026-12-25 | Device, M3 console side | Module device (D-108): device list, details, history, revoke, retire, ownership type, static groups; change file 0014, structure version 14; NoEnrollmentBypassTest | 369 non-Docker tests PASS; 0014, all statements and the row locking checked on native PostgreSQL 18.1; Docker tests DEFERRED | `71806d3` | BLOCKED (B-2) | progress |
 | 2026-12-25 | Console, M3 frontend | Web console in `console/` (React + TypeScript, ADR-003 applied after D-148): sign-in, devices, device details, history, audit trail, ownership, revoke, retire, groups, members; served by the server (`ConsoleFiles`); OpenAPI `old_revision` | Frontend 47 unit tests PASS; backend 373 non-Docker tests PASS; 6 Playwright tests PASS against the real insecure-test server; Docker tests DEFERRED | `db0b607` | BLOCKED (B-2) | progress |
+| 2026-12-25 | Policy, FR-POL-001/002 | Policy drafts, unchangeable versions, restore, static-group assignment with preview, archive; audit in the same transaction (D-150); change file 0015; `device.api.GroupReach` | 402 non-Docker PASS; 0015 on native PostgreSQL PASS; Docker tests DEFERRED | `dd27d35` | push failed (B-2) | console |
+| 2026-12-25 | Console, policies | Policies page, policy page (draft, publish, restore, versions, assignment with preview, archive, status of created/published/assigned apart from delivered/applied), group delete names assigned policies | Frontend 66 unit PASS; Playwright 12 PASS (6 policy) | `22bbc4f` | push failed (B-2) | D-151 to D-154 |
 
 ## M2 session of 2026-12-25 (Product Owner mission "2-hour autonomous backend")
 
@@ -204,3 +206,35 @@ decision first.
   and the insecure-test build has no "V" check by design. It is covered by unit tests.
 - `scripts/check.sh` is a Part 10 file with uncommitted changes, so it does not run the console tests yet. Add
   `npm ci && npm run typecheck && npm test` in `console/` to it when Part 10 is closed.
+
+### Policy mission (2026-12-25)
+
+**Product Owner decision entered:** D-150 (policy → audit, direct and in the same transaction).
+
+**Built and verified end to end:** FR-POL-001 (draft, defined settings, publish, unchangeable versions, restore as a
+new version, history with author, time and changes, 422 with the field, 409 for a second editor, archive only
+without assignments) and the server part of FR-POL-002/1 (assignment to static groups with a preview of the devices
+per system before confirmation, 409 without a published version). Record: `docs/implementation/POLICY_E2E.md`.
+
+**Not built (blocked):** FR-POL-002/2 effective settings (D-152), FR-POL-002/3 reversal on the device, FR-POL-003,
+FR-POL-004 (`GET /api/v1/policies/{id}/results`) and FR-POL-005: they need the agent (B-11) and devices (D-110).
+The console shows delivery and results as "not available"; nothing is reported as delivered or applied.
+
+**Choices to confirm:**
+
+| # | Choice | Basis |
+|---|---|---|
+| POL-C1 | Changing the draft writes `policy.draft_changed`. SRS §7.4 names draft created, version published or restored, assignment changed and archived; the extra record follows "no unrecorded change" | FR-AUD-001 |
+| POL-C2 | Publishing a draft equal to the current version is 409 `state_conflict` (field `unchanged`); an empty draft is 422 (field `settings`) | FR-POL-001/2 |
+| POL-C3 | The preview counts pending and active devices of the chosen groups, once each | FR-POL-002/1 |
+| POL-C4 | Assignments carry no revision while PA-36 is open: the change locks the policy row and the groups (FOR SHARE) and replaces the set | PA-36 |
+| POL-C5 | The 409 answers name the reason in `field` (`still_assigned`, `no_published_version`, `unchanged`, `archived`) so the console can explain them | SRS §6.1 error form |
+| POL-C6 | A policy name is unique among policies that are not archived, ignoring capitals; an archived name can be used again | FR-POL-001 |
+| POL-C7 | The console finds the policies of a group through the policy list until D-151 is decided | D-151 |
+
+**Decision requests:** D-151 (policies of a group on the server), D-152 (effective settings), D-153 ("eligible for
+delivery"), D-154 (search and filter of the list). PA-36 stays open.
+
+**Remaining checks:** Docker database tests (At107, At019, tenant isolation, OpenAPI contract) and the VM are
+DEFERRED; At107 and the route/OpenAPI list were compared by hand against PostgreSQL and the route table. A real 403
+`verification_required` cannot run end to end (B-8); unit tests cover it.

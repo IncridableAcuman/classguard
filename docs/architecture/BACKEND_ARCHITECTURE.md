@@ -36,6 +36,8 @@ flowchart TD
     organization --> audit
     device --> audit
     identity --> audit
+    policy --> audit
+    policy --> platform
     identity --> platform
     organization --> platform
     audit --> platform
@@ -48,7 +50,7 @@ flowchart TD
 - Platform holds only technical basis and common technical contracts, and imports no business module (D-109).
 - Every arrow, and every forbidden link, is checked by ArchUnit (NFR-MAINT-003).
 - An arrow in the other direction is an error.
-- device, enrollment, policy → `platform.api` are added when these modules are built (D-108). enrollment → audit and policy → audit are `DEFERRED` (D-110). The node "tasks and releases (later)" is outside M1 and outside D-34 (D-111).
+- device, enrollment, policy → `platform.api` are added when these modules are built (D-108). enrollment → audit is `DEFERRED` (D-110). policy → audit is approved by D-150 (direct, same transaction); policy → `platform.api` and policy → device (`device.api.GroupReach`: groups and their reach) are built. The node "tasks and releases (later)" is outside M1 and outside D-34 (D-111).
 
 **When a lower module needs a higher one,** the lower module defines an interface, and the higher one implements it. This runs in the same transaction and avoids a circular dependency. Uses:
 
@@ -60,6 +62,7 @@ flowchart TD
 | platform | Record a refusal or a foreign-access attempt | audit |
 | platform | Server commands: first operator, restore checks. Recovery of an operator is `DEFERRED` (D-57). | identity and others |
 | organization | Is the address active? Create the user of an accepted invitation | identity |
+| device | Policies of these groups (group answer, confirmation before deleting an assigned group) — **proposed, D-151; not built** | policy |
 | platform | Organization and permission of the present request | identity, device |
 
 ## 3. Request path
