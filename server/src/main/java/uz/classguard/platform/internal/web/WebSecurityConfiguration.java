@@ -8,10 +8,12 @@ import org.springframework.security.config.http.SessionCreationPolicy;
 import org.springframework.security.web.SecurityFilterChain;
 import org.springframework.security.web.authentication.AnonymousAuthenticationFilter;
 import org.springframework.security.web.header.writers.ReferrerPolicyHeaderWriter;
+import uz.classguard.platform.api.ConsoleAuthentication;
 
 /**
  * Access rules of every route (BACKEND_ARCHITECTURE §1, SECURITY_ARCHITECTURE §2): the default is "refuse". Open
- * without a session: {@code GET /health} and the two sign-in routes. Spring Security's own sessions, forms, basic sign-in
+ * without a session: {@code GET /health} and the two sign-in routes. With a session ({@link SessionCookieFilter}):
+ * {@code GET /api/v1/me} and sign-out; these need no permission of SRS §5. Spring Security's own sessions, forms, basic sign-in
  * and CSRF tokens are off: sessions are the server's own (stored as hashes), and forged requests are refused by the
  * exact {@code Origin} and JSON only ({@link ConsoleRequestFilter}). Response headers: HSTS, no type guessing, no
  * embedding, referrer only to the own address, no storing, a content policy of own scripts and styles only.
@@ -31,7 +33,8 @@ class WebSecurityConfiguration {
     }
 
     @Bean
-    SecurityFilterChain securityFilterChain(HttpSecurity http) throws Exception {
+    SecurityFilterChain securityFilterChain(HttpSecurity http, ConsoleAuthentication authentication)
+            throws Exception {
         http.csrf(c -> c.disable())
                 .formLogin(f -> f.disable())
                 .httpBasic(b -> b.disable())
@@ -39,9 +42,12 @@ class WebSecurityConfiguration {
                 .requestCache(r -> r.disable())
                 .sessionManagement(s -> s.sessionCreationPolicy(SessionCreationPolicy.STATELESS))
                 .addFilterBefore(new ConsoleRequestFilter(), AnonymousAuthenticationFilter.class)
+                .addFilterBefore(new SessionCookieFilter(authentication), AnonymousAuthenticationFilter.class)
                 .authorizeHttpRequests(a -> a
                         .requestMatchers(HttpMethod.GET, "/health").permitAll()
                         .requestMatchers(HttpMethod.POST, "/api/v1/session", "/api/v1/operator-session").permitAll()
+                        .requestMatchers(HttpMethod.GET, "/api/v1/me").authenticated()
+                        .requestMatchers(HttpMethod.DELETE, "/api/v1/session").authenticated()
                         .anyRequest().denyAll())
                 .exceptionHandling(e -> e
                         .authenticationEntryPoint((request, response, failure) ->

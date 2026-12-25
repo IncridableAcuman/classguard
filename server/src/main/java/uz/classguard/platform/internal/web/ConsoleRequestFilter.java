@@ -39,7 +39,8 @@ final class ConsoleRequestFilter extends OncePerRequestFilter {
         } catch (RuntimeException e) {
             json = false;
         }
-        if (!json && request.getContentLengthLong() != 0) {
+        boolean body = request.getContentLengthLong() > 0 || request.getHeader("Transfer-Encoding") != null;
+        if (!json && body) {
             ApiErrorWriter.write(response, 415, "unsupported_type", "Only JSON is accepted.");
             return;
         }

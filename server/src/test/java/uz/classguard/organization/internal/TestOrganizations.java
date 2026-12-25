@@ -13,4 +13,8 @@ public final class TestOrganizations {
     public static OrganizationCreation creation(Storage storage, AuditLog audit) {
         return new OrganizationCreationService(storage, audit);
     }
+
+    public static uz.classguard.organization.api.OrganizationDirectory directory() {
+        return new JdbcOrganizationDirectory();
+    }
 }
