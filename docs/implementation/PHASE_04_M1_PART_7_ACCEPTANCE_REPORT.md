@@ -4,7 +4,7 @@
 |---|---|
 | Date | 2026-12-25 |
 | Basis | D-129 (part 6 accepted, part 7 may start), readiness plan §1 row 7, D-47, D-65, D-72, D-80, D-92, D-121, `DATABASE_ARCHITECTURE.md` §2–§5.1, SRS FR-ORG-001, FR-ORG-004, FR-AUD-001, FR-AUD-002, §6.1, §7.1, §7.4, §7.5 |
-| Status | **READY FOR ACCEPTANCE.** The agent does not declare acceptance. |
+| Status | **ACCEPTED by the Product Owner on 2026-12-25 (D-130); choices A-1 to A-5 confirmed (D-131).** |
 | Commits | `48a2456` (audit), `31b8e45` (organization), `83ed3ad` (identity tables), `37e6035` (AT-020) |
 
 ## 1. What was built

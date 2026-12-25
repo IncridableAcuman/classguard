@@ -7,8 +7,8 @@ this file does not replace them. Newest entry last.
 
 | Item | State |
 |---|---|
-| Latest accepted part | M1 Part 6 (D-129, 2026-12-25) |
-| Active work | M1 Part 7 READY FOR ACCEPTANCE (report `PHASE_04_M1_PART_7_ACCEPTANCE_REPORT.md`); Part 8 waits for this decision |
+| Latest accepted part | M1 Part 7 (D-130, 2026-12-25) |
+| Active work | M1 Part 8 (sign-in) |
 | GitHub push | The agent cannot push (no credentials in its shell: no `gh`, no credential helper, no SSH key). The owner pushed `206270d`, `dd8446e`, `78594d6` from their own terminal; `origin/main` = `78594d6`. |
 
 ## Blockers (need the Product Owner)
@@ -45,3 +45,4 @@ this file does not replace them. Newest entry last.
 | 2026-12-25 | Identity tables, M1 Part 7.3 | User, session, known browser, operator tables, failed sign-ins, jobs; AT-107 list | `cleanTest build`: 340 PASS | `83ed3ad` | BLOCKED (B-2) | AT-020 |
 | 2026-12-25 | Isolation, M1 Part 7 | AT-020 database part | `cleanTest build`: 343 PASS | `37e6035` | BLOCKED (B-2) | Part 7 report |
 | 2026-12-25 | Documentation | Part 7 report and acceptance request | none needed (documentation) | see `git log` | BLOCKED (B-2) | PO decision on Part 7 |
+| 2026-12-25 | Decisions | Part 7 accepted (D-130), choices A-1 to A-5 confirmed (D-131) | none needed (documentation) | see `git log` | BLOCKED (B-2) | Part 8 |
