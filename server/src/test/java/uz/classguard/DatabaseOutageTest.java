@@ -22,7 +22,8 @@ import uz.classguard.support.TestMaterial;
 /**
  * Part 3 (AT-201 e): the database stops while the server runs. A request that needs the database gets
  * 503 with a fixed body, no internal detail; after the database is back, the same request works again
- * without a restart of the server. The route is a test fixture; the server itself has no route yet.
+ * without a restart of the server. The route is a test fixture (the server's own route /health is tested in
+ * HealthEndpointTest, part 5).
  */
 @ExtendWith(OutputCaptureExtension.class)
 class DatabaseOutageTest {

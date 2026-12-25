@@ -50,6 +50,12 @@ public class StorageConfiguration {
         }
     }
 
+    /** Health of the database for /health (part 5); its own thread ends with the context. */
+    @Bean(destroyMethod = "close")
+    DatabaseHealth databaseHealth(HikariDataSource dataSource) {
+        return new DatabaseHealth(dataSource);
+    }
+
     @Bean
     Storage storage(HikariDataSource dataSource, PlatformTransactionManager transactions, PoolSettings settings) {
         return new JdbcStorage(dataSource, transactions, settings);
