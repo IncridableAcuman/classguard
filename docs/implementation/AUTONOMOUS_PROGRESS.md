@@ -7,16 +7,14 @@ this file does not replace them. Newest entry last.
 
 | Item | State |
 |---|---|
-| Latest accepted part | M1 Part 4 (D-126, 2026-12-25); AT-193 PASS (D-127) |
-| Part waiting for acceptance | M1 Part 5 (`/health`): `PHASE_04_M1_PART_5_ACCEPTANCE_REPORT.md` |
-| Next eligible implementation | M1 Part 6 (logging), **BLOCKED** until Part 5 is accepted (B-1) |
+| Latest accepted part | M1 Part 5 (D-128, 2026-12-25) |
+| Active work | M1 Part 6 (logging) |
 | GitHub push | The agent cannot push (no credentials in its shell: no `gh`, no credential helper, no SSH key). The owner pushed `206270d`, `dd8446e`, `78594d6` from their own terminal; `origin/main` = `78594d6`. |
 
 ## Blockers (need the Product Owner)
 
 | # | Blocker | Affects | What unblocks it |
 |---|---|---|---|
-| B-1 | Part 5 acceptance not given | Part 6 and later | Product Owner decision (Part 5 report §4) |
 | B-2 | No GitHub credentials in the agent's shell | pushes by the agent | The owner pushes (`git push origin main`) or sets up access for this shell |
 | B-3 | System user `classguard-migrate` not created (needs sudo) | Part 4 O-1 | `sudo database/scripts/install-migration-user.sh`, then `setup.sh`, `migrate.sh`, `check-migration-user.sh` |
 
@@ -36,4 +34,5 @@ this file does not replace them. Newest entry last.
 | 2026-12-25 | Migration, M1 Part 4 | Liquibase migration program, change files 1 and 2, server structure version check, H-2, AT-195/196 move, NV-6, migration user scripts | `cleanTest build`: 289 PASS; H-2 criteria 1–5 PASS (isolated Compose); end to end on Compose PASS; migration user scripts NOT RUN (B-3) | `78594d6` | pushed by the owner | Part 5 after B-1 |
 | 2026-12-25 | Repository | This progress log | none needed (documentation) | `352eaaa` | BLOCKED (B-2) | record D-126/D-127 |
 | 2026-12-25 | Decisions | Part 4 accepted (D-126), AT-193 PASS (D-127) recorded | none needed (documentation) | `d1a6584` | BLOCKED (B-2) | Part 5 |
-| 2026-12-25 | Platform web, M1 Part 5 | `GET /health` (status only, 503 when not healthy, one check at a time, 2 s reuse, 3 s limit) | `cleanTest build`: 297 PASS; AT-099 PASS (5.0 s) | see `git log` | BLOCKED (B-2) | Part 6 after B-1 |
+| 2026-12-25 | Platform web, M1 Part 5 | `GET /health` (status only, 503 when not healthy, one check at a time, 2 s reuse, 3 s limit) | `cleanTest build`: 297 PASS; AT-099 PASS (5.0 s) | `9170f5c` | BLOCKED (B-2) | Part 6 |
+| 2026-12-25 | Decisions | Part 5 accepted (D-128) recorded | none needed (documentation) | see `git log` | BLOCKED (B-2) | Part 6 |

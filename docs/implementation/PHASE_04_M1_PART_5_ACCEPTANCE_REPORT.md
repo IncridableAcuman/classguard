@@ -4,7 +4,7 @@
 |---|---|
 | Date | 2026-12-25 |
 | Basis | D-124 (order of the parts), D-126 (part 4 accepted, part 5 may start), SRS §6.4, NFR-OBS-002, D-91, D-96, D-123, AT-099 |
-| Status | **READY FOR PRODUCT OWNER ACCEPTANCE.** This report does not accept part 5. |
+| Status | **ACCEPTED by the Product Owner on 2026-12-25 (D-128).** |
 
 ## 1. What was built
 
