@@ -98,7 +98,7 @@ Checked on 2026-12-24 against official sources (§9). Installed versions were re
 | TypeScript | **5.9.3, not the newest 7.1.2** | — | The checked generator for API types demands 5.x, and the code checker demands less than 6.1 |
 | Generators for the protocol | `openapi-typescript` 7.13.0; `oapi-codegen` 2.9.0 for Go | — | One OpenAPI file is the source. Behavior with our file is NOT_TESTED. |
 | Module check | ArchUnit 1.5.1 | — | Independent of Spring |
-| Scans for secrets and weak dependencies | Not chosen yet | — | Chosen in part 9 with a written reason (§7) |
+| Scans for secrets and weak dependencies | **gitleaks 8.30.1, osv-scanner 2.8.1** (D-138), Docker images pinned by digest | — | Chosen in part 9 (D-138): free, no library in the build; run by `scripts/check.sh` |
 | Docker Compose | Only for local development (approved) | 5.0.1 | Runs only the local database; no server, console, or agent service (D-81). The server runs in a local JVM. The method for operation is open (D-35). |
 
 **These are approved target versions (D-32), not final versions.** They become final only after the conditions in `docs/product/PRODUCT_OWNER_DECISION_PACKET.md` §4.4.

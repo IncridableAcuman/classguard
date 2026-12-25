@@ -99,6 +99,10 @@ dependencies {
     testImplementation(libs.archunit.junit5)
     // Contract test against api/openapi.yaml (ADR-024, D-134); never on a run-time class path of a program.
     testImplementation(libs.openapi.request.validator)
+    constraints {
+        // Found by the dependency scan (D-138): GHSA-xxph-c9ww-hj94 in guava 32.1.3, brought by the contract test.
+        testImplementation(libs.guava) { because("GHSA-xxph-c9ww-hj94") }
+    }
     // Temporary PostgreSQL instances for tests only (P3-5 A); never on the run-time class path (K-23).
     testImplementation("org.testcontainers:testcontainers")
 
@@ -233,6 +237,22 @@ tasks.assemble {
 tasks.withType<JavaCompile>().configureEach {
     options.encoding = "UTF-8"
     options.compilerArgs.addAll(listOf("-Xlint:all", "-Xlint:-processing", "-Werror", "-parameters"))
+}
+
+// Part 9 (D-138): every resolved version is written to gradle.lockfile; a change of a version needs a new lock
+// (./gradlew dependencies --write-locks for every configuration via resolveAndLockAll). The dependency scan reads it.
+dependencyLocking {
+    lockAllConfigurations()
+}
+tasks.register("resolveAndLockAll") {
+    description = "Resolves every configuration and writes gradle.lockfile (run with --write-locks)."
+    notCompatibleWithConfigurationCache("resolves configurations at execution time")
+    doFirst {
+        require(gradle.startParameter.isWriteDependencyLocks) { "run with --write-locks" }
+    }
+    doLast {
+        configurations.filter { it.isCanBeResolved }.forEach { it.resolve() }
+    }
 }
 
 tasks.test {
