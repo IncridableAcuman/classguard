@@ -14,14 +14,12 @@ import org.junit.jupiter.api.AfterAll;
 import org.junit.jupiter.api.BeforeAll;
 import org.junit.jupiter.api.Test;
 import org.junit.jupiter.api.extension.ExtendWith;
-import org.springframework.boot.builder.SpringApplicationBuilder;
 import org.springframework.boot.test.system.CapturedOutput;
 import org.springframework.boot.test.system.OutputCaptureExtension;
 import org.springframework.context.ConfigurableApplicationContext;
-import uz.classguard.ClassGuardApplication;
 import uz.classguard.audit.internal.TestAuditLogs;
 import uz.classguard.identity.internal.password.PasswordHashing;
-import uz.classguard.identity.internal.signin.TestCompletions;
+import uz.classguard.insecure.InsecureTestApplication;
 import uz.classguard.organization.api.CreationResult;
 import uz.classguard.organization.api.NewOrganization;
 import uz.classguard.organization.api.OperatorActor;
@@ -34,7 +32,8 @@ import uz.classguard.support.TestMaterial;
 import uz.classguard.support.TestStorage;
 
 /**
- * Sessions over HTTPS with the password-only completion of the separate test build (SECURITY_ARCHITECTURE §2, §2.2):
+ * Sessions over HTTPS in the separate insecure-test build on a database with the test mark (SECURITY_ARCHITECTURE
+ * §2, §2.2):
  * AT-001 API part (ends with {@code GET /api/v1/me}), AT-007 parts without the controlled clock and the operator
  * (the time limits are covered by {@code UserSessionsTest}), FR-IAM-004/1, /4.
  */
@@ -60,8 +59,8 @@ class SessionLifecycleRouteTest {
             first = organization(setup, "first-org", "owner", hash);
             organization(setup, "second-org", "read_only", hash);
         }
-        server = new SpringApplicationBuilder(ClassGuardApplication.class)
-                .initializers(TestCompletions.passwordOnlyServer())
+        database.admin("classguard", "INSERT INTO mark.test_mark (singleton) VALUES (true);");
+        server = InsecureTestApplication.builder()
                 .run(material.validArguments(0, database).toArray(String[]::new));
         port = Integer.parseInt(server.getEnvironment().getProperty("local.server.port"));
         client = TestHttps.client(material.caCertificate());
@@ -133,6 +132,7 @@ class SessionLifecycleRouteTest {
         HttpResponse<String> response = signIn("First-Org", PASSWORD, null);
         assertThat(response.statusCode()).isEqualTo(200);
         assertThat(response.body()).isEqualTo("{\"nextStep\":\"none\"}");
+        assertThat(response.headers().firstValue(InsecureTestApplication.WARNING_HEADER)).hasValue("insecure-test");
         String setCookie = response.headers().firstValue("Set-Cookie").orElseThrow();
         assertThat(setCookie).matches("__Host-cg_user=[A-Za-z0-9_-]{43}; Max-Age=43200; Path=/; Secure; HttpOnly;"
                 + " SameSite=Strict");

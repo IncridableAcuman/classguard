@@ -29,6 +29,20 @@ val migration: SourceSet by sourceSets.creating {
 val migrationImplementation: Configuration by configurations.getting
 val migrationRuntimeOnly: Configuration by configurations.getting
 
+// Part 8 (SECURITY_ARCHITECTURE §2.2, D-44, AT-004): the separate insecure-test build is an own source set. It holds
+// the only completion of sign-in without the second factor and the rule that requires the test mark; the normal
+// program (main) never contains them. Its jar name contains "insecure-test"; it is not part of `assemble`.
+val insecureTest: SourceSet by sourceSets.creating {
+    compileClasspath += sourceSets.main.get().output
+    runtimeClasspath += sourceSets.main.get().output
+}
+configurations.named(insecureTest.implementationConfigurationName) {
+    extendsFrom(configurations.implementation.get())
+}
+configurations.named(insecureTest.runtimeOnlyConfigurationName) {
+    extendsFrom(configurations.runtimeOnly.get())
+}
+
 dependencies {
     // Spring Boot BOM: versions of all Spring-managed libraries (no own versions).
     implementation(platform(SpringBootPlugin.BOM_COORDINATES))
@@ -63,6 +77,8 @@ dependencies {
     migrationRuntimeOnly("org.postgresql:postgresql")
     // The tests run the migration program against temporary databases (and NV-6 of AT-193).
     testImplementation(migration.output)
+    // The tests start the insecure-test build against test databases (AT-004) and use its completion.
+    testImplementation(insecureTest.output)
     testImplementation("org.liquibase:liquibase-core")
 }
 
@@ -95,6 +111,29 @@ val installMigration by tasks.registering(Sync::class) {
     from(migrationJar)
     into("lib") { from(configurations.named(migration.runtimeClasspathConfigurationName)) }
 }
+// The insecure-test build with its libraries next to it (lib/), only on request: never part of a release.
+val insecureTestJar by tasks.registering(Jar::class) {
+    description = "Jar of the separate insecure-test build (SECURITY_ARCHITECTURE §2.2)."
+    archiveFileName = "classguard-insecure-test.jar"
+    destinationDirectory = layout.buildDirectory.dir("insecure-test-jar")
+    from(insecureTest.output)
+    from(sourceSets.main.get().output)
+    val libraries = configurations.named(insecureTest.runtimeClasspathConfigurationName)
+    manifest {
+        attributes(
+            "Main-Class" to "uz.classguard.insecure.InsecureTestApplication",
+            "Class-Path" to libraries.map { configuration ->
+                configuration.incoming.artifacts.artifactFiles.files.joinToString(" ") { "lib/" + it.name }
+            })
+    }
+}
+val installInsecureTest by tasks.registering(Sync::class) {
+    description = "Puts the insecure-test build and its libraries into build/insecure-test-dist."
+    into(layout.buildDirectory.dir("insecure-test-dist"))
+    from(insecureTestJar)
+    into("lib") { from(configurations.named(insecureTest.runtimeClasspathConfigurationName)) }
+}
+
 tasks.assemble {
     dependsOn(installMigration)
 }

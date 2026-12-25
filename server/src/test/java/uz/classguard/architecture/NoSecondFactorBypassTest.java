@@ -30,6 +30,21 @@ class NoSecondFactorBypassTest {
         assertThat(completions).containsExactly(SignInCompletion.SecondFactorRequired.class.getName());
     }
 
+    /** The bypass and the rule that requires the test mark exist, but only in the insecure-test build. */
+    @Test
+    void theBypassLivesOnlyInTheInsecureTestBuild() {
+        JavaClasses insecure = new ClassFileImporter()
+                .withImportOption(location -> location.contains(MigrationArchitectureTest.INSECURE_TEST_OUTPUT))
+                .importPackages("uz.classguard");
+        List<String> names = List.of("uz.classguard.identity.internal.signin.PasswordOnlyCompletion",
+                "uz.classguard.platform.internal.storage.TestDatabaseOnly",
+                "uz.classguard.insecure.InsecureTestApplication");
+        for (String name : names) {
+            assertThat(insecure.contain(name)).as(name).isTrue();
+            assertThat(SERVER.contain(name)).as(name).isFalse();
+        }
+    }
+
     /** Searches the class files for the exact string constant (a UTF-8 entry with its 2-byte length). */
     @Test
     void noClassOfTheNormalProgramWritesASuccessfulSignIn() throws Exception {

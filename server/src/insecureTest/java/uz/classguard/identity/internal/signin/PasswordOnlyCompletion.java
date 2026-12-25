@@ -12,15 +12,15 @@ import uz.classguard.audit.api.AuditResult;
 import uz.classguard.platform.api.StorageSession;
 
 /**
- * Complete sign-in by the password step alone: only for the separate test build (SECURITY_ARCHITECTURE §2.2, D-44).
- * It lives outside the normal program's sources; the build part {@code insecure-test} takes it over.
+ * Complete sign-in by the password step alone: only in the separate insecure-test build (SECURITY_ARCHITECTURE §2.2,
+ * D-44, FR-IAM-002/4). It lives in the source set {@code insecureTest}, never in the normal program.
  */
-final class PasswordOnlyCompletion implements SignInCompletion {
+public final class PasswordOnlyCompletion implements SignInCompletion {
 
     private final AuditLog audit;
     private final Clock clock;
 
-    PasswordOnlyCompletion(AuditLog audit, Clock clock) {
+    public PasswordOnlyCompletion(AuditLog audit, Clock clock) {
         this.audit = audit;
         this.clock = clock;
     }

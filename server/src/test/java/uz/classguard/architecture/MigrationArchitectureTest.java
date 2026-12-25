@@ -18,8 +18,16 @@ class MigrationArchitectureTest {
 
     private static final String MIGRATION_OUTPUT = "/classes/java/migration/";
 
-    /** Import option for the server rules: everything except the classes of the migration program. */
-    static final ImportOption SERVER_ONLY = location -> !location.contains(MIGRATION_OUTPUT);
+    /** Classes of the separate insecure-test build (SECURITY_ARCHITECTURE §2.2); never part of the normal program. */
+    static final String INSECURE_TEST_OUTPUT = "/classes/java/insecureTest/";
+
+    /**
+     * Import option for the server rules: everything except the classes of the migration program and of the
+     * insecure-test build.
+     */
+    static final ImportOption SERVER_ONLY = location -> !location.contains(MIGRATION_OUTPUT)
+            && !location.contains(INSECURE_TEST_OUTPUT);
+
 
     private static final JavaClasses MIGRATION = new ClassFileImporter()
             .withImportOption(location -> location.contains(MIGRATION_OUTPUT))

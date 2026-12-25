@@ -23,12 +23,18 @@ public class StorageConfiguration {
         return PoolSettings.defaults();
     }
 
+    @Bean
+    DatabaseMarkRule normalMarkRule() {
+        return DatabaseMarkRule.NORMAL;
+    }
+
     @Bean(destroyMethod = "close")
-    HikariDataSource dataSource(ClassGuardConfiguration configuration, PoolSettings settings) {
+    HikariDataSource dataSource(ClassGuardConfiguration configuration, PoolSettings settings,
+            DatabaseMarkRule markRule) {
         HikariDataSource dataSource = new DataSourceFactory(new SecretFilePolicy()).create(
                 configuration.applicationDatabase(), configuration.databaseCaCertificateFile(), settings);
         try {
-            requireExpectedStructure(dataSource);
+            requireExpectedStructure(dataSource, markRule);
             return dataSource;
         } catch (RuntimeException e) {
             dataSource.close();
@@ -37,7 +43,7 @@ public class StorageConfiguration {
     }
 
     /** D-94: the server starts only on the structure version of its own build (change file 1). */
-    static void requireExpectedStructure(DataSource dataSource) {
+    static void requireExpectedStructure(DataSource dataSource, DatabaseMarkRule markRule) {
         String refusal;
         try (Connection connection = dataSource.getConnection()) {
             refusal = StructureVersion.refusal(StructureVersion.read(connection));
@@ -48,11 +54,11 @@ public class StorageConfiguration {
         if (refusal != null) {
             throw new DatabaseStartupException(refusal, null);
         }
-        requireNoTestMark(dataSource);
+        requireMarkRule(dataSource, markRule);
     }
 
-    /** AT-004: the normal program refuses a database with the test mark, and one whose mark cannot be read. */
-    static void requireNoTestMark(DataSource dataSource) {
+    /** AT-004: the mark must suit the program; a database whose mark cannot be read is refused by every program. */
+    static void requireMarkRule(DataSource dataSource, DatabaseMarkRule markRule) {
         boolean marked;
         try (Connection connection = dataSource.getConnection()) {
             marked = TestMark.present(connection);
@@ -60,8 +66,9 @@ public class StorageConfiguration {
             throw new DatabaseStartupException("database: cannot read the test mark; run the setup of part 8 ("
                     + DataSourceFactory.reason(e) + ")", e);
         }
-        if (marked) {
-            throw new DatabaseStartupException(TestMark.NORMAL_REFUSAL, null);
+        String refusal = markRule.refusal(marked);
+        if (refusal != null) {
+            throw new DatabaseStartupException(refusal, null);
         }
     }
 
