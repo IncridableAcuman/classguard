@@ -15,4 +15,10 @@ class SessionConfiguration {
     ConsoleSessions consoleSessions(Storage storage, AuditLog audit, OrganizationDirectory organizations) {
         return new ConsoleSessions(storage, audit, organizations, Clock.systemUTC());
     }
+
+    /** FR-IAM-005 in the normal program; the separate test build registers its own primary bean. */
+    @Bean
+    uz.classguard.platform.api.RecentVerification recentVerification() {
+        return new StoredVerification(Clock.systemUTC());
+    }
 }

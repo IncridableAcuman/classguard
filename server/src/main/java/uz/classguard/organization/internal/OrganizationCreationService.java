@@ -154,14 +154,6 @@ class OrganizationCreationService implements OrganizationCreation {
 
     /** Free text, never converted (SRS §6.1): 1 to {@code max} characters, not blank, no control character. */
     private static String freeText(String value, int max, String field) {
-        if (value == null || value.isBlank() || value.length() > max) {
-            throw new InvalidInput(field);
-        }
-        for (int i = 0; i < value.length(); i++) {
-            if (Character.isISOControl(value.charAt(i))) {
-                throw new InvalidInput(field);
-            }
-        }
-        return value;
+        return FreeText.check(value, max, field);
     }
 }

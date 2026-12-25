@@ -1,0 +1,203 @@
+package uz.classguard.platform.internal.web;
+
+import static org.assertj.core.api.Assertions.assertThat;
+import static org.assertj.core.api.Assertions.assertThatThrownBy;
+
+import java.lang.reflect.Constructor;
+import java.lang.reflect.Method;
+import java.time.Instant;
+import java.util.ArrayList;
+import java.util.List;
+import java.util.Map;
+import java.util.Set;
+import java.util.TreeMap;
+import java.util.TreeSet;
+import java.util.UUID;
+import org.junit.jupiter.api.Test;
+import org.springframework.beans.factory.config.BeanDefinition;
+import org.springframework.context.annotation.ClassPathScanningCandidateComponentProvider;
+import org.springframework.core.annotation.AnnotatedElementUtils;
+import org.springframework.core.type.filter.AnnotationTypeFilter;
+import org.springframework.core.type.filter.AssignableTypeFilter;
+import org.springframework.web.bind.annotation.RequestMapping;
+import org.springframework.web.bind.annotation.RestController;
+import uz.classguard.identity.internal.session.Permissions;
+import uz.classguard.platform.api.ConsoleAuthentication.ConsolePrincipal;
+import uz.classguard.platform.api.OrganizationId;
+import uz.classguard.platform.api.RecentVerification;
+import uz.classguard.platform.api.RouteRule;
+import uz.classguard.platform.api.RouteRules;
+
+/**
+ * FR-IAM-007 and AT-011/AT-012 without a database:
+ * <ul>
+ * <li>every route of a controller has exactly one permission entry, and every entry has a route (criterion 2);</li>
+ * <li>every entry equals the row of SRS §6 written out below (Auth, Permission, "V");</li>
+ * <li>every role is tried against every route, and the result follows SRS §5 (criterion 1); the Platform Operator
+ * never reaches a route of an organization's data (criterion 3);</li>
+ * <li>the order of the checks: 401 before 403, permission before verification.</li>
+ * </ul>
+ */
+class RouteRulesTest {
+
+    /** SRS §6 rows of the routes that exist: "OPEN", "SESSION", or the permission, with "+V" for a verified route. */
+    private static final Map<String, String> SRS_ROUTES = new TreeMap<>(Map.ofEntries(
+            Map.entry("GET /health", "OPEN"),
+            Map.entry("POST /api/v1/session", "OPEN"),
+            Map.entry("POST /api/v1/operator-session", "OPEN"),
+            Map.entry("GET /api/v1/me", "SESSION"),
+            Map.entry("DELETE /api/v1/session", "SESSION"),
+            Map.entry("POST /api/v1/organizations", "org.manage+V"),
+            Map.entry("GET /api/v1/organizations", "org.manage"),
+            Map.entry("PATCH /api/v1/organizations/{id}", "org.manage+V")));
+
+    private static final RecentVerification NEVER = p -> false;
+    private static final RecentVerification ALWAYS = p -> true;
+
+    @Test
+    void everyControllerRouteHasExactlyOneEntryAndEveryEntryARoute() throws Exception {
+        Set<String> routes = controllerRoutes();
+        Set<String> entries = new TreeSet<>();
+        for (RouteRule rule : allRules()) {
+            entries.add(rule.method() + " " + rule.pattern());
+        }
+        assertThat(routes).as("routes of the controllers").isNotEmpty();
+        assertThat(entries).as("permission entries").containsExactlyInAnyOrderElementsOf(routes);
+    }
+
+    @Test
+    void everyEntryEqualsItsRowInTheSrs() throws Exception {
+        Map<String, String> actual = new TreeMap<>();
+        for (RouteRule rule : allRules()) {
+            String access = switch (rule.access()) {
+                case OPEN -> "OPEN";
+                case SESSION -> "SESSION";
+                case PERMISSION -> rule.permission();
+            };
+            actual.put(rule.method() + " " + rule.pattern(), access + (rule.verification() ? "+V" : ""));
+            if (rule.permission() != null) {
+                assertThat(Permissions.ALL).as("permission of %s", rule.pattern()).contains(rule.permission());
+            }
+        }
+        assertThat(actual).isEqualTo(SRS_ROUTES);
+    }
+
+    /** Every role against every route (AT-011, permission part): allowed exactly when SRS §5 gives the permission. */
+    @Test
+    void everyRoleAgainstEveryRoute() throws Exception {
+        Map<String, Set<String>> roles = Map.of("platform_operator", Permissions.PLATFORM_OPERATOR,
+                "owner", Permissions.of("owner"), "it_administrator", Permissions.of("it_administrator"),
+                "read_only", Permissions.of("read_only"));
+        for (RouteRule rule : allRules()) {
+            for (Map.Entry<String, Set<String>> role : roles.entrySet()) {
+                ConsolePrincipal principal = principal(role.getValue(), "platform_operator".equals(role.getKey()));
+                RouteAccess.Decision decision = RouteAccess.decide(rule, principal, ALWAYS);
+                boolean expected = rule.access() != RouteRule.Access.PERMISSION
+                        || role.getValue().contains(rule.permission());
+                assertThat(decision == RouteAccess.Decision.ALLOW)
+                        .as("%s on %s %s", role.getKey(), rule.method(), rule.pattern()).isEqualTo(expected);
+                if (!expected) {
+                    assertThat(decision).isEqualTo(RouteAccess.Decision.PERMISSION_MISSING);
+                }
+                if ("platform_operator".equals(role.getKey()) && rule.permission() != null
+                        && !Permissions.PLATFORM_OPERATOR.contains(rule.permission())) {
+                    assertThat(decision).as("FR-IAM-007/3").isEqualTo(RouteAccess.Decision.PERMISSION_MISSING);
+                }
+            }
+        }
+    }
+
+    @Test
+    void orderOfTheChecks() {
+        RouteRule verified = RouteRule.verified("POST", "/x", "org.manage");
+        RouteRule plain = RouteRule.permission("GET", "/x", "org.manage");
+        RouteRule session = RouteRule.session("GET", "/me");
+        RouteRule open = RouteRule.open("POST", "/in");
+        ConsolePrincipal operator = principal(Permissions.PLATFORM_OPERATOR, true);
+        ConsolePrincipal owner = principal(Permissions.of("owner"), false);
+
+        assertThat(RouteAccess.decide(open, null, NEVER)).isEqualTo(RouteAccess.Decision.ALLOW);
+        assertThat(RouteAccess.decide(session, null, NEVER)).isEqualTo(RouteAccess.Decision.SESSION_ENDED);
+        assertThat(RouteAccess.decide(verified, null, NEVER)).isEqualTo(RouteAccess.Decision.SESSION_ENDED);
+        assertThat(RouteAccess.decide(session, owner, NEVER)).isEqualTo(RouteAccess.Decision.ALLOW);
+        assertThat(RouteAccess.decide(plain, owner, ALWAYS)).isEqualTo(RouteAccess.Decision.PERMISSION_MISSING);
+        // Without the permission, a missing verification is not even looked at.
+        assertThat(RouteAccess.decide(verified, owner, NEVER)).isEqualTo(RouteAccess.Decision.PERMISSION_MISSING);
+        assertThat(RouteAccess.decide(verified, operator, NEVER))
+                .isEqualTo(RouteAccess.Decision.VERIFICATION_REQUIRED);
+        assertThat(RouteAccess.decide(verified, operator, ALWAYS)).isEqualTo(RouteAccess.Decision.ALLOW);
+        assertThat(RouteAccess.decide(plain, operator, NEVER)).isEqualTo(RouteAccess.Decision.ALLOW);
+    }
+
+    @Test
+    void twoEntriesForOneRouteStopTheStart() {
+        RouteRules a = () -> List.of(RouteRule.open("GET", "/health"));
+        RouteRules b = () -> List.of(RouteRule.session("GET", "/health"));
+        assertThatThrownBy(() -> RouteAccess.collect(List.of(a, b))).isInstanceOf(IllegalStateException.class);
+    }
+
+    @Test
+    void malformedEntriesAreRefused() {
+        assertThatThrownBy(() -> new RouteRule("GET", "/x", RouteRule.Access.PERMISSION, null, false))
+                .isInstanceOf(IllegalArgumentException.class);
+        assertThatThrownBy(() -> new RouteRule("GET", "/x", RouteRule.Access.SESSION, "org.manage", false))
+                .isInstanceOf(IllegalArgumentException.class);
+        assertThatThrownBy(() -> new RouteRule("GET", "/x", RouteRule.Access.OPEN, null, true))
+                .isInstanceOf(IllegalArgumentException.class);
+        assertThatThrownBy(() -> RouteRule.open("TRACE", "/x")).isInstanceOf(IllegalArgumentException.class);
+        assertThatThrownBy(() -> RouteRule.open("GET", "x")).isInstanceOf(IllegalArgumentException.class);
+    }
+
+    private static ConsolePrincipal principal(Set<String> permissions, boolean operator) {
+        return new ConsolePrincipal(operator ? null : new OrganizationId(UUID.randomUUID()), UUID.randomUUID(),
+                "Name", UUID.randomUUID(), permissions, Instant.parse("2026-12-25T10:30:00Z"), null);
+    }
+
+    /** The entries of every module of the production code, found by scanning like Spring would. */
+    static List<RouteRule> allRules() throws Exception {
+        ClassPathScanningCandidateComponentProvider scanner = new ClassPathScanningCandidateComponentProvider(false);
+        scanner.addIncludeFilter(new AssignableTypeFilter(RouteRules.class));
+        List<RouteRule> rules = new ArrayList<>();
+        List<RouteRules> modules = new ArrayList<>();
+        for (BeanDefinition definition : scanner.findCandidateComponents("uz.classguard")) {
+            Class<?> type = Class.forName(definition.getBeanClassName());
+            if (!production(type)) {
+                continue;
+            }
+            Constructor<?> constructor = type.getDeclaredConstructor();
+            constructor.setAccessible(true);
+            modules.add((RouteRules) constructor.newInstance());
+        }
+        rules.addAll(RouteAccess.collect(modules));
+        return rules;
+    }
+
+    /** Method and path of every handler method of every controller of the production code. */
+    static Set<String> controllerRoutes() throws Exception {
+        ClassPathScanningCandidateComponentProvider scanner = new ClassPathScanningCandidateComponentProvider(false);
+        scanner.addIncludeFilter(new AnnotationTypeFilter(RestController.class));
+        Set<String> routes = new TreeSet<>();
+        for (BeanDefinition definition : scanner.findCandidateComponents("uz.classguard")) {
+            Class<?> type = Class.forName(definition.getBeanClassName());
+            if (!production(type)) {
+                continue;
+            }
+            RequestMapping base = AnnotatedElementUtils.findMergedAnnotation(type, RequestMapping.class);
+            String prefix = base == null || base.path().length == 0 ? "" : base.path()[0];
+            for (Method method : type.getDeclaredMethods()) {
+                RequestMapping mapping = AnnotatedElementUtils.findMergedAnnotation(method, RequestMapping.class);
+                if (mapping == null) {
+                    continue;
+                }
+                assertThat(mapping.method()).as("one HTTP method per handler: %s", method).hasSize(1);
+                assertThat(mapping.path()).as("one path per handler: %s", method).hasSize(1);
+                routes.add(mapping.method()[0].name() + " " + prefix + mapping.path()[0]);
+            }
+        }
+        return routes;
+    }
+
+    private static boolean production(Class<?> type) {
+        return !type.getProtectionDomain().getCodeSource().getLocation().getPath().contains("/test/");
+    }
+}

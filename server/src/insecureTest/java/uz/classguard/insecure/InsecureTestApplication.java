@@ -10,11 +10,13 @@ import uz.classguard.ClassGuardApplication;
 import uz.classguard.audit.api.AuditLog;
 import uz.classguard.identity.internal.signin.PasswordOnlyCompletion;
 import uz.classguard.identity.internal.signin.SignInCompletion;
+import uz.classguard.platform.api.RecentVerification;
 import uz.classguard.platform.internal.storage.TestDatabaseOnly;
 
 /**
- * The separate insecure-test build (SECURITY_ARCHITECTURE §2.2, D-44): the normal server with two replacements, a
- * complete sign-in by the password step alone and the rule that the database must have the test mark. It keeps every
+ * The separate insecure-test build (SECURITY_ARCHITECTURE §2.2, D-44): the normal server with three replacements, a
+ * complete sign-in by the password step alone, no check of the recent verification "V" (FR-IAM-002/4, SRS §6.1) and
+ * the rule that the database must have the test mark. It keeps every
  * other rule of the normal server, in M1 also the loopback-only address (D-81). It warns at the start and in every
  * answer. Only invented data and own test devices; never reachable from the internet.
  */
@@ -44,6 +46,8 @@ public final class InsecureTestApplication {
             TestDatabaseOnly.register(context);
             context.registerBean("passwordOnlyCompletion", SignInCompletion.class,
                     () -> new PasswordOnlyCompletion(context.getBean(AuditLog.class), Clock.systemUTC()),
+                    definition -> definition.setPrimary(true));
+            context.registerBean("noVerificationCheck", RecentVerification.class, () -> principal -> true,
                     definition -> definition.setPrimary(true));
             context.registerBean("insecureTestWarning", Filter.class, () -> (request, response, chain) -> {
                 ((jakarta.servlet.http.HttpServletResponse) response).setHeader(WARNING_HEADER, "insecure-test");

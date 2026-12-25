@@ -40,14 +40,17 @@ public interface ConsoleAuthentication {
      * Who is signed in.
      *
      * @param organization the organization of a user; {@code null} for a Platform Operator
+     * @param actorName the name of the account, for audit records (SRS §7.5: actor by identity and name)
      * @param permissions codes of SRS §5
      * @param endsAt the end of the session if no further activity follows
+     * @param verifiedAt the last verification of this session (FR-IAM-005), or {@code null}
      */
-    record ConsolePrincipal(OrganizationId organization, UUID actor, UUID session, Set<String> permissions,
-            Instant endsAt) {
+    record ConsolePrincipal(OrganizationId organization, UUID actor, String actorName, UUID session,
+            Set<String> permissions, Instant endsAt, Instant verifiedAt) {
 
         public ConsolePrincipal {
             Objects.requireNonNull(actor, "actor");
+            Objects.requireNonNull(actorName, "actorName");
             Objects.requireNonNull(session, "session");
             Objects.requireNonNull(endsAt, "endsAt");
             permissions = Set.copyOf(permissions);

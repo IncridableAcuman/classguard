@@ -50,7 +50,7 @@ public final class ConsoleSessions implements ConsoleAuthentication {
     public static final Duration LIMIT = Duration.ofHours(12);
 
     private record Open(OrganizationId organization, UUID session, UUID user, Instant startedAt,
-            Instant lastActivityAt) {
+            Instant lastActivityAt, Instant lastVerifiedAt) {
     }
 
     private final Storage storage;
@@ -79,7 +79,8 @@ public final class ConsoleSessions implements ConsoleAuthentication {
             return Optional.empty();
         }
         return storage.inOrganization(open.organization(), Access.READ_WRITE, s -> {
-            Optional<Row> account = s.queryOne("SELECT role, state FROM app.user_account WHERE id = ?", open.user());
+            Optional<Row> account = s.queryOne("SELECT name, role, state FROM app.user_account WHERE id = ?",
+                    open.user());
             boolean organizationActive = organizations.current(s).map(OrganizationSummary::active).orElse(false);
             if (account.isEmpty() || !"active".equals(account.get().getString("state")) || !organizationActive) {
                 end(s, open.session(), now, "account_inactive");
@@ -91,16 +92,17 @@ public final class ConsoleSessions implements ConsoleAuthentication {
                 return Optional.empty();
             }
             Instant endsAt = earlier(now.plus(IDLE), open.startedAt().plus(LIMIT));
-            return Optional.of(new ConsolePrincipal(open.organization(), open.user(), open.session(),
-                    Permissions.of(account.get().getString("role")), endsAt));
+            return Optional.of(new ConsolePrincipal(open.organization(), open.user(),
+                    account.get().getString("name"), open.session(), Permissions.of(account.get().getString("role")),
+                    endsAt, open.lastVerifiedAt()));
         });
     }
 
     /** SRS §5. */
-    static final java.util.Set<String> OPERATOR_PERMISSIONS = java.util.Set.of("org.manage", "service.view",
-            "release.manage");
+    static final java.util.Set<String> OPERATOR_PERMISSIONS = Permissions.PLATFORM_OPERATOR;
 
-    private record OpenOperator(UUID session, UUID operator, Instant startedAt, Instant lastActivityAt) {
+    private record OpenOperator(UUID session, UUID operator, Instant startedAt, Instant lastActivityAt,
+            Instant lastVerifiedAt) {
     }
 
     @Override
@@ -121,7 +123,7 @@ public final class ConsoleSessions implements ConsoleAuthentication {
             return Optional.empty();
         }
         return storage.inPlatform(Access.READ_WRITE, s -> {
-            Optional<Row> account = s.queryOne("SELECT state FROM app.operator_account WHERE id = ?",
+            Optional<Row> account = s.queryOne("SELECT name, state FROM app.operator_account WHERE id = ?",
                     open.operator());
             if (account.isEmpty() || !"active".equals(account.get().getString("state"))) {
                 endOperator(s, open.session(), now, "account_inactive");
@@ -132,8 +134,9 @@ public final class ConsoleSessions implements ConsoleAuthentication {
             if (changed != 1) {
                 return Optional.empty();
             }
-            return Optional.of(new ConsolePrincipal(null, open.operator(), open.session(), OPERATOR_PERMISSIONS,
-                    earlier(now.plus(IDLE), open.startedAt().plus(LIMIT))));
+            return Optional.of(new ConsolePrincipal(null, open.operator(), account.get().getString("name"),
+                    open.session(), OPERATOR_PERMISSIONS, earlier(now.plus(IDLE), open.startedAt().plus(LIMIT)),
+                    open.lastVerifiedAt()));
         });
     }
 
@@ -158,9 +161,10 @@ public final class ConsoleSessions implements ConsoleAuthentication {
 
     private Optional<OpenOperator> findOperator(SessionToken token) {
         return storage.inPlatform(Access.READ_ONLY, s -> s.queryOne("SELECT id, operator_id, started_at,"
-                + " last_activity_at FROM app.operator_session WHERE token_hash = ? AND ended_at IS NULL",
-                token.hash())).map(r -> new OpenOperator(r.getUuid("id"), r.getUuid("operator_id"),
-                        r.getInstant("started_at"), r.getInstant("last_activity_at")));
+                + " last_activity_at, last_verified_at FROM app.operator_session WHERE token_hash = ?"
+                + " AND ended_at IS NULL", token.hash())).map(r -> new OpenOperator(r.getUuid("id"),
+                        r.getUuid("operator_id"), r.getInstant("started_at"), r.getInstant("last_activity_at"),
+                        r.getInstant("last_verified_at")));
     }
 
     private void endOperatorQuietly(UUID session, String reason) {
@@ -262,7 +266,7 @@ public final class ConsoleSessions implements ConsoleAuthentication {
         return storage.inPlatform(Access.READ_ONLY, s -> s.queryOne("SELECT * FROM lookup.user_session(?)",
                 token.hash())).map(r -> new Open(new OrganizationId(r.getUuid("organization_id")),
                         r.getUuid("session_id"), r.getUuid("user_id"), r.getInstant("started_at"),
-                        r.getInstant("last_activity_at")));
+                        r.getInstant("last_activity_at"), r.getInstant("last_verified_at")));
     }
 
     private static Optional<String> expiry(Instant startedAt, Instant lastActivityAt, Instant now) {

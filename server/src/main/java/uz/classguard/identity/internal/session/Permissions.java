@@ -11,6 +11,14 @@ public final class Permissions {
             "device.manage", "group.manage", "policy.read", "policy.manage");
     private static final Set<String> READ_ONLY = Set.of("device.read", "policy.read");
 
+    /** SRS §5: Platform Operators belong to no organization and have only these permissions. */
+    public static final Set<String> PLATFORM_OPERATOR = Set.of("org.manage", "service.view", "release.manage");
+
+    /** Every permission code of SRS §5; a route rule may name only these (FR-IAM-007/2). */
+    public static final Set<String> ALL = Set.of("org.manage", "service.view", "release.manage", "user.manage",
+            "audit.read", "device.read", "device.enroll", "device.manage", "group.manage", "policy.read",
+            "policy.manage", "data.export");
+
     private Permissions() {
     }
 

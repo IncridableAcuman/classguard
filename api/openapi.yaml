@@ -3,7 +3,7 @@ info:
   title: ClassGuard console API
   version: "1"
   description: >-
-    Routes of M1 part 8 (ADR-024, D-134). The version is in the path. Console routes need a session
+    Routes of M1 part 8 (ADR-024, D-134) and of slice steps 1 and 2 (M2). The version is in the path. Console routes need a session
     cookie, except the two sign-in routes. Every changing request needs an Origin that is exactly the
     console address (otherwise 403 origin_refused) and only JSON is accepted (otherwise 415). The
     organization always comes from the session, never from the request (SRS §6.1). Permission checks
@@ -13,6 +13,7 @@ servers:
   - url: https://localhost:8443
 tags:
   - name: session
+  - name: organization
 paths:
   /api/v1/session:
     post:
@@ -115,6 +116,167 @@ paths:
           $ref: '#/components/responses/Error'
         '503':
           $ref: '#/components/responses/Error'
+  /api/v1/organizations:
+    post:
+      tags: [organization]
+      operationId: createOrganization
+      summary: Create an organization with its first owner invitation (FR-ORG-001)
+      description: >-
+        Platform Operator with org.manage and a verification within 5 minutes ("V"; otherwise 403
+        verification_required). The invitation link is shown only in this answer. A used sign-in name
+        gives 409 already_exists, a wrong form 422 invalid_value with the field.
+      security:
+        - operatorSession: []
+      parameters:
+        - $ref: '#/components/parameters/Origin'
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              $ref: '#/components/schemas/NewOrganization'
+      responses:
+        '201':
+          description: Organization, open owner invitation and both audit records exist.
+          content:
+            application/json:
+              schema:
+                type: object
+                additionalProperties: false
+                required: [id, invitationLink]
+                properties:
+                  id:
+                    type: string
+                    format: uuid
+                  invitationLink:
+                    type: string
+        '400':
+          $ref: '#/components/responses/Error'
+        '401':
+          $ref: '#/components/responses/Error'
+        '403':
+          $ref: '#/components/responses/Error'
+        '409':
+          $ref: '#/components/responses/Error'
+        '415':
+          $ref: '#/components/responses/Error'
+        '422':
+          $ref: '#/components/responses/Error'
+        '503':
+          $ref: '#/components/responses/Error'
+    get:
+      tags: [organization]
+      operationId: listOrganizations
+      summary: List of organizations (FR-ORG-001)
+      description: >-
+        Platform Operator with org.manage. Only identity, display name, sign-in name, state and device
+        count; never data inside an organization (FR-IAM-007/3).
+      security:
+        - operatorSession: []
+      parameters:
+        - name: cursor
+          in: query
+          required: false
+          schema:
+            type: string
+            format: uuid
+        - name: limit
+          in: query
+          required: false
+          schema:
+            type: integer
+            minimum: 1
+            maximum: 200
+      responses:
+        '200':
+          description: One page.
+          content:
+            application/json:
+              schema:
+                type: object
+                additionalProperties: false
+                required: [items, nextCursor, serverTime]
+                properties:
+                  items:
+                    type: array
+                    items:
+                      $ref: '#/components/schemas/ListedOrganization'
+                  nextCursor:
+                    type: [string, 'null']
+                  serverTime:
+                    type: string
+                    format: date-time
+        '401':
+          $ref: '#/components/responses/Error'
+        '403':
+          $ref: '#/components/responses/Error'
+        '422':
+          $ref: '#/components/responses/Error'
+        '503':
+          $ref: '#/components/responses/Error'
+  /api/v1/organizations/{id}:
+    patch:
+      tags: [organization]
+      operationId: changeOrganizationState
+      summary: Suspend or reactivate an organization (FR-ORG-001)
+      description: >-
+        Platform Operator with org.manage and "V". Unknown or malformed identifier 404 not_found;
+        already in this state 409 state_conflict. Suspension deletes nothing; its users cannot sign in.
+      security:
+        - operatorSession: []
+      parameters:
+        - $ref: '#/components/parameters/Origin'
+        - name: id
+          in: path
+          required: true
+          schema:
+            type: string
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              type: object
+              additionalProperties: false
+              required: [state, reason]
+              properties:
+                state:
+                  type: string
+                  enum: [active, suspended]
+                reason:
+                  type: string
+      responses:
+        '200':
+          description: The new state.
+          content:
+            application/json:
+              schema:
+                type: object
+                additionalProperties: false
+                required: [id, state]
+                properties:
+                  id:
+                    type: string
+                    format: uuid
+                  state:
+                    type: string
+                    enum: [active, suspended]
+        '400':
+          $ref: '#/components/responses/Error'
+        '401':
+          $ref: '#/components/responses/Error'
+        '403':
+          $ref: '#/components/responses/Error'
+        '404':
+          $ref: '#/components/responses/Error'
+        '409':
+          $ref: '#/components/responses/Error'
+        '415':
+          $ref: '#/components/responses/Error'
+        '422':
+          $ref: '#/components/responses/Error'
+        '503':
+          $ref: '#/components/responses/Error'
 components:
   securitySchemes:
     userSession:
@@ -192,13 +354,44 @@ components:
         code:
           type: string
           enum: [malformed, sign_in_refused, session_ended, origin_refused, unsupported_type, overloaded,
-                 permission_missing]
+                 permission_missing, verification_required, not_found, already_exists, state_conflict,
+                 invalid_value, link_refused, unexpected]
         message:
           type: string
         field:
           type: [string, 'null']
         requestId:
           type: string
+    NewOrganization:
+      type: object
+      additionalProperties: false
+      required: [name, signInName, ownerEmail]
+      properties:
+        name:
+          type: string
+        signInName:
+          type: string
+        ownerEmail:
+          type: string
+        recoveryContact:
+          type: [string, 'null']
+    ListedOrganization:
+      type: object
+      additionalProperties: false
+      required: [id, name, signInName, state, deviceCount]
+      properties:
+        id:
+          type: string
+          format: uuid
+        name:
+          type: string
+        signInName:
+          type: string
+        state:
+          type: string
+          enum: [active, suspended]
+        deviceCount:
+          type: integer
     Me:
       type: object
       additionalProperties: false
