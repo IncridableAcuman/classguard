@@ -164,3 +164,10 @@ input[type='search'] { min-width: 220px; }
   .timeline li { grid-template-columns: 1fr; gap: 4px; }
   .org { display: none; }
 }
+
+.plain { list-style: none; padding: 0; margin: 0; }
+.steps { list-style: none; padding: 0; margin: 0 0 8px; display: grid; grid-template-columns: repeat(auto-fit, minmax(170px, 1fr)); gap: 8px; }
+.step { display: flex; flex-direction: column; gap: 2px; padding: 8px 10px; border-radius: var(--radius); border: 1px solid var(--border); }
+.step-done { background: var(--ok-bg); border-color: #b7dfc3; }
+.step-open { background: #fafbfc; }
+.step-unavailable { background: #f3f4f6; color: var(--muted); border-style: dashed; }

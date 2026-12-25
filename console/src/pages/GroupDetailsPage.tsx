@@ -211,11 +211,28 @@ function RenameDialog({ group, onClose, onDone }: { group: Group; onClose: () =>
   );
 }
 
+/** Policies assigned to a group, read through the policy list (the group answer does not carry them, D-151). */
+async function policiesOf(groupId: string, signal: AbortSignal): Promise<string[]> {
+  const names: string[] = [];
+  let cursor: string | undefined;
+  do {
+    const page = await api.policies(cursor, signal);
+    for (const p of page.items) if (p.groups.some((g) => g.id === groupId)) names.push(p.name);
+    cursor = page.nextCursor ?? undefined;
+  } while (cursor);
+  return names;
+}
+
 function DeleteDialog({ group, onClose }: { group: Group; onClose: () => void }) {
   const toast = useToast();
   const navigate = useNavigate();
+  const { can } = useAuth();
   const [busy, setBusy] = useState(false);
   const [error, setError] = useState<string | null>(null);
+  const [confirmed, setConfirmed] = useState(false);
+  const readPolicies = can('policy.read');
+  const assigned = useLoad((signal) => (readPolicies ? policiesOf(group.id, signal) : Promise.resolve([])), [group.id]);
+  const policies = assigned.data ?? [];
 
   async function onDelete() {
     setBusy(true);
@@ -230,16 +247,36 @@ function DeleteDialog({ group, onClose }: { group: Group; onClose: () => void })
     }
   }
 
+  const needsConfirmation = policies.length > 0 && !confirmed;
   return (
     <Dialog title="Delete group" onClose={onClose} busy={busy}>
       <p>
         Delete <strong>{group.name}</strong>? Its {group.deviceCount} {group.deviceCount === 1 ? 'membership' : 'memberships'}{' '}
         are removed. The devices themselves are not changed.
       </p>
+      {assigned.loading && readPolicies && <Loading label="Checking assigned policies" />}
+      {assigned.error !== null && (
+        <p className="notice notice-warning" role="alert">
+          Could not check which policies are assigned to this group: {describeError(assigned.error)}
+        </p>
+      )}
+      {policies.length > 0 && (
+        <div className="notice notice-warning" role="alert">
+          <p>
+            {policies.length === 1 ? 'This policy is' : 'These policies are'} assigned to the group:{' '}
+            <strong>{policies.join(', ')}</strong>. Deleting the group removes {policies.length === 1 ? 'this assignment' : 'these assignments'}.
+          </p>
+          <label className="pick">
+            <input type="checkbox" checked={confirmed} onChange={(e) => setConfirmed(e.target.checked)} />
+            Remove the policy {policies.length === 1 ? 'assignment' : 'assignments'} with the group
+          </label>
+        </div>
+      )}
       {error && <p className="form-error" role="alert">{error}</p>}
       <div className="dialog-actions">
         <button type="button" className="button" onClick={onClose} disabled={busy} data-autofocus>Cancel</button>
-        <button type="button" className="button button-danger" onClick={onDelete} disabled={busy}>
+        <button type="button" className="button button-danger" onClick={onDelete}
+          disabled={busy || (readPolicies && assigned.loading) || needsConfirmation}>
           {busy ? 'Deleting…' : 'Delete group'}
         </button>
       </div>

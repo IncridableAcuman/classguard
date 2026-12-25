@@ -1,15 +1,15 @@
 import { api } from '../api/endpoints';
 import { describeError } from '../api/client';
-import { useLoad } from '../components/useLoad';
+import { useLoad } from './useLoad';
 import { dateTime } from '../format';
-import { EmptyState, ErrorState, Loading } from '../components/States';
+import { EmptyState, ErrorState, Loading } from './States';
 
 /**
- * Who changed the device: the audit records with this device as target (FR-AUD-003, GET /api/v1/audit-events),
- * shown only with audit.read. The device history itself has no actor (SRS §6.3: time, type, summary).
+ * Who changed something: the audit records with it as target (FR-AUD-003, GET /api/v1/audit-events), shown only with
+ * audit.read. Device history and policy versions carry their own SRS fields; the actor of every change is here.
  */
-export function DeviceAudit({ deviceId, version }: { deviceId: string; version: number }) {
-  const audit = useLoad((signal) => api.auditForTarget(deviceId, signal), [deviceId, version]);
+export function AuditTrail({ targetId, version, subject }: { targetId: string; version: number; subject: string }) {
+  const audit = useLoad((signal) => api.auditForTarget(targetId, signal), [targetId, version]);
   return (
     <section className="card section" aria-labelledby="audit-title">
       <h2 id="audit-title">Audit trail</h2>
@@ -18,7 +18,7 @@ export function DeviceAudit({ deviceId, version }: { deviceId: string; version: 
       ) : audit.error ? (
         <ErrorState message={describeError(audit.error)} onRetry={audit.reload} />
       ) : !audit.data || audit.data.items.length === 0 ? (
-        <EmptyState title="No audit records for this device" />
+        <EmptyState title={`No audit records for this ${subject}`} />
       ) : (
         <div className="table-wrap">
           <table className="table">

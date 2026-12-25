@@ -1,6 +1,10 @@
 import { request } from './client';
 import type {
+  AssignmentAnswer,
   AuditEvent,
+  ListedPolicy,
+  Policy,
+  PolicySettings,
   Device,
   DeviceChange,
   DeviceDetails,
@@ -44,6 +48,35 @@ export const api = {
   deleteGroup: (id: string) => request<void>(`/api/v1/groups/${encodeURIComponent(id)}`, { method: 'DELETE' }),
   changeMembers: (id: string, change: { add?: string[]; remove?: string[]; previewOnly?: boolean }) =>
     request<MemberChange>(`/api/v1/groups/${encodeURIComponent(id)}/members`, { method: 'POST', body: change }),
+
+  policies: (cursor?: string, signal?: AbortSignal) =>
+    request<Page<ListedPolicy>>('/api/v1/policies', { query: { cursor, limit: 200 }, signal }),
+  policy: (id: string, signal?: AbortSignal) =>
+    request<Policy>(`/api/v1/policies/${encodeURIComponent(id)}`, { signal }),
+  createPolicy: (name: string, settings: PolicySettings) =>
+    request<Policy>('/api/v1/policies', { method: 'POST', body: { name, settings } }),
+  changePolicy: (id: string, change: { name?: string; settings?: PolicySettings }, revision: number) =>
+    request<Policy>(`/api/v1/policies/${encodeURIComponent(id)}`, {
+      method: 'PATCH',
+      body: { ...change, revision },
+    }),
+  archivePolicy: (id: string) =>
+    request<void>(`/api/v1/policies/${encodeURIComponent(id)}`, { method: 'DELETE' }),
+  publishPolicy: (id: string, revision: number) =>
+    request<{ version: number; revision: number }>(`/api/v1/policies/${encodeURIComponent(id)}/versions`, {
+      method: 'POST',
+      body: { revision },
+    }),
+  restorePolicyVersion: (id: string, restoreVersion: number) =>
+    request<{ version: number; revision: number }>(`/api/v1/policies/${encodeURIComponent(id)}/versions`, {
+      method: 'POST',
+      body: { restoreVersion },
+    }),
+  assignPolicy: (id: string, groupIds: string[], previewOnly: boolean) =>
+    request<AssignmentAnswer>(`/api/v1/policies/${encodeURIComponent(id)}/assignments`, {
+      method: 'PUT',
+      body: { groupIds, previewOnly },
+    }),
 
   auditForTarget: (target: string, signal?: AbortSignal) =>
     request<Page<AuditEvent>>('/api/v1/audit-events', { query: { target, limit: 50 }, signal }),

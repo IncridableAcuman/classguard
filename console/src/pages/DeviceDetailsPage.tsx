@@ -9,7 +9,7 @@ import { ErrorState, Loading } from '../components/States';
 import { ConnectionBadge, StateBadge } from '../components/Badges';
 import { dateTime, osLabel, ownershipLabel } from '../format';
 import { DeviceHistory } from './DeviceHistory';
-import { DeviceAudit } from './DeviceAudit';
+import { AuditTrail } from '../components/AuditTrail';
 import { LifecycleDialog } from './LifecycleDialog';
 import { OwnershipDialog } from './OwnershipDialog';
 import { AddToGroupDialog } from './AddToGroupDialog';
@@ -169,7 +169,7 @@ export function DeviceDetailsPage() {
       </div>
 
       <DeviceHistory deviceId={d.id} version={historyVersion} />
-      {can('audit.read') && <DeviceAudit deviceId={d.id} version={historyVersion} />}
+      {can('audit.read') && <AuditTrail targetId={d.id} version={historyVersion} subject="device" />}
 
       {(open === 'revoke' || open === 'retire') && (
         <LifecycleDialog kind={open} device={d} onClose={() => setOpen(null)} onDone={changed} />

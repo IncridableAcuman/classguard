@@ -114,7 +114,10 @@ describe('group details', () => {
   });
 
   it('deletes after confirmation and returns to the list', async () => {
-    const server = groupServer({ 'DELETE /api/v1/groups/g-1': { status: 204 } });
+    const server = groupServer({
+      'DELETE /api/v1/groups/g-1': { status: 204 },
+      'GET /api/v1/policies': page([]),
+    });
     renderAt('/groups/g-1');
     const user = userEvent.setup();
     await user.click(await screen.findByRole('button', { name: 'Delete…' }));
@@ -123,6 +126,27 @@ describe('group details', () => {
     await user.click(within(dialog).getByRole('button', { name: 'Delete group' }));
     await waitFor(() => expect(screen.getByTestId('location')).toHaveTextContent(/^\/groups$/));
     expect(server.callsTo('DELETE /api/v1/groups/g-1')).toHaveLength(1);
+  });
+
+  it('names the assigned policies and needs a confirmation before deleting (FR-DEV-007)', async () => {
+    const server = groupServer({
+      'DELETE /api/v1/groups/g-1': { status: 204 },
+      'GET /api/v1/policies': (call) =>
+        call.query.get('cursor') === null
+          ? page([{ id: 'p-1', name: 'Other', currentVersion: 1, groups: [{ id: 'g-9', name: 'X' }] }], 'next')
+          : page([{ id: 'p-2', name: 'Lab policy', currentVersion: 2, groups: [{ id: 'g-1', name: 'Room 101' }] }]),
+    });
+    renderAt('/groups/g-1');
+    const user = userEvent.setup();
+    await user.click(await screen.findByRole('button', { name: 'Delete…' }));
+    const dialog = screen.getByRole('dialog', { name: 'Delete group' });
+    expect(await within(dialog).findByText('Lab policy')).toBeInTheDocument();
+    expect(within(dialog).queryByText('Other')).not.toBeInTheDocument();
+    const remove = within(dialog).getByRole('button', { name: 'Delete group' });
+    expect(remove).toBeDisabled();
+    await user.click(within(dialog).getByRole('checkbox', { name: /Remove the policy assignment/ }));
+    await user.click(remove);
+    await waitFor(() => expect(server.callsTo('DELETE /api/v1/groups/g-1')).toHaveLength(1));
   });
 
   it('adds devices: only pending or active are offered, preview first, then confirm', async () => {

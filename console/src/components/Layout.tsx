@@ -57,6 +57,7 @@ export function Layout() {
               <NavLink to="/groups">Groups</NavLink>
             </>
           )}
+          {can('policy.read') && <NavLink to="/policies">Policies</NavLink>}
         </nav>
         <main id="main" className="content" tabIndex={-1}>
           <Outlet />

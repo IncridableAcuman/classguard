@@ -113,3 +113,56 @@ export interface DeviceFilter {
   cursor?: string;
   limit?: number;
 }
+
+// Policies (FR-POL-001, FR-POL-002; schemas PolicySettings, ListedPolicy, Policy).
+export interface PolicySettings {
+  firewall: true | null;
+  screenLockMinutes: number | null;
+}
+
+export interface GroupRef {
+  id: string;
+  name: string | null;
+}
+
+export interface ListedPolicy {
+  id: string;
+  name: string;
+  currentVersion: number | null;
+  groups: GroupRef[];
+}
+
+export interface PolicyChange {
+  setting: string;
+  before: unknown;
+  after: unknown;
+}
+
+export interface PolicyVersion {
+  version: number;
+  settings: PolicySettings;
+  publishedAt: string;
+  publishedBy: { id: string; name: string };
+  restoredFrom: number | null;
+  changes: PolicyChange[];
+}
+
+export interface Policy {
+  id: string;
+  name: string;
+  state: 'active' | 'archived';
+  currentVersion: number | null;
+  draft: { settings: PolicySettings; changedAt: string; changedBy: string; published: boolean };
+  versions: PolicyVersion[];
+  groups: GroupRef[];
+  createdAt: string;
+  archivedAt: string | null;
+  revision: number;
+}
+
+export interface AssignmentAnswer {
+  affectedDevices: Record<string, number>;
+  totalDevices: number;
+  groups: GroupRef[];
+  changed: boolean;
+}

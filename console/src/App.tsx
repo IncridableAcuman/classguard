@@ -9,6 +9,8 @@ import { DeviceDetailsPage } from './pages/DeviceDetailsPage';
 import { GroupsPage } from './pages/GroupsPage';
 import { GroupDetailsPage } from './pages/GroupDetailsPage';
 import { ErrorState } from './components/States';
+import { PoliciesPage } from './pages/PoliciesPage';
+import { PolicyDetailsPage } from './pages/PolicyDetailsPage';
 
 export function AppRoutes() {
   return (
@@ -26,6 +28,8 @@ export function AppRoutes() {
         <Route path="/devices/:id" element={<RequireAuth permission="device.read"><DeviceDetailsPage /></RequireAuth>} />
         <Route path="/groups" element={<RequireAuth permission="device.read"><GroupsPage /></RequireAuth>} />
         <Route path="/groups/:id" element={<RequireAuth permission="device.read"><GroupDetailsPage /></RequireAuth>} />
+        <Route path="/policies" element={<RequireAuth permission="policy.read"><PoliciesPage /></RequireAuth>} />
+        <Route path="/policies/:id" element={<RequireAuth permission="policy.read"><PolicyDetailsPage /></RequireAuth>} />
         <Route path="*" element={<ErrorState title="Page not found" message="This page does not exist." />} />
       </Route>
     </Routes>
