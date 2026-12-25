@@ -3,9 +3,12 @@
 [versions]
 spring-boot = "4.2.1"
 archunit = "1.5.1"
+# Argon2id for passwords (ADR-012, D-133); not managed by the BOM.
+bouncycastle = "1.87"
 
 [libraries]
 archunit-junit5 = { module = "com.tngtech.archunit:archunit-junit5", version.ref = "archunit" }
+bcprov = { module = "org.bouncycastle:bcprov-jdk18on", version.ref = "bouncycastle" }
 
 [plugins]
 spring-boot = { id = "org.springframework.boot", version.ref = "spring-boot" }

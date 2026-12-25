@@ -42,6 +42,11 @@ dependencies {
     // PostgreSQL driver, needed only at run time; the code uses java.sql and javax.sql (P3-4).
     runtimeOnly("org.postgresql:postgresql")
 
+    // Passwords with Argon2id (ADR-012, D-133): Argon2PasswordEncoder of Spring Security (version from the BOM)
+    // needs BouncyCastle, which the BOM does not manage (version in libs.versions.toml).
+    implementation("org.springframework.security:spring-security-crypto")
+    runtimeOnly(libs.bcprov)
+
     // Tests: JUnit, AssertJ, Spring test support (versions from the BOM).
     testImplementation("org.springframework.boot:spring-boot-starter-test")
     testRuntimeOnly("org.junit.platform:junit-platform-launcher")

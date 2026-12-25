@@ -1,4 +1,4 @@
 /**
- * Inner part of identity. Empty in M1 part 1.
+ * Inner part of identity: passwords, sign-in and sessions (M1 part 8).
  */
 package uz.classguard.identity.internal;
