@@ -11,7 +11,6 @@ public record ClassGuardConfiguration(
         Path tlsCertificateFile,
         Path tlsPrivateKeyFile,
         DatabaseAccount applicationDatabase,
-        DatabaseAccount migrationDatabase,
         Path databaseCaCertificateFile) {
 
     /** Name of the SSL bundle of the server. */

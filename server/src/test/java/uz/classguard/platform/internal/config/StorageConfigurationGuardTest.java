@@ -53,6 +53,41 @@ class StorageConfigurationGuardTest {
         assertThatCode(() -> new StorageConfigurationGuard("own").check(environment)).doesNotThrowAnyException();
     }
 
+    /** P3-3 M-3, C2 (K-3): every key of the migration account is refused by name, never by value. */
+    @ParameterizedTest
+    @ValueSource(strings = {"classguard.database.migration.url", "classguard.database.migration.username",
+        "classguard.database.migration.password-file", "classguard.database.migration.passwordFile",
+        "classguard.database.migration", "classguard.database.migration.anything"})
+    void refusesEveryMigrationKey(String name) {
+        StandardEnvironment environment = new StandardEnvironment();
+        environment.getPropertySources().addFirst(new MapPropertySource("commandLineArgs",
+                Map.of(name, "/fake/migration-db-value")));
+        assertThatThrownBy(() -> new StorageConfigurationGuard("own").check(environment))
+                .isInstanceOf(ConfigurationException.class)
+                .hasMessageContaining("the server has no migration account")
+                .hasMessageNotContaining("/fake/migration-db-value");
+    }
+
+    @ParameterizedTest
+    @ValueSource(strings = {"CLASSGUARD_DATABASE_MIGRATION_URL", "CLASSGUARD_DATABASE_MIGRATION_PASSWORDFILE"})
+    void refusesMigrationKeysFromEnvironmentVariables(String name) {
+        StandardEnvironment environment = new StandardEnvironment();
+        environment.getPropertySources().replace(StandardEnvironment.SYSTEM_ENVIRONMENT_PROPERTY_SOURCE_NAME,
+                new SystemEnvironmentPropertySource(StandardEnvironment.SYSTEM_ENVIRONMENT_PROPERTY_SOURCE_NAME,
+                        Map.of(name, "x")));
+        assertThatThrownBy(() -> new StorageConfigurationGuard("own").check(environment))
+                .isInstanceOf(ConfigurationException.class)
+                .hasMessageContaining("the server has no migration account");
+    }
+
+    @ParameterizedTest
+    @ValueSource(strings = {"classguard.database.migrationx.url", "classguard.database.application.password-file"})
+    void allowsNamesThatOnlyLookLikeMigrationKeys(String name) {
+        StandardEnvironment environment = new StandardEnvironment();
+        environment.getPropertySources().addFirst(new MapPropertySource("commandLineArgs", Map.of(name, "x")));
+        assertThatCode(() -> new StorageConfigurationGuard("own").check(environment)).doesNotThrowAnyException();
+    }
+
     @ParameterizedTest
     @ValueSource(strings = {"spring.sql.init.mode"})
     void ignoresOnlyItsOwnDerivedSource(String name) {

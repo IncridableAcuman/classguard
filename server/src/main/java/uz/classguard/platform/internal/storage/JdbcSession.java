@@ -39,8 +39,10 @@ final class JdbcSession implements StorageSession {
     @Override
     public List<Row> query(String sql, Object... parameters) {
         prepare(sql);
+        // Checked before the statement: a type that is not allowed is a programming error, not a database failure.
+        List<Object> values = convert(parameters);
         try {
-            return jdbc.sql(sql).params(convert(parameters)).query(JdbcSession::row).list();
+            return jdbc.sql(sql).params(values).query(JdbcSession::row).list();
         } catch (RuntimeException e) {
             throw fail(e);
         }
@@ -58,8 +60,9 @@ final class JdbcSession implements StorageSession {
     @Override
     public int update(String sql, Object... parameters) {
         prepare(sql);
+        List<Object> values = convert(parameters);
         try {
-            return jdbc.sql(sql).params(convert(parameters)).update();
+            return jdbc.sql(sql).params(values).update();
         } catch (RuntimeException e) {
             throw fail(e);
         }

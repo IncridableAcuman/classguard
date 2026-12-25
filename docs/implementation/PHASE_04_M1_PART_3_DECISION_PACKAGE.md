@@ -4,6 +4,7 @@
 |---|---|
 | Date | 2026-12-24 |
 | Status | **READY FOR PRODUCT OWNER DECISION.** Every recommendation here is `PROPOSED`. **Part B (second round) is valid where it differs from Part A**, and §B21 is valid over Part B. The only decision recorded is D-116 (acceptance of part 2, an explicit decision of the Product Owner, §B2); nothing else is `APPROVED` or final. |
+| Decided (2026-12-25) | **Closure decisions D-117 to D-124** (register §1.13): D-98 → variant B, phased (D-121); P3-1 accepted, AT-193 stays `PROPOSED` (D-122); P3-3 → M-3 with C2 (D-119); P3-15 → DK-D for local M1 only, DK-A for deployment (D-120); K-15 and K-19 of §B16 (D-123); health check H-2 at the start of part 4 (D-118). Where this package differs, those rows are valid. Results and evidence: `PHASE_04_M1_PART_3_ACCEPTANCE_REPORT.md` |
 | Source | Instruction "M1 Part 3 — Comprehensive Readiness, ADR-005 and AT-193 Decision Package" (2026-12-24) |
 | Scope | Analysis and specification only. No code, no database, no role, no migration, no dependency, no container was created or started. |
 | Evidence rule | **Documented** = read in the official documentation on 2026-12-24 (§15). **Checked** = read on this computer on 2026-12-24. **NOT VERIFIED** = not tried. A decision of the Product Owner is not evidence of a behavior. |

@@ -150,7 +150,6 @@ public final class TestMaterial implements AutoCloseable {
      */
     public List<String> argumentsWithoutDatabase(int port, String databaseUrl) {
         Path app = secretFile("app-db");
-        Path migration = secretFile("migration-db");
         return new ArrayList<>(List.of(
                 "--classguard.server.port=" + port,
                 "--classguard.tls.certificate-file=" + serverCertificate,
@@ -158,15 +157,11 @@ public final class TestMaterial implements AutoCloseable {
                 "--classguard.database.application.url=" + databaseUrl,
                 "--classguard.database.application.username=" + TestDatabase.APP_ROLE,
                 "--classguard.database.application.password-file=" + app,
-                "--classguard.database.migration.url=" + databaseUrl,
-                "--classguard.database.migration.username=classguard_migration",
-                "--classguard.database.migration.password-file=" + migration,
                 "--classguard.database.ca-certificate-file=" + caCertificate));
     }
 
     public List<String> validArguments(int port, TestDatabase database) {
         Path app = secretFile("app-db");
-        Path migration = secretFile("migration-db");
         database.setApplicationPassword(app);
         return new ArrayList<>(List.of(
                 "--classguard.server.port=" + port,
@@ -175,9 +170,6 @@ public final class TestMaterial implements AutoCloseable {
                 "--classguard.database.application.url=" + database.url(),
                 "--classguard.database.application.username=" + TestDatabase.APP_ROLE,
                 "--classguard.database.application.password-file=" + app,
-                "--classguard.database.migration.url=" + database.url(),
-                "--classguard.database.migration.username=classguard_migration",
-                "--classguard.database.migration.password-file=" + migration,
                 "--classguard.database.ca-certificate-file=" + database.caCertificate()));
     }
 

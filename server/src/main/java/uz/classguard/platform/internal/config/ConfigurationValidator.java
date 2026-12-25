@@ -26,9 +26,6 @@ public final class ConfigurationValidator {
     public static final String APP_DB_URL = "classguard.database.application.url";
     public static final String APP_DB_USERNAME = "classguard.database.application.username";
     public static final String APP_DB_PASSWORD_FILE = "classguard.database.application.password-file";
-    public static final String MIGRATION_DB_URL = "classguard.database.migration.url";
-    public static final String MIGRATION_DB_USERNAME = "classguard.database.migration.username";
-    public static final String MIGRATION_DB_PASSWORD_FILE = "classguard.database.migration.password-file";
     /** Public certificate of the authority that signed the database certificate (part 3, P3-7 A). */
     public static final String DB_CA_CERTIFICATE_FILE = "classguard.database.ca-certificate-file";
 
@@ -65,35 +62,15 @@ public final class ConfigurationValidator {
 
         DatabaseAccount application = account(properties, APP_DB_URL, APP_DB_USERNAME, APP_DB_PASSWORD_FILE,
                 problems);
-        DatabaseAccount migration = account(properties, MIGRATION_DB_URL, MIGRATION_DB_USERNAME,
-                MIGRATION_DB_PASSWORD_FILE, problems);
-        if (application != null && migration != null) {
-            if (application.username().equals(migration.username())) {
-                problems.add(MIGRATION_DB_USERNAME + ": must differ from " + APP_DB_USERNAME
-                        + " (separate accounts, D-93, D-94)");
-            }
-            if (sameFile(application.passwordFile(), migration.passwordFile())) {
-                problems.add(MIGRATION_DB_PASSWORD_FILE + ": must differ from " + APP_DB_PASSWORD_FILE
-                        + " (one secret file per account, D-105)");
-            }
-        }
+        // The server has only the application account (P3-3 M-3). Keys of the migration account are refused
+        // before this check (StorageConfigurationGuard, C2); the migration program checks its own (part 4).
 
         Path databaseCa = plainFile(properties, DB_CA_CERTIFICATE_FILE, problems);
 
         if (!problems.isEmpty()) {
             throw new ConfigurationException(problems);
         }
-        return new ClassGuardConfiguration(address, port, certificate, privateKey, application, migration,
-                databaseCa);
-    }
-
-    /** Same file also under another name (hard link): compared by device and inode, not by path. */
-    private static boolean sameFile(Path first, Path second) {
-        try {
-            return Files.isSameFile(first, second);
-        } catch (java.io.IOException e) {
-            return true; // cannot be told apart: refuse rather than accept a shared secret
-        }
+        return new ClassGuardConfiguration(address, port, certificate, privateKey, application, databaseCa);
     }
 
     private static String required(PropertyResolver properties, String key, List<String> problems) {

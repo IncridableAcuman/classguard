@@ -15,6 +15,9 @@ import org.springframework.core.env.PropertySource;
  * migration tool at the start, or change the transaction behavior (part 3, P3-13, K-21). Every name of
  * every property source is compared in Spring's canonical form, so that all spellings of a name (dashes,
  * camel case, environment variables, JSON, command arguments) are caught. Only names are reported.
+ * <p>
+ * The server also refuses every key of the migration account (P3-3 M-3 and C2): it signs in only with the
+ * application account, and the migration credential belongs to the separate migration program (part 4).
  */
 public final class StorageConfigurationGuard {
 
@@ -28,6 +31,9 @@ public final class StorageConfigurationGuard {
             ConfigurationPropertyName.of("spring.dao"),
             ConfigurationPropertyName.of("spring.r2dbc"),
             ConfigurationPropertyName.of("spring.jpa"));
+
+    /** Keys of the migration account, which the server neither needs nor accepts (P3-3 M-3, C2). */
+    static final ConfigurationPropertyName MIGRATION = ConfigurationPropertyName.of("classguard.database.migration");
 
     private final String ownSource;
 
@@ -52,14 +58,21 @@ public final class StorageConfigurationGuard {
         if (!refused.isEmpty()) {
             List<String> problems = new ArrayList<>();
             for (String name : refused) {
-                problems.add(name + ": Spring Boot database settings are not used; the server sets its own"
-                        + " database access (part 3)");
+                problems.add(isMigration(ConfigurationPropertyName.of(name))
+                        ? name + ": the server has no migration account; the migration credential is used only"
+                                + " by the migration program (P3-3)"
+                        : name + ": Spring Boot database settings are not used; the server sets its own"
+                                + " database access (part 3)");
             }
             throw new ConfigurationException(problems);
         }
     }
 
     static boolean isRefused(ConfigurationPropertyName name) {
-        return REFUSED.stream().anyMatch(prefix -> prefix.equals(name) || prefix.isAncestorOf(name));
+        return isMigration(name) || REFUSED.stream().anyMatch(prefix -> prefix.equals(name) || prefix.isAncestorOf(name));
+    }
+
+    private static boolean isMigration(ConfigurationPropertyName name) {
+        return MIGRATION.equals(name) || MIGRATION.isAncestorOf(name);
     }
 }

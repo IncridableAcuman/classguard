@@ -176,6 +176,10 @@ class StorageIntegrationTest {
                 .isInstanceOf(IllegalArgumentException.class);
         assertThatThrownBy(() -> storage.inOrganization(A, Access.READ_ONLY, s -> s.query("SELECT ?", 1.5)))
                 .isInstanceOf(IllegalArgumentException.class);
+        // The same check for update(): a type that is not allowed never becomes a database failure (decision A).
+        assertThatThrownBy(() -> storage.inOrganization(A, Access.READ_WRITE,
+                s -> s.update("UPDATE cgt_rls.notes SET text = ? WHERE id = 0", 1.5)))
+                .isInstanceOf(IllegalArgumentException.class).hasMessageContaining("type not allowed");
     }
 
     @Test

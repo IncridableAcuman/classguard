@@ -3,10 +3,12 @@
 # For each run, a new test authority and a server certificate valid for one day are made in a new private
 # temporary directory outside the repository; the directory is removed when the run ends. The
 # certificate is never added to a trust store.
-# Database secrets are files in CLASSGUARD_SECRETS_DIR (mode 700, files 600): app-db, migration-db (D-105).
+# The database secret is a file in CLASSGUARD_SECRETS_DIR (mode 700, files 600): app-db (D-105). The server has
+# no migration account (P3-3); the migration secret is used only by the migration program (part 4).
 # Part 3: the database must run first (database/scripts/start.sh and setup.sh); the server trusts only the
 # database authority in postgres-tls/ca.crt (P3-7 A). The server never needs Docker rights (P3-15): until a
-# separate server user exists (needs the Product Owner and an administrator), it warns at the start.
+# separate server user exists, it warns at the start. Running as the developer is a time-limited exception
+# for local M1 only (P3-15 DK-D); a deployment needs the separate user (DK-A).
 set -euo pipefail
 
 : "${CLASSGUARD_SECRETS_DIR:?set CLASSGUARD_SECRETS_DIR to the local secret directory}"
@@ -39,7 +41,4 @@ echo "Test authority of this run: $TLS_DIR/ca.crt (give it to a test client expl
 --classguard.database.application.url=jdbc:postgresql://127.0.0.1:5442/classguard \
 --classguard.database.application.username=classguard_app \
 --classguard.database.application.password-file=$CLASSGUARD_SECRETS_DIR/app-db \
---classguard.database.migration.url=jdbc:postgresql://127.0.0.1:5442/classguard \
---classguard.database.migration.username=classguard_migration \
---classguard.database.migration.password-file=$CLASSGUARD_SECRETS_DIR/migration-db \
 --classguard.database.ca-certificate-file=$CLASSGUARD_SECRETS_DIR/postgres-tls/ca.crt"

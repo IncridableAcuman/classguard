@@ -112,11 +112,25 @@ class ServerStartupTest {
     @Test
     void refusesAMissingValueAndNamesOnlyTheKey(CapturedOutput output) {
         List<String> arguments = new ArrayList<>(material.validArguments(0));
-        arguments.removeIf(argument -> argument.startsWith("--classguard.database.migration.password-file="));
+        arguments.removeIf(argument -> argument.startsWith("--classguard.database.application.password-file="));
         assertThatThrownBy(() -> start(arguments).close())
                 .satisfies(e -> assertThat(rootOf(e)).isInstanceOf(ConfigurationException.class)
                         .hasMessage("ClassGuard configuration refused: "
-                                + "classguard.database.migration.password-file: missing"));
+                                + "classguard.database.application.password-file: missing"));
+        assertNoSecret(output);
+    }
+
+    /** P3-3 M-3, C2 (K-3): an old migration key refuses the whole start; the server never reads that file. */
+    @Test
+    void refusesAMigrationKeyAtTheStartAndShowsNoValue(CapturedOutput output) {
+        List<String> arguments = new ArrayList<>(material.validArguments(0));
+        String migrationFile = material.secretFile("migration-db").toString();
+        arguments.add("--classguard.database.migration.password-file=" + migrationFile);
+        assertThatThrownBy(() -> start(arguments).close())
+                .satisfies(e -> assertThat(rootOf(e)).isInstanceOf(ConfigurationException.class)
+                        .hasMessageContaining("classguard.database.migration.password-file: the server has no"
+                                + " migration account")
+                        .hasMessageNotContaining(migrationFile));
         assertNoSecret(output);
     }
 

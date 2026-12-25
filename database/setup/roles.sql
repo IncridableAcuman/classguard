@@ -5,9 +5,10 @@
 -- No password is set here: passwords are set separately as SCRAM verifiers (P3-6 P-A, setup.sh).
 --
 -- Only the two roles of the approved core of ADR-005 (§2.2) are made: the application account and the
--- migration account. The migration account stays NOLOGIN until part 4 (P3-11). The other roles of
--- D-98 variant B (partition owner, partition maintenance, function owner, retention, operator command)
--- are NOT made: D-98 is not decided.
+-- migration account. The migration account stays NOLOGIN until part 4 (P3-11). D-98 is decided as
+-- variant B, phased (D-121): the other roles of variant B (partition owner, partition maintenance, function
+-- owner, retention, operator command) are made only in the part that first needs them, by its own reviewed
+-- setup step with its own tests; none is made in advance.
 
 \set ON_ERROR_STOP on
 

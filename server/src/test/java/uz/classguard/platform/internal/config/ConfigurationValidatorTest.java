@@ -31,10 +31,6 @@ class ConfigurationValidatorTest {
         environment.setProperty(ConfigurationValidator.APP_DB_URL, "jdbc:postgresql://127.0.0.1:5442/classguard");
         environment.setProperty(ConfigurationValidator.APP_DB_USERNAME, "cg_app");
         environment.setProperty(ConfigurationValidator.APP_DB_PASSWORD_FILE, material.secretFile("app-db").toString());
-        environment.setProperty(ConfigurationValidator.MIGRATION_DB_URL, "jdbc:postgresql://127.0.0.1:5442/classguard");
-        environment.setProperty(ConfigurationValidator.MIGRATION_DB_USERNAME, "cg_migration");
-        environment.setProperty(ConfigurationValidator.MIGRATION_DB_PASSWORD_FILE,
-                material.secretFile("migration-db").toString());
         // Part 3: public certificate of the database authority (P3-7 A).
         environment.setProperty(ConfigurationValidator.DB_CA_CERTIFICATE_FILE, material.caCertificate().toString());
     }
@@ -49,7 +45,6 @@ class ConfigurationValidatorTest {
         ClassGuardConfiguration configuration = validator.validate(environment);
         assertThat(configuration.serverPort()).isEqualTo(8443);
         assertThat(configuration.applicationDatabase().username()).isEqualTo("cg_app");
-        assertThat(configuration.migrationDatabase().username()).isEqualTo("cg_migration");
         assertThat(configuration.toString()).satisfies(text ->
                 material.secretValues().forEach(secret -> assertThat(text).doesNotContain(secret)));
     }
@@ -60,9 +55,7 @@ class ConfigurationValidatorTest {
         ConfigurationValidator.SERVER_ADDRESS, ConfigurationValidator.SERVER_PORT,
         ConfigurationValidator.TLS_CERTIFICATE_FILE, ConfigurationValidator.TLS_PRIVATE_KEY_FILE,
         ConfigurationValidator.APP_DB_URL, ConfigurationValidator.APP_DB_USERNAME,
-        ConfigurationValidator.APP_DB_PASSWORD_FILE, ConfigurationValidator.MIGRATION_DB_URL,
-        ConfigurationValidator.MIGRATION_DB_USERNAME, ConfigurationValidator.MIGRATION_DB_PASSWORD_FILE,
-        ConfigurationValidator.DB_CA_CERTIFICATE_FILE})
+        ConfigurationValidator.APP_DB_PASSWORD_FILE, ConfigurationValidator.DB_CA_CERTIFICATE_FILE})
     void missingValueIsRefusedAndNamesTheKey(String key) {
         MockEnvironment incomplete = copyWithout(key);
         assertThatThrownBy(() -> validator.validate(incomplete))
@@ -78,21 +71,18 @@ class ConfigurationValidatorTest {
         environment.setProperty(ConfigurationValidator.SERVER_PORT, "not-a-port-77");
         environment.setProperty(ConfigurationValidator.APP_DB_URL,
                 "jdbc:postgresql://127.0.0.1:5442/classguard?password=" + secret);
-        environment.setProperty(ConfigurationValidator.MIGRATION_DB_URL, "mysql://somewhere-unusual/x");
         environment.setProperty(ConfigurationValidator.APP_DB_USERNAME, "Robert'); DROP");
         assertThatThrownBy(() -> validator.validate(environment))
                 .isInstanceOf(ConfigurationException.class)
                 .satisfies(e -> {
                     List<String> problems = ((ConfigurationException) e).problems();
-                    assertThat(problems).hasSize(5);
+                    assertThat(problems).hasSize(4);
                     assertThat(problems).anyMatch(p -> p.startsWith(ConfigurationValidator.SERVER_ADDRESS + ":"))
                             .anyMatch(p -> p.startsWith(ConfigurationValidator.SERVER_PORT + ":"))
                             .anyMatch(p -> p.startsWith(ConfigurationValidator.APP_DB_URL + ":"))
-                            .anyMatch(p -> p.startsWith(ConfigurationValidator.MIGRATION_DB_URL + ":"))
                             .anyMatch(p -> p.startsWith(ConfigurationValidator.APP_DB_USERNAME + ":"));
                     assertThat(e.getMessage()).doesNotContain(secret).doesNotContain("0.0.0.0")
-                            .doesNotContain("not-a-port-77").doesNotContain("somewhere-unusual")
-                            .doesNotContain("Robert");
+                            .doesNotContain("not-a-port-77").doesNotContain("Robert");
                 });
     }
 
@@ -104,16 +94,6 @@ class ConfigurationValidatorTest {
     }
 
     @Test
-    void applicationAndMigrationAccountsMustBeSeparate() {
-        environment.setProperty(ConfigurationValidator.MIGRATION_DB_USERNAME, "cg_app");
-        environment.setProperty(ConfigurationValidator.MIGRATION_DB_PASSWORD_FILE,
-                environment.getProperty(ConfigurationValidator.APP_DB_PASSWORD_FILE));
-        assertThatThrownBy(() -> validator.validate(environment))
-                .isInstanceOf(ConfigurationException.class)
-                .satisfies(e -> assertThat(((ConfigurationException) e).problems()).hasSize(2));
-    }
-
-    @Test
     void tlsPrivateKeyFollowsTheSecretFileRules() throws Exception {
         java.nio.file.Files.setPosixFilePermissions(material.serverKey(),
                 java.nio.file.attribute.PosixFilePermissions.fromString("rw-r--r--"));
@@ -122,18 +102,9 @@ class ConfigurationValidatorTest {
                         + ": file permissions give rights to group or others");
     }
 
-    /** D-105: one secret file per account; a hard link is the same file under a second name. */
-    @Test
-    void applicationAndMigrationMayNotShareOneFileThroughAHardLink() throws Exception {
-        java.nio.file.Path app = java.nio.file.Path.of(environment.getProperty(ConfigurationValidator.APP_DB_PASSWORD_FILE));
-        java.nio.file.Path link = material.secretsDirectory().resolve("migration-hardlink");
-        java.nio.file.Files.createLink(link, app);
-        environment.setProperty(ConfigurationValidator.MIGRATION_DB_PASSWORD_FILE, link.toString());
-        assertThatThrownBy(() -> validator.validate(environment))
-                .isInstanceOf(ConfigurationException.class)
-                .hasMessageContaining(ConfigurationValidator.MIGRATION_DB_PASSWORD_FILE + ": must differ from")
-                .satisfies(e -> material.secretValues().forEach(s -> assertThat(e.getMessage()).doesNotContain(s)));
-    }
+    // P3-3 M-3: the server has no migration account, so the checks "both accounts with the same name" (AT-195)
+    // and "one file for both accounts, also through a hard link" (AT-196, D-105) move to the start of the
+    // migration program (part 4). The refusal of migration keys is tested in StorageConfigurationGuardTest (C2).
 
     /** AT-194: an empty or blank value counts as missing; no default is used instead. */
     @ParameterizedTest
@@ -150,9 +121,7 @@ class ConfigurationValidatorTest {
         for (String name : List.of(ConfigurationValidator.SERVER_ADDRESS, ConfigurationValidator.SERVER_PORT,
                 ConfigurationValidator.TLS_CERTIFICATE_FILE, ConfigurationValidator.TLS_PRIVATE_KEY_FILE,
                 ConfigurationValidator.APP_DB_URL, ConfigurationValidator.APP_DB_USERNAME,
-                ConfigurationValidator.APP_DB_PASSWORD_FILE, ConfigurationValidator.MIGRATION_DB_URL,
-                ConfigurationValidator.MIGRATION_DB_USERNAME, ConfigurationValidator.MIGRATION_DB_PASSWORD_FILE,
-                ConfigurationValidator.DB_CA_CERTIFICATE_FILE)) {
+                ConfigurationValidator.APP_DB_PASSWORD_FILE, ConfigurationValidator.DB_CA_CERTIFICATE_FILE)) {
             if (!name.equals(key)) {
                 copy.setProperty(name, environment.getProperty(name));
             }
