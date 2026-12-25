@@ -60,7 +60,7 @@ class OrganizationCreationTest {
         // The superuser of the test database sees past the row rules; only tests use it.
         database.admin("classguard", "SET ROLE classguard_partition_owner;"
                 + " TRUNCATE audit.organization_record, audit.platform_record;");
-        database.admin("classguard", "TRUNCATE app.invitation, app.organization, app.organization_chain;"
+        database.admin("classguard", "TRUNCATE app.organization, app.organization_chain CASCADE;"
                 + " UPDATE app.platform_chain SET last_position = 0, last_value = repeat('0', 64);");
     }
 

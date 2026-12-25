@@ -1,0 +1,185 @@
+package uz.classguard.database;
+
+import static org.assertj.core.api.Assertions.assertThat;
+
+import java.util.Arrays;
+import java.util.List;
+import java.util.TreeSet;
+import org.junit.jupiter.api.AfterAll;
+import org.junit.jupiter.api.BeforeAll;
+import org.junit.jupiter.api.Test;
+import uz.classguard.support.TestDatabase;
+
+/**
+ * AT-107, M1 part 7 share (FR-ORG-004/1, /4; DATABASE_ARCHITECTURE §3, §3.4): the real database after the change log
+ * is compared with the written list of tables, owners, row rules, rights of every product account (also column
+ * rights and TRUNCATE), functions, views and role memberships. Everything not in the list fails the build.
+ * The list grows with every change file; the exception for partition maintenance is written here (§3.1).
+ */
+class At107RightsListTest {
+
+    private static TestDatabase database;
+
+    @BeforeAll
+    static void start() {
+        database = TestDatabase.dedicated("localhost");
+    }
+
+    @AfterAll
+    static void stop() {
+        database.close();
+    }
+
+    private static TreeSet<String> lines(String sql) {
+        String out = database.admin("classguard", sql);
+        return out.isBlank() ? new TreeSet<>() : new TreeSet<>(Arrays.asList(out.split("\n")));
+    }
+
+    private static final String ORG = "classguard_migration force=true";
+    private static final String AUDIT = "classguard_partition_owner force=true";
+
+    @Test
+    void tablesOwnersAndRowRulesMatchTheList() {
+        assertThat(lines("""
+                SELECT n.nspname || '.' || c.relname || ' ' || pg_get_userbyid(c.relowner)
+                       || CASE WHEN c.relforcerowsecurity AND c.relrowsecurity THEN ' force=true' ELSE '' END
+                  FROM pg_class c JOIN pg_namespace n ON n.oid = c.relnamespace
+                 WHERE n.nspname IN ('app', 'audit') AND c.relkind IN ('r', 'p') AND NOT c.relispartition;"""))
+                .containsExactlyElementsOf(new TreeSet<>(List.of(
+                        "app.context_check " + ORG,
+                        "app.databasechangelog classguard_migration",
+                        "app.databasechangeloglock classguard_migration",
+                        "app.invitation " + ORG,
+                        "app.job " + ORG,
+                        "app.operator_account " + ORG,
+                        "app.operator_known_browser " + ORG,
+                        "app.operator_session " + ORG,
+                        "app.operator_setup_link " + ORG,
+                        "app.organization " + ORG,
+                        "app.organization_chain " + ORG,
+                        "app.platform_chain " + ORG,
+                        "app.sign_in_failure " + ORG,
+                        "app.structure_version classguard_migration",
+                        "app.user_account " + ORG,
+                        "app.user_known_browser " + ORG,
+                        "app.user_session " + ORG,
+                        "audit.organization_record " + AUDIT,
+                        "audit.platform_record " + AUDIT)));
+    }
+
+    /** Table rights of every account except the owners, also TRUNCATE, REFERENCES and TRIGGER. */
+    @Test
+    void tableRightsMatchTheList() {
+        assertThat(lines("""
+                SELECT n.nspname || '.' || c.relname || ' ' || r.rolname || ' '
+                       || string_agg(p.privilege, ',' ORDER BY p.privilege)
+                  FROM pg_class c JOIN pg_namespace n ON n.oid = c.relnamespace
+                 CROSS JOIN pg_roles r
+                 CROSS JOIN (VALUES ('SELECT'), ('INSERT'), ('UPDATE'), ('DELETE'), ('TRUNCATE'), ('REFERENCES'),
+                                    ('TRIGGER'), ('MAINTAIN')) AS p(privilege)
+                 WHERE n.nspname IN ('app', 'audit') AND c.relkind IN ('r', 'p') AND NOT c.relispartition
+                   AND (r.rolname LIKE 'classguard%' OR r.rolname = 'public') AND r.oid <> c.relowner
+                   AND has_table_privilege(r.oid, c.oid, p.privilege)
+                 GROUP BY n.nspname, c.relname, r.rolname;"""))
+                .containsExactlyElementsOf(new TreeSet<>(List.of(
+                        "app.context_check classguard_app DELETE,INSERT,SELECT",
+                        "app.invitation classguard_app INSERT,SELECT",
+                        "app.job classguard_app SELECT",
+                        "app.operator_account classguard_app SELECT",
+                        "app.operator_known_browser classguard_app DELETE,INSERT,SELECT",
+                        "app.operator_session classguard_app DELETE,INSERT,SELECT",
+                        "app.operator_setup_link classguard_app SELECT",
+                        "app.organization classguard_app INSERT,SELECT",
+                        "app.organization_chain classguard_app INSERT,SELECT",
+                        "app.platform_chain classguard_app SELECT",
+                        "app.sign_in_failure classguard_app INSERT,SELECT",
+                        "app.structure_version classguard_app SELECT",
+                        "app.user_account classguard_app INSERT,SELECT",
+                        "app.user_known_browser classguard_app DELETE,INSERT,SELECT",
+                        "app.user_session classguard_app DELETE,INSERT,SELECT",
+                        "audit.organization_record classguard_app INSERT,SELECT",
+                        "audit.platform_record classguard_app INSERT,SELECT")));
+    }
+
+    /** UPDATE only on the listed columns: the sign-in name, identities and hashes can never be changed. */
+    @Test
+    void columnRightsMatchTheList() {
+        assertThat(lines("""
+                SELECT table_schema || '.' || table_name || ' ' || grantee || ' ' || privilege_type || ' '
+                       || string_agg(column_name, ',' ORDER BY column_name)
+                  FROM information_schema.column_privileges
+                 WHERE table_schema IN ('app', 'audit') AND grantee LIKE 'classguard%'
+                   AND grantee <> 'classguard_migration' AND grantee <> 'classguard_partition_owner'
+                   AND privilege_type = 'UPDATE'
+                 GROUP BY table_schema, table_name, grantee, privilege_type;"""))
+                .containsExactlyElementsOf(new TreeSet<>(List.of(
+                        "app.invitation classguard_app UPDATE revision,state",
+                        "app.job classguard_app UPDATE last_finished_at,last_result,last_started_at,locked_by,"
+                                + "locked_until,next_start_at",
+                        "app.operator_account classguard_app UPDATE completed_at,name,password_hash,revision,state",
+                        "app.operator_known_browser classguard_app UPDATE end_reason,ended_at",
+                        "app.operator_session classguard_app UPDATE end_reason,ended_at,last_activity_at,"
+                                + "last_verified_at",
+                        "app.operator_setup_link classguard_app UPDATE state",
+                        "app.organization classguard_app UPDATE display_name,recovery_contact,revision,state",
+                        "app.organization_chain classguard_app UPDATE last_position,last_value",
+                        "app.platform_chain classguard_app UPDATE last_position,last_value",
+                        "app.user_account classguard_app UPDATE disabled_at,name,password_hash,revision,role,state",
+                        "app.user_known_browser classguard_app UPDATE end_reason,ended_at",
+                        "app.user_session classguard_app UPDATE end_reason,ended_at,last_activity_at,"
+                                + "last_verified_at")));
+    }
+
+    /** Functions and views of the product schemas, with owner, rights and security mode. */
+    @Test
+    void functionsAndViewsMatchTheList() {
+        assertThat(lines("""
+                SELECT 'function ' || p.oid::regprocedure::text || ' owner=' || pg_get_userbyid(p.proowner)
+                       || ' definer=' || p.prosecdef || ' execute='
+                       || coalesce((SELECT string_agg(r.rolname, ',' ORDER BY r.rolname) FROM pg_roles r
+                                     WHERE r.oid <> p.proowner AND r.rolname LIKE 'classguard%'
+                                       AND has_function_privilege(r.oid, p.oid, 'EXECUTE')), '-')
+                       || ' public=' || has_function_privilege('public', p.oid, 'EXECUTE')
+                  FROM pg_proc p WHERE p.pronamespace IN ('app'::regnamespace, 'audit'::regnamespace)
+                UNION ALL
+                SELECT 'view ' || schemaname || '.' || viewname FROM pg_views WHERE schemaname IN ('app', 'audit');"""))
+                .containsExactly("function audit.create_parts(integer) owner=classguard_partition_owner definer=true"
+                        + " execute=classguard_partition_maintenance public=false");
+    }
+
+    @Test
+    void schemasRolesAndMembershipsMatchTheList() {
+        assertThat(lines("""
+                SELECT 'schema ' || nspname || ' owner=' || pg_get_userbyid(nspowner) || ' usage='
+                       || coalesce((SELECT string_agg(r.rolname, ',' ORDER BY r.rolname) FROM pg_roles r
+                                     WHERE r.oid <> n.nspowner AND (r.rolname LIKE 'classguard%' OR r.rolname = 'public')
+                                       AND has_schema_privilege(r.oid, n.oid, 'USAGE')), '-')
+                       || ' create='
+                       || coalesce((SELECT string_agg(r.rolname, ',' ORDER BY r.rolname) FROM pg_roles r
+                                     WHERE r.oid <> n.nspowner AND (r.rolname LIKE 'classguard%' OR r.rolname = 'public')
+                                       AND has_schema_privilege(r.oid, n.oid, 'CREATE')), '-')
+                  FROM pg_namespace n WHERE nspname IN ('app', 'audit', 'public')
+                UNION ALL
+                SELECT 'role ' || rolname || ' login=' || rolcanlogin || ' super=' || rolsuper || ' bypassrls='
+                       || rolbypassrls || ' createrole=' || rolcreaterole || ' createdb=' || rolcreatedb
+                  FROM pg_roles WHERE rolname LIKE 'classguard%'
+                UNION ALL
+                SELECT 'member ' || pg_get_userbyid(member) || '>' || pg_get_userbyid(roleid) || ' inherit='
+                       || inherit_option || ' set=' || set_option || ' admin=' || admin_option
+                  FROM pg_auth_members
+                 WHERE pg_get_userbyid(member) LIKE 'classguard%' OR pg_get_userbyid(roleid) LIKE 'classguard%';"""))
+                .containsExactlyElementsOf(new TreeSet<>(List.of(
+                        "member classguard_migration>classguard_partition_owner inherit=false set=true admin=false",
+                        "role classguard_app login=true super=false bypassrls=false createrole=false createdb=false",
+                        "role classguard_migration login=true super=false bypassrls=false createrole=false"
+                                + " createdb=false",
+                        "role classguard_partition_maintenance login=true super=false bypassrls=false"
+                                + " createrole=false createdb=false",
+                        "role classguard_partition_owner login=false super=false bypassrls=false createrole=false"
+                                + " createdb=false",
+                        "schema app owner=classguard_migration usage=classguard_app create=-",
+                        "schema audit owner=classguard_partition_owner usage=classguard_app,"
+                                + "classguard_partition_maintenance create=-",
+                        "schema public owner=pg_database_owner usage=- create=-")));
+    }
+}

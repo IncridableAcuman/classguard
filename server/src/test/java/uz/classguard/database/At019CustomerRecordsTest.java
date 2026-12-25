@@ -36,6 +36,14 @@ class At019CustomerRecordsTest {
                     + HASH + "', " + NOW + ", " + NOW + " + interval '1 hour', 'open', 1)",
             "INSERT INTO app.organization_chain (organization_id, last_position, last_value) VALUES (?, 0, '" + HASH
                     + "')",
+            "INSERT INTO app.user_account (organization_id, id, email, name, role, state, password_hash, created_at,"
+                    + " revision) VALUES (?, gen_random_uuid(), 'u@example.org', 'U', 'owner', 'active',"
+                    + " chr(36) || 'argon2id' || chr(36) || 'v=19', " + NOW + ", 1)",
+            "INSERT INTO app.user_session (organization_id, id, user_id, token_hash, started_at, last_activity_at)"
+                    + " VALUES (?, gen_random_uuid(), gen_random_uuid(), '" + HASH + "', " + NOW + ", " + NOW + ")",
+            "INSERT INTO app.user_known_browser (organization_id, id, user_id, value_hash, started_at, expires_at)"
+                    + " VALUES (?, gen_random_uuid(), gen_random_uuid(), '" + HASH + "', " + NOW + ", " + NOW
+                    + " + interval '1 day')",
             "INSERT INTO audit.organization_record (organization_id, position, id, stored_at, actor_kind, action,"
                     + " result, details, previous_value, chain_value) VALUES (?, 1, gen_random_uuid(), " + NOW
                     + ", 'system', 'a.b', 'success', '{}', '" + HASH + "', '" + HASH + "')");
@@ -73,7 +81,9 @@ class At019CustomerRecordsTest {
         }
         assertThat(database.admin("classguard", "SELECT (SELECT count(*) FROM app.organization)"
                 + " + (SELECT count(*) FROM app.invitation) + (SELECT count(*) FROM app.organization_chain)"
-                + " + (SELECT count(*) FROM audit.organization_record);")).isEqualTo("0");
+                + " + (SELECT count(*) FROM audit.organization_record) + (SELECT count(*) FROM app.user_account)"
+                + " + (SELECT count(*) FROM app.user_session) + (SELECT count(*) FROM app.user_known_browser);"))
+                .isEqualTo("0");
     }
 
     @Test
@@ -81,6 +91,25 @@ class At019CustomerRecordsTest {
         assertThatThrownBy(() -> storage.inOrganization(new OrganizationId(ORG), Access.READ_WRITE,
                 s -> s.update(CUSTOMER_INSERTS.get(2).replace("VALUES (?", "VALUES (CAST(? AS uuid)"),
                         (Object) null))).isInstanceOf(StorageException.class);
+    }
+
+    /** §3: the platform context opens only platform tables, never customer rows; operators' tables are closed in an organization context. */
+    @Test
+    void operatorAndPlatformTablesAreClosedInAnOrganizationContext() {
+        for (String table : List.of("app.operator_account", "app.operator_session", "app.operator_known_browser",
+                "app.operator_setup_link", "app.sign_in_failure", "app.job", "app.platform_chain")) {
+            java.util.List<?> rows = storage.inOrganization(new OrganizationId(ORG), Access.READ_ONLY,
+                    s -> s.query("SELECT 1 AS one FROM " + table));
+            assertThat(rows).as(table).isEmpty();
+        }
+        assertThatThrownBy(() -> storage.inOrganization(new OrganizationId(ORG), Access.READ_WRITE,
+                s -> s.update("INSERT INTO app.operator_session (id, operator_id, token_hash, started_at,"
+                        + " last_activity_at) VALUES (gen_random_uuid(), gen_random_uuid(), '" + HASH + "', now(),"
+                        + " now())"))).isInstanceOf(StorageException.NotPermitted.class);
+        assertThatThrownBy(() -> storage.inOrganization(new OrganizationId(ORG), Access.READ_WRITE,
+                s -> s.update("INSERT INTO app.sign_in_failure (id, key_hash, network, occurred_at, kind)"
+                        + " VALUES (gen_random_uuid(), '" + HASH + "', '192.0.2.1', now(), 'password')")))
+                .isInstanceOf(StorageException.NotPermitted.class);
     }
 
     /** §3.4: every table has forced row rules or a written exception; there is no exception yet. */
