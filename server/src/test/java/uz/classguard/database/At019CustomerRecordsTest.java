@@ -26,6 +26,7 @@ class At019CustomerRecordsTest {
     private static final UUID ORG = UUID.fromString("0a0a0a0a-0000-4000-8000-00000000000a");
     private static final String HASH = "a".repeat(64);
     private static final String NOW = "now()";
+    private static final String WINDOW = "to_timestamp(floor(extract(epoch FROM now()) / 900) * 900)";
 
     /** One valid insert per customer table, with the organization as the first parameter. */
     private static final List<String> CUSTOMER_INSERTS = List.of(
@@ -46,7 +47,23 @@ class At019CustomerRecordsTest {
                     + " + interval '1 day')",
             "INSERT INTO audit.organization_record (organization_id, position, id, stored_at, actor_kind, action,"
                     + " result, details, previous_value, chain_value) VALUES (?, 1, gen_random_uuid(), " + NOW
-                    + ", 'system', 'a.b', 'success', '{}', '" + HASH + "', '" + HASH + "')");
+                    + ", 'system', 'a.b', 'success', '{}', '" + HASH + "', '" + HASH + "')",
+            "INSERT INTO app.organization_audit_window (organization_id, window_start, first_at, last_at)"
+                    + " VALUES (?, " + WINDOW + ", " + WINDOW + ", " + WINDOW + ")",
+            "INSERT INTO app.organization_audit_window_account (organization_id, window_start, account_id)"
+                    + " VALUES (?, " + WINDOW + ", gen_random_uuid())");
+
+    /** Platform tables: closed in an organization context (§3). */
+    private static final List<String> PLATFORM_TABLES = List.of("app.operator_account", "app.operator_session",
+            "app.operator_known_browser", "app.operator_setup_link", "app.sign_in_failure", "app.job",
+            "app.platform_chain", "app.platform_audit_window", "app.telemetry_hour", "app.sign_in_serial",
+            "audit.platform_record");
+
+    /** Tables outside both lists, with their written reason. */
+    private static final List<String> EXCEPTIONS = List.of(
+            "app.databasechangelog", "app.databasechangeloglock", // Liquibase, migration account only
+            "app.structure_version", // one row, read by every program
+            "app.context_check"); // probe of part 3 for both contexts, tested by its own tests
 
     private static TestMaterial material;
     private static TestDatabase database;
@@ -82,7 +99,9 @@ class At019CustomerRecordsTest {
         assertThat(database.admin("classguard", "SELECT (SELECT count(*) FROM app.organization)"
                 + " + (SELECT count(*) FROM app.invitation) + (SELECT count(*) FROM app.organization_chain)"
                 + " + (SELECT count(*) FROM audit.organization_record) + (SELECT count(*) FROM app.user_account)"
-                + " + (SELECT count(*) FROM app.user_session) + (SELECT count(*) FROM app.user_known_browser);"))
+                + " + (SELECT count(*) FROM app.user_session) + (SELECT count(*) FROM app.user_known_browser)"
+                + " + (SELECT count(*) FROM app.organization_audit_window)"
+                + " + (SELECT count(*) FROM app.organization_audit_window_account);"))
                 .isEqualTo("0");
     }
 
@@ -96,8 +115,7 @@ class At019CustomerRecordsTest {
     /** §3: the platform context opens only platform tables, never customer rows; operators' tables are closed in an organization context. */
     @Test
     void operatorAndPlatformTablesAreClosedInAnOrganizationContext() {
-        for (String table : List.of("app.operator_account", "app.operator_session", "app.operator_known_browser",
-                "app.operator_setup_link", "app.sign_in_failure", "app.job", "app.platform_chain")) {
+        for (String table : PLATFORM_TABLES) {
             java.util.List<?> rows = storage.inOrganization(new OrganizationId(ORG), Access.READ_ONLY,
                     s -> s.query("SELECT 1 AS one FROM " + table));
             assertThat(rows).as(table).isEmpty();
@@ -110,6 +128,22 @@ class At019CustomerRecordsTest {
                 s -> s.update("INSERT INTO app.sign_in_failure (id, key_hash, network, occurred_at, kind)"
                         + " VALUES (gen_random_uuid(), '" + HASH + "', '192.0.2.1', now(), 'password')")))
                 .isInstanceOf(StorageException.NotPermitted.class);
+    }
+
+    /**
+     * Readiness plan §5: a new table without a test fails the build. Every table is a customer table (one insert
+     * above), a platform table, or a written exception.
+     */
+    @Test
+    void everyTableIsInOneListOfThisTest() {
+        java.util.Set<String> listed = new java.util.TreeSet<>(PLATFORM_TABLES);
+        listed.addAll(EXCEPTIONS);
+        CUSTOMER_INSERTS.forEach(insert -> listed.add(insert.split(" ")[2]));
+        assertThat(database.admin("classguard", """
+                SELECT string_agg(n.nspname || '.' || c.relname, ',' ORDER BY n.nspname || '.' || c.relname)
+                  FROM pg_class c JOIN pg_namespace n ON n.oid = c.relnamespace
+                 WHERE n.nspname IN ('app', 'audit') AND c.relkind IN ('r', 'p') AND NOT c.relispartition;""")
+                .split(",")).containsExactlyElementsOf(listed);
     }
 
     /** §3.4: every table has forced row rules or a written exception; there is no exception yet. */
