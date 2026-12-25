@@ -68,6 +68,8 @@ this file does not replace them. Newest entry last.
 | 2026-12-25 | Users, M2 (slice step 2) | Users list and change (last-owner rule under parallel requests), invitations create/cancel/accept, password rule, change file 0012 | 296 non-Docker tests PASS; 0012 and the locking checked on native PostgreSQL 18.1; Docker tests DEFERRED | `3f2256f` | BLOCKED (B-2) | R-5 after B-7 |
 | 2026-12-25 | Audit, M2 (mission 2) | Reading the organization's audit log `GET /api/v1/audit-events` (FR-AUD-003/1, /2, /4): filters, newest first, cursor; read record once per user and clock hour, before content | 306 non-Docker tests PASS; queries checked on native PostgreSQL 18.1 as `classguard_app`; Docker tests DEFERRED | `4f35f65` | BLOCKED (B-2) | storage state |
 | 2026-12-25 | Organization + users, M2 (mission 2) | Storage state (FR-AUD-004/12, FR-ORG-003/4): only disabling a user is performed; every other administrative change gets 503 before storage | 308 non-Docker tests PASS; Docker tests DEFERRED | `7f8779c` | BLOCKED (B-2) | B-7 proposal |
+| 2026-12-25 | Identity, auth mission | Password reset by an owner (FR-IAM-009/1, /2, /3, /5, /6): start, link completion, change file 0013, structure version 13 | 320 non-Docker tests PASS; 0013 and all statements checked on native PostgreSQL 18.1; Docker tests DEFERRED | `d3daae7` | BLOCKED (B-2) | own password |
+| 2026-12-25 | Identity, auth mission | Own password change `PUT /api/v1/me/password` (FR-IAM-004/3, FR-IAM-003/6), users and operators | 326 non-Docker tests PASS; operator statements checked on native PostgreSQL; Docker tests DEFERRED | `51b17ab` | BLOCKED (B-2) | B-8 request |
 
 ## M2 session of 2026-12-25 (Product Owner mission "2-hour autonomous backend")
 
@@ -114,3 +116,28 @@ Docker and VM checks are again **DEFERRED** by PO instruction. M2-C1 to M2-C8 st
 | B-7 | Unchanged; proposal written: `B7_OPERATOR_BOOTSTRAP_PROPOSAL.md` (nothing built) | — | as above |
 
 **FR-AUD-003/3** (owners see Platform Operator actions concerning their organization) is met for the actions that exist (creation, suspension, reactivation stand in the organization log and are returned). Release stages (M5) do not exist yet, so the criterion is not counted as complete.
+
+### Authentication mission (2026-12-25, after the M3 and M4 prompts)
+
+Three mission prompts arrived in one session (M3 device management, M4 Linux agent, then authentication). The latest one
+was carried out. For M3 and M4 only the audit was done: no device or agent code was written.
+
+**Choices to confirm:**
+
+| # | Choice | Basis |
+|---|---|---|
+| M2-C12 | The reset link has the form `https://localhost:<port>/password-reset#<token>` (like M2-C1) | FR-IAM-009/5 |
+| M2-C13 | Completion of a reset in the normal program answers 403 `verification_required` and changes nothing until the second factor exists. A wrong code will answer 401 `code_refused` (new error code). | B-8; FR-IAM-002/4 |
+| M2-C14 | Records `user.password_reset_started` and `user.password_reset_completed`; a refused completion (bad link) is not recorded | §7.4 "password reset (started, stopped, completed)" |
+| M2-C15 | Own password change: a wrong current password gives 422 `currentPassword` and is not counted as a sign-in failure. Records `user.password_changed` / `operator.password_changed`: not named in §7.4, but they carry the listed "end of a known browser (with reason)". | SRS §6.1; §7.4 |
+| M2-C16 | The own password change also ends the present session; the cookie is cleared | FR-IAM-004/3 "ends all sessions" |
+
+**Blockers:**
+
+| # | Blocker | Affects | What unblocks it |
+|---|---|---|---|
+| B-8 | Decision request written: `B8_SECOND_FACTOR_DECISION_REQUEST.md` (Q1 to Q10) | FR-IAM-002, -005, -006, -009/4, -008 completion | PO answers Q1 to Q10 |
+| B-9 | **Correction:** D-108 is `APPROVED` ("device, enrollment, policy → `platform.api` when they are built"); mission 2 named it wrongly. Only D-110 (enrollment → audit, `DEFERRED`) remains. The console side of M3 (device list, details, revoke, retire, ownership, history, groups; SRS §6.3) is **not** blocked. | FR-DEV-001, FR-DEV-002 | PO decision on D-110 |
+| B-11 | Linux agent (M4): ADR-002 is approved for the server only ("the agent part is judged again before M3"); ADR-007 (HTTPS polling) and ADR-008 (device key in TLS) are `PROPOSED`; ADR-009 leaves agent TLS to be "judged before M3". No agent code exists. | FR-AGENT-*, FR-DEV-002, FR-MON-001, FR-INV-001 to FR-INV-004 | PO approval of ADR-002 (agent), ADR-007, ADR-008, ADR-009 (agent TLS) |
+| B-12 | FR-IAM-001/7: the limit of the counting table and its 503 need the value of D-68 (`OPEN`) | FR-IAM-001/7 | PO decision on D-68 |
+| N-1 | SRS §11.2 N-1 (reset link versus 24-hour delay) is still open; it affects only FR-IAM-009/4, which also needs a factor reset (B-8) | FR-IAM-009/4 | PO decision with B-8 Q7 |
