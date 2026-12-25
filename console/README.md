@@ -24,7 +24,7 @@ that setting the console routes answer 404; with a wrong directory the server re
 | `src/api/` | `client.ts` (the one HTTP client, errors), `endpoints.ts` (every route once), `types.ts` (contracts of `api/openapi.yaml`) |
 | `src/auth/` | Current user from `GET /api/v1/me`, sign-in, sign-out, protected routes, permission checks |
 | `src/components/` | Layout, dialogs, toasts, loading/empty/error states, badges, pager |
-| `src/pages/` | Devices, device details (history, audit trail, ownership, revoke, retire), groups, group details (members, assigned policies), policies, policy details (draft, versions, assignment, archive) |
+| `src/pages/` | Devices, device details (history, audit trail, ownership, revoke, retire), groups, group details (members, assigned policies), policies, policy details (draft, versions, assignment, archive), enrollment tokens (create with one-time display, list, cancel) |
 | `src/test/` | Test helpers: a recording stand-in for the server (unit tests only) |
 | `e2e/` | Browser checks against a real running server (Playwright) |
 
@@ -40,4 +40,6 @@ that setting the console routes answer 404; with a wrong directory the server re
 
 Without `CLASSGUARD_E2E_ACCOUNTS` the tests are skipped. The procedure and the last results are in
 `docs/implementation/M3_CONSOLE_E2E.md`, `docs/implementation/POLICY_E2E.md` and
-`docs/implementation/GROUP_POLICY_INTEGRITY.md`.
+`docs/implementation/GROUP_POLICY_INTEGRITY.md` and `docs/implementation/M4_0_ENROLLMENT_TOKENS.md`. With
+`CLASSGUARD_E2E_EVIDENCE` (a private directory outside the repository) `enrollment-tokens.spec.ts` writes the token
+values it saw there, so that the server log and a database dump can be searched for them; delete the file afterwards.

@@ -18,6 +18,7 @@ tags:
   - name: audit
   - name: devices
   - name: policies
+  - name: enrollment
 paths:
   /api/v1/session:
     post:
@@ -1193,6 +1194,112 @@ paths:
         '409': {$ref: '#/components/responses/Error'}
         '422': {$ref: '#/components/responses/Error'}
         '503': {$ref: '#/components/responses/Error'}
+  /api/v1/enrollment-tokens:
+    get:
+      tags: [enrollment]
+      operationId: listEnrollmentTokens
+      summary: Enrollment tokens of the organization, newest first (FR-DEV-001); metadata only, never a value
+      description: >-
+        Needs device.enroll. "expired" is derived by the server: an open token whose end has passed. A token value
+        or its hash is never part of this answer.
+      security:
+        - userSession: []
+      parameters:
+        - {name: state, in: query, required: false, schema: {$ref: '#/components/schemas/EnrollmentTokenState'}}
+        - {name: cursor, in: query, required: false, schema: {type: string}}
+        - {name: limit, in: query, required: false, schema: {type: integer, minimum: 1, maximum: 200}}
+      responses:
+        '200':
+          description: One page.
+          content:
+            application/json:
+              schema:
+                type: object
+                additionalProperties: false
+                required: [items, nextCursor, serverTime]
+                properties:
+                  items: {type: array, items: {$ref: '#/components/schemas/EnrollmentToken'}}
+                  nextCursor: {type: [string, 'null']}
+                  serverTime: {type: string, format: date-time}
+        '401': {$ref: '#/components/responses/Error'}
+        '403': {$ref: '#/components/responses/Error'}
+        '422': {$ref: '#/components/responses/Error'}
+        '503': {$ref: '#/components/responses/Error'}
+    post:
+      tags: [enrollment]
+      operationId: createEnrollmentTokens
+      summary: Create 1 to 50 enrollment tokens (FR-DEV-001, D-155); audit enrollment.token_created per token
+      description: >-
+        Needs device.enroll. The organization is the session's. Each value has 256 random bits (Base64url, 43
+        characters), is returned only in this answer (Cache-Control no-store) and is stored only as its SHA-256 hash.
+        Each token ends exactly 24 hours after creation and permits one enrollment. 409 state_conflict with field
+        count when the open tokens would exceed 200. agentAddress of SRS §6.3 is not returned: no agent address
+        exists (D-158 open), and redemption is not built (D-110). Refused with 503 in the storage state.
+      security:
+        - userSession: []
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              type: object
+              additionalProperties: false
+              required: [count]
+              properties:
+                count: {type: integer, minimum: 1, maximum: 50}
+                label: {type: string, maxLength: 100, description: Optional; trimmed, blank means none, no control characters.}
+      responses:
+        '201':
+          description: Created; the values are shown this once.
+          headers:
+            Cache-Control: {schema: {type: string, const: no-store}}
+          content:
+            application/json:
+              schema:
+                type: object
+                additionalProperties: false
+                required: [tokens]
+                properties:
+                  tokens:
+                    type: array
+                    minItems: 1
+                    maxItems: 50
+                    items:
+                      type: object
+                      additionalProperties: false
+                      required: [id, token, label, expiresAt]
+                      properties:
+                        id: {type: string, format: uuid}
+                        token: {type: string, pattern: '^[A-Za-z0-9_-]{43}$'}
+                        label: {type: [string, 'null']}
+                        expiresAt: {type: string, format: date-time}
+        '400': {$ref: '#/components/responses/Error'}
+        '401': {$ref: '#/components/responses/Error'}
+        '403': {$ref: '#/components/responses/Error'}
+        '409': {$ref: '#/components/responses/Error'}
+        '422': {$ref: '#/components/responses/Error'}
+        '503': {$ref: '#/components/responses/Error'}
+  /api/v1/enrollment-tokens/{id}:
+    delete:
+      tags: [enrollment]
+      operationId: cancelEnrollmentToken
+      summary: Cancel an unused token (FR-DEV-001); audit enrollment.token_cancelled
+      description: >-
+        Needs device.enroll. An open token, also an expired one, becomes cancelled with one audit record. Cancelling
+        a cancelled token again answers 204 without a second record (also for two parallel requests). A used token
+        gives 409 state_conflict with field used. An unknown token and a token of another organization give the same
+        404. Refused with 503 in the storage state.
+      security:
+        - userSession: []
+      parameters:
+        - {name: id, in: path, required: true, schema: {type: string, format: uuid}}
+      responses:
+        '204': {description: Cancelled (now or before).}
+        '401': {$ref: '#/components/responses/Error'}
+        '403': {$ref: '#/components/responses/Error'}
+        '404': {$ref: '#/components/responses/Error'}
+        '409': {$ref: '#/components/responses/Error'}
+        '503': {$ref: '#/components/responses/Error'}
   /api/v1/audit-events:
     get:
       tags: [audit]
@@ -1436,6 +1543,23 @@ components:
       properties:
         id: {type: string, format: uuid}
         name: {type: [string, 'null']}
+    EnrollmentTokenState:
+      type: string
+      enum: [open, expired, used, cancelled]
+    EnrollmentToken:
+      type: object
+      additionalProperties: false
+      required: [id, label, state, createdAt, createdByName, expiresAt, cancelledAt, cancelledByName, usedAt]
+      properties:
+        id: {type: string, format: uuid}
+        label: {type: [string, 'null']}
+        state: {$ref: '#/components/schemas/EnrollmentTokenState'}
+        createdAt: {type: string, format: date-time}
+        createdByName: {type: string}
+        expiresAt: {type: string, format: date-time}
+        cancelledAt: {type: [string, 'null'], format: date-time}
+        cancelledByName: {type: [string, 'null']}
+        usedAt: {type: [string, 'null'], format: date-time, description: Always null until redemption exists (D-110).}
     ListedPolicy:
       type: object
       additionalProperties: false
