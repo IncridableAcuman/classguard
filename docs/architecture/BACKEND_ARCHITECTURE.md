@@ -38,6 +38,8 @@ flowchart TD
     identity --> audit
     policy --> audit
     policy --> platform
+    enrollment --> audit
+    enrollment --> platform
     identity --> platform
     organization --> platform
     audit --> platform
@@ -50,7 +52,7 @@ flowchart TD
 - Platform holds only technical basis and common technical contracts, and imports no business module (D-109).
 - Every arrow, and every forbidden link, is checked by ArchUnit (NFR-MAINT-003).
 - An arrow in the other direction is an error.
-- device, enrollment, policy → `platform.api` are added when these modules are built (D-108). enrollment → audit is `DEFERRED` (D-110). policy → audit is approved by D-150 (direct, same transaction); policy → `platform.api` and policy → device (`device.api.GroupReach`: groups and their reach) are built. The node "tasks and releases (later)" is outside M1 and outside D-34 (D-111).
+- device, enrollment, policy → `platform.api` are added when these modules are built (D-108). enrollment → audit is approved by D-155 for token management (direct, same transaction) and built with enrollment → `platform.api` (M4-0); enrollment → device and → identity stay unused until redemption, which D-110 still blocks. policy → audit is approved by D-150 (direct, same transaction); policy → `platform.api` and policy → device (`device.api.GroupReach`: groups and their reach) are built. The node "tasks and releases (later)" is outside M1 and outside D-34 (D-111).
 
 **When a lower module needs a higher one,** the lower module defines an interface, and the higher one implements it. This runs in the same transaction and avoids a circular dependency. Uses:
 

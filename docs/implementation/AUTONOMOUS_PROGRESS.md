@@ -78,6 +78,8 @@ this file does not replace them. Newest entry last.
 | 2026-12-25 | Console, group policies | Group page lists assigned policies with links; delete with server confirmation; stale guard before replacing assignments (PA-36 open) | Frontend 71 unit PASS; Playwright 16 PASS (4 new) | `b547d55` | see Next | PA-36, D-151 (a)–(c) |
 | 2026-12-25 | Enrollment and agent readiness (analysis) | Decision package: PA-36, D-151 to D-154, enrollment lifecycle and security (D-155), ADR-008 TLS trial on Tomcat 11.0.30 (D-156), ADR-007 (D-157), ADR-009 agent part (D-158), Linux agent milestones M4-0 to M4-6 | Trial in the scratch area, not committed; nothing built | see git | see Next | D-110/D-155, D-156 to D-158, ADR-002 agent part |
 | 2026-12-25 | Console, member removal preview | Removing devices from a group previews the affected policies and device count before saving (AC-09.2; adding already did) | Frontend 73 unit PASS; Playwright 16 PASS (regression; removal itself needs devices, D-110) | in owner commit `6b66363` | see Next | — |
+| 2026-12-25 | M4-0 enrollment tokens, server (D-155) | `POST/GET/DELETE /api/v1/enrollment-tokens` (`device.enroll`); 256-bit values shown once, SHA-256 only, 24 h checked by the table, 200 open under an organization lock, idempotent cancel under a row lock, audit per token; change file 0016; no redemption, device or credential (D-110) | 426 non-Docker PASS (22 new); 0016 on native PostgreSQL PASS (12 checks, races); Docker DEFERRED | see git | see Next | D-159, D-160, D-161 |
+| 2026-12-25 | M4-0 enrollment tokens, console | Page Enrollment tokens: create with one-time display and copy, state filter, cancel with confirmation, permission and session states | 86 unit PASS (13 new); Playwright 22 PASS (6 new); values absent from server log and database dump | see git | see Next | — |
 
 ## M2 session of 2026-12-25 (Product Owner mission "2-hour autonomous backend")
 
@@ -263,3 +265,11 @@ with the server's own Tomcat showed that ADR-008 works only with an own trust ma
 **Open:** D-155 (enrollment → audit, rest of D-110), D-156, D-157, D-158, the agent part of ADR-002, ADR-016 to
 ADR-021, PA-11, PA-16, PA-36, D-151 to D-154. **Next step:** the PO decides D-155 and D-156; then M4-0 (enrollment
 tokens with their console page) can start. **Deferred:** Docker tests, VM.
+
+### M4-0 enrollment token management (2026-12-25)
+
+Built under D-155 (`CONDITIONALLY APPROVED`, M4-0 only): `docs/implementation/M4_0_ENROLLMENT_TOKENS.md`. D-156 is
+recorded (§1.23) but nothing of it is built: there is no agent endpoint. **Not accepted** (Product Owner acceptance
+pending). **Open:** D-157, D-158, D-159, D-160, D-161, PA-11, PA-16, ADR-016 to ADR-021, the agent part of ADR-002;
+token retention after 30 days. **Blocked by D-110:** redemption, device registration, credentials, agent.
+**Deferred:** Docker tests, VM.
