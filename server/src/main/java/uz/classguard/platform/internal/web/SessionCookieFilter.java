@@ -27,8 +27,12 @@ import uz.classguard.platform.api.StorageException;
  */
 final class SessionCookieFilter extends OncePerRequestFilter {
 
-    /** Routes that use no session cookie as proof (the rule for two cookies does not apply to them). */
-    private static final Set<String> SIGN_IN = Set.of("/api/v1/session", "/api/v1/operator-session");
+    /**
+     * Routes that use no session cookie as proof (the rule for two cookies does not apply to them): sign-in, and the
+     * routes whose proof is a link (SRS §6.2).
+     */
+    private static final Set<String> SIGN_IN = Set.of("/api/v1/session", "/api/v1/operator-session",
+            "/api/v1/invitations/accept");
 
     private final ConsoleAuthentication authentication;
 

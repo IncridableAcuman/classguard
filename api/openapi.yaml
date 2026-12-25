@@ -14,6 +14,7 @@ servers:
 tags:
   - name: session
   - name: organization
+  - name: users
 paths:
   /api/v1/session:
     post:
@@ -277,6 +278,243 @@ paths:
           $ref: '#/components/responses/Error'
         '503':
           $ref: '#/components/responses/Error'
+  /api/v1/users:
+    get:
+      tags: [users]
+      operationId: listUsers
+      summary: Users of the own organization (FR-ORG-003)
+      description: Owner with user.manage. The organization comes from the session.
+      security:
+        - userSession: []
+      parameters:
+        - name: cursor
+          in: query
+          required: false
+          schema:
+            type: string
+            format: uuid
+        - name: limit
+          in: query
+          required: false
+          schema:
+            type: integer
+            minimum: 1
+            maximum: 200
+      responses:
+        '200':
+          description: One page.
+          content:
+            application/json:
+              schema:
+                type: object
+                additionalProperties: false
+                required: [items, nextCursor, serverTime]
+                properties:
+                  items:
+                    type: array
+                    items:
+                      $ref: '#/components/schemas/User'
+                  nextCursor:
+                    type: [string, 'null']
+                  serverTime:
+                    type: string
+                    format: date-time
+        '401':
+          $ref: '#/components/responses/Error'
+        '403':
+          $ref: '#/components/responses/Error'
+        '422':
+          $ref: '#/components/responses/Error'
+        '503':
+          $ref: '#/components/responses/Error'
+  /api/v1/users/{id}:
+    patch:
+      tags: [users]
+      operationId: changeUser
+      summary: Change the role or disable a user (FR-ORG-003)
+      description: >-
+        Owner with user.manage and "V". Exactly one of role and state, with the last known revision.
+        All sessions of the user end. 409 old_revision, 409 state_conflict for the last active owner,
+        404 for an unknown or foreign identifier.
+      security:
+        - userSession: []
+      parameters:
+        - $ref: '#/components/parameters/Origin'
+        - name: id
+          in: path
+          required: true
+          schema:
+            type: string
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              type: object
+              additionalProperties: false
+              required: [revision]
+              properties:
+                role:
+                  type: string
+                  enum: [owner, it_administrator, read_only_operator]
+                state:
+                  type: string
+                  enum: [active, disabled]
+                revision:
+                  type: integer
+      responses:
+        '200':
+          description: The changed user.
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/User'
+        '400':
+          $ref: '#/components/responses/Error'
+        '401':
+          $ref: '#/components/responses/Error'
+        '403':
+          $ref: '#/components/responses/Error'
+        '404':
+          $ref: '#/components/responses/Error'
+        '409':
+          $ref: '#/components/responses/Error'
+        '415':
+          $ref: '#/components/responses/Error'
+        '422':
+          $ref: '#/components/responses/Error'
+        '503':
+          $ref: '#/components/responses/Error'
+  /api/v1/invitations:
+    post:
+      tags: [users]
+      operationId: invite
+      summary: Invite a person with one role (FR-ORG-002)
+      description: >-
+        Owner with user.manage and "V". The link is shown only in this answer, valid once for 72 hours.
+        409 already_exists when the address is already active in this organization.
+      security:
+        - userSession: []
+      parameters:
+        - $ref: '#/components/parameters/Origin'
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              type: object
+              additionalProperties: false
+              required: [email, role]
+              properties:
+                email:
+                  type: string
+                role:
+                  type: string
+                  enum: [owner, it_administrator, read_only_operator]
+      responses:
+        '201':
+          description: The open invitation.
+          content:
+            application/json:
+              schema:
+                type: object
+                additionalProperties: false
+                required: [id, link, expiresAt]
+                properties:
+                  id:
+                    type: string
+                    format: uuid
+                  link:
+                    type: string
+                  expiresAt:
+                    type: string
+                    format: date-time
+        '400':
+          $ref: '#/components/responses/Error'
+        '401':
+          $ref: '#/components/responses/Error'
+        '403':
+          $ref: '#/components/responses/Error'
+        '409':
+          $ref: '#/components/responses/Error'
+        '415':
+          $ref: '#/components/responses/Error'
+        '422':
+          $ref: '#/components/responses/Error'
+        '503':
+          $ref: '#/components/responses/Error'
+  /api/v1/invitations/{id}:
+    delete:
+      tags: [users]
+      operationId: cancelInvitation
+      summary: Cancel an open invitation (FR-ORG-002)
+      security:
+        - userSession: []
+      parameters:
+        - $ref: '#/components/parameters/Origin'
+        - name: id
+          in: path
+          required: true
+          schema:
+            type: string
+      responses:
+        '204':
+          description: Cancelled.
+        '401':
+          $ref: '#/components/responses/Error'
+        '403':
+          $ref: '#/components/responses/Error'
+        '404':
+          $ref: '#/components/responses/Error'
+        '409':
+          $ref: '#/components/responses/Error'
+        '503':
+          $ref: '#/components/responses/Error'
+  /api/v1/invitations/accept:
+    post:
+      tags: [users]
+      operationId: acceptInvitation
+      summary: Accept an invitation with the link, a name and a password (FR-ORG-002)
+      description: >-
+        No session; the link is the proof. Every unusable link (unknown, used, cancelled, expired) is the
+        same 401 link_refused. The password has at least 12 characters and is not a common one (422).
+        The second factor is registered at the first sign-in (nextStep register_factor).
+      security: []
+      parameters:
+        - $ref: '#/components/parameters/Origin'
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              type: object
+              additionalProperties: false
+              required: [token, name, password]
+              properties:
+                token:
+                  type: string
+                name:
+                  type: string
+                password:
+                  type: string
+                  format: password
+      responses:
+        '200':
+          $ref: '#/components/responses/NextStep'
+        '400':
+          $ref: '#/components/responses/Error'
+        '401':
+          $ref: '#/components/responses/Error'
+        '403':
+          $ref: '#/components/responses/Error'
+        '409':
+          $ref: '#/components/responses/Error'
+        '415':
+          $ref: '#/components/responses/Error'
+        '422':
+          $ref: '#/components/responses/Error'
+        '503':
+          $ref: '#/components/responses/Error'
 components:
   securitySchemes:
     userSession:
@@ -391,6 +629,26 @@ components:
           type: string
           enum: [active, suspended]
         deviceCount:
+          type: integer
+    User:
+      type: object
+      additionalProperties: false
+      required: [id, name, email, role, state, revision]
+      properties:
+        id:
+          type: string
+          format: uuid
+        name:
+          type: string
+        email:
+          type: string
+        role:
+          type: string
+          enum: [owner, it_administrator, read_only_operator]
+        state:
+          type: string
+          enum: [active, disabled]
+        revision:
           type: integer
     Me:
       type: object

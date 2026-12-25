@@ -177,6 +177,11 @@ class At107RightsListTest {
                                 + " execute=classguard_app public=false",
                         "function lookup.organization_list(uuid,integer) owner=classguard_lookup_owner definer=true"
                                 + " execute=classguard_app public=false",
+                        "function lookup.invitation(text) owner=classguard_lookup_owner definer=true"
+                                + " execute=classguard_app public=false",
+                        "lookup column invitation.organization_id", "lookup column invitation.id",
+                        "lookup column invitation.token_hash", "lookup column invitation.state",
+                        "lookup column invitation.expires_at",
                         // Written exception (§3.4): the function owner may bypass row rules, only these columns.
                         "lookup column organization.id", "lookup column organization.display_name",
                         "lookup column organization.sign_in_name",

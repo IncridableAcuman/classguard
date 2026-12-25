@@ -49,7 +49,12 @@ class RouteRulesTest {
             Map.entry("DELETE /api/v1/session", "SESSION"),
             Map.entry("POST /api/v1/organizations", "org.manage+V"),
             Map.entry("GET /api/v1/organizations", "org.manage"),
-            Map.entry("PATCH /api/v1/organizations/{id}", "org.manage+V")));
+            Map.entry("PATCH /api/v1/organizations/{id}", "org.manage+V"),
+            Map.entry("GET /api/v1/users", "user.manage"),
+            Map.entry("PATCH /api/v1/users/{id}", "user.manage+V"),
+            Map.entry("POST /api/v1/invitations", "user.manage+V"),
+            Map.entry("DELETE /api/v1/invitations/{id}", "user.manage"),
+            Map.entry("POST /api/v1/invitations/accept", "OPEN")));
 
     private static final RecentVerification NEVER = p -> false;
     private static final RecentVerification ALWAYS = p -> true;
