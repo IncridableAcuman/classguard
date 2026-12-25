@@ -74,6 +74,8 @@ this file does not replace them. Newest entry last.
 | 2026-12-25 | Console, M3 frontend | Web console in `console/` (React + TypeScript, ADR-003 applied after D-148): sign-in, devices, device details, history, audit trail, ownership, revoke, retire, groups, members; served by the server (`ConsoleFiles`); OpenAPI `old_revision` | Frontend 47 unit tests PASS; backend 373 non-Docker tests PASS; 6 Playwright tests PASS against the real insecure-test server; Docker tests DEFERRED | `db0b607` | BLOCKED (B-2) | progress |
 | 2026-12-25 | Policy, FR-POL-001/002 | Policy drafts, unchangeable versions, restore, static-group assignment with preview, archive; audit in the same transaction (D-150); change file 0015; `device.api.GroupReach` | 402 non-Docker PASS; 0015 on native PostgreSQL PASS; Docker tests DEFERRED | `dd27d35` | push failed (B-2) | console |
 | 2026-12-25 | Console, policies | Policies page, policy page (draft, publish, restore, versions, assignment with preview, archive, status of created/published/assigned apart from delivered/applied), group delete names assigned policies | Frontend 66 unit PASS; Playwright 12 PASS (6 policy) | `22bbc4f` | push failed (B-2) | D-151 to D-154 |
+| 2026-12-25 | Device groups, FR-DEV-007 | Group answers name their policies, `affectedPolicies` filled, deleting an assigned group needs `confirm` (409 otherwise) and ends the assignments with records; `device.api.GroupPolicies` implemented by policy | 408 non-Docker PASS; two-session races on PostgreSQL PASS; Docker DEFERRED | `a95a38b` | see Next | console |
+| 2026-12-25 | Console, group policies | Group page lists assigned policies with links; delete with server confirmation; stale guard before replacing assignments (PA-36 open) | Frontend 71 unit PASS; Playwright 16 PASS (4 new) | `b547d55` | see Next | PA-36, D-151 (a)–(c) |
 
 ## M2 session of 2026-12-25 (Product Owner mission "2-hour autonomous backend")
 
@@ -238,3 +240,16 @@ delivery"), D-154 (search and filter of the list). PA-36 stays open.
 **Remaining checks:** Docker database tests (At107, At019, tenant isolation, OpenAPI contract) and the VM are
 DEFERRED; At107 and the route/OpenAPI list were compared by hand against PostgreSQL and the route table. A real 403
 `verification_required` cannot run end to end (B-8); unit tests cover it.
+
+### Group and policy integrity mission (2026-12-25)
+
+**Found:** SRS §6.3 and FR-DEV-007 already required the group side of the relationship: `policies` in the group
+answer, `affectedPolicies`, and `confirm` with 409 before deleting a group with an assigned policy. It was not
+built, because no policy existed when groups were built. Fixed in `a95a38b` and `b547d55` with the approved
+interface pattern; no new module arrow. Details: `docs/implementation/GROUP_POLICY_INTEGRITY.md`.
+
+**Not approved, still open:** D-151 (narrowed to the 409 code, the audit form and the cascade as a safety net;
+`PROPOSED`), PA-36 (recommendation A: optional policy `revision` on the assignment PUT), D-152, D-153, D-154.
+
+**Blocked:** membership with real devices and `affectedPolicies` on a real member change (D-110). **Deferred:**
+Docker tests, VM.

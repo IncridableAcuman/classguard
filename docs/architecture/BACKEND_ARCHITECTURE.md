@@ -62,7 +62,7 @@ flowchart TD
 | platform | Record a refusal or a foreign-access attempt | audit |
 | platform | Server commands: first operator, restore checks. Recovery of an operator is `DEFERRED` (D-57). | identity and others |
 | organization | Is the address active? Create the user of an accepted invitation | identity |
-| device | Policies of these groups (group answer, confirmation before deleting an assigned group) — **proposed, D-151; not built** | policy |
+| device | Policies of these groups (`GroupPolicies`: group answer, `affectedPolicies`, ending assignments when an assigned group is deleted with confirmation; SRS §6.3, FR-DEV-007) | policy |
 | platform | Organization and permission of the present request | identity, device |
 
 ## 3. Request path
