@@ -24,6 +24,7 @@ import liquibase.resource.ResourceAccessor;
 import uz.classguard.platform.internal.secret.Secret;
 import uz.classguard.platform.internal.secret.SecretFilePolicy;
 import uz.classguard.platform.internal.storage.StructureVersion;
+import uz.classguard.platform.internal.storage.TestMark;
 
 /**
  * The migration program of ClassGuard (M1 part 4, D-94): an own small program of the same build with its own entry
@@ -85,6 +86,10 @@ public final class MigrationProgram {
             long lockWaitMinutes) {
         try (Connection connection = connect(settings)) {
             requireMigrationAccount(connection);
+            // AT-004: the normal migration program refuses a test database (the insecure-test build has its own).
+            if (TestMark.present(connection)) {
+                throw new MigrationException(MigrationException.DATABASE, TestMark.NORMAL_REFUSAL);
+            }
             int before = journalRows(connection);
             update(connection, resources, changelog, lockWaitMinutes);
             int after = journalRows(connection);

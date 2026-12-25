@@ -125,3 +125,16 @@ GRANT USAGE ON SCHEMA lookup TO classguard_app;
 GRANT USAGE ON SCHEMA app TO classguard_lookup_owner;
 GRANT classguard_lookup_owner TO classguard_migration WITH INHERIT FALSE, SET TRUE;
 ALTER DEFAULT PRIVILEGES FOR ROLE classguard_lookup_owner REVOKE EXECUTE ON FUNCTIONS FROM PUBLIC;
+
+-- Part 8 (SECURITY_ARCHITECTURE §2.2, AT-004): test mark. Owned by the administrator, so no product account can set
+-- or remove it; all product accounts can only read it. The administrator sets it once with test-mark.sql, only on a
+-- database for the separate test build. The normal server and the normal migration program refuse a marked database.
+CREATE SCHEMA IF NOT EXISTS mark;
+REVOKE ALL ON SCHEMA mark FROM PUBLIC;
+CREATE TABLE IF NOT EXISTS mark.test_mark (
+    singleton boolean PRIMARY KEY DEFAULT true CHECK (singleton),
+    set_at timestamptz NOT NULL DEFAULT now()
+);
+REVOKE ALL ON mark.test_mark FROM PUBLIC;
+GRANT USAGE ON SCHEMA mark TO classguard_app, classguard_migration;
+GRANT SELECT ON mark.test_mark TO classguard_app, classguard_migration;

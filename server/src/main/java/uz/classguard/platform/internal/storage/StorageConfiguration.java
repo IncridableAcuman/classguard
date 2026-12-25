@@ -48,6 +48,21 @@ public class StorageConfiguration {
         if (refusal != null) {
             throw new DatabaseStartupException(refusal, null);
         }
+        requireNoTestMark(dataSource);
+    }
+
+    /** AT-004: the normal program refuses a database with the test mark, and one whose mark cannot be read. */
+    static void requireNoTestMark(DataSource dataSource) {
+        boolean marked;
+        try (Connection connection = dataSource.getConnection()) {
+            marked = TestMark.present(connection);
+        } catch (SQLException e) {
+            throw new DatabaseStartupException("database: cannot read the test mark; run the setup of part 8 ("
+                    + DataSourceFactory.reason(e) + ")", e);
+        }
+        if (marked) {
+            throw new DatabaseStartupException(TestMark.NORMAL_REFUSAL, null);
+        }
     }
 
     /** Health of the database for /health (part 5); its own thread ends with the context. */

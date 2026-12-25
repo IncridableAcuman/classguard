@@ -182,6 +182,34 @@ class DatabaseStartupTest {
         assertNoSecret(output);
     }
 
+    /** AT-004: the normal server and the normal migration program refuse a database with the test mark. */
+    @Test
+    void refusesADatabaseWithTheTestMark(CapturedOutput output) {
+        try (TestDatabase other = TestDatabase.dedicated("localhost")) {
+            List<String> arguments = material.validArguments(0, other);
+            try (ConfigurableApplicationContext context = start(arguments)) {
+                assertThat(context.isRunning()).as("no mark: starts").isTrue();
+            }
+            other.admin("classguard", java.nio.file.Files.exists(java.nio.file.Path.of("../database/setup/test-mark.sql"))
+                    ? readTestMarkScript() : "INSERT INTO mark.test_mark DEFAULT VALUES;");
+            assertRefusedWith(arguments, "this database has the test mark");
+            assertThatThrownBy(other::migrate).hasMessageContaining("this database has the test mark");
+            assertThat(other.psql("classguard", "SET ROLE classguard_app; DELETE FROM mark.test_mark;").getExitCode())
+                    .as("no product account can remove the mark").isNotZero();
+            assertThat(other.psql("classguard", "SET ROLE classguard_migration; DELETE FROM mark.test_mark;")
+                    .getExitCode()).isNotZero();
+        }
+        assertNoSecret(output);
+    }
+
+    private static String readTestMarkScript() {
+        try {
+            return java.nio.file.Files.readString(java.nio.file.Path.of("../database/setup/test-mark.sql"));
+        } catch (IOException e) {
+            throw new java.io.UncheckedIOException(e);
+        }
+    }
+
     @Test
     void refusesADatabaseHostThatIsNotLoopback() {
         assertThatThrownBy(() -> start(material.argumentsWithoutDatabase(0,

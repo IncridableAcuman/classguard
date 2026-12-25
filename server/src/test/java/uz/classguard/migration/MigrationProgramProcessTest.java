@@ -67,7 +67,8 @@ class MigrationProgramProcessTest {
                     .filter(n -> n.endsWith(".class")))
                     .allMatch(n -> n.startsWith("uz/classguard/migration/")
                             || n.startsWith("uz/classguard/platform/internal/secret/")
-                            || n.equals("uz/classguard/platform/internal/storage/StructureVersion.class"));
+                            || n.equals("uz/classguard/platform/internal/storage/StructureVersion.class")
+                            || n.equals("uz/classguard/platform/internal/storage/TestMark.class"));
         }
         try (Stream<Path> libraries = Files.list(DIST.resolve("lib"))) {
             List<String> names = libraries.map(p -> p.getFileName().toString()).toList();

@@ -46,6 +46,7 @@ class MigrationArchitectureTest {
                                 || target.getPackageName().startsWith("uz.classguard.migration")
                                 || target.getPackageName().equals("uz.classguard.platform.internal.secret")
                                 || target.getName().equals("uz.classguard.platform.internal.storage.StructureVersion")
+                                || target.getName().equals("uz.classguard.platform.internal.storage.TestMark")
                                 || target.isPrimitive() || target.isArray()))
                 .because("the migration program has no Spring, no web server and no test library (D-94)")
                 .check(MIGRATION);
@@ -63,6 +64,7 @@ class MigrationArchitectureTest {
     void sharedClassesUseOnlyTheJdk() {
         classes().that().resideInAPackage("uz.classguard.platform.internal.secret..")
                 .or().haveFullyQualifiedName("uz.classguard.platform.internal.storage.StructureVersion")
+                .or().haveFullyQualifiedName("uz.classguard.platform.internal.storage.TestMark")
                 .should().onlyDependOnClassesThat().resideInAnyPackage("java..",
                         "uz.classguard.platform.internal.secret..", "uz.classguard.platform.internal.storage..")
                 .because("the migration program packages them without Spring (build.gradle.kts sharedWithMigration)")

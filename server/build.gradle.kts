@@ -67,7 +67,8 @@ dependencies {
 // Classes of the server that the migration program reuses (only JDK dependencies).
 val sharedWithMigration = listOf(
     "uz/classguard/platform/internal/secret/**",
-    "uz/classguard/platform/internal/storage/StructureVersion.class")
+    "uz/classguard/platform/internal/storage/StructureVersion.class",
+    "uz/classguard/platform/internal/storage/TestMark.class")
 
 // The migration program as a plain jar with its libraries next to it (lib/), so that it can be installed
 // for its own system user without the repository (P3-11).
