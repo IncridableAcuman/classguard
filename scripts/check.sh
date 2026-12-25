@@ -30,6 +30,11 @@ fi
 for tool in docker git flock od; do
     command -v "$tool" >/dev/null 2>&1 || { echo "check: '$tool' is needed but not found" >&2; exit 2; }
 done
+if ! git -C "$ROOT" rev-parse --is-inside-work-tree >/dev/null 2>&1; then
+    # The secret scan reads the git history; outside a git clone it would find nothing and seem to pass.
+    echo "check: $ROOT is not a git working tree (clone the repository; the secret scan reads its history)" >&2
+    exit 2
+fi
 if ! docker info >/dev/null 2>&1; then
     echo "check: Docker is not reachable (it runs the test databases and both scanners)" >&2
     exit 2
@@ -87,6 +92,11 @@ if [ ${#FAILED[@]} -eq 0 ]; then
 fi
 
 if [ "$ONLY_SCANS" = false ]; then
+    step "local scripts (part 10): secrets, reset refusals, systemd units"
+    if ! "$ROOT/database/scripts/test-local-scripts.sh"; then
+        FAILED+=("tests of the local scripts failed")
+    fi
+
     step "Gradle: cleanTest build (all tests, one test process)"
     if ! (cd "$ROOT/server" && ./gradlew --no-daemon cleanTest build); then
         FAILED+=("Gradle build or tests failed")

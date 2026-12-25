@@ -234,17 +234,48 @@ describe('group details', () => {
     expect(await within(dialog).findByText(/current state does not permit/)).toBeInTheDocument();
   });
 
-  it('removes selected members after confirmation', async () => {
+  it('removes selected members after a preview of the effect (AC-09.2)', async () => {
     const server = groupServer({
-      'POST /api/v1/groups/g-1/members': { status: 200, body: { affectedPolicies: [], affectedDevices: 1, changed: true } },
+      'POST /api/v1/groups/g-1/members': (call) => ({
+        status: 200,
+        body: { affectedPolicies: [], affectedDevices: 1, changed: !(call.body as { previewOnly?: boolean }).previewOnly },
+      }),
     });
     renderAt('/groups/g-1');
     const user = userEvent.setup();
     await user.click(await screen.findByLabelText('Select Lab-PC-01'));
     await user.click(screen.getByRole('button', { name: 'Remove 1 selected…' }));
-    await user.click(within(screen.getByRole('dialog', { name: 'Remove from group' })).getByRole('button', { name: 'Remove' }));
+    const dialog = screen.getByRole('dialog', { name: 'Remove from group' });
+    expect(await within(dialog).findByText(/1 device would change\. Affected policies: none/)).toBeInTheDocument();
+    await user.click(within(dialog).getByRole('button', { name: 'Remove' }));
     expect(await screen.findByText('1 removed from Room 101.')).toBeInTheDocument();
-    expect(server.callsTo('POST /api/v1/groups/g-1/members')[0]?.body).toEqual({ remove: ['d-1'] });
+    expect(server.callsTo('POST /api/v1/groups/g-1/members').map((c) => c.body)).toEqual([
+      { remove: ['d-1'], previewOnly: true },
+      { remove: ['d-1'] },
+    ]);
+  });
+
+  it('names the policies that the removed devices are no longer meant to receive', async () => {
+    groupServer({
+      'POST /api/v1/groups/g-1/members': { status: 200, body: { affectedPolicies: ['Lab policy'], affectedDevices: 1, changed: false } },
+    });
+    renderAt('/groups/g-1');
+    const user = userEvent.setup();
+    await user.click(await screen.findByLabelText('Select Lab-PC-01'));
+    await user.click(screen.getByRole('button', { name: 'Remove 1 selected…' }));
+    const dialog = screen.getByRole('dialog', { name: 'Remove from group' });
+    expect(await within(dialog).findByText(/no longer meant to receive Lab policy through this group/)).toBeInTheDocument();
+  });
+
+  it('does not offer Remove while the preview failed', async () => {
+    groupServer({ 'POST /api/v1/groups/g-1/members': error(409, 'state_conflict', 'add') });
+    renderAt('/groups/g-1');
+    const user = userEvent.setup();
+    await user.click(await screen.findByLabelText('Select Lab-PC-01'));
+    await user.click(screen.getByRole('button', { name: 'Remove 1 selected…' }));
+    const dialog = screen.getByRole('dialog', { name: 'Remove from group' });
+    await within(dialog).findByRole('alert');
+    expect(within(dialog).getByRole('button', { name: 'Remove' })).toBeDisabled();
   });
 
   it('hides member changes from a Read-only Operator', async () => {

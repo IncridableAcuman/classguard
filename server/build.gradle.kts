@@ -55,6 +55,18 @@ configurations.named(retention.implementationConfigurationName) {
 configurations.named(retention.runtimeOnlyConfigurationName) {
     extendsFrom(configurations.runtimeOnly.get())
 }
+// Part 10 (D-143, DATABASE_ARCHITECTURE §3): the part maintenance program, an own small program with its own entry
+// point, account and system user; it makes the audit parts of the present month and the next two.
+val partition: SourceSet by sourceSets.creating {
+    compileClasspath += sourceSets.main.get().output
+    runtimeClasspath += sourceSets.main.get().output
+}
+configurations.named(partition.implementationConfigurationName) {
+    extendsFrom(configurations.implementation.get())
+}
+configurations.named(partition.runtimeOnlyConfigurationName) {
+    extendsFrom(configurations.runtimeOnly.get())
+}
 // The insecure-test build has its own retention command (accepts only a test database).
 insecureTest.compileClasspath += retention.output
 insecureTest.runtimeClasspath += retention.output
@@ -116,6 +128,8 @@ dependencies {
     testImplementation(insecureTest.output)
     // The tests run the retention program against temporary databases.
     testImplementation(retention.output)
+    // The tests run the part maintenance program against temporary databases.
+    testImplementation(partition.output)
     testImplementation(insecureTestMigrate.output)
     testImplementation("org.liquibase:liquibase-core")
 }
@@ -230,8 +244,31 @@ val installRetention by tasks.registering(Sync::class) {
     into("lib") { from(configurations.named(retention.runtimeClasspathConfigurationName)) }
 }
 
+// The part maintenance program with its libraries next to it (lib/), for its own system user (D-143).
+val partitionJar by tasks.registering(Jar::class) {
+    description = "Jar of the part maintenance program (DATABASE_ARCHITECTURE §3, D-143)."
+    archiveFileName = "classguard-partition.jar"
+    destinationDirectory = layout.buildDirectory.dir("partition-jar")
+    from(partition.output)
+    from(sourceSets.main.get().output)
+    val libraries = configurations.named(partition.runtimeClasspathConfigurationName)
+    manifest {
+        attributes(
+            "Main-Class" to "uz.classguard.partition.PartitionProgram",
+            "Class-Path" to libraries.map { configuration ->
+                configuration.incoming.artifacts.artifactFiles.files.joinToString(" ") { "lib/" + it.name }
+            })
+    }
+}
+val installPartition by tasks.registering(Sync::class) {
+    description = "Puts the part maintenance program and its libraries into build/partition-dist."
+    into(layout.buildDirectory.dir("partition-dist"))
+    from(partitionJar)
+    into("lib") { from(configurations.named(partition.runtimeClasspathConfigurationName)) }
+}
+
 tasks.assemble {
-    dependsOn(installMigration, installRetention)
+    dependsOn(installMigration, installRetention, installPartition)
 }
 
 tasks.withType<JavaCompile>().configureEach {

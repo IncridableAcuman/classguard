@@ -59,7 +59,7 @@ ALTER ROLE classguard_migration SET lock_timeout = '10s';
 -- Partition owner (part 7, §3.1): owns the audit tables, their parts and the two partition functions; nothing else.
 ALTER ROLE classguard_partition_owner NOLOGIN NOSUPERUSER NOCREATEDB NOCREATEROLE NOINHERIT NOREPLICATION NOBYPASSRLS;
 -- Partition maintenance (part 7, §3.1): login only for the maintenance program (own system user; its sign-in line in
--- pg_hba.conf comes with that program). Only runs the partition functions; no right on any table.
+-- pg_hba.conf comes with that program, part 10). Only runs the partition functions; no right on any table.
 ALTER ROLE classguard_partition_maintenance LOGIN NOSUPERUSER NOCREATEDB NOCREATEROLE NOINHERIT NOREPLICATION
     NOBYPASSRLS CONNECTION LIMIT 1;
 ALTER ROLE classguard_partition_maintenance SET lock_timeout = '2s';

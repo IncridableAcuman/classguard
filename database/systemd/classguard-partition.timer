@@ -1,0 +1,12 @@
+# Daily start of classguard-partition.service. LOCAL M1 ONLY (D-144); not a production unit.
+[Unit]
+Description=Daily ClassGuard partition (local M1)
+
+[Timer]
+OnCalendar=daily
+RandomizedDelaySec=30m
+AccuracySec=1m
+Persistent=true
+
+[Install]
+WantedBy=timers.target

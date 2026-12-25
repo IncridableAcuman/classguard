@@ -1,0 +1,43 @@
+# ClassGuard retention: deletes failed sign-ins older than 24 hours (D-41, D-53).
+# LOCAL M1 ONLY (D-144): installed by database/scripts/install-maintenance.sh on a developer computer; this is not
+# a production unit. Runs as its own restricted system user; the password and the database authority come from
+# files in /etc/classguard/retention (directory 700 of the user; password 600). Started daily by classguard-retention.timer.
+[Unit]
+Description=ClassGuard retention (local M1)
+After=network-online.target docker.service
+Wants=network-online.target
+
+[Service]
+Type=oneshot
+User=classguard-retention
+Group=classguard-retention
+ExecStart=/usr/bin/java -XX:-UsePerfData -jar /opt/classguard/retention/classguard-retention.jar \
+    --classguard.retention.url=jdbc:postgresql://127.0.0.1:5442/classguard \
+    --classguard.retention.username=classguard_retention \
+    --classguard.retention.password-file=/etc/classguard/retention/retention-db \
+    --classguard.retention.ca-certificate-file=/etc/classguard/retention/database-ca.crt
+TimeoutStartSec=10min
+UMask=0077
+NoNewPrivileges=yes
+CapabilityBoundingSet=
+AmbientCapabilities=
+ProtectSystem=strict
+ProtectHome=yes
+PrivateTmp=yes
+PrivateDevices=yes
+ProtectKernelTunables=yes
+ProtectKernelModules=yes
+ProtectKernelLogs=yes
+ProtectControlGroups=yes
+ProtectClock=yes
+ProtectHostname=yes
+ProtectProc=invisible
+ProcSubset=pid
+RestrictNamespaces=yes
+RestrictRealtime=yes
+RestrictSUIDSGID=yes
+LockPersonality=yes
+SystemCallArchitectures=native
+RestrictAddressFamilies=AF_INET AF_INET6 AF_UNIX
+InaccessiblePaths=-/run/docker.sock -/var/run/docker.sock
+ReadOnlyPaths=/etc/classguard/retention /opt/classguard/retention

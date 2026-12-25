@@ -14,3 +14,15 @@ require_secret_file() {
         && [ "$(stat -c %h "$1")" = 1 ] \
         || { echo "$1: must be a regular file of this user with mode 600 and one link" >&2; exit 1; }
 }
+# Part 10 (D-144): copies the database authority of this start to the installed maintenance users (root:<user> 640),
+# like migrate.sh does for the migration user. Asks for your sudo password only when one of them is installed.
+install_maintenance_ca() {
+    local name
+    for name in partition retention; do
+        if id "classguard-$name" >/dev/null 2>&1 && [ -e "/etc/classguard/$name" ]; then
+            sudo install -o root -g "classguard-$name" -m 640 "$CLASSGUARD_SECRETS_DIR/postgres-tls/ca.crt" \
+                "/etc/classguard/$name/database-ca.crt"
+            echo "Database authority copied for classguard-$name."
+        fi
+    done
+}

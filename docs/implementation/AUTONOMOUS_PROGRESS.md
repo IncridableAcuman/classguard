@@ -18,7 +18,7 @@ this file does not replace them. Newest entry last.
 | B-6 | Place of the retention run record `OPEN` (K-19) | Function 2 of §3.1 (removing an audit part) | Product Owner decision on K-19 |
 | B-5 | Telemetry store quota and sizes `OPEN` (D-68, D-70) | readiness §1.1 row 6 | Product Owner decision |
 | B-2 | No GitHub credentials in the agent's shell | pushes by the agent | The owner pushes (`git push origin main`) or sets up access for this shell |
-| B-3 | System user `classguard-migrate` not created (needs sudo) | Part 4 O-1 | `sudo database/scripts/install-migration-user.sh`, then `setup.sh`, `migrate.sh`, `check-migration-user.sh` |
+| B-3 | System user `classguard-migrate` not created (needs sudo) | Part 4 O-1 | **CLOSED 2026-12-25** on the Product Owner's real output: `install-migration-user.sh` done, `check-migration-user.sh` 11 of 11 PASS (after the checker fix: `sudo stat` for the program folder of mode 750) |
 
 ## Documentation conflicts recorded
 

@@ -134,6 +134,16 @@ public final class TestDatabase implements AutoCloseable {
                 "--classguard.retention.ca-certificate-file=" + caCertificate());
     }
 
+    /** Arguments of the part maintenance program for this instance, with a new fake password in a private file. */
+    public List<String> partitionArguments(TestMaterial material) {
+        Path secret = material.secretFile("partition-db-" + UUID.randomUUID());
+        setPassword("classguard_partition_maintenance", secret);
+        return List.of("--classguard.partition.url=" + url(),
+                "--classguard.partition.username=classguard_partition_maintenance",
+                "--classguard.partition.password-file=" + secret,
+                "--classguard.partition.ca-certificate-file=" + caCertificate());
+    }
+
     private void setPassword(String role, Path secretFile) {
         String password = new String(readFile(secretFile), StandardCharsets.UTF_8).strip();
         runFile(("ALTER ROLE " + role + " PASSWORD '" + ScramVerifier.of(password) + "';\n")

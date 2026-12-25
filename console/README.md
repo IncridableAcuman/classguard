@@ -24,7 +24,7 @@ that setting the console routes answer 404; with a wrong directory the server re
 | `src/api/` | `client.ts` (the one HTTP client, errors), `endpoints.ts` (every route once), `types.ts` (contracts of `api/openapi.yaml`) |
 | `src/auth/` | Current user from `GET /api/v1/me`, sign-in, sign-out, protected routes, permission checks |
 | `src/components/` | Layout, dialogs, toasts, loading/empty/error states, badges, pager |
-| `src/pages/` | Devices, device details (history, audit trail, ownership, revoke, retire), groups, group details |
+| `src/pages/` | Devices, device details (history, audit trail, ownership, revoke, retire), groups, group details (members, assigned policies), policies, policy details (draft, versions, assignment, archive) |
 | `src/test/` | Test helpers: a recording stand-in for the server (unit tests only) |
 | `e2e/` | Browser checks against a real running server (Playwright) |
 
@@ -33,9 +33,11 @@ that setting the console routes answer 404; with a wrong directory the server re
 `npm run e2e` drives a real server (the insecure-test build on a test-marked database). It needs:
 
 - `CLASSGUARD_E2E_ACCOUNTS`: a directory with `owner-password`, `admin-password` and `reader-password` (mode 600,
-  outside the repository);
+  outside the repository), and `other-password` for the owner `other@e2e.test` of a second organization
+  `e2e-other`, which `policies.spec.ts` and `group-policies.spec.ts` use for the cross-organization checks;
 - optionally `CLASSGUARD_E2E_URL` (default `https://localhost:8443`), `CLASSGUARD_E2E_ORG` (default `e2e-school`) and
   `CLASSGUARD_E2E_CHROMIUM` (an installed Chromium).
 
 Without `CLASSGUARD_E2E_ACCOUNTS` the tests are skipped. The procedure and the last results are in
-`docs/implementation/M3_CONSOLE_E2E.md`.
+`docs/implementation/M3_CONSOLE_E2E.md`, `docs/implementation/POLICY_E2E.md` and
+`docs/implementation/GROUP_POLICY_INTEGRITY.md`.

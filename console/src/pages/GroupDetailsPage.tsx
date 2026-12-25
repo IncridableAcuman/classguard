@@ -460,12 +460,15 @@ function RemoveDialog({
   const toast = useToast();
   const [busy, setBusy] = useState(false);
   const [error, setError] = useState<string | null>(null);
+  const ids = devices.map((d) => d.id);
+  // AC-09.2: before saving, show the affected policies and the number of devices (preview, nothing changes).
+  const preview = useLoad(() => api.changeMembers(group.id, { remove: ids, previewOnly: true }), [group.id, ids.join(",")]);
 
   async function onRemove() {
     setBusy(true);
     setError(null);
     try {
-      const answer = await api.changeMembers(group.id, { remove: devices.map((d) => d.id) });
+      const answer = await api.changeMembers(group.id, { remove: ids });
       toast('success', `${answer.affectedDevices} removed from ${group.name}.`);
       onDone();
       onClose();
@@ -475,14 +478,24 @@ function RemoveDialog({
     }
   }
 
+  const policies = preview.data?.affectedPolicies ?? [];
   return (
     <Dialog title="Remove from group" onClose={onClose} busy={busy}>
       <p>Remove these devices from <strong>{group.name}</strong>? The devices themselves are not changed.</p>
       <ul>{devices.map((d) => <li key={d.id}>{d.name}</li>)}</ul>
+      {preview.loading && <Loading label="Checking the effect" />}
+      {preview.error !== null && <p className="form-error" role="alert">{describeError(preview.error)}</p>}
+      {preview.data && <PreviewText preview={preview.data} />}
+      {preview.data && policies.length > 0 && preview.data.affectedDevices > 0 && (
+        <p className="notice notice-warning">
+          After removal, these devices are no longer meant to receive {policies.join(', ')} through this group (they may
+          still get a policy through another group).
+        </p>
+      )}
       {error && <p className="form-error" role="alert">{error}</p>}
       <div className="dialog-actions">
         <button type="button" className="button" onClick={onClose} disabled={busy} data-autofocus>Cancel</button>
-        <button type="button" className="button button-danger" onClick={onRemove} disabled={busy}>
+        <button type="button" className="button button-danger" onClick={onRemove} disabled={busy || !preview.data}>
           {busy ? 'Removing…' : 'Remove'}
         </button>
       </div>

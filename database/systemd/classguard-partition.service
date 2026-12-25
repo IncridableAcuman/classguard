@@ -1,0 +1,43 @@
+# ClassGuard audit part maintenance: makes the audit parts of the present month and the next two (D-143).
+# LOCAL M1 ONLY (D-144): installed by database/scripts/install-maintenance.sh on a developer computer; this is not
+# a production unit. Runs as its own restricted system user; the password and the database authority come from
+# files in /etc/classguard/partition (directory 700 of the user; password 600). Started daily by classguard-partition.timer.
+[Unit]
+Description=ClassGuard partition (local M1)
+After=network-online.target docker.service
+Wants=network-online.target
+
+[Service]
+Type=oneshot
+User=classguard-partition
+Group=classguard-partition
+ExecStart=/usr/bin/java -XX:-UsePerfData -jar /opt/classguard/partition/classguard-partition.jar \
+    --classguard.partition.url=jdbc:postgresql://127.0.0.1:5442/classguard \
+    --classguard.partition.username=classguard_partition_maintenance \
+    --classguard.partition.password-file=/etc/classguard/partition/partition-db \
+    --classguard.partition.ca-certificate-file=/etc/classguard/partition/database-ca.crt
+TimeoutStartSec=10min
+UMask=0077
+NoNewPrivileges=yes
+CapabilityBoundingSet=
+AmbientCapabilities=
+ProtectSystem=strict
+ProtectHome=yes
+PrivateTmp=yes
+PrivateDevices=yes
+ProtectKernelTunables=yes
+ProtectKernelModules=yes
+ProtectKernelLogs=yes
+ProtectControlGroups=yes
+ProtectClock=yes
+ProtectHostname=yes
+ProtectProc=invisible
+ProcSubset=pid
+RestrictNamespaces=yes
+RestrictRealtime=yes
+RestrictSUIDSGID=yes
+LockPersonality=yes
+SystemCallArchitectures=native
+RestrictAddressFamilies=AF_INET AF_INET6 AF_UNIX
+InaccessiblePaths=-/run/docker.sock -/var/run/docker.sock
+ReadOnlyPaths=/etc/classguard/partition /opt/classguard/partition

@@ -4,9 +4,9 @@
 |---|---|
 | Date | 2026-12-25 |
 | Basis | D-136 (part 8 accepted, part 9 permitted), readiness plan §1 row 9, §1.1 row 9, §5; D-45 (no CI before M2), D-138 (one local command with scans), D-60/K-4, D-68, D-70 (values `OPEN`); ACCEPTANCE_TESTS AT-086 (local) |
-| Technical status | **PASS for the scope below, READY FOR PRODUCT OWNER ACCEPTANCE.** The storage-exhaustion measurements of §1.1 row 9 are only partly done (§8); their limit values are `OPEN` decisions. |
-| Product Owner acceptance | **Not given.** The agent does not accept its own part. |
-| Commits | `4fc4886` (one local command, scans, lock files), `7bbf470` (size measurement), `4f0a545` (every table in one isolation list). **The work after `4f0a545` is not committed** (instruction of the Product Owner: no commit, no push); see §10. |
+| Technical status | **PASS** for the scope below. The small-disk tests of §9 are not done (D-142). |
+| Status | **ACCEPTED by the Product Owner on 2026-12-25 (D-139; PO number D-138).** Decisions on §13: D-140 (O-9.2), D-141 (O-9.3), D-142 (small-disk tests). Open items B-2, B-3, B-5, B-6 and O-9.1 stay open. |
+| Commits | `4fc4886` (one local command, scans, lock files), `7bbf470` (size measurement), `4f0a545` (every table in one isolation list). `cbf265c` (the rest of the part 9 work, committed and pushed by the Product Owner) |
 
 ## 1. Scope
 
@@ -167,30 +167,23 @@ Values move by about ±2 % between runs. **They are proposals, not decisions** (
 | B-3 | System user `classguard-migrate` and the retention user and timer are not created (sudo) | Part 10 instructions or the Product Owner |
 | B-5 | D-68, D-70, K-4 `OPEN`: counting-table limit, size warnings, final telemetry quota, F1 marks; hence the small-disk tests of §9 | Product Owner decision |
 | B-6 | K-19 `OPEN`: removal of audit parts | Product Owner decision |
-| O-9.1 | Uncommitted work of part 9 (files in §12) | Permission to commit and push |
-| O-9.2 | Security regression tests are not named after the finding IDs as readiness §5 asks (P9-1 to P9-3 are named by behavior) | Product Owner: accept, or rename |
-| O-9.3 | Coverage is measured once, not in the build | Product Owner: keep as a proposal for M2 |
+| O-9.1 | Uncommitted work of part 9 | Stays open by D-139. Note: the work is now in `cbf265c` (pushed by the Product Owner); closing the item is the Product Owner's decision |
+| O-9.2 | Regression tests are named by behavior, not by finding ID | **Decided, D-140:** names stay |
+| O-9.3 | Coverage is measured once, not in the build | **Decided, D-141:** no gate in M1, figures in M2 CI, no minimum |
+| O-9.4 | AT-161, AT-182, AT-183 (small test disk) not done | **Decided, D-142:** wait for D-68, D-70, K-4; stays open with B-5 |
 
-## 12. Git status at the time of this report
+## 12. Git status
 
-- Branch `main`, HEAD `4f0a545`. The commits up to `4f0a545` are on GitHub.
-- Changed and not committed:
-  - `scripts/check.sh`;
-  - `SignInService.java`;
-  - `ConsoleRequestFilter.java`;
-  - `StorageExceptionHandler.java`;
-  - `SignInServiceTest.java`.
-- New and not committed:
-  - `SignInConcurrencyTest.java`;
-  - `TenantIsolationTest.java`;
-  - `ErrorResponseTest.java`;
-  - `fixture/web/UnexpectedFailureController.java`;
-  - this report.
-- The user's files `CLASSGUARD_AGENT_GUIDE.md` and `CLAUDE.md ` are left untouched.
+- When the report was first written, the part 9 work after `4f0a545` was not committed (instruction: no commit, no push).
+- Later the Product Owner committed it as `cbf265c` and pushed it; `main` equals `origin/main`. That commit holds:
+  - the code and test files of §10;
+  - this report;
+  - `CLASSGUARD_AGENT_GUIDE.md` and `CLAUDE.md`.
+- The record of the acceptance (this status, the register entries D-139 to D-142, the readiness plan row) is not committed.
 
-## 13. Acceptance request
+## 13. Acceptance request (answered 2026-12-25: D-139 to D-142)
 
-Please decide:
+The questions were:
 
 1. Accept part 9 (this unlocks part 10, local instructions).
 2. Permit committing and pushing the uncommitted work of §12.
