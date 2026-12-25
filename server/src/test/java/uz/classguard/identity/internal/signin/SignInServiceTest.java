@@ -88,7 +88,7 @@ class SignInServiceTest {
 
     private static SignInService service(AuditLog audit, PasswordGate gate, SignInSettings settings, Clock clock) {
         return new SignInService(storage, audit, HASHING, gate, new StorageState(storage, audit, clock), KEY,
-                settings, clock);
+                settings, clock, new PasswordOnlyCompletion(audit, clock));
     }
 
     private static SignInService service() {
@@ -122,6 +122,24 @@ class SignInServiceTest {
         assertThat(sql("SELECT count(*) FROM audit.organization_record r WHERE r::text LIKE '%"
                 + signedIn.token().reveal() + "%' OR r::text LIKE '%" + signedIn.token().hash() + "%';"))
                 .isEqualTo("0");
+    }
+
+    /** SECURITY_ARCHITECTURE §2.2: the normal program opens no session without the second factor. */
+    @Test
+    void theNormalProgramOpensNoSessionAfterTheCorrectPassword() {
+        Org org = organization("active");
+        SignInService normal = new SignInService(storage, TestAuditLogs.real(), HASHING,
+                new PasswordGate(4, Duration.ofSeconds(2), 16),
+                new StorageState(storage, TestAuditLogs.real(), Clock.systemUTC()), KEY, SignInSettings.defaults(),
+                Clock.systemUTC(), new SignInCompletion.SecondFactorRequired());
+        SignInService.Attempt attempt = attempt(org.name(), "user@example.org", PASSWORD, "192.0.2.20");
+        assertThat(normal.signIn(attempt)).isEqualTo(new SignInResult.FactorNeeded());
+        assertThat(sql("SELECT count(*) FROM app.user_session WHERE organization_id = '" + org.id().value() + "';"))
+                .isEqualTo("0");
+        assertThat(sql("SELECT count(*) FROM audit.organization_record WHERE request_id = '" + attempt.requestId()
+                + "';")).isEqualTo("0");
+        assertThat(sql("SELECT state FROM app.sign_in_failure WHERE request_id = '" + attempt.requestId() + "';"))
+                .isEqualTo("success");
     }
 
     @Test
@@ -271,7 +289,7 @@ class SignInServiceTest {
         StorageState state = new StorageState(storage, failing, Clock.systemUTC());
         SignInService service = new SignInService(storage, failing, HASHING,
                 new PasswordGate(4, Duration.ofSeconds(2), 16), state, KEY, SignInSettings.defaults(),
-                Clock.systemUTC());
+                Clock.systemUTC(), new PasswordOnlyCompletion(failing, Clock.systemUTC()));
 
         assertThat(service.signIn(attempt(org.name(), "user@example.org", PASSWORD, "192.0.2.10")))
                 .isEqualTo(new SignInResult.Unavailable());

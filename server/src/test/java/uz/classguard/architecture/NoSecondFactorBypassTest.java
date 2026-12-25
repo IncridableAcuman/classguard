@@ -1,0 +1,67 @@
+package uz.classguard.architecture;
+
+import static org.assertj.core.api.Assertions.assertThat;
+
+import com.tngtech.archunit.core.domain.JavaClass;
+import com.tngtech.archunit.core.domain.JavaClasses;
+import com.tngtech.archunit.core.importer.ClassFileImporter;
+import com.tngtech.archunit.core.importer.ImportOption;
+import java.util.List;
+import org.junit.jupiter.api.Test;
+import uz.classguard.identity.internal.signin.SignInCompletion;
+
+/**
+ * AT-004, build part (SECURITY_ARCHITECTURE §2.2, D-44): the normal program contains no code that completes a sign-in
+ * without the second factor. Its only completion is {@code SecondFactorRequired}, and no class of it writes the record
+ * of a successful sign-in.
+ */
+class NoSecondFactorBypassTest {
+
+    private static final JavaClasses SERVER = new ClassFileImporter()
+            .withImportOption(ImportOption.Predefined.DO_NOT_INCLUDE_TESTS)
+            .withImportOption(MigrationArchitectureTest.SERVER_ONLY)
+            .importPackages("uz.classguard");
+
+    @Test
+    void theOnlyCompletionOfTheNormalProgramNeedsTheSecondFactor() {
+        List<String> completions = SERVER.stream()
+                .filter(c -> c.isAssignableTo(SignInCompletion.class) && !c.isInterface())
+                .map(JavaClass::getName).toList();
+        assertThat(completions).containsExactly(SignInCompletion.SecondFactorRequired.class.getName());
+    }
+
+    /** Searches the class files for the exact string constant (a UTF-8 entry with its 2-byte length). */
+    @Test
+    void noClassOfTheNormalProgramWritesASuccessfulSignIn() throws Exception {
+        byte[] text = "signin.succeeded".getBytes(java.nio.charset.StandardCharsets.UTF_8);
+        byte[] entry = new byte[text.length + 2];
+        entry[1] = (byte) text.length;
+        System.arraycopy(text, 0, entry, 2, text.length);
+        java.util.List<String> writers = new java.util.ArrayList<>();
+        for (JavaClass c : SERVER) {
+            java.net.URI uri = c.getSource().orElseThrow().getUri();
+            byte[] bytes;
+            try (java.io.InputStream in = uri.toURL().openStream()) {
+                bytes = in.readAllBytes();
+            }
+            if (indexOf(bytes, entry) >= 0) {
+                writers.add(c.getName());
+            }
+        }
+        assertThat(SERVER.size()).isGreaterThan(50);
+        assertThat(writers).isEmpty();
+    }
+
+    private static int indexOf(byte[] data, byte[] pattern) {
+        outer:
+        for (int i = 0; i <= data.length - pattern.length; i++) {
+            for (int j = 0; j < pattern.length; j++) {
+                if (data[i + j] != pattern[j]) {
+                    continue outer;
+                }
+            }
+            return i;
+        }
+        return -1;
+    }
+}

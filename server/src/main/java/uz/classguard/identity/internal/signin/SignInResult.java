@@ -9,6 +9,10 @@ public sealed interface SignInResult {
     record SignedIn(OrganizationId organization, UUID user, UUID session, SessionToken token) implements SignInResult {
     }
 
+    /** Correct password; the second factor must follow (normal program). No session exists. */
+    record FactorNeeded() implements SignInResult {
+    }
+
     /** The same 401 for every reason; carries no reason on purpose. */
     record Refused() implements SignInResult {
     }

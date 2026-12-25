@@ -73,9 +73,12 @@ public final class SignInService {
     private final SignInSettings settings;
     private final Clock clock;
     private final Semaphore delayed;
+    private final SignInCompletion completion;
 
     public SignInService(Storage storage, AuditLog audit, PasswordHashing hashing, PasswordGate gate,
-            StorageState storageState, FailureKey failureKey, SignInSettings settings, Clock clock) {
+            StorageState storageState, FailureKey failureKey, SignInSettings settings, Clock clock,
+            SignInCompletion completion) {
+        this.completion = java.util.Objects.requireNonNull(completion, "completion");
         this.storage = storage;
         this.audit = audit;
         this.hashing = hashing;
@@ -188,23 +191,13 @@ public final class SignInService {
     }
 
     private SignInResult succeed(Account account, UUID attemptId, Attempt attempt) {
-        SessionToken token = SessionToken.random();
-        UUID session = UUID.randomUUID();
-        storage.inOrganization(account.organization(), Access.READ_WRITE, s -> {
-            Instant now = now();
-            s.update("INSERT INTO app.user_session (organization_id, id, user_id, token_hash, started_at,"
-                    + " last_activity_at) VALUES (?, ?, ?, ?, ?, ?)", account.organization(), session, account.id(),
-                    token.hash(), now, now);
-            TreeMap<String, String> details = new TreeMap<>();
-            details.put("session_id", session.toString());
-            audit.recordInOrganization(s, new AuditRecord(attempt.requestId(), ActorKind.USER, account.id(), null,
-                    attempt.networkAddress(), "signin.succeeded", AuditResult.SUCCESS, "user", account.id(), null,
-                    details));
+        return storage.inOrganization(account.organization(), Access.READ_WRITE, s -> {
+            SignInResult result = completion.complete(s,
+                    new SignInCompletion.PasswordAccepted(account.organization(), account.id(), attempt));
             s.changeToPlatform();
             close(s, attemptId, "success");
-            return null;
+            return result;
         });
-        return new SignInResult.SignedIn(account.organization(), account.id(), session, token);
     }
 
     private static void close(StorageSession s, UUID attemptId, String state) {
