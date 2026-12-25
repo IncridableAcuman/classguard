@@ -33,6 +33,8 @@ class ConfigurationValidatorTest {
         environment.setProperty(ConfigurationValidator.APP_DB_PASSWORD_FILE, material.secretFile("app-db").toString());
         // Part 3: public certificate of the database authority (P3-7 A).
         environment.setProperty(ConfigurationValidator.DB_CA_CERTIFICATE_FILE, material.caCertificate().toString());
+        environment.setProperty(ConfigurationValidator.SIGN_IN_FAILURE_KEY_FILE,
+                material.secretFile("sign-in-failure-key").toString());
     }
 
     @AfterEach
@@ -55,7 +57,8 @@ class ConfigurationValidatorTest {
         ConfigurationValidator.SERVER_ADDRESS, ConfigurationValidator.SERVER_PORT,
         ConfigurationValidator.TLS_CERTIFICATE_FILE, ConfigurationValidator.TLS_PRIVATE_KEY_FILE,
         ConfigurationValidator.APP_DB_URL, ConfigurationValidator.APP_DB_USERNAME,
-        ConfigurationValidator.APP_DB_PASSWORD_FILE, ConfigurationValidator.DB_CA_CERTIFICATE_FILE})
+        ConfigurationValidator.APP_DB_PASSWORD_FILE, ConfigurationValidator.DB_CA_CERTIFICATE_FILE,
+        ConfigurationValidator.SIGN_IN_FAILURE_KEY_FILE})
     void missingValueIsRefusedAndNamesTheKey(String key) {
         MockEnvironment incomplete = copyWithout(key);
         assertThatThrownBy(() -> validator.validate(incomplete))
@@ -121,7 +124,8 @@ class ConfigurationValidatorTest {
         for (String name : List.of(ConfigurationValidator.SERVER_ADDRESS, ConfigurationValidator.SERVER_PORT,
                 ConfigurationValidator.TLS_CERTIFICATE_FILE, ConfigurationValidator.TLS_PRIVATE_KEY_FILE,
                 ConfigurationValidator.APP_DB_URL, ConfigurationValidator.APP_DB_USERNAME,
-                ConfigurationValidator.APP_DB_PASSWORD_FILE, ConfigurationValidator.DB_CA_CERTIFICATE_FILE)) {
+                ConfigurationValidator.APP_DB_PASSWORD_FILE, ConfigurationValidator.DB_CA_CERTIFICATE_FILE,
+                ConfigurationValidator.SIGN_IN_FAILURE_KEY_FILE)) {
             if (!name.equals(key)) {
                 copy.setProperty(name, environment.getProperty(name));
             }

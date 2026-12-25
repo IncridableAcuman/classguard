@@ -5,6 +5,8 @@
 # certificate is never added to a trust store.
 # The database secret is a file in CLASSGUARD_SECRETS_DIR (mode 700, files 600): app-db (D-105). The server has
 # no migration account (P3-3); the migration secret is used only by the migration program (part 4).
+# Part 8: sign-in-failure-key in the same directory (mode 600, at least 32 bytes of random text), the key of the
+# protected hash of failed sign-ins; created once if missing, never shown.
 # Part 3: the database must run first (database/scripts/start.sh and setup.sh; from part 4 also migrate.sh,
 # because the server refuses a database without the structure version of its build); the server trusts only the
 # database authority in postgres-tls/ca.crt (P3-7 A). The server never needs Docker rights (P3-15): until a
@@ -36,10 +38,15 @@ chmod 600 server.key
 cd - >/dev/null
 echo "Test authority of this run: $TLS_DIR/ca.crt (give it to a test client explicitly)"
 
+if [ ! -f "$CLASSGUARD_SECRETS_DIR/sign-in-failure-key" ]; then
+    (umask 077 && head -c 48 /dev/urandom | base64 > "$CLASSGUARD_SECRETS_DIR/sign-in-failure-key")
+fi
+
 ./gradlew --no-daemon bootRun --args="\
 --classguard.tls.certificate-file=$TLS_DIR/server.crt \
 --classguard.tls.private-key-file=$TLS_DIR/server.key \
 --classguard.database.application.url=jdbc:postgresql://127.0.0.1:5442/classguard \
 --classguard.database.application.username=classguard_app \
 --classguard.database.application.password-file=$CLASSGUARD_SECRETS_DIR/app-db \
---classguard.database.ca-certificate-file=$CLASSGUARD_SECRETS_DIR/postgres-tls/ca.crt"
+--classguard.database.ca-certificate-file=$CLASSGUARD_SECRETS_DIR/postgres-tls/ca.crt \
+--classguard.sign-in.failure-key-file=$CLASSGUARD_SECRETS_DIR/sign-in-failure-key"

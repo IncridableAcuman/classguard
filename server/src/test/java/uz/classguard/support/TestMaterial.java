@@ -157,7 +157,8 @@ public final class TestMaterial implements AutoCloseable {
                 "--classguard.database.application.url=" + databaseUrl,
                 "--classguard.database.application.username=" + TestDatabase.APP_ROLE,
                 "--classguard.database.application.password-file=" + app,
-                "--classguard.database.ca-certificate-file=" + caCertificate));
+                "--classguard.database.ca-certificate-file=" + caCertificate,
+                "--classguard.sign-in.failure-key-file=" + secretFile("sign-in-failure-key")));
     }
 
     public List<String> validArguments(int port, TestDatabase database) {
@@ -170,7 +171,8 @@ public final class TestMaterial implements AutoCloseable {
                 "--classguard.database.application.url=" + database.url(),
                 "--classguard.database.application.username=" + TestDatabase.APP_ROLE,
                 "--classguard.database.application.password-file=" + app,
-                "--classguard.database.ca-certificate-file=" + database.caCertificate()));
+                "--classguard.database.ca-certificate-file=" + database.caCertificate(),
+                "--classguard.sign-in.failure-key-file=" + secretFile("sign-in-failure-key")));
     }
 
     private static void run(Path directory, String... command) throws IOException {

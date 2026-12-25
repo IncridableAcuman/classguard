@@ -11,7 +11,8 @@ public record ClassGuardConfiguration(
         Path tlsCertificateFile,
         Path tlsPrivateKeyFile,
         DatabaseAccount applicationDatabase,
-        Path databaseCaCertificateFile) {
+        Path databaseCaCertificateFile,
+        Path signInFailureKeyFile) {
 
     /** Name of the SSL bundle of the server. */
     static final String SSL_BUNDLE = "classguard";

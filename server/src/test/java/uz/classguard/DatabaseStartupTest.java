@@ -210,6 +210,18 @@ class DatabaseStartupTest {
         }
     }
 
+    /** Part 8: the key of failed sign-ins must have at least 32 bytes; its value is never shown. */
+    @Test
+    void refusesAShortSignInFailureKey(CapturedOutput output) {
+        java.nio.file.Path shortKey = material.writePrivate(material.secretsDirectory().resolve("short-key"), "too-short-key\n");
+        List<String> arguments = replace(material.validArguments(0), "--classguard.sign-in.failure-key-file=",
+                shortKey.toString());
+        assertThatThrownBy(() -> start(arguments).close())
+                .satisfies(e -> assertThat(rootOf(e)).isInstanceOf(ConfigurationException.class)
+                        .hasMessageContaining("classguard.sign-in.failure-key-file: the key must have at least 32 bytes"));
+        assertThat(output.getAll()).doesNotContain("too-short-key");
+    }
+
     @Test
     void refusesADatabaseHostThatIsNotLoopback() {
         assertThatThrownBy(() -> start(material.argumentsWithoutDatabase(0,

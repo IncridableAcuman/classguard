@@ -28,6 +28,8 @@ public final class ConfigurationValidator {
     public static final String APP_DB_PASSWORD_FILE = "classguard.database.application.password-file";
     /** Public certificate of the authority that signed the database certificate (part 3, P3-7 A). */
     public static final String DB_CA_CERTIFICATE_FILE = "classguard.database.ca-certificate-file";
+    /** Key of the protected hash of failed sign-ins, outside the database (DATABASE_ARCHITECTURE §4, D-61). */
+    public static final String SIGN_IN_FAILURE_KEY_FILE = "classguard.sign-in.failure-key-file";
 
     /** M1 is local only: the server listens only on a loopback address (D-81, D-91). */
     private static final List<String> LOOPBACK = List.of("127.0.0.1", "::1");
@@ -66,11 +68,13 @@ public final class ConfigurationValidator {
         // before this check (StorageConfigurationGuard, C2); the migration program checks its own (part 4).
 
         Path databaseCa = plainFile(properties, DB_CA_CERTIFICATE_FILE, problems);
+        Path failureKey = secretFile(properties, SIGN_IN_FAILURE_KEY_FILE, problems);
 
         if (!problems.isEmpty()) {
             throw new ConfigurationException(problems);
         }
-        return new ClassGuardConfiguration(address, port, certificate, privateKey, application, databaseCa);
+        return new ClassGuardConfiguration(address, port, certificate, privateKey, application, databaseCa,
+                failureKey);
     }
 
     private static String required(PropertyResolver properties, String key, List<String> problems) {
