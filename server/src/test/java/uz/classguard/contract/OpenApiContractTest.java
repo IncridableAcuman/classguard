@@ -153,6 +153,11 @@ class OpenApiContractTest {
                 .isEqualTo(400);
         assertThat(exchange("POST", "/api/v1/session", "{}", "https://other.example", null, false).statusCode())
                 .isEqualTo(403);
+        assertThat(exchange("POST", "/api/v1/session", "{\"signInName\":\"contract-org\",\"email\":"
+                + "\"user@example.org\",\"password\":\"" + PASSWORD + "\",\"role\":\"owner\"}", origin, null, false)
+                .statusCode()).as("AT-084: an unknown field is refused, even with the correct password").isEqualTo(400);
+        assertThat(exchange("POST", "/api/v1/operator-session", "{\"email\":1,\"password\":true}", origin, null,
+                false).statusCode()).as("AT-084: a value of the wrong type is refused").isEqualTo(400);
         assertThat(exchange("GET", "/api/v1/me", null, null, null, false).statusCode()).isEqualTo(401);
         assertThat(exchange("DELETE", "/api/v1/session", null, origin, null, false).statusCode()).isEqualTo(401);
     }
