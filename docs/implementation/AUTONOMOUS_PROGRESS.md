@@ -9,7 +9,7 @@ this file does not replace them. Newest entry last.
 |---|---|
 | Latest accepted part | M1 Part 7 (D-130, 2026-12-25) |
 | Active work | M1 Part 8 (sign-in) |
-| GitHub push | The agent cannot push (no credentials in its shell: no `gh`, no credential helper, no SSH key). The owner pushed `206270d`, `dd8446e`, `78594d6` from their own terminal; `origin/main` = `78594d6`. |
+| GitHub push | The agent cannot push (no credentials in its shell: no `gh`, no credential helper, no SSH key). The owner pushes from their own terminal; last confirmed `origin/main` = `a08da6e` (2026-12-25). |
 
 ## Blockers (need the Product Owner)
 
@@ -56,3 +56,4 @@ this file does not replace them. Newest entry last.
 | 2026-12-25 | Identity web, M1 Part 8.4c | Spring Security default refusal, Origin and JSON check, security headers, `POST /api/v1/session` up to the password step | `cleanTest build`: 370 PASS | `a571d66` | BLOCKED (B-2) | 8.5 sessions, cookies, insecure-test build |
 | 2026-12-25 | Identity sessions, M1 Part 8.5a | Session check via `ConsoleAuthentication` (cookie `__Host-cg_user`, hash lookup), 30 min / 12 h limits without storage, `GET /api/v1/me`, `DELETE /api/v1/session` (end + record in one transaction, else 503), earlier session of the browser ended by a complete sign-in, two session cookies → 401. Open point: ending an earlier session writes no audit record (not in the list of FR-AUD-004/4); if it cannot be stored the sign-in answers 503 without cookie | `cleanTest build`: 386 PASS | `022b885` | BLOCKED (B-2) | 8.5b insecure-test build |
 | 2026-12-25 | Platform, M1 Part 8.5b | Separate insecure-test build: source set `insecureTest`, `classguard-insecure-test.jar` (not in `assemble`), password-only completion and the "test mark required" rule only there; normal mark check as `DatabaseMarkRule.NORMAL`; warning at start and header `X-ClassGuard-Build`; AT-004 build part (unmarked database and public address refused). Still missing for §2.2: the test build's own migration command (retention and operator commands do not exist yet) | `cleanTest build`: 389 PASS | `2b02e9b` | BLOCKED (B-2) | 8.6 operator sign-in and session |
+| 2026-12-25 | Identity, M1 Part 8.6 | Operator sign-in `POST /api/v1/operator-session` (same order, limits, neutral answers; platform log; own counting key from a derived HMAC key), operator sessions `__Host-cg_operator` (platform context, same time limits, SRS §5 permissions), `/me` and sign-out for operators, D-55 across both kinds | `cleanTest build`: 402 PASS | `f28f068` | BLOCKED (B-2) | 8.7 known browser |
