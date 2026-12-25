@@ -194,13 +194,30 @@ public final class SignInService {
             UUID attemptId = UUID.randomUUID();
             String storedHash = existing == null ? null : account.get().passwordHash();
             String browserHash = browser.map(KnownBrowsers.Known::hash).orElse(null);
-            boolean passwordMatches = gate.run(() -> {
-                storage.inPlatform(Access.READ_WRITE, s -> s.update("INSERT INTO app.sign_in_failure (id, key_hash,"
-                        + " network, occurred_at, kind, request_id, state, known_browser_hash) VALUES (?, ?, ?, ?,"
-                        + " 'password', ?, 'pending', ?)", attemptId, key, network, now(), attempt.requestId(),
-                        browserHash));
-                return hashing.matches(attempt.password(), storedHash);
+            Boolean passwordMatches = gate.run(() -> {
+                // T1 (D-132). FR-AUD-004/7, AT-006: all limits also hold for parallel requests. The attempts of
+                // T1 of every password step is serialized by the lock of one row (change file 0010; at most as many
+                // wait as the gate lets calculate), and an attempt whose limit is already reached by earlier
+                // attempts is blocked before any calculation.
+                boolean pending = storage.inPlatform(Access.READ_WRITE, s -> {
+                    s.queryOne("SELECT singleton FROM app.sign_in_serial FOR UPDATE");
+                    boolean reached = browser.isPresent() ? knownBrowsers.ownLimitReached(s, browser.get(), now())
+                            : waitingTimeRuns(s, key, network) || reachedLimit(s, key, network).isPresent();
+                    if (reached) {
+                        return false;
+                    }
+                    s.update("INSERT INTO app.sign_in_failure (id, key_hash, network, occurred_at, kind, request_id,"
+                            + " state, known_browser_hash) VALUES (?, ?, ?, ?, 'password', ?, 'pending', ?)",
+                            attemptId, key, network, now(), attempt.requestId(), browserHash);
+                    return true;
+                });
+                return pending ? hashing.matches(attempt.password(), storedHash) : null;
             });
+            if (passwordMatches == null) {
+                countIn(account.map(Account::organization), CountedKind.BLOCKED, existing);
+                delay();
+                return new SignInResult.Refused();
+            }
             if (passwordMatches && "active".equals(account.get().organizationState())
                     && "active".equals(account.get().state())) {
                 return succeed(account.get(), attemptId, attempt, canonicalName, email.value(),
@@ -249,11 +266,15 @@ public final class SignInService {
 
     /** FR-IAM-003/2, /5: a waiting time of any limit that covers this account or address still runs. */
     private boolean waitingTimeRuns(String key, String network) {
+        return storage.inPlatform(Access.READ_ONLY, s -> waitingTimeRuns(s, key, network));
+    }
+
+    private boolean waitingTimeRuns(StorageSession s, String key, String network) {
         Instant since = now().minus(settings.waitingTime());
-        return storage.inPlatform(Access.READ_ONLY, s -> s.queryOne("SELECT 1 AS one FROM app.sign_in_failure"
+        return s.queryOne("SELECT 1 AS one FROM app.sign_in_failure"
                 + " WHERE kind = 'wait_start' AND occurred_at > ? AND ((wait_limit = 'account_address'"
                 + " AND key_hash = ? AND network = ?) OR (wait_limit = 'address' AND network = ?)"
-                + " OR (wait_limit = 'account' AND key_hash = ?)) LIMIT 1", since, key, network, network, key))
+                + " OR (wait_limit = 'account' AND key_hash = ?)) LIMIT 1", since, key, network, network, key)
                 .isPresent();
     }
 

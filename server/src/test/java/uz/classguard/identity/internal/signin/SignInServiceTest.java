@@ -214,6 +214,111 @@ class SignInServiceTest {
                 .as("another address is not limited by (a)").isInstanceOf(SignInResult.SignedIn.class);
     }
 
+    /** A clock that the test moves (controlled clock of AT-006). */
+    private static final class Moving extends Clock {
+        private Instant now = Instant.now();
+
+        void advance(Duration duration) {
+            now = now.plus(duration);
+        }
+
+        @Override
+        public java.time.ZoneId getZone() {
+            return ZoneOffset.UTC;
+        }
+
+        @Override
+        public Clock withZone(java.time.ZoneId zone) {
+            return this;
+        }
+
+        @Override
+        public Instant instant() {
+            return now;
+        }
+    }
+
+    private static SignInService service(Clock clock) {
+        return service(TestAuditLogs.real(), new PasswordGate(4, Duration.ofSeconds(2), 16), SignInSettings.defaults(),
+                clock);
+    }
+
+    /** AT-006, FR-IAM-003/1 (a), /2: after the waiting time of 15 minutes the correct password works again. */
+    @Test
+    void afterTheWaitingTimeTheCorrectPasswordWorksAgain() {
+        Org org = organization("active");
+        Moving clock = new Moving();
+        SignInService service = service(clock);
+        for (int i = 0; i < 5; i++) {
+            service.signIn(attempt(org.name(), "user@example.org", "wrong " + i, "198.51.100.7"));
+        }
+        assertThat(service.signIn(attempt(org.name(), "user@example.org", PASSWORD, "198.51.100.7")))
+                .as("the sixth attempt, even with the correct password").isEqualTo(new SignInResult.Refused());
+        clock.advance(Duration.ofMinutes(14));
+        assertThat(service.signIn(attempt(org.name(), "user@example.org", PASSWORD, "198.51.100.7")))
+                .isEqualTo(new SignInResult.Refused());
+        clock.advance(Duration.ofMinutes(1).plusSeconds(1));
+        assertThat(service.signIn(attempt(org.name(), "user@example.org", PASSWORD, "198.51.100.7")))
+                .isInstanceOf(SignInResult.SignedIn.class);
+    }
+
+    /** FR-IAM-003/1 (b): 50 failures of one address in 15 minutes, over any accounts, stop every account there. */
+    @Test
+    void fiftyFailuresOfOneAddressStopEveryAccountFromThatAddress() {
+        Org org = organization("active");
+        SignInService service = service(Clock.systemUTC());
+        for (int i = 0; i < 50; i++) {
+            assertThat(service.signIn(attempt(org.name(), "invented" + i + "@example.org", "wrong", "192.0.2.77")))
+                    .isEqualTo(new SignInResult.Refused());
+        }
+        assertThat(sql("SELECT wait_limit FROM app.sign_in_failure WHERE kind = 'wait_start';")).isEqualTo("address");
+        assertThat(service.signIn(attempt(org.name(), "user@example.org", PASSWORD, "192.0.2.77")))
+                .as("a real account with the correct password").isEqualTo(new SignInResult.Refused());
+        assertThat(service.signIn(attempt(org.name(), "user@example.org", PASSWORD, "192.0.2.78")))
+                .isInstanceOf(SignInResult.SignedIn.class);
+    }
+
+    /** FR-IAM-003/1 (c): 50 password failures of one account in one hour, over all addresses, stop the account. */
+    @Test
+    void fiftyFailuresOfOneAccountOverAllAddressesStopTheAccount() {
+        Org org = organization("active");
+        SignInService service = service(Clock.systemUTC());
+        for (int i = 0; i < 50; i++) {
+            assertThat(service.signIn(attempt(org.name(), "user@example.org", "wrong", "10.20." + (i / 4) + "."
+                    + i))).isEqualTo(new SignInResult.Refused());
+        }
+        assertThat(sql("SELECT wait_limit FROM app.sign_in_failure WHERE kind = 'wait_start';")).isEqualTo("account");
+        assertThat(service.signIn(attempt(org.name(), "user@example.org", PASSWORD, "10.99.0.1")))
+                .as("a new address with the correct password").isEqualTo(new SignInResult.Refused());
+    }
+
+    /** AT-006: of 50 parallel wrong attempts for one account from one address, at most 5 are calculated. */
+    @Test
+    void ofFiftyParallelAttemptsAtMostFiveAreCalculated() throws Exception {
+        Org org = organization("active");
+        SignInService service = service(TestAuditLogs.real(), new PasswordGate(4, Duration.ofSeconds(10), 64),
+                SignInSettings.defaults(), Clock.systemUTC());
+        ExecutorService pool = Executors.newFixedThreadPool(50);
+        CountDownLatch start = new CountDownLatch(1);
+        try {
+            java.util.List<java.util.concurrent.Future<SignInResult>> results = new java.util.ArrayList<>();
+            for (int i = 0; i < 50; i++) {
+                results.add(pool.submit(() -> {
+                    start.await();
+                    return service.signIn(attempt(org.name(), "user@example.org", "wrong", "198.51.100.50"));
+                }));
+            }
+            start.countDown();
+            for (var result : results) {
+                assertThat(result.get(60, TimeUnit.SECONDS)).isEqualTo(new SignInResult.Refused());
+            }
+        } finally {
+            pool.shutdown();
+        }
+        assertThat(Integer.parseInt(sql("SELECT count(*) FROM app.sign_in_failure WHERE kind = 'password';")))
+                .as("password calculations (one pending row each)").isLessThanOrEqualTo(5);
+    }
+
     /** FR-AUD-004/1, /2: above the limit of single records, failures are counted in the window. */
     @Test
     void failuresAboveTheRecordLimitAreCounted() {

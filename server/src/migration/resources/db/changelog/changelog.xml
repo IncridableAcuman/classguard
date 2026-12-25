@@ -19,4 +19,5 @@
     <include file="0007-known-browser.sql" relativeToChangelogFile="true"/>
     <include file="0008-retention.sql" relativeToChangelogFile="true"/>
     <include file="0009-telemetry.sql" relativeToChangelogFile="true"/>
+    <include file="0010-sign-in-serial.sql" relativeToChangelogFile="true"/>
 </databaseChangeLog>
