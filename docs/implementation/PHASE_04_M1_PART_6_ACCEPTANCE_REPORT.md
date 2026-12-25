@@ -4,7 +4,7 @@
 |---|---|
 | Date | 2026-12-25 |
 | Basis | D-124 (order), D-128 (part 5 accepted, part 6 may start), readiness plan §1 row 6, NFR-OBS-001, OBSERVABILITY_AND_OPERATIONS §2, ADR-025 (`PROPOSED`), AT-071 (part) |
-| Status | **READY FOR PRODUCT OWNER ACCEPTANCE.** This report does not accept part 6. |
+| Status | **ACCEPTED by the Product Owner on 2026-12-25 (D-129).** |
 
 ## 1. What was built
 
