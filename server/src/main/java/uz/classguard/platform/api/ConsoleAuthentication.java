@@ -30,6 +30,12 @@ public interface ConsoleAuthentication {
     /** Ends the session of the value, if it is open (rule for two session cookies). Never throws. */
     void endUser(String value, String reason);
 
+    /** As {@link #authenticateUser(String)}, for the cookie of a Platform Operator. */
+    java.util.Optional<ConsolePrincipal> authenticateOperator(String value);
+
+    /** As {@link #endUser(String, String)}, for the cookie of a Platform Operator. Never throws. */
+    void endOperator(String value, String reason);
+
     /**
      * Who is signed in.
      *

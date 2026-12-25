@@ -12,7 +12,7 @@ import uz.classguard.platform.api.Storage;
 class SessionConfiguration {
 
     @Bean
-    UserSessions userSessions(Storage storage, AuditLog audit, OrganizationDirectory organizations) {
-        return new UserSessions(storage, audit, organizations, Clock.systemUTC());
+    ConsoleSessions consoleSessions(Storage storage, AuditLog audit, OrganizationDirectory organizations) {
+        return new ConsoleSessions(storage, audit, organizations, Clock.systemUTC());
     }
 }

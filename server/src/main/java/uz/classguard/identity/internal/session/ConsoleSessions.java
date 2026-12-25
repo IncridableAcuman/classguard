@@ -23,13 +23,16 @@ import uz.classguard.platform.api.StorageException;
 import uz.classguard.platform.api.StorageSession;
 
 /**
- * Sessions of users (FR-IAM-004, SECURITY_ARCHITECTURE §2, ADR-010). The cookie holds a random value; the server finds
- * the session by the hash of the value with the early lookup {@code lookup.user_session} and then works only in the
- * context of the session's organization.
+ * Sessions of users and Platform Operators (FR-IAM-004, SECURITY_ARCHITECTURE §2, ADR-010). The cookie holds a random
+ * value. The server finds a user's session by the hash of the value with the early lookup {@code lookup.user_session}
+ * and then works only in the context of the session's organization; operator sessions exist only in the platform
+ * context. The rules below hold for both kinds.
  * <ul>
  * <li>Time limits (FR-IAM-004/2, /5): 30 minutes without activity and 12 hours in any case. They are computed from the
  * stored times, so they hold in every storage state; marking the row as ended is only tidying and may fail.</li>
  * <li>A session of a disabled account or a suspended organization is ended and refused.</li>
+ * <li>Platform Operators have the permissions {@code org.manage}, {@code service.view} and {@code release.manage} of
+ * SRS §5 and belong to no organization.</li>
  * <li>Sign-out (FR-IAM-004/1, FR-AUD-004/4): end and audit record in one transaction, success only after both are
  * stored; a storage failure is thrown, so the route answers 503 and confirms nothing (FR-AUD-004/12 level Z). A
  * repeated sign-out of an ended session changes nothing and writes no second record (FR-AUD-004/9).</li>
@@ -38,7 +41,7 @@ import uz.classguard.platform.api.StorageSession;
  * </ul>
  * Session values never appear in a log, an audit record or an address (FR-IAM-004, security).
  */
-public final class UserSessions implements ConsoleAuthentication {
+public final class ConsoleSessions implements ConsoleAuthentication {
 
     /** FR-IAM-004/2. */
     public static final Duration IDLE = Duration.ofMinutes(30);
@@ -55,7 +58,7 @@ public final class UserSessions implements ConsoleAuthentication {
     private final OrganizationDirectory organizations;
     private final Clock clock;
 
-    public UserSessions(Storage storage, AuditLog audit, OrganizationDirectory organizations, Clock clock) {
+    public ConsoleSessions(Storage storage, AuditLog audit, OrganizationDirectory organizations, Clock clock) {
         this.storage = storage;
         this.audit = audit;
         this.organizations = organizations;
@@ -70,7 +73,7 @@ public final class UserSessions implements ConsoleAuthentication {
         }
         Open open = found.get();
         Instant now = now();
-        Optional<String> expired = expiry(open, now);
+        Optional<String> expired = expiry(open.startedAt(), open.lastActivityAt(), now);
         if (expired.isPresent()) {
             endQuietly(open, expired.get());
             return Optional.empty();
@@ -91,6 +94,94 @@ public final class UserSessions implements ConsoleAuthentication {
             return Optional.of(new ConsolePrincipal(open.organization(), open.user(), open.session(),
                     Permissions.of(account.get().getString("role")), endsAt));
         });
+    }
+
+    /** SRS §5. */
+    static final java.util.Set<String> OPERATOR_PERMISSIONS = java.util.Set.of("org.manage", "service.view",
+            "release.manage");
+
+    private record OpenOperator(UUID session, UUID operator, Instant startedAt, Instant lastActivityAt) {
+    }
+
+    @Override
+    public Optional<ConsolePrincipal> authenticateOperator(String value) {
+        Optional<SessionToken> token = token(value);
+        if (token.isEmpty()) {
+            return Optional.empty();
+        }
+        Instant now = now();
+        Optional<OpenOperator> found = findOperator(token.get());
+        if (found.isEmpty()) {
+            return Optional.empty();
+        }
+        OpenOperator open = found.get();
+        Optional<String> expired = expiry(open.startedAt(), open.lastActivityAt(), now);
+        if (expired.isPresent()) {
+            endOperatorQuietly(open.session(), expired.get());
+            return Optional.empty();
+        }
+        return storage.inPlatform(Access.READ_WRITE, s -> {
+            Optional<Row> account = s.queryOne("SELECT state FROM app.operator_account WHERE id = ?",
+                    open.operator());
+            if (account.isEmpty() || !"active".equals(account.get().getString("state"))) {
+                endOperator(s, open.session(), now, "account_inactive");
+                return Optional.empty();
+            }
+            int changed = s.update("UPDATE app.operator_session SET last_activity_at = greatest(last_activity_at, ?)"
+                    + " WHERE id = ? AND ended_at IS NULL", now, open.session());
+            if (changed != 1) {
+                return Optional.empty();
+            }
+            return Optional.of(new ConsolePrincipal(null, open.operator(), open.session(), OPERATOR_PERMISSIONS,
+                    earlier(now.plus(IDLE), open.startedAt().plus(LIMIT))));
+        });
+    }
+
+    @Override
+    public void endOperator(String value, String reason) {
+        try {
+            token(value).flatMap(this::findOperator).ifPresent(open -> endOperatorQuietly(open.session(), reason));
+        } catch (StorageException e) {
+            // The session still ends at its time limit; the cookie is removed by the caller.
+        }
+    }
+
+    /**
+     * Ends the earlier operator session of this browser after a complete sign-in (FR-IAM-004/4, D-55).
+     *
+     * @throws StorageException when the earlier session exists but cannot be ended
+     */
+    public void endEarlierOperator(String value) {
+        token(value).flatMap(this::findOperator).ifPresent(open -> storage.inPlatform(Access.READ_WRITE,
+                s -> endOperator(s, open.session(), now(), "new_sign_in")));
+    }
+
+    private Optional<OpenOperator> findOperator(SessionToken token) {
+        return storage.inPlatform(Access.READ_ONLY, s -> s.queryOne("SELECT id, operator_id, started_at,"
+                + " last_activity_at FROM app.operator_session WHERE token_hash = ? AND ended_at IS NULL",
+                token.hash())).map(r -> new OpenOperator(r.getUuid("id"), r.getUuid("operator_id"),
+                        r.getInstant("started_at"), r.getInstant("last_activity_at")));
+    }
+
+    private void endOperatorQuietly(UUID session, String reason) {
+        try {
+            storage.inPlatform(Access.READ_WRITE, s -> endOperator(s, session, now(), reason));
+        } catch (StorageException e) {
+            // FR-IAM-004/5: the time limits need no storage; the session stays refused.
+        }
+    }
+
+    private static int endOperator(StorageSession s, UUID session, Instant now, String reason) {
+        return s.update("UPDATE app.operator_session SET ended_at = greatest(?, started_at), end_reason = ?"
+                + " WHERE id = ? AND ended_at IS NULL", now, reason, session);
+    }
+
+    private static Optional<SessionToken> token(String value) {
+        try {
+            return Optional.of(SessionToken.of(value));
+        } catch (IllegalArgumentException e) {
+            return Optional.empty();
+        }
     }
 
     @Override
@@ -118,10 +209,21 @@ public final class UserSessions implements ConsoleAuthentication {
      * @throws StorageException when either cannot be stored; then nothing is changed
      */
     public void signOut(ConsolePrincipal principal, String requestId, String networkAddress) {
+        TreeMap<String, String> details = new TreeMap<>();
+        details.put("session_id", principal.session().toString());
+        if (principal.organization() == null) {
+            storage.inPlatform(Access.READ_WRITE, s -> {
+                if (endOperator(s, principal.session(), now(), "sign_out") == 1) {
+                    audit.recordInPlatform(s, new AuditRecord(requestId, ActorKind.OPERATOR, principal.actor(), null,
+                            networkAddress, "signout.completed", AuditResult.SUCCESS, "operator", principal.actor(),
+                            null, details));
+                }
+                return null;
+            });
+            return;
+        }
         storage.inOrganization(principal.organization(), Access.READ_WRITE, s -> {
             if (end(s, principal.session(), now(), "sign_out") == 1) {
-                TreeMap<String, String> details = new TreeMap<>();
-                details.put("session_id", principal.session().toString());
                 audit.recordInOrganization(s, new AuditRecord(requestId, ActorKind.USER, principal.actor(), null,
                         networkAddress, "signout.completed", AuditResult.SUCCESS, "user", principal.actor(), null,
                         details));
@@ -130,12 +232,18 @@ public final class UserSessions implements ConsoleAuthentication {
         });
     }
 
-    /** What {@code GET /api/v1/me} shows of the signed-in user. */
+    /** What {@code GET /api/v1/me} shows of the signed-in user; {@code organization} is empty for an operator. */
     public record Me(UUID user, String name, String email, String role, OrganizationSummary organization) {
     }
 
-    /** The signed-in user and the organization, read in the organization's context. */
+    /** The signed-in user and the organization, read in the organization's context; an operator in the platform's. */
     public Optional<Me> describe(ConsolePrincipal principal) {
+        if (principal.organization() == null) {
+            return storage.inPlatform(Access.READ_ONLY, s -> s.queryOne(
+                    "SELECT name, email FROM app.operator_account WHERE id = ?", principal.actor())
+                    .map(r -> new Me(principal.actor(), r.getString("name"), r.getString("email"),
+                            "platform_operator", null)));
+        }
         return storage.inOrganization(principal.organization(), Access.READ_ONLY, s -> {
             Optional<OrganizationSummary> organization = organizations.current(s);
             return s.queryOne("SELECT name, email, role FROM app.user_account WHERE id = ?", principal.actor())
@@ -157,11 +265,11 @@ public final class UserSessions implements ConsoleAuthentication {
                         r.getInstant("last_activity_at")));
     }
 
-    private static Optional<String> expiry(Open open, Instant now) {
-        if (!now.isBefore(open.startedAt().plus(LIMIT))) {
+    private static Optional<String> expiry(Instant startedAt, Instant lastActivityAt, Instant now) {
+        if (!now.isBefore(startedAt.plus(LIMIT))) {
             return Optional.of("time_limit");
         }
-        if (!now.isBefore(open.lastActivityAt().plus(IDLE))) {
+        if (!now.isBefore(lastActivityAt.plus(IDLE))) {
             return Optional.of("inactive");
         }
         return Optional.empty();

@@ -50,6 +50,15 @@ public final class SignInService {
         }
     }
 
+    /** Typed input of the operator's password step ({@code POST /api/v1/operator-session}); hides its values. */
+    public record OperatorAttempt(String email, String password, String networkAddress, String requestId) {
+        @Override
+        public String toString() {
+            return "OperatorAttempt[values hidden]";
+        }
+    }
+
+    /** A user (organization set) or a Platform Operator (organization {@code null}, state of the organization "active"). */
     private record Account(OrganizationId organization, String organizationState, UUID id, String state,
             String passwordHash) {
     }
@@ -90,23 +99,41 @@ public final class SignInService {
         this.delayed = new Semaphore(settings.delayedLimit());
     }
 
+    /** The password step of a user of an organization. */
     public SignInResult signIn(Attempt attempt) {
+        return run(attempt, false);
+    }
+
+    /**
+     * The password step of a Platform Operator: the same order, limits, neutral answers and equal work as for users
+     * (SRS §6, FR-IAM-001, FR-IAM-003); its records go to the platform log, its counting key is of its own kind.
+     */
+    public SignInResult signInOperator(OperatorAttempt attempt) {
+        return run(new Attempt(null, attempt.email(), attempt.password(), attempt.networkAddress(),
+                attempt.requestId()), true);
+    }
+
+    private SignInResult run(Attempt attempt, boolean operator) {
         if (gate.overloaded() || storageState.refusesSignIn()) {
             return new SignInResult.Unavailable();
         }
         String network = FailureKey.network(attempt.networkAddress());
-        String key = failureKey.accountHash(attempt.signInName(), attempt.email());
-        SignInName name;
+        String key = operator ? failureKey.operatorHash(attempt.email())
+                : failureKey.accountHash(attempt.signInName(), attempt.email());
+        SignInName name = null;
         EmailAddress email;
         try {
-            name = SignInName.parse(attempt.signInName());
+            if (!operator) {
+                name = SignInName.parse(attempt.signInName());
+            }
             email = EmailAddress.parse(attempt.email(), "email");
         } catch (InvalidInput e) {
             name = null;
             email = null;
         }
         try {
-            Optional<Account> account = name == null ? Optional.empty() : lookup(name, email);
+            Optional<Account> account = email == null ? Optional.empty()
+                    : operator ? lookupOperator(email) : lookup(name, email);
             boolean known = account.isPresent();
             UUID existing = account.map(Account::id).orElse(null);
             if (waitingTimeRuns(key, network)) {
@@ -126,11 +153,12 @@ public final class SignInService {
                     && "active".equals(account.get().state())) {
                 return succeed(account.get(), attemptId, attempt);
             }
-            String reason = name == null ? "wrong_form" : !known ? "unknown_organization"
-                    : existing == null ? "unknown_account" : !"active".equals(account.get().organizationState())
-                    ? "suspended_organization" : !"active".equals(account.get().state()) ? "disabled_account"
-                    : "wrong_password";
-            fail(account, attemptId, key, network, attempt, reason);
+            String reason = email == null ? "wrong_form" : !known ? (operator ? "unknown_account"
+                    : "unknown_organization") : existing == null ? "unknown_account"
+                    : !"active".equals(account.get().organizationState()) ? "suspended_organization"
+                    : "not_completed".equals(account.get().state()) ? "incomplete_account"
+                    : !"active".equals(account.get().state()) ? "disabled_account" : "wrong_password";
+            fail(account, attemptId, key, network, attempt, reason, operator);
             return new SignInResult.Refused();
         } catch (PasswordGate.Overloaded e) {
             return new SignInResult.Unavailable();
@@ -150,6 +178,17 @@ public final class SignInService {
                 "SELECT * FROM lookup.sign_in_account(?, ?)", name.value(), email.value()))
                 .map(r -> new Account(new OrganizationId(r.getUuid("organization_id")),
                         r.getString("organization_state"), r.getUuid("account_id"), r.getString("account_state"),
+                        r.getString("password_hash")));
+    }
+
+    /**
+     * A Platform Operator by address, in the platform context. An account whose setup is not completed has no
+     * password and is refused with equal work.
+     */
+    private Optional<Account> lookupOperator(EmailAddress email) {
+        return storage.inPlatform(Access.READ_ONLY, s -> s.queryOne(
+                "SELECT id, state, password_hash FROM app.operator_account WHERE email = ?", email.value()))
+                .map(r -> new Account(null, "active", r.getUuid("id"), r.getString("state"),
                         r.getString("password_hash")));
     }
 
@@ -191,9 +230,17 @@ public final class SignInService {
     }
 
     private SignInResult succeed(Account account, UUID attemptId, Attempt attempt) {
+        SignInCompletion.PasswordAccepted accepted = new SignInCompletion.PasswordAccepted(account.organization(),
+                account.id(), attempt);
+        if (account.organization() == null) {
+            return storage.inPlatform(Access.READ_WRITE, s -> {
+                SignInResult result = completion.complete(s, accepted);
+                close(s, attemptId, "success");
+                return result;
+            });
+        }
         return storage.inOrganization(account.organization(), Access.READ_WRITE, s -> {
-            SignInResult result = completion.complete(s,
-                    new SignInCompletion.PasswordAccepted(account.organization(), account.id(), attempt));
+            SignInResult result = completion.complete(s, accepted);
             s.changeToPlatform();
             close(s, attemptId, "success");
             return result;
@@ -209,7 +256,7 @@ public final class SignInService {
     }
 
     private void fail(Optional<Account> account, UUID attemptId, String key, String network, Attempt attempt,
-            String reason) {
+            String reason, boolean operator) {
         Optional<OrganizationId> organization = account.map(Account::organization);
         UUID existing = account.map(Account::id).orElse(null);
         TreeMap<String, String> details = new TreeMap<>();
@@ -220,7 +267,7 @@ public final class SignInService {
         Optional<Limit> started = storage.inPlatform(Access.READ_ONLY, p -> reachedLimit(p, key, network));
         if (organization.isPresent()) {
             storage.inOrganization(organization.get(), Access.READ_WRITE, s -> {
-                recordOrCount(s, attempt, existing, details, started);
+                recordOrCount(s, attempt, existing, details, started, false);
                 s.changeToPlatform();
                 closeFailure(s, attemptId, key, network, started);
                 return null;
@@ -228,19 +275,19 @@ public final class SignInService {
         } else {
             storage.inPlatform(Access.READ_WRITE, s -> {
                 closeFailure(s, attemptId, key, network, started);
-                recordOrCount(s, attempt, null, details, started);
+                recordOrCount(s, attempt, operator ? existing : null, details, started, operator);
                 return null;
             });
         }
     }
 
     private void recordOrCount(StorageSession s, Attempt attempt, UUID existing, TreeMap<String, String> details,
-            Optional<Limit> started) {
+            Optional<Limit> started, boolean operator) {
         TreeMap<String, String> all = new TreeMap<>(details);
         started.ifPresent(limit -> all.put("waiting_limit", limit.code));
-        AuditRecord record = new AuditRecord(attempt.requestId(), ActorKind.USER, null, null,
-                attempt.networkAddress(), started.isPresent() ? "signin.wait_started" : "signin.failed",
-                AuditResult.REFUSED, existing == null ? null : "user", existing, null, all);
+        AuditRecord record = new AuditRecord(attempt.requestId(), operator ? ActorKind.OPERATOR : ActorKind.USER,
+                null, null, attempt.networkAddress(), started.isPresent() ? "signin.wait_started" : "signin.failed",
+                AuditResult.REFUSED, existing == null ? null : operator ? "operator" : "user", existing, null, all);
         if (audit.recordFailureWithinLimit(s, record, settings.recordsPerHour(), settings.recordsPerDay())
                 .isEmpty()) {
             audit.count(s, started.isPresent() ? CountedKind.COMBINED_START : CountedKind.OVER_LIMIT, existing);

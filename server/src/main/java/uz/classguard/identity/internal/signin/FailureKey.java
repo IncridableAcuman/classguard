@@ -28,7 +28,18 @@ public final class FailureKey {
     }
 
     String accountHash(String typedSignInName, String typedEmail) {
-        String text = lower(typedSignInName) + "\n" + lower(typedEmail);
+        return hmac(key, lower(typedSignInName) + "\n" + lower(typedEmail));
+    }
+
+    /**
+     * Key of a Platform Operator's attempts: an HMAC with a key derived for operators only, so that no typed sign-in
+     * name and address of a user can give the same value.
+     */
+    String operatorHash(String typedEmail) {
+        return hmac(HexFormat.of().parseHex(hmac(key, "classguard operator sign-in")), lower(typedEmail));
+    }
+
+    private static String hmac(byte[] key, String text) {
         try {
             Mac mac = Mac.getInstance("HmacSHA256");
             mac.init(new SecretKeySpec(key, "HmacSHA256"));

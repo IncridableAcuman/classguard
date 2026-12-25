@@ -35,13 +35,14 @@ import uz.classguard.support.TestStorage;
  * Sessions over HTTPS in the separate insecure-test build on a database with the test mark (SECURITY_ARCHITECTURE
  * §2, §2.2):
  * AT-001 API part (ends with {@code GET /api/v1/me}), AT-007 parts without the controlled clock and the operator
- * (the time limits are covered by {@code UserSessionsTest}), FR-IAM-004/1, /4.
+ * (the time limits are covered by {@code ConsoleSessionsTest}), FR-IAM-004/1, /4.
  */
 @ExtendWith(OutputCaptureExtension.class)
 class SessionLifecycleRouteTest {
 
     private static final String PASSWORD = "lifecycle test password";
     private static final Pattern COOKIE = Pattern.compile("__Host-cg_user=([A-Za-z0-9_-]{43});");
+    private static final Pattern OPERATOR_COOKIE = Pattern.compile("__Host-cg_operator=([A-Za-z0-9_-]{43});");
 
     private static TestMaterial material;
     private static TestDatabase database;
@@ -59,6 +60,9 @@ class SessionLifecycleRouteTest {
             first = organization(setup, "first-org", "owner", hash);
             organization(setup, "second-org", "read_only", hash);
         }
+        database.admin("classguard", "INSERT INTO app.operator_account (id, email, name, state, password_hash,"
+                + " created_at, completed_at, revision) VALUES (gen_random_uuid(), 'operator@example.org',"
+                + " 'Operator Name', 'active', '" + hash + "', now(), now(), 1);");
         database.admin("classguard", "INSERT INTO mark.test_mark (singleton) VALUES (true);");
         server = InsecureTestApplication.builder()
                 .run(material.validArguments(0, database).toArray(String[]::new));
@@ -110,9 +114,24 @@ class SessionLifecycleRouteTest {
     private static String session(String organization, String earlierCookie) throws Exception {
         HttpResponse<String> response = signIn(organization, PASSWORD, earlierCookie);
         assertThat(response.statusCode()).isEqualTo(200);
-        Matcher value = COOKIE.matcher(response.headers().firstValue("Set-Cookie").orElseThrow());
+        Matcher value = COOKIE.matcher(String.join(" ", response.headers().allValues("Set-Cookie")));
         assertThat(value.find()).isTrue();
         return "__Host-cg_user=" + value.group(1);
+    }
+
+    private static HttpResponse<String> operatorSignIn(String password, String cookie) throws Exception {
+        return send(request("/api/v1/operator-session", cookie).header("Origin", "https://localhost:" + port)
+                .header("Content-Type", "application/json").POST(HttpRequest.BodyPublishers.ofString(
+                        "{\"email\":\"Operator@Example.org\",\"password\":\"" + password + "\"}")));
+    }
+
+    /** Signs in as operator and returns the cookie header for the new session. */
+    private static String operatorSession(String earlierCookie) throws Exception {
+        HttpResponse<String> response = operatorSignIn(PASSWORD, earlierCookie);
+        assertThat(response.statusCode()).isEqualTo(200);
+        Matcher value = OPERATOR_COOKIE.matcher(String.join(" ", response.headers().allValues("Set-Cookie")));
+        assertThat(value.find()).isTrue();
+        return "__Host-cg_operator=" + value.group(1);
     }
 
     private static HttpResponse<String> me(String cookie) throws Exception {
@@ -226,5 +245,56 @@ class SessionLifecycleRouteTest {
         me(cookie);
         signOut(cookie, true);
         assertThat(output.getAll()).doesNotContain(cookie.substring("__Host-cg_user=".length()));
+    }
+
+    @Test
+    void anOperatorSignsInSeesMeAndSignsOut() throws Exception {
+        HttpResponse<String> wrong = operatorSignIn("wrong password", null);
+        HttpResponse<String> userWrong = signIn("first-org", "wrong password", null);
+        assertThat(wrong.statusCode()).isEqualTo(401);
+        assertThat(wrong.body().replaceAll("\"requestId\":\"[^\"]*\"", ""))
+                .isEqualTo(userWrong.body().replaceAll("\"requestId\":\"[^\"]*\"", ""));
+
+        String cookie = operatorSession(null);
+        HttpResponse<String> me = me(cookie);
+        assertThat(me.statusCode()).isEqualTo(200);
+        assertThat(me.body()).contains("\"name\":\"Operator Name\",\"email\":\"operator@example.org\"")
+                .contains("\"organization\":null").contains("\"role\":\"platform_operator\"")
+                .contains("\"permissions\":[\"org.manage\",\"release.manage\",\"service.view\"]");
+
+        HttpResponse<String> out = signOut(cookie, true);
+        assertThat(out.statusCode()).isEqualTo(204);
+        assertThat(out.headers().firstValue("Set-Cookie")).hasValue(
+                "__Host-cg_operator=; Max-Age=0; Path=/; Secure; HttpOnly; SameSite=Strict");
+        assertThat(me(cookie).statusCode()).isEqualTo(401);
+    }
+
+    /** D-55, FR-IAM-004/4: a complete sign-in of either kind ends the earlier session of the other kind. */
+    @Test
+    void aSignInOfOneKindEndsTheEarlierSessionOfTheOtherKind() throws Exception {
+        String user = session("first-org", null);
+        HttpResponse<String> asOperator = operatorSignIn(PASSWORD, user);
+        assertThat(asOperator.headers().allValues("Set-Cookie"))
+                .contains("__Host-cg_user=; Max-Age=0; Path=/; Secure; HttpOnly; SameSite=Strict");
+        assertThat(me(user).statusCode()).isEqualTo(401);
+
+        String operator = operatorSession(null);
+        String again = session("first-org", operator);
+        assertThat(me(operator).statusCode()).isEqualTo(401);
+        assertThat(me(again).statusCode()).isEqualTo(200);
+
+        HttpResponse<String> refused = operatorSignIn("wrong password", again);
+        assertThat(refused.statusCode()).isEqualTo(401);
+        assertThat(me(again).statusCode()).as("a refused sign-in ends nothing").isEqualTo(200);
+    }
+
+    /** SECURITY_ARCHITECTURE §2: with two valid session cookies, both sessions end. */
+    @Test
+    void twoValidSessionCookiesEndBothSessions() throws Exception {
+        String user = session("first-org", null);
+        String operator = operatorSession(null);
+        assertThat(me(user + "; " + operator).statusCode()).isEqualTo(401);
+        assertThat(me(user).statusCode()).isEqualTo(401);
+        assertThat(me(operator).statusCode()).isEqualTo(401);
     }
 }

@@ -35,7 +35,7 @@ import uz.classguard.support.TestMaterial;
 import uz.classguard.support.TestStorage;
 
 /** Sessions of users with the real database and a controlled clock (FR-IAM-004, AT-007 service part). */
-class UserSessionsTest {
+class ConsoleSessionsTest {
 
     private static final String HASH = "$argon2id$v=19$m=19456,t=2,p=1$c2FsdHNhbHQ$aGFzaGhhc2hoYXNoaGFzaA";
 
@@ -87,8 +87,8 @@ class UserSessionsTest {
         material.close();
     }
 
-    private static UserSessions sessions(AuditLog audit, Clock clock) {
-        return new UserSessions(storage, audit, TestOrganizations.directory(), clock);
+    private static ConsoleSessions sessions(AuditLog audit, Clock clock) {
+        return new ConsoleSessions(storage, audit, TestOrganizations.directory(), clock);
     }
 
     private static OrganizationId organization() {
@@ -150,14 +150,14 @@ class UserSessionsTest {
         assertThat(principal.actor()).isEqualTo(session.user());
         assertThat(principal.session()).isEqualTo(session.id());
         assertThat(principal.permissions()).containsExactlyInAnyOrder("device.read", "policy.read");
-        assertThat(principal.endsAt()).isEqualTo(clock.instant().plus(UserSessions.IDLE));
+        assertThat(principal.endsAt()).isEqualTo(clock.instant().plus(ConsoleSessions.IDLE));
         assertThat(sql("SELECT last_activity_at = started_at + interval '10 minutes' FROM app.user_session"
                 + " WHERE id = '" + session.id() + "';")).isEqualTo("t");
     }
 
     @Test
     void unknownAndMalformedValuesGiveNothing() {
-        UserSessions sessions = sessions(TestAuditLogs.real(), new TestClock());
+        ConsoleSessions sessions = sessions(TestAuditLogs.real(), new TestClock());
         assertThat(sessions.authenticateUser(random())).isEmpty();
         assertThat(sessions.authenticateUser("short")).isEmpty();
         assertThat(sessions.authenticateUser("' OR 1=1 --")).isEmpty();
@@ -169,7 +169,7 @@ class UserSessionsTest {
     void thirtyMinutesWithoutActivityEndTheSession() {
         TestClock clock = new TestClock();
         Session session = open(clock);
-        UserSessions sessions = sessions(TestAuditLogs.real(), clock);
+        ConsoleSessions sessions = sessions(TestAuditLogs.real(), clock);
         clock.advance(Duration.ofMinutes(29));
         assertThat(sessions.authenticateUser(session.value())).isPresent();
         clock.advance(Duration.ofMinutes(29));
@@ -186,8 +186,8 @@ class UserSessionsTest {
     void twelveHoursEndTheSessionInAnyCase() {
         TestClock clock = new TestClock();
         Session session = open(clock);
-        UserSessions sessions = sessions(TestAuditLogs.real(), clock);
-        Instant limit = clock.instant().plus(UserSessions.LIMIT);
+        ConsoleSessions sessions = sessions(TestAuditLogs.real(), clock);
+        Instant limit = clock.instant().plus(ConsoleSessions.LIMIT);
         for (int i = 0; i < 47; i++) {
             clock.advance(Duration.ofMinutes(15));
             assertThat(sessions.authenticateUser(session.value())).isPresent();
@@ -217,7 +217,7 @@ class UserSessionsTest {
                 return storage.inPlatform(access, work);
             }
         };
-        UserSessions sessions = new UserSessions(endFails, TestAuditLogs.real(), TestOrganizations.directory(), clock);
+        ConsoleSessions sessions = new ConsoleSessions(endFails, TestAuditLogs.real(), TestOrganizations.directory(), clock);
         assertThat(sessions.authenticateUser(session.value())).isEmpty();
         assertThat(ended(session)).isEqualTo("open");
     }
@@ -231,7 +231,7 @@ class UserSessionsTest {
         Session suspended = open(clock);
         sql("UPDATE app.organization SET state = 'suspended' WHERE id = '" + suspended.organization().value()
                 + "';");
-        UserSessions sessions = sessions(TestAuditLogs.real(), clock);
+        ConsoleSessions sessions = sessions(TestAuditLogs.real(), clock);
         assertThat(sessions.authenticateUser(disabled.value())).isEmpty();
         assertThat(sessions.authenticateUser(suspended.value())).isEmpty();
         assertThat(ended(disabled)).isEqualTo("account_inactive");
@@ -243,7 +243,7 @@ class UserSessionsTest {
     void signOutEndsTheSessionWithOneRecord() {
         TestClock clock = new TestClock();
         Session session = open(clock);
-        UserSessions sessions = sessions(TestAuditLogs.real(), clock);
+        ConsoleSessions sessions = sessions(TestAuditLogs.real(), clock);
         ConsolePrincipal principal = sessions.authenticateUser(session.value()).orElseThrow();
 
         sessions.signOut(principal, "req-out", "192.0.2.7");
@@ -292,7 +292,7 @@ class UserSessionsTest {
                 throw new StorageException.StorageFull("53100");
             }
         };
-        UserSessions sessions = sessions(failing, clock);
+        ConsoleSessions sessions = sessions(failing, clock);
         ConsolePrincipal principal = sessions.authenticateUser(session.value()).orElseThrow();
         assertThatThrownBy(() -> sessions.signOut(principal, "req-z", null))
                 .isInstanceOf(StorageException.class);
@@ -306,12 +306,103 @@ class UserSessionsTest {
         TestClock clock = new TestClock();
         Session earlier = open(clock);
         Session otherBrowser = open(earlier.organization(), earlier.user(), clock);
-        UserSessions sessions = sessions(TestAuditLogs.real(), clock);
+        ConsoleSessions sessions = sessions(TestAuditLogs.real(), clock);
         sessions.endEarlier(earlier.value());
         sessions.endEarlier(random());
         assertThat(ended(earlier)).isEqualTo("new_sign_in");
         assertThat(ended(otherBrowser)).isEqualTo("open");
         sessions.endUser(otherBrowser.value(), "two_sessions");
         assertThat(ended(otherBrowser)).isEqualTo("two_sessions");
+    }
+
+    private record OperatorSession(UUID operator, UUID id, String value) {
+    }
+
+    private static OperatorSession openOperator(Clock clock) {
+        UUID operator = UUID.randomUUID();
+        sql("INSERT INTO app.operator_account (id, email, name, state, password_hash, created_at, completed_at,"
+                + " revision) VALUES ('" + operator + "', 'op" + operator.toString().substring(0, 8)
+                + "@example.org', 'Operator', 'active', '" + HASH + "', now(), now(), 1);");
+        String value = random();
+        UUID id = UUID.randomUUID();
+        Instant now = clock.instant();
+        storage.inPlatform(Access.READ_WRITE, s -> s.update("INSERT INTO app.operator_session (id, operator_id,"
+                + " token_hash, started_at, last_activity_at) VALUES (?, ?, ?, ?, ?)", id, operator,
+                SessionToken.of(value).hash(), now, now));
+        return new OperatorSession(operator, id, value);
+    }
+
+    private static String ended(OperatorSession session) {
+        return sql("SELECT coalesce(end_reason, 'open') FROM app.operator_session WHERE id = '" + session.id()
+                + "';");
+    }
+
+    @Test
+    void anOperatorSessionHasNoOrganizationAndTheOperatorPermissions() {
+        TestClock clock = new TestClock();
+        OperatorSession session = openOperator(clock);
+        ConsoleSessions sessions = sessions(TestAuditLogs.real(), clock);
+        ConsolePrincipal principal = sessions.authenticateOperator(session.value()).orElseThrow();
+        assertThat(principal.organization()).isNull();
+        assertThat(principal.actor()).isEqualTo(session.operator());
+        assertThat(principal.permissions()).containsExactlyInAnyOrder("org.manage", "service.view",
+                "release.manage");
+        assertThat(sessions.describe(principal).orElseThrow().role()).isEqualTo("platform_operator");
+        assertThat(sessions.authenticateUser(session.value())).as("not a user session").isEmpty();
+        Session user = open(clock);
+        assertThat(sessions.authenticateOperator(user.value())).as("not an operator session").isEmpty();
+    }
+
+    @Test
+    void operatorSessionsHaveTheSameTimeLimits() {
+        TestClock clock = new TestClock();
+        OperatorSession idle = openOperator(clock);
+        ConsoleSessions sessions = sessions(TestAuditLogs.real(), clock);
+        clock.advance(Duration.ofMinutes(30));
+        assertThat(sessions.authenticateOperator(idle.value())).isEmpty();
+        assertThat(ended(idle)).isEqualTo("inactive");
+
+        OperatorSession active = openOperator(clock);
+        for (int i = 0; i < 48; i++) {
+            clock.advance(Duration.ofMinutes(15));
+            assertThat(sessions.authenticateOperator(active.value()).isPresent()).isEqualTo(i < 47);
+        }
+        assertThat(ended(active)).isEqualTo("time_limit");
+    }
+
+    @Test
+    void aDisabledOperatorEndsTheSession() {
+        TestClock clock = new TestClock();
+        OperatorSession session = openOperator(clock);
+        sql("UPDATE app.operator_account SET state = 'disabled' WHERE id = '" + session.operator() + "';");
+        assertThat(sessions(TestAuditLogs.real(), clock).authenticateOperator(session.value())).isEmpty();
+        assertThat(ended(session)).isEqualTo("account_inactive");
+    }
+
+    @Test
+    void operatorSignOutWritesOnePlatformRecord() {
+        TestClock clock = new TestClock();
+        OperatorSession session = openOperator(clock);
+        ConsoleSessions sessions = sessions(TestAuditLogs.real(), clock);
+        ConsolePrincipal principal = sessions.authenticateOperator(session.value()).orElseThrow();
+        sessions.signOut(principal, "req-op-out", "192.0.2.8");
+        sessions.signOut(principal, "req-op-out-2", "192.0.2.8");
+        assertThat(ended(session)).isEqualTo("sign_out");
+        assertThat(sql("SELECT actor_kind, action, actor_id FROM audit.platform_record WHERE action ="
+                + " 'signout.completed' AND actor_id = '" + session.operator() + "';"))
+                .isEqualTo("operator|signout.completed|" + session.operator());
+    }
+
+    @Test
+    void endingAnOperatorSessionByValue() {
+        TestClock clock = new TestClock();
+        OperatorSession earlier = openOperator(clock);
+        OperatorSession other = openOperator(clock);
+        ConsoleSessions sessions = sessions(TestAuditLogs.real(), clock);
+        sessions.endEarlierOperator(earlier.value());
+        sessions.endOperator(other.value(), "two_sessions");
+        sessions.endOperator("malformed", "two_sessions");
+        assertThat(ended(earlier)).isEqualTo("new_sign_in");
+        assertThat(ended(other)).isEqualTo("two_sessions");
     }
 }

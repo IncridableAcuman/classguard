@@ -30,6 +30,16 @@ public final class PasswordOnlyCompletion implements SignInCompletion {
         SessionToken token = SessionToken.random();
         UUID session = UUID.randomUUID();
         Instant now = clock.instant().truncatedTo(ChronoUnit.MICROS);
+        if (accepted.organization() == null) {
+            s.update("INSERT INTO app.operator_session (id, operator_id, token_hash, started_at, last_activity_at)"
+                    + " VALUES (?, ?, ?, ?, ?)", session, accepted.user(), token.hash(), now, now);
+            TreeMap<String, String> details = new TreeMap<>();
+            details.put("session_id", session.toString());
+            audit.recordInPlatform(s, new AuditRecord(accepted.attempt().requestId(), ActorKind.OPERATOR,
+                    accepted.user(), null, accepted.attempt().networkAddress(), "signin.succeeded",
+                    AuditResult.SUCCESS, "operator", accepted.user(), null, details));
+            return new SignInResult.SignedIn(null, accepted.user(), session, token);
+        }
         s.update("INSERT INTO app.user_session (organization_id, id, user_id, token_hash, started_at,"
                 + " last_activity_at) VALUES (?, ?, ?, ?, ?, ?)", accepted.organization(), session, accepted.user(),
                 token.hash(), now, now);

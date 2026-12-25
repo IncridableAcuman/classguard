@@ -49,15 +49,17 @@ final class SessionCookieFilter extends OncePerRequestFilter {
         String operator = cookie(request, ConsoleAuthentication.OPERATOR_COOKIE);
         if (user != null && operator != null) {
             authentication.endUser(user, "two_sessions");
+            authentication.endOperator(operator, "two_sessions");
             response.addHeader("Set-Cookie", SessionCookies.clear(ConsoleAuthentication.USER_COOKIE));
             response.addHeader("Set-Cookie", SessionCookies.clear(ConsoleAuthentication.OPERATOR_COOKIE));
             ApiErrorWriter.write(response, 401, "session_ended", "No valid session.");
             return;
         }
-        if (user != null) {
+        if (user != null || operator != null) {
             Optional<ConsolePrincipal> principal;
             try {
-                principal = authentication.authenticateUser(user);
+                principal = user != null ? authentication.authenticateUser(user)
+                        : authentication.authenticateOperator(operator);
             } catch (StorageException e) {
                 response.setHeader("Retry-After", "5");
                 ApiErrorWriter.write(response, 503, "overloaded", "Service unavailable.");

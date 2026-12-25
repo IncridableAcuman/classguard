@@ -12,7 +12,10 @@ public interface SignInCompletion {
 
     SignInResult complete(StorageSession session, PasswordAccepted accepted);
 
-    /** The account whose password was correct, and the attempt. */
+    /**
+     * The account whose password was correct, and the attempt. {@code organization} is {@code null} for a Platform
+     * Operator; then the work runs in the platform context and {@code user} is the operator.
+     */
     record PasswordAccepted(uz.classguard.platform.api.OrganizationId organization, java.util.UUID user,
             SignInService.Attempt attempt) {
     }

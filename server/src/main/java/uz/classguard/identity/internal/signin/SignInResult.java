@@ -6,6 +6,7 @@ import uz.classguard.platform.api.OrganizationId;
 /** Outcome of the password step: a session, the one neutral 401, or the one 503 (FR-IAM-001/2, /5, /6, /7, /8). */
 public sealed interface SignInResult {
 
+    /** A session; {@code organization} is {@code null} for a Platform Operator. Only in the insecure-test build. */
     record SignedIn(OrganizationId organization, UUID user, UUID session, SessionToken token) implements SignInResult {
     }
 
