@@ -70,6 +70,7 @@ this file does not replace them. Newest entry last.
 | 2026-12-25 | Organization + users, M2 (mission 2) | Storage state (FR-AUD-004/12, FR-ORG-003/4): only disabling a user is performed; every other administrative change gets 503 before storage | 308 non-Docker tests PASS; Docker tests DEFERRED | `7f8779c` | BLOCKED (B-2) | B-7 proposal |
 | 2026-12-25 | Identity, auth mission | Password reset by an owner (FR-IAM-009/1, /2, /3, /5, /6): start, link completion, change file 0013, structure version 13 | 320 non-Docker tests PASS; 0013 and all statements checked on native PostgreSQL 18.1; Docker tests DEFERRED | `d3daae7` | BLOCKED (B-2) | own password |
 | 2026-12-25 | Identity, auth mission | Own password change `PUT /api/v1/me/password` (FR-IAM-004/3, FR-IAM-003/6), users and operators | 326 non-Docker tests PASS; operator statements checked on native PostgreSQL; Docker tests DEFERRED | `51b17ab` | BLOCKED (B-2) | B-8 request |
+| 2026-12-25 | Device, M3 console side | Module device (D-108): device list, details, history, revoke, retire, ownership type, static groups; change file 0014, structure version 14; NoEnrollmentBypassTest | 369 non-Docker tests PASS; 0014, all statements and the row locking checked on native PostgreSQL 18.1; Docker tests DEFERRED | `71806d3` | BLOCKED (B-2) | progress |
 
 ## M2 session of 2026-12-25 (Product Owner mission "2-hour autonomous backend")
 
@@ -141,3 +142,32 @@ was carried out. For M3 and M4 only the audit was done: no device or agent code 
 | B-11 | Linux agent (M4): ADR-002 is approved for the server only ("the agent part is judged again before M3"); ADR-007 (HTTPS polling) and ADR-008 (device key in TLS) are `PROPOSED`; ADR-009 leaves agent TLS to be "judged before M3". No agent code exists. | FR-AGENT-*, FR-DEV-002, FR-MON-001, FR-INV-001 to FR-INV-004 | PO approval of ADR-002 (agent), ADR-007, ADR-008, ADR-009 (agent TLS) |
 | B-12 | FR-IAM-001/7: the limit of the counting table and its 503 need the value of D-68 (`OPEN`) | FR-IAM-001/7 | PO decision on D-68 |
 | N-1 | SRS §11.2 N-1 (reset link versus 24-hour delay) is still open; it affects only FR-IAM-009/4, which also needs a factor reset (B-8) | FR-IAM-009/4 | PO decision with B-8 Q7 |
+
+### M3 console mission (2026-12-25)
+
+**Correction to the authentication report:** `NoSecondFactorBypassTest` was on the local exclusion list of Docker
+classes, although it needs no Docker. It was therefore not run in that mission. It was run now (4 of 4 PASS), and
+it is no longer excluded.
+
+**Choices to confirm:**
+
+| # | Choice | Basis |
+|---|---|---|
+| M3-C1 | `sort` takes `name` (default) or `lastSeen` (newest first, never connected last); SRS §6.3 names no values | FR-ADM-001/2 |
+| M3-C2 | `connection=checking` is accepted but finds no device, because FR-MON-002/4 is not built | FR-MON-002/4 |
+| M3-C3 | `stale` for a device that never connected counts from its creation | FR-MON-002 alternative flow |
+| M3-C4 | A repeated retirement request answers the existing time and records nothing | FR-DEV-005 |
+| M3-C5 | Revoking and retiring keep group memberships (history); `deviceCount` counts all members | FR-DEV-007 |
+| M3-C6 | Audit codes `device.revoked`, `device.retirement_requested`, `device.retired`, `device.ownership_changed` (not named in §7.4), `group.created`, `group.changed`, `group.deleted`; history types `revoked`, `retirement_requested`, `retired`, `ownership_changed` | §7.4 |
+| M3-C7 | Group names: 1 to 100 characters, no surrounding spaces, unique regardless of capital letters | FR-DEV-007 alternative flow |
+| M3-C8 | `PATCH /devices/{id}` answers the device details; the members route also returns `changed` | SRS §6.3 |
+| M3-C9 | No user "owner" of a device: SRS ownership is the ownership **type** (FR-DEV-006) | FR-DEV-006 |
+
+**Blockers:**
+
+| # | Blocker | Affects | What unblocks it |
+|---|---|---|---|
+| B-13 | Web console: D-78 says "the frontend starts only after a separate decision of the Product Owner"; ADR-003 (React, delivered by the server) is `PROPOSED`; no frontend exists in the repository | FR-ADM-001/3, /4, FR-ADM-002/3 (display part), FR-DEV-006/2, FR-DEV-007/2 (display part), every console page | PO decision that starts the frontend, and approval of ADR-003 |
+| B-9 | Unchanged: devices are created only by enrollment (D-110); the application has no INSERT right on devices or credentials | FR-DEV-001 to FR-DEV-003, activation pending to active | PO decision on D-110 |
+| B-11 | Unchanged: heartbeat, inventory, agent completion of retirement | FR-DEV-003, FR-DEV-004/1 (refusal of agent requests), FR-DEV-005/2, FR-MON-001, FR-MON-002/3, /4, FR-INV-* | PO approval of ADR-002 (agent), ADR-007, ADR-008, ADR-009 (agent TLS) |
+| — | Automatic retirement after 30 days offline needs a job (ADR-013 `PROPOSED`) | FR-DEV-005/3 (that path) | Approval of ADR-013 |
