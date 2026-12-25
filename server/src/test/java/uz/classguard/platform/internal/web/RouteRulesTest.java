@@ -57,7 +57,8 @@ class RouteRulesTest {
             Map.entry("POST /api/v1/invitations/accept", "OPEN"),
             Map.entry("GET /api/v1/audit-events", "audit.read"),
             Map.entry("POST /api/v1/users/{id}/password-reset", "user.manage+V"),
-            Map.entry("POST /api/v1/password-resets/complete", "OPEN")));
+            Map.entry("POST /api/v1/password-resets/complete", "OPEN"),
+            Map.entry("PUT /api/v1/me/password", "SESSION+V")));
 
     private static final RecentVerification NEVER = p -> false;
     private static final RecentVerification ALWAYS = p -> true;

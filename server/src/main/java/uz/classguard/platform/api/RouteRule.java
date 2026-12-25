@@ -57,6 +57,11 @@ public record RouteRule(String method, String pattern, Access access, String per
         return new RouteRule(method, pattern, Access.SESSION, null, false);
     }
 
+    /** A route marked "V" in SRS §6 that needs no permission (own account, for example the own password). */
+    public static RouteRule sessionVerified(String method, String pattern) {
+        return new RouteRule(method, pattern, Access.SESSION, null, true);
+    }
+
     public static RouteRule permission(String method, String pattern, String permission) {
         return new RouteRule(method, pattern, Access.PERMISSION, permission, false);
     }

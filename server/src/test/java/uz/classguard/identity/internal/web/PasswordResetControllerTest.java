@@ -33,12 +33,14 @@ import uz.classguard.platform.api.OrganizationId;
 class PasswordResetControllerTest {
 
     private final PasswordResets resets = mock(PasswordResets.class);
+    private final uz.classguard.identity.internal.reset.PasswordChange change =
+            mock(uz.classguard.identity.internal.reset.PasswordChange.class);
     private MockMvc mvc;
     private ConsolePrincipal owner;
 
     @BeforeEach
     void setUp() {
-        mvc = MockMvcBuilders.standaloneSetup(new PasswordResetController(resets))
+        mvc = MockMvcBuilders.standaloneSetup(new PasswordResetController(resets, change))
                 .setCustomArgumentResolvers(new AuthenticationPrincipalArgumentResolver()).build();
         owner = new ConsolePrincipal(new OrganizationId(UUID.randomUUID()), UUID.randomUUID(), "Owner",
                 UUID.randomUUID(), Permissions.of("owner"), Instant.parse("2026-12-25T10:30:00Z"), null);
@@ -111,5 +113,24 @@ class PasswordResetControllerTest {
                 .andExpect(status().isServiceUnavailable()).andExpect(header().string("Retry-After", "5"));
         mvc.perform(post("/api/v1/password-resets/complete").contentType(MediaType.APPLICATION_JSON).content("{"))
                 .andExpect(status().isBadRequest());
+    }
+
+    @Test
+    void ownPasswordChangeClearsTheCookieAndNamesTheWrongField() throws Exception {
+        String body = "{\"currentPassword\":\"old\",\"newPassword\":\"new\"}";
+        when(change.change(eq(owner), eq("old"), eq("new"), any(), any())).thenReturn(
+                new uz.classguard.identity.internal.reset.PasswordChange.Result.Changed(3),
+                new uz.classguard.identity.internal.reset.PasswordChange.Result.WrongCurrentPassword(),
+                new uz.classguard.identity.internal.reset.PasswordChange.Result.Busy());
+        mvc.perform(org.springframework.test.web.servlet.request.MockMvcRequestBuilders.put("/api/v1/me/password")
+                .contentType(MediaType.APPLICATION_JSON).content(body))
+                .andExpect(status().isNoContent())
+                .andExpect(header().string("Set-Cookie", org.hamcrest.Matchers.containsString("__Host-cg_user=;")));
+        mvc.perform(org.springframework.test.web.servlet.request.MockMvcRequestBuilders.put("/api/v1/me/password")
+                .contentType(MediaType.APPLICATION_JSON).content(body))
+                .andExpect(status().isUnprocessableContent()).andExpect(jsonPath("$.field").value("currentPassword"));
+        mvc.perform(org.springframework.test.web.servlet.request.MockMvcRequestBuilders.put("/api/v1/me/password")
+                .contentType(MediaType.APPLICATION_JSON).content(body))
+                .andExpect(status().isServiceUnavailable());
     }
 }

@@ -1,0 +1,145 @@
+package uz.classguard.identity.internal.reset;
+
+import java.time.Clock;
+import java.time.Instant;
+import java.time.temporal.ChronoUnit;
+import java.util.Optional;
+import java.util.TreeMap;
+import java.util.UUID;
+import uz.classguard.audit.api.ActorKind;
+import uz.classguard.audit.api.AuditLog;
+import uz.classguard.audit.api.AuditRecord;
+import uz.classguard.audit.api.AuditResult;
+import uz.classguard.identity.internal.password.PasswordGate;
+import uz.classguard.identity.internal.password.PasswordHashing;
+import uz.classguard.identity.internal.password.PasswordRule;
+import uz.classguard.organization.api.InvalidInput;
+import uz.classguard.platform.api.Access;
+import uz.classguard.platform.api.AuditStorageState;
+import uz.classguard.platform.api.ConsoleAuthentication.ConsolePrincipal;
+import uz.classguard.platform.api.Storage;
+import uz.classguard.platform.api.StorageSession;
+
+/**
+ * {@code PUT /api/v1/me/password} (SRS §6.1, Session and "V"): a signed-in user or Platform Operator changes the own
+ * password.
+ * <ul>
+ * <li>The current password is checked, then the new one is hashed, both under the shared password gate (overload
+ * 503). The new password follows the rule of FR-ORG-002/3.</li>
+ * <li>In one transaction with its audit record: the stored hash is checked again under a row lock (a parallel change
+ * wins, this one is refused), the new hash is stored, <b>all</b> sessions of the account end, also the present one
+ * (FR-IAM-004/3), and its known browsers end (FR-IAM-003/6), with the reason {@code password_changed}.</li>
+ * <li>Users are recorded in the organization log, operators in the platform log; no password or hash.</li>
+ * <li>An ordinary change: 503 in the storage state (FR-AUD-004/12).</li>
+ * </ul>
+ */
+public class PasswordChange {
+
+    public sealed interface Result {
+        record Changed(int sessionsEnded) implements Result {
+        }
+
+        record WrongCurrentPassword() implements Result {
+        }
+
+        record Busy() implements Result {
+        }
+    }
+
+    private final Storage storage;
+    private final AuditLog audit;
+    private final PasswordHashing hashing;
+    private final PasswordGate gate;
+    private final AuditStorageState storageState;
+    private final Clock clock;
+
+    public PasswordChange(Storage storage, AuditLog audit, PasswordHashing hashing, PasswordGate gate,
+            AuditStorageState storageState, Clock clock) {
+        this.storage = storage;
+        this.audit = audit;
+        this.hashing = hashing;
+        this.gate = gate;
+        this.storageState = storageState;
+        this.clock = clock;
+    }
+
+    public Result change(ConsolePrincipal principal, String currentPassword, String newPassword, String requestId,
+            String networkAddress) {
+        if (principal == null || principal.actor() == null) {
+            throw new IllegalStateException("password change without a session");
+        }
+        if (currentPassword == null || currentPassword.isEmpty() || currentPassword.length() > 1024) {
+            throw new InvalidInput("currentPassword");
+        }
+        if (!PasswordRule.acceptable(newPassword)) {
+            throw new InvalidInput("newPassword");
+        }
+        storageState.refuseOrdinaryChange();
+        boolean operator = principal.organization() == null;
+        String table = operator ? "app.operator_account" : "app.user_account";
+        Optional<String> stored = operator
+                ? storage.inPlatform(Access.READ_ONLY, s -> storedHash(s, table, principal.actor(), false))
+                : storage.inOrganization(principal.organization(), Access.READ_ONLY,
+                        s -> storedHash(s, table, principal.actor(), false));
+        if (stored.isEmpty()) {
+            throw new IllegalStateException("password change: account of the session not found");
+        }
+        String newHash;
+        try {
+            if (!gate.run(() -> hashing.matches(currentPassword, stored.get()))) {
+                return new Result.WrongCurrentPassword();
+            }
+            newHash = gate.run(() -> hashing.hash(newPassword));
+        } catch (PasswordGate.Overloaded e) {
+            return new Result.Busy();
+        }
+        Instant now = clock.instant().truncatedTo(ChronoUnit.MICROS);
+        return operator
+                ? storage.inPlatform(Access.READ_WRITE,
+                        s -> store(s, principal, stored.get(), newHash, now, requestId, networkAddress, true))
+                : storage.inOrganization(principal.organization(), Access.READ_WRITE,
+                        s -> store(s, principal, stored.get(), newHash, now, requestId, networkAddress, false));
+    }
+
+    private Result store(StorageSession s, ConsolePrincipal principal, String checkedHash, String newHash, Instant now,
+            String requestId, String networkAddress, boolean operator) {
+        String table = operator ? "app.operator_account" : "app.user_account";
+        UUID actor = principal.actor();
+        Optional<String> locked = storedHash(s, table, actor, true);
+        if (locked.isEmpty() || !locked.get().equals(checkedHash)) {
+            // Changed in parallel since the check: the current password given here is no longer proven.
+            return new Result.WrongCurrentPassword();
+        }
+        int changed = s.update("UPDATE " + table + " SET password_hash = ?, revision = revision + 1 WHERE id = ?",
+                newHash, actor);
+        if (changed != 1) {
+            throw new IllegalStateException("password change: " + changed + " rows changed");
+        }
+        String owner = operator ? "operator_id" : "user_id";
+        int sessions = s.update("UPDATE " + (operator ? "app.operator_session" : "app.user_session")
+                + " SET ended_at = greatest(?, started_at), end_reason = ? WHERE " + owner
+                + " = ? AND ended_at IS NULL", now, "password_changed", actor);
+        int browsers = s.update("UPDATE " + (operator ? "app.operator_known_browser" : "app.user_known_browser")
+                + " SET ended_at = greatest(?, started_at), end_reason = ? WHERE " + owner
+                + " = ? AND ended_at IS NULL", now, "password_changed", actor);
+        TreeMap<String, String> details = new TreeMap<>();
+        details.put("sessions_ended", Integer.toString(sessions));
+        details.put("known_browsers_ended", Integer.toString(browsers));
+        details.put("end_reason", "password_changed");
+        if (operator) {
+            audit.recordInPlatform(s, new AuditRecord(requestId, ActorKind.OPERATOR, actor, principal.actorName(),
+                    networkAddress, "operator.password_changed", AuditResult.SUCCESS, "operator", actor, null,
+                    details));
+        } else {
+            audit.recordInOrganization(s, new AuditRecord(requestId, ActorKind.USER, actor, principal.actorName(),
+                    networkAddress, "user.password_changed", AuditResult.SUCCESS, "user", actor, null, details));
+        }
+        return new Result.Changed(sessions);
+    }
+
+    /** Fixed table names only; the identity is a placeholder. */
+    private static Optional<String> storedHash(StorageSession s, String table, UUID id, boolean lock) {
+        return s.queryOne("SELECT password_hash FROM " + table + " WHERE id = ?" + (lock ? " FOR UPDATE" : ""), id)
+                .map(r -> r.getString("password_hash"));
+    }
+}

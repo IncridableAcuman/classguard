@@ -4,6 +4,7 @@ import jakarta.servlet.http.HttpServletRequest;
 import java.util.LinkedHashMap;
 import java.util.Map;
 import java.util.UUID;
+import org.springframework.http.HttpHeaders;
 import org.springframework.http.HttpStatus;
 import org.springframework.http.MediaType;
 import org.springframework.http.ResponseEntity;
@@ -12,13 +13,17 @@ import org.springframework.security.core.annotation.AuthenticationPrincipal;
 import org.springframework.web.bind.annotation.ExceptionHandler;
 import org.springframework.web.bind.annotation.PathVariable;
 import org.springframework.web.bind.annotation.PostMapping;
+import org.springframework.web.bind.annotation.PutMapping;
 import org.springframework.web.bind.annotation.RequestBody;
 import org.springframework.web.bind.annotation.RestController;
+import uz.classguard.identity.internal.reset.PasswordChange;
 import uz.classguard.identity.internal.reset.PasswordResets;
 import uz.classguard.organization.api.InvalidInput;
 import uz.classguard.platform.api.ApiError;
+import uz.classguard.platform.api.ConsoleAuthentication;
 import uz.classguard.platform.api.ConsoleAuthentication.ConsolePrincipal;
 import uz.classguard.platform.api.RequestNumber;
+import uz.classguard.platform.api.SessionCookies;
 
 /**
  * FR-IAM-009 routes (SRS §6.2).
@@ -44,10 +49,43 @@ class PasswordResetController {
         }
     }
 
-    private final PasswordResets resets;
+    record ChangeBody(String currentPassword, String newPassword) {
+        @Override
+        public String toString() {
+            return "ChangeBody[values hidden]";
+        }
+    }
 
-    PasswordResetController(PasswordResets resets) {
+    private final PasswordResets resets;
+    private final PasswordChange change;
+
+    PasswordResetController(PasswordResets resets, PasswordChange change) {
         this.resets = resets;
+        this.change = change;
+    }
+
+    /**
+     * {@code PUT /api/v1/me/password}: 204, and the session cookie is cleared, because every session of the account
+     * has ended (FR-IAM-004/3); 422 {@code currentPassword} for a wrong current password, 422 {@code newPassword}
+     * for a refused new one.
+     */
+    @PutMapping(path = "/api/v1/me/password", consumes = MediaType.APPLICATION_JSON_VALUE)
+    ResponseEntity<?> changeOwn(@RequestBody ChangeBody body, @AuthenticationPrincipal ConsolePrincipal principal,
+            HttpServletRequest request) {
+        if (body == null) {
+            return malformed();
+        }
+        return switch (change.change(principal, body.currentPassword(), body.newPassword(), RequestNumber.current(),
+                request.getRemoteAddr())) {
+            case PasswordChange.Result.Changed c -> ResponseEntity.noContent()
+                    .header(HttpHeaders.SET_COOKIE, SessionCookies.clear(principal.organization() == null
+                            ? ConsoleAuthentication.OPERATOR_COOKIE : ConsoleAuthentication.USER_COOKIE))
+                    .build();
+            case PasswordChange.Result.WrongCurrentPassword w -> error(HttpStatus.UNPROCESSABLE_CONTENT,
+                    "invalid_value", "Invalid value.", "currentPassword");
+            case PasswordChange.Result.Busy b -> ResponseEntity.status(HttpStatus.SERVICE_UNAVAILABLE)
+                    .header("Retry-After", "5").body(ApiError.of("overloaded", "Service unavailable."));
+        };
     }
 
     @PostMapping(path = "/api/v1/users/{id}/password-reset", consumes = MediaType.APPLICATION_JSON_VALUE,

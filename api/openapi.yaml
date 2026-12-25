@@ -516,6 +516,37 @@ paths:
           $ref: '#/components/responses/Error'
         '503':
           $ref: '#/components/responses/Error'
+  /api/v1/me/password:
+    put:
+      tags: [session]
+      operationId: changeOwnPassword
+      summary: Change the own password (FR-IAM-004/3)
+      description: >-
+        Any signed-in user or Platform Operator with a recent verification (V). Ends every
+        session of the account, also this one (the cookie is cleared), and its known browsers.
+        A wrong current password gives 422 with the field currentPassword. In the storage
+        state 503.
+      security:
+        - userSession: []
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              type: object
+              additionalProperties: false
+              required: [currentPassword, newPassword]
+              properties:
+                currentPassword: {type: string, minLength: 1, maxLength: 1024}
+                newPassword: {type: string, minLength: 12, maxLength: 128}
+      responses:
+        '204':
+          description: Password changed; all sessions ended.
+        '400': {$ref: '#/components/responses/Error'}
+        '401': {$ref: '#/components/responses/Error'}
+        '403': {$ref: '#/components/responses/Error'}
+        '422': {$ref: '#/components/responses/Error'}
+        '503': {$ref: '#/components/responses/Error'}
   /api/v1/users/{id}/password-reset:
     post:
       tags: [users]
