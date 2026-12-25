@@ -76,6 +76,8 @@ this file does not replace them. Newest entry last.
 | 2026-12-25 | Console, policies | Policies page, policy page (draft, publish, restore, versions, assignment with preview, archive, status of created/published/assigned apart from delivered/applied), group delete names assigned policies | Frontend 66 unit PASS; Playwright 12 PASS (6 policy) | `22bbc4f` | push failed (B-2) | D-151 to D-154 |
 | 2026-12-25 | Device groups, FR-DEV-007 | Group answers name their policies, `affectedPolicies` filled, deleting an assigned group needs `confirm` (409 otherwise) and ends the assignments with records; `device.api.GroupPolicies` implemented by policy | 408 non-Docker PASS; two-session races on PostgreSQL PASS; Docker DEFERRED | `a95a38b` | see Next | console |
 | 2026-12-25 | Console, group policies | Group page lists assigned policies with links; delete with server confirmation; stale guard before replacing assignments (PA-36 open) | Frontend 71 unit PASS; Playwright 16 PASS (4 new) | `b547d55` | see Next | PA-36, D-151 (a)–(c) |
+| 2026-12-25 | Enrollment and agent readiness (analysis) | Decision package: PA-36, D-151 to D-154, enrollment lifecycle and security (D-155), ADR-008 TLS trial on Tomcat 11.0.30 (D-156), ADR-007 (D-157), ADR-009 agent part (D-158), Linux agent milestones M4-0 to M4-6 | Trial in the scratch area, not committed; nothing built | see git | see Next | D-110/D-155, D-156 to D-158, ADR-002 agent part |
+| 2026-12-25 | Console, member removal preview | Removing devices from a group previews the affected policies and device count before saving (AC-09.2; adding already did) | Frontend 73 unit PASS; Playwright 16 PASS (regression; removal itself needs devices, D-110) | in owner commit `6b66363` | see Next | — |
 
 ## M2 session of 2026-12-25 (Product Owner mission "2-hour autonomous backend")
 
@@ -253,3 +255,11 @@ interface pattern; no new module arrow. Details: `docs/implementation/GROUP_POLI
 
 **Blocked:** membership with real devices and `affectedPolicies` on a real member change (D-110). **Deferred:**
 Docker tests, VM.
+
+### Enrollment and Linux agent readiness (2026-12-25)
+
+Analysis only: `docs/implementation/ENROLLMENT_AND_AGENT_READINESS.md`. No device, token, credential, agent route or agent code was made. A trial
+with the server's own Tomcat showed that ADR-008 works only with an own trust manager on the agent name (D-156).
+**Open:** D-155 (enrollment → audit, rest of D-110), D-156, D-157, D-158, the agent part of ADR-002, ADR-016 to
+ADR-021, PA-11, PA-16, PA-36, D-151 to D-154. **Next step:** the PO decides D-155 and D-156; then M4-0 (enrollment
+tokens with their console page) can start. **Deferred:** Docker tests, VM.
