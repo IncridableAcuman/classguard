@@ -63,6 +63,7 @@ class At107RightsListTest {
                         "app.platform_chain " + ORG,
                         "app.sign_in_failure " + ORG,
                         "app.structure_version classguard_migration",
+                        "app.telemetry_hour classguard_migration force=true",
                         "app.user_account " + ORG,
                         "app.user_known_browser " + ORG,
                         "app.user_session " + ORG,
@@ -102,6 +103,7 @@ class At107RightsListTest {
                         "app.sign_in_failure classguard_app INSERT,SELECT",
                         "app.sign_in_failure classguard_retention DELETE,SELECT",
                         "app.structure_version classguard_app SELECT",
+                        "app.telemetry_hour classguard_app DELETE,INSERT,SELECT",
                         "app.structure_version classguard_retention SELECT",
                         "app.user_account classguard_app INSERT,SELECT",
                         "app.user_known_browser classguard_app DELETE,INSERT,SELECT",
@@ -138,6 +140,7 @@ class At107RightsListTest {
                         "app.platform_chain classguard_app UPDATE last_position,last_value",
                         "app.platform_chain classguard_retention UPDATE last_position,last_value",
                         "app.sign_in_failure classguard_app UPDATE state",
+                        "app.telemetry_hour classguard_app UPDATE count",
                         "app.user_account classguard_app UPDATE disabled_at,name,password_hash,revision,role,state",
                         "app.user_known_browser classguard_app UPDATE end_reason,ended_at",
                         "app.user_session classguard_app UPDATE end_reason,ended_at,last_activity_at,"

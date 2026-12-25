@@ -21,6 +21,7 @@ import uz.classguard.organization.api.SignInName;
 import uz.classguard.platform.api.Access;
 import uz.classguard.platform.api.OrganizationId;
 import uz.classguard.platform.api.Row;
+import uz.classguard.platform.api.RefusedRequests;
 import uz.classguard.platform.api.Storage;
 import uz.classguard.platform.api.StorageException;
 import uz.classguard.platform.api.StorageSession;
@@ -44,6 +45,8 @@ import uz.classguard.platform.api.StorageSession;
  * reason, the network address and the request number, never the typed text or its hash (FR-IAM-001/3).
  */
 public final class SignInService {
+
+    private final RefusedRequests refused;
 
     /**
      * Typed input of the password step, with the values of the known-browser cookie; {@link #toString()} shows
@@ -112,6 +115,15 @@ public final class SignInService {
     public SignInService(Storage storage, AuditLog audit, PasswordHashing hashing, PasswordGate gate,
             StorageState storageState, FailureKey failureKey, SignInSettings settings, Clock clock,
             SignInCompletion completion) {
+        this(storage, audit, hashing, gate, storageState, failureKey, settings, clock, completion,
+                RefusedRequests.NONE);
+    }
+
+    /** As above, with the counting of refused sign-ins (NFR-OBS-004, D-135). */
+    public SignInService(Storage storage, AuditLog audit, PasswordHashing hashing, PasswordGate gate,
+            StorageState storageState, FailureKey failureKey, SignInSettings settings, Clock clock,
+            SignInCompletion completion, RefusedRequests refused) {
+        this.refused = java.util.Objects.requireNonNull(refused, "refused");
         this.completion = java.util.Objects.requireNonNull(completion, "completion");
         this.storage = storage;
         this.audit = audit;
@@ -140,7 +152,12 @@ public final class SignInService {
     }
 
     private SignInResult run(Attempt attempt, boolean operator) {
-        if (gate.overloaded() || storageState.refusesSignIn()) {
+        if (gate.overloaded()) {
+            refused.count(RefusedRequests.Kind.OVERLOADED);
+            return new SignInResult.Unavailable();
+        }
+        if (storageState.refusesSignIn()) {
+            refused.count(RefusedRequests.Kind.STORAGE);
             return new SignInResult.Unavailable();
         }
         String network = FailureKey.network(attempt.networkAddress());
@@ -197,9 +214,11 @@ public final class SignInService {
             fail(account, attemptId, key, network, attempt, reason, operator, browser);
             return new SignInResult.Refused();
         } catch (PasswordGate.Overloaded e) {
+            refused.count(RefusedRequests.Kind.OVERLOADED);
             return new SignInResult.Unavailable();
         } catch (StorageException e) {
             storageState.start();
+            refused.count(RefusedRequests.Kind.STORAGE);
             return new SignInResult.Unavailable();
         }
     }

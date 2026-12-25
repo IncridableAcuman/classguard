@@ -7,6 +7,7 @@ import org.springframework.context.annotation.Configuration;
 import uz.classguard.audit.api.AuditLog;
 import uz.classguard.identity.internal.password.PasswordGate;
 import uz.classguard.identity.internal.password.PasswordHashing;
+import uz.classguard.platform.api.RefusedRequests;
 import uz.classguard.platform.api.ServerKeys;
 import uz.classguard.platform.api.Storage;
 
@@ -40,8 +41,8 @@ class SignInConfiguration {
 
     @Bean
     SignInService signInService(Storage storage, AuditLog audit, PasswordHashing hashing, PasswordGate gate,
-            StorageState storageState, ServerKeys keys, SignInCompletion completion) {
+            StorageState storageState, ServerKeys keys, SignInCompletion completion, RefusedRequests refused) {
         return new SignInService(storage, audit, hashing, gate, storageState, new FailureKey(keys.signInFailureKey()),
-                SignInSettings.defaults(), Clock.systemUTC(), completion);
+                SignInSettings.defaults(), Clock.systemUTC(), completion, refused);
     }
 }

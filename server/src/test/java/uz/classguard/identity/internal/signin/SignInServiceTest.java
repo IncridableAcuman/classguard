@@ -29,6 +29,7 @@ import uz.classguard.organization.internal.TestOrganizations;
 import uz.classguard.platform.api.Access;
 import uz.classguard.platform.api.OrganizationId;
 import uz.classguard.platform.api.Storage;
+import uz.classguard.platform.api.RefusedRequests;
 import uz.classguard.platform.api.StorageException;
 import uz.classguard.platform.api.StorageSession;
 import uz.classguard.support.TestDatabase;
@@ -86,9 +87,19 @@ class SignInServiceTest {
         return new Org(id, name, user);
     }
 
+    /** Refused sign-ins counted for the telemetry (NFR-OBS-004, D-135). */
+    private static final java.util.Map<RefusedRequests.Kind, java.util.concurrent.atomic.AtomicInteger> REFUSED =
+            new java.util.concurrent.ConcurrentHashMap<>();
+    private static final RefusedRequests COUNTER = kind -> REFUSED
+            .computeIfAbsent(kind, k -> new java.util.concurrent.atomic.AtomicInteger()).incrementAndGet();
+
+    private static int refused(RefusedRequests.Kind kind) {
+        return REFUSED.computeIfAbsent(kind, k -> new java.util.concurrent.atomic.AtomicInteger()).get();
+    }
+
     private static SignInService service(AuditLog audit, PasswordGate gate, SignInSettings settings, Clock clock) {
         return new SignInService(storage, audit, HASHING, gate, new StorageState(storage, audit, clock), KEY,
-                settings, clock, new PasswordOnlyCompletion(audit, clock));
+                settings, clock, new PasswordOnlyCompletion(audit, clock), COUNTER);
     }
 
     private static SignInService service() {
@@ -242,12 +253,15 @@ class SignInServiceTest {
             }));
             assertThat(busy.await(5, TimeUnit.SECONDS)).isTrue();
             SignInService service = service(TestAuditLogs.real(), gate, SignInSettings.defaults(), Clock.systemUTC());
+            int overloaded = refused(RefusedRequests.Kind.OVERLOADED);
             assertThat(service.signIn(attempt(org.name(), "user@example.org", PASSWORD, "192.0.2.9")))
                     .isEqualTo(new SignInResult.Unavailable());
             assertThat(gate.overloaded()).isTrue();
             assertThat(service.signIn(attempt("no-such-org", "x@example.org", "x", "192.0.2.9")))
                     .as("overload first, for everybody").isEqualTo(new SignInResult.Unavailable());
             assertThat(sql("SELECT count(*) FROM app.sign_in_failure;")).isEqualTo("0");
+            assertThat(refused(RefusedRequests.Kind.OVERLOADED)).as("NFR-OBS-004: counted, not stored per request")
+                    .isEqualTo(overloaded + 2);
         } finally {
             release.countDown();
             pool.shutdown();
@@ -289,7 +303,8 @@ class SignInServiceTest {
         StorageState state = new StorageState(storage, failing, Clock.systemUTC());
         SignInService service = new SignInService(storage, failing, HASHING,
                 new PasswordGate(4, Duration.ofSeconds(2), 16), state, KEY, SignInSettings.defaults(),
-                Clock.systemUTC(), new PasswordOnlyCompletion(failing, Clock.systemUTC()));
+                Clock.systemUTC(), new PasswordOnlyCompletion(failing, Clock.systemUTC()), COUNTER);
+        int storageRefusals = refused(RefusedRequests.Kind.STORAGE);
 
         assertThat(service.signIn(attempt(org.name(), "user@example.org", PASSWORD, "192.0.2.10")))
                 .isEqualTo(new SignInResult.Unavailable());
@@ -300,6 +315,7 @@ class SignInServiceTest {
         assertThat(service.signIn(attempt(org.name(), "user@example.org", "wrong", "192.0.2.10")))
                 .as("a correct and a wrong password get the same 503").isEqualTo(new SignInResult.Unavailable());
         assertThat(sql("SELECT count(*) FROM app.sign_in_failure;")).as("before any check").isEqualTo("1");
+        assertThat(refused(RefusedRequests.Kind.STORAGE)).as("NFR-OBS-004").isEqualTo(storageRefusals + 2);
         assertThat(sql("SELECT count(*) FROM audit.platform_record WHERE action = 'storage.state_started';"))
                 .isNotEqualTo("0");
         assertThat(state.tryEnd()).isTrue();

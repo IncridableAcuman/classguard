@@ -25,6 +25,7 @@ import uz.classguard.platform.api.ApiError;
 import uz.classguard.platform.api.ConsoleAuthentication;
 import uz.classguard.platform.api.ConsoleAuthentication.ConsolePrincipal;
 import uz.classguard.platform.api.RequestNumber;
+import uz.classguard.platform.api.RefusedRequests;
 import uz.classguard.platform.api.SessionCookies;
 import uz.classguard.platform.api.StorageException;
 
@@ -66,8 +67,10 @@ class SessionController {
 
     private final SignInService signIn;
     private final ConsoleSessions sessions;
+    private final RefusedRequests refused;
 
-    SessionController(SignInService signIn, ConsoleSessions sessions) {
+    SessionController(SignInService signIn, ConsoleSessions sessions, RefusedRequests refused) {
+        this.refused = refused;
         this.signIn = signIn;
         this.sessions = sessions;
     }
@@ -117,6 +120,8 @@ class SessionController {
                 sessions.endEarlierOperator(earlierOperator);
             }
         } catch (StorageException e) {
+            // FR-IAM-001/8: not a sign-in; counted like every sign-in refused for storage (NFR-OBS-004).
+            refused.count(RefusedRequests.Kind.STORAGE);
             return unavailable();
         }
         boolean operator = signedIn.organization() == null;
