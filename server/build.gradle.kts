@@ -97,6 +97,8 @@ dependencies {
     testRuntimeOnly("org.junit.platform:junit-platform-launcher")
     // Module rules (ADR-001, D-104, D-112); not managed by the BOM, version in libs.versions.toml.
     testImplementation(libs.archunit.junit5)
+    // Contract test against api/openapi.yaml (ADR-024, D-134); never on a run-time class path of a program.
+    testImplementation(libs.openapi.request.validator)
     // Temporary PostgreSQL instances for tests only (P3-5 A); never on the run-time class path (K-23).
     testImplementation("org.testcontainers:testcontainers")
 
@@ -240,6 +242,8 @@ tasks.test {
     systemProperty("junit.jupiter.execution.parallel.enabled", "false")
     // No helper container with the Docker socket (R-12); the tests remove their own containers.
     environment("TESTCONTAINERS_RYUK_DISABLED", "true")
+    // The contract test reads the API description (ADR-024, D-134).
+    inputs.file(rootProject.layout.projectDirectory.file("../api/openapi.yaml"))
     // The packaged migration program is run as its own process by MigrationProgramProcessTest.
     dependsOn(installMigration)
     val distribution = layout.buildDirectory.dir("migration-dist")

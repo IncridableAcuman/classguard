@@ -5,10 +5,14 @@ spring-boot = "4.2.1"
 archunit = "1.5.1"
 # Argon2id for passwords (ADR-012, D-133); not managed by the BOM.
 bouncycastle = "1.87"
+# Contract test of the server against api/openapi.yaml (ADR-024, D-134); tests only, not managed by the BOM.
+openapi-request-validator = "3.0.0"
 
 [libraries]
 archunit-junit5 = { module = "com.tngtech.archunit:archunit-junit5", version.ref = "archunit" }
 bcprov = { module = "org.bouncycastle:bcprov-jdk18on", version.ref = "bouncycastle" }
+# 3.0.0 is the new name of com.atlassian.oai:swagger-request-validator-core (Maven relocation).
+openapi-request-validator = { module = "com.atlassian.oai:openapi-request-validator-core", version.ref = "openapi-request-validator" }
 
 [plugins]
 spring-boot = { id = "org.springframework.boot", version.ref = "spring-boot" }

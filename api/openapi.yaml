@@ -1,0 +1,250 @@
+openapi: 3.1.0
+info:
+  title: ClassGuard console API
+  version: "1"
+  description: >-
+    Routes of M1 part 8 (ADR-024, D-134). The version is in the path. Console routes need a session
+    cookie, except the two sign-in routes. Every changing request needs an Origin that is exactly the
+    console address (otherwise 403 origin_refused) and only JSON is accepted (otherwise 415). The
+    organization always comes from the session, never from the request (SRS §6.1). Permission checks
+    are written by hand in the server; this file does not express them. /health is not described here
+    (its answer is fixed by AT-099).
+servers:
+  - url: https://localhost:8443
+tags:
+  - name: session
+paths:
+  /api/v1/session:
+    post:
+      tags: [session]
+      operationId: signIn
+      summary: Password step of a user of an organization (FR-IAM-001, FR-IAM-003)
+      description: >-
+        Every refusal is the same 401 sign_in_refused; overload, the storage state and storage
+        failures are the same 503 overloaded, without Retry-After. The normal program answers a
+        correct password with nextStep register_factor and sets no cookie; only the separate
+        insecure-test build answers none and sets the session cookie.
+      security: []
+      parameters:
+        - $ref: '#/components/parameters/Origin'
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              $ref: '#/components/schemas/SignIn'
+      responses:
+        '200':
+          $ref: '#/components/responses/NextStep'
+        '400':
+          $ref: '#/components/responses/Error'
+        '401':
+          $ref: '#/components/responses/Error'
+        '403':
+          $ref: '#/components/responses/Error'
+        '415':
+          $ref: '#/components/responses/Error'
+        '503':
+          $ref: '#/components/responses/Error'
+    delete:
+      tags: [session]
+      operationId: signOut
+      summary: Sign-out (FR-IAM-004/1)
+      description: >-
+        Ends the session on the server after its end and audit record are stored; the cookie is
+        removed. If they cannot be stored, 503 and nothing is confirmed; the cookie is removed as well.
+        The known browser stays.
+      security:
+        - userSession: []
+        - operatorSession: []
+      parameters:
+        - $ref: '#/components/parameters/Origin'
+      responses:
+        '204':
+          description: Signed out.
+        '401':
+          $ref: '#/components/responses/Error'
+        '403':
+          $ref: '#/components/responses/Error'
+        '503':
+          $ref: '#/components/responses/Error'
+  /api/v1/operator-session:
+    post:
+      tags: [session]
+      operationId: signInOperator
+      summary: Password step of a Platform Operator (FR-IAM-001, FR-IAM-003)
+      description: Same neutral answers and limits as for users; the cookie is __Host-cg_operator.
+      security: []
+      parameters:
+        - $ref: '#/components/parameters/Origin'
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              $ref: '#/components/schemas/OperatorSignIn'
+      responses:
+        '200':
+          $ref: '#/components/responses/NextStep'
+        '400':
+          $ref: '#/components/responses/Error'
+        '401':
+          $ref: '#/components/responses/Error'
+        '403':
+          $ref: '#/components/responses/Error'
+        '415':
+          $ref: '#/components/responses/Error'
+        '503':
+          $ref: '#/components/responses/Error'
+  /api/v1/me:
+    get:
+      tags: [session]
+      operationId: me
+      summary: The signed-in user or operator (FR-IAM-007)
+      security:
+        - userSession: []
+        - operatorSession: []
+      responses:
+        '200':
+          description: The signed-in account.
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/Me'
+        '401':
+          $ref: '#/components/responses/Error'
+        '503':
+          $ref: '#/components/responses/Error'
+components:
+  securitySchemes:
+    userSession:
+      type: apiKey
+      in: cookie
+      name: __Host-cg_user
+    operatorSession:
+      type: apiKey
+      in: cookie
+      name: __Host-cg_operator
+  parameters:
+    Origin:
+      name: Origin
+      in: header
+      required: true
+      description: Exactly the console address; otherwise 403 origin_refused.
+      schema:
+        type: string
+  responses:
+    NextStep:
+      description: The password was correct; the next step of the sign-in.
+      headers:
+        Set-Cookie:
+          description: >-
+            Only in the insecure-test build: the session cookie, and __Host-cg_browser with the known
+            browser values. Secure, HttpOnly, SameSite=Strict, path /, no domain.
+          schema:
+            type: string
+      content:
+        application/json:
+          schema:
+            type: object
+            additionalProperties: false
+            required: [nextStep]
+            properties:
+              nextStep:
+                type: string
+                enum: [register_factor, verify_factor, none]
+    Error:
+      description: >-
+        Error body of SRS §6.1. Codes of these routes: malformed (400), sign_in_refused and
+        session_ended (401), origin_refused (403), unsupported_type (415), overloaded (503).
+      content:
+        application/json:
+          schema:
+            $ref: '#/components/schemas/Error'
+  schemas:
+    SignIn:
+      type: object
+      additionalProperties: false
+      required: [signInName, email, password]
+      properties:
+        signInName:
+          type: string
+        email:
+          type: string
+        password:
+          type: string
+          format: password
+    OperatorSignIn:
+      type: object
+      additionalProperties: false
+      required: [email, password]
+      properties:
+        email:
+          type: string
+        password:
+          type: string
+          format: password
+    Error:
+      type: object
+      additionalProperties: false
+      required: [code, message, requestId]
+      properties:
+        code:
+          type: string
+          enum: [malformed, sign_in_refused, session_ended, origin_refused, unsupported_type, overloaded,
+                 permission_missing]
+        message:
+          type: string
+        field:
+          type: [string, 'null']
+        requestId:
+          type: string
+    Me:
+      type: object
+      additionalProperties: false
+      required: [user, organization, role, permissions, sessionEndsAt, notices]
+      properties:
+        user:
+          type: object
+          additionalProperties: false
+          required: [id, name, email]
+          properties:
+            id:
+              type: string
+              format: uuid
+            name:
+              type: string
+            email:
+              type: string
+        organization:
+          description: Empty for a Platform Operator.
+          oneOf:
+            - type: 'null'
+            - type: object
+              additionalProperties: false
+              required: [id, name, signInName]
+              properties:
+                id:
+                  type: string
+                  format: uuid
+                name:
+                  type: string
+                signInName:
+                  type: string
+        role:
+          type: string
+          enum: [platform_operator, owner, it_administrator, read_only_operator]
+        permissions:
+          type: array
+          items:
+            type: string
+            enum: [org.manage, service.view, release.manage, user.manage, audit.read, device.read,
+                   device.enroll, device.manage, group.manage, policy.read, policy.manage, data.export]
+        sessionEndsAt:
+          type: string
+          format: date-time
+        notices:
+          description: Notices for all users of the organization (recovery, FR-IAM-006); empty until built.
+          type: array
+          items:
+            type: object
