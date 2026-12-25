@@ -64,3 +64,28 @@ this file does not replace them. Newest entry last.
 | 2026-12-25 | Telemetry, M1 Part 8.11 | Sign-in measurement (D-135): refused sign-ins counted in memory, hourly rows in `app.telemetry_hour`, provisional quota 2,160 rows per kind. Not done: limit of the counting table and its 503 (D-76; value D-68 `OPEN`), so `table_full` is never produced; sizes of audit log / server log / counting table with warnings (NFR-OBS-004) | `cleanTest build`: 425 PASS | see `git log` | BLOCKED (B-2) | Part 8 report and acceptance request |
 | 2026-12-25 | M1 Part 8 fixes and report | Fixes found while checking AT coverage: strict JSON (unknown field / wrong type → 400, AT-084, `d37b217`); limits for parallel attempts (50 parallel → at most 5 calculated, AT-006; change file 0010, `5a49f56`); new tests for limits (b), (c) and the end of the waiting time. Report `PHASE_04_M1_PART_8_ACCEPTANCE_REPORT.md` with choices C-1 to C-8 | `cleanTest build`: 429 PASS | see `git log` | BLOCKED (B-2) | PO decision on Part 8 (not self-accepted) |
 | 2026-12-25 | Decisions | Part 8 accepted (D-136), choices C-1 to C-8 confirmed (D-137) | none needed (documentation) | see `git log` | BLOCKED (B-2) | Part 9 |
+| 2026-12-25 | RBAC + Organization, M2 (slice step 1) | Per-route permission table (C-8, AT-011/AT-012), "V" check, routes POST/GET/PATCH `/api/v1/organizations`, change file 0011 | 268 non-Docker tests PASS; 0011 checked on native PostgreSQL 18.1; Docker tests DEFERRED | `0f07250` | BLOCKED (B-2) | user management |
+| 2026-12-25 | Users, M2 (slice step 2) | Users list and change (last-owner rule under parallel requests), invitations create/cancel/accept, password rule, change file 0012 | 296 non-Docker tests PASS; 0012 and the locking checked on native PostgreSQL 18.1; Docker tests DEFERRED | `3f2256f` | BLOCKED (B-2) | R-5 after B-7 |
+
+## M2 session of 2026-12-25 (Product Owner mission "2-hour autonomous backend")
+
+Docker and VM checks were skipped on the Product Owner's instruction: every Testcontainers test (33 classes, including
+`At107RightsListTest` and `OpenApiContractTest`, both updated) is **DEFERRED**, not passed. Instead, the change files and
+the new SQL were applied to a temporary native PostgreSQL 18.1 cluster (no Docker), as `classguard_app`.
+
+**Choices to confirm (not decided by the PO):**
+
+| # | Choice | Basis |
+|---|---|---|
+| M2-C1 | Invitation links have the form `https://localhost:<port>/invitation#<token>`: the token after `#` never reaches a server log | SRS §6.2 names a "link" without a form |
+| M2-C2 | `deviceCount` in the organization list is 0 until devices exist (M3) | SRS §6.2 |
+| M2-C3 | Suspension and reactivation write `organization.suspended` / `organization.reactivated` into the organization log and the platform log, with the operator's reason | SRS §7.4 (same pattern as §7.5) |
+| M2-C4 | A cancelled invitation is recorded as `user.invitation_cancelled` (PA-31 still open) | PA-31 |
+| M2-C5 | PATCH `/api/v1/users/{id}` takes exactly one of `role` or `state`; `state` may also be `active` again; any role change also ends the user's sessions | FR-ORG-003, PA-33 open |
+| M2-C6 | Common-password list is a starting list in `common-passwords.txt` (57 entries), also 1 repeated character and at most 128 characters | FR-ORG-002/3 |
+| M2-C7 | In the normal build every "V" route answers 403 `verification_required` until the second factor exists; only the insecure-test build skips "V" | SRS §6.1, FR-IAM-002/4 |
+| M2-C8 | An invitation for an address that already has a (disabled) account in the organization is accepted as 409 `already_exists`, and the invitation stays open | FR-ORG-002 |
+
+| # | Blocker | Affects | What unblocks it |
+|---|---|---|---|
+| B-7 | Rights of the operator command for an account that is not completed are only "a proposal in ADR-005" (DATABASE_ARCHITECTURE §3, D-64); completion of the setup needs the second factor (FR-IAM-002) in the normal build | R-5 / FR-IAM-008 (first Platform Operator) | PO approval of the operator command's role and rights; part 10 acceptance (its files `roles.sql`, `pg_hba.conf`, `setup.sh`, `build.gradle.kts` carry uncommitted changes) |
