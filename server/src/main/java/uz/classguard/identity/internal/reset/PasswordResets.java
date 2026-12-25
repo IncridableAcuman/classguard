@@ -1,0 +1,225 @@
+package uz.classguard.identity.internal.reset;
+
+import java.time.Clock;
+import java.time.Duration;
+import java.time.Instant;
+import java.time.temporal.ChronoUnit;
+import java.util.Optional;
+import java.util.TreeMap;
+import java.util.UUID;
+import uz.classguard.audit.api.ActorKind;
+import uz.classguard.audit.api.AuditLog;
+import uz.classguard.audit.api.AuditRecord;
+import uz.classguard.audit.api.AuditResult;
+import uz.classguard.identity.internal.password.PasswordGate;
+import uz.classguard.identity.internal.password.PasswordHashing;
+import uz.classguard.identity.internal.password.PasswordRule;
+import uz.classguard.organization.api.InvalidInput;
+import uz.classguard.platform.api.Access;
+import uz.classguard.platform.api.AuditStorageState;
+import uz.classguard.platform.api.ConsoleAuthentication.ConsolePrincipal;
+import uz.classguard.platform.api.OrganizationId;
+import uz.classguard.platform.api.Row;
+import uz.classguard.platform.api.Storage;
+
+/**
+ * FR-IAM-009: an owner resets the password of another user of the own organization.
+ * <ul>
+ * <li><b>Start</b> ({@code user.manage}, "V" on the route): own account 409, an unknown or foreign account 404 (the
+ * row rules hide it, FR-ORG-004/2). A newer reset replaces an open older one (criterion 1). The link (256 random bits)
+ * is shown once and stored only as a hash; it is valid for 1 hour.</li>
+ * <li><b>Completion</b> (no session, the link is the proof): password rule of FR-ORG-002/3; the second-factor code
+ * ({@link ResetFactorCheck}); then, in one transaction with its audit record: new password hash, the reset ends, all
+ * sessions of the user end (criterion 2) and the user's known browsers end (FR-IAM-003/6). State and factor are not
+ * changed: a disabled user stays disabled (criterion 3).</li>
+ * <li>A used, replaced, expired, unknown or malformed link gets the same refusal (criterion 1). Records contain no
+ * link and no hash of it (criterion 5).</li>
+ * <li>Both steps are ordinary changes: in the storage state they get 503 before any storage (FR-AUD-004/12).</li>
+ * </ul>
+ * <b>Not built:</b> criterion 4 (delay when password and factor are reset within 7 days) and the route {@code DELETE
+ * /api/v1/users/{id}/pending-reset}: a factor reset does not exist before B-8, and the conflict N-1 (SRS §11.2) is
+ * open. A reset therefore always takes effect at once.
+ */
+public class PasswordResets {
+
+    static final Duration VALIDITY = Duration.ofHours(1);
+
+    public sealed interface Start {
+        record Started(UUID id, ResetToken token, Instant expiresAt) implements Start {
+        }
+
+        record NotFound() implements Start {
+        }
+
+        record OwnAccount() implements Start {
+        }
+    }
+
+    public sealed interface Completion {
+        record Completed() implements Completion {
+        }
+
+        /** Every unusable link: one answer for all reasons. */
+        record LinkRefused() implements Completion {
+        }
+
+        /** The code is wrong; nothing changes, the link stays valid until its end. */
+        record FactorRefused() implements Completion {
+        }
+
+        /** The factor step cannot be made in this program (B-8); nothing changes. */
+        record FactorNotAvailable() implements Completion {
+        }
+
+        record Busy() implements Completion {
+        }
+    }
+
+    private final Storage storage;
+    private final AuditLog audit;
+    private final PasswordHashing hashing;
+    private final PasswordGate gate;
+    private final ResetFactorCheck factor;
+    private final AuditStorageState storageState;
+    private final Clock clock;
+
+    public PasswordResets(Storage storage, AuditLog audit, PasswordHashing hashing, PasswordGate gate,
+            ResetFactorCheck factor, AuditStorageState storageState, Clock clock) {
+        this.storage = storage;
+        this.audit = audit;
+        this.hashing = hashing;
+        this.gate = gate;
+        this.factor = factor;
+        this.storageState = storageState;
+        this.clock = clock;
+    }
+
+    public Start start(ConsolePrincipal owner, UUID userId, String reason, String requestId, String networkAddress) {
+        if (owner == null || owner.organization() == null || !owner.permissions().contains("user.manage")) {
+            throw new IllegalStateException("password reset: not an owner of an organization");
+        }
+        String checkedReason = reason(reason);
+        if (owner.actor().equals(userId)) {
+            return new Start.OwnAccount();
+        }
+        storageState.refuseOrdinaryChange();
+        Instant now = now();
+        Instant expiresAt = now.plus(VALIDITY);
+        ResetToken token = ResetToken.random();
+        UUID id = UUID.randomUUID();
+        return storage.inOrganization(owner.organization(), Access.READ_WRITE, s -> {
+            Optional<Row> user = s.queryOne("SELECT id, email FROM app.user_account WHERE id = ? FOR UPDATE",
+                    userId);
+            if (user.isEmpty()) {
+                return new Start.NotFound();
+            }
+            int replaced = s.update("UPDATE app.password_reset SET state = 'replaced', ended_at = ?"
+                    + " WHERE user_id = ? AND state = 'open'", now, userId);
+            s.update("INSERT INTO app.password_reset (organization_id, id, user_id, started_by, token_hash, reason,"
+                    + " started_at, expires_at, state) VALUES (?, ?, ?, ?, ?, ?, ?, ?, 'open')",
+                    owner.organization(), id, userId, owner.actor(), token.hash(), checkedReason, now, expiresAt);
+            TreeMap<String, String> details = new TreeMap<>();
+            details.put("reset_id", id.toString());
+            details.put("reason", checkedReason);
+            details.put("expires_at", expiresAt.toString());
+            details.put("replaced", Integer.toString(replaced));
+            audit.recordInOrganization(s, new AuditRecord(requestId, ActorKind.USER, owner.actor(),
+                    owner.actorName(), networkAddress, "user.password_reset_started", AuditResult.SUCCESS, "user",
+                    userId, user.get().getString("email"), details));
+            return new Start.Started(id, token, expiresAt);
+        });
+    }
+
+    public Completion complete(String link, String newPassword, String factorCode, String requestId,
+            String networkAddress) {
+        Optional<ResetToken> token = ResetToken.parse(link);
+        if (!PasswordRule.acceptable(newPassword)) {
+            throw new InvalidInput("newPassword");
+        }
+        if (factorCode == null || factorCode.isBlank() || factorCode.length() > 64) {
+            throw new InvalidInput("factorCode");
+        }
+        storageState.refuseOrdinaryChange();
+        if (token.isEmpty()) {
+            return new Completion.LinkRefused();
+        }
+        Instant now = now();
+        Optional<Row> found = storage.inPlatform(Access.READ_ONLY,
+                s -> s.queryOne("SELECT * FROM lookup.password_reset(?)", token.get().hash()));
+        if (found.isEmpty() || !usable(found.get().getString("state"), found.get().getInstant("expires_at"), now)) {
+            return new Completion.LinkRefused();
+        }
+        OrganizationId organization = new OrganizationId(found.get().getUuid("organization_id"));
+        UUID resetId = found.get().getUuid("reset_id");
+        String hash;
+        try {
+            hash = gate.run(() -> hashing.hash(newPassword));
+        } catch (PasswordGate.Overloaded e) {
+            return new Completion.Busy();
+        }
+        return storage.inOrganization(organization, Access.READ_WRITE, s -> {
+            Optional<Row> reset = s.queryOne("SELECT user_id, state, expires_at FROM app.password_reset"
+                    + " WHERE id = ? FOR UPDATE", resetId);
+            if (reset.isEmpty() || !usable(reset.get().getString("state"), reset.get().getInstant("expires_at"),
+                    now)) {
+                return new Completion.LinkRefused();
+            }
+            UUID user = reset.get().getUuid("user_id");
+            Row account = s.queryOne("SELECT name, email FROM app.user_account WHERE id = ? FOR UPDATE", user)
+                    .orElseThrow(() -> new IllegalStateException("password reset without its user"));
+            switch (factor.check(s, organization, user, factorCode)) {
+                case VERIFIED -> {
+                }
+                case REFUSED -> {
+                    return new Completion.FactorRefused();
+                }
+                case NOT_AVAILABLE -> {
+                    return new Completion.FactorNotAvailable();
+                }
+            }
+            changed(s.update("UPDATE app.user_account SET password_hash = ?, revision = revision + 1 WHERE id = ?",
+                    hash, user));
+            changed(s.update("UPDATE app.password_reset SET state = 'completed', ended_at = ? WHERE id = ?"
+                    + " AND state = 'open'", now, resetId));
+            int sessions = s.update("UPDATE app.user_session SET ended_at = greatest(?, started_at), end_reason = ?"
+                    + " WHERE user_id = ? AND ended_at IS NULL", now, "password_reset", user);
+            int browsers = s.update("UPDATE app.user_known_browser SET ended_at = greatest(?, started_at),"
+                    + " end_reason = ? WHERE user_id = ? AND ended_at IS NULL", now, "password_reset", user);
+            TreeMap<String, String> details = new TreeMap<>();
+            details.put("reset_id", resetId.toString());
+            details.put("sessions_ended", Integer.toString(sessions));
+            details.put("known_browsers_ended", Integer.toString(browsers));
+            details.put("end_reason", "password_reset");
+            audit.recordInOrganization(s, new AuditRecord(requestId, ActorKind.USER, user,
+                    account.getString("name"), networkAddress, "user.password_reset_completed", AuditResult.SUCCESS,
+                    "user", user, account.getString("email"), details));
+            return new Completion.Completed();
+        });
+    }
+
+    static boolean usable(String state, Instant expiresAt, Instant now) {
+        return "open".equals(state) && expiresAt != null && now.isBefore(expiresAt);
+    }
+
+    static String reason(String value) {
+        if (value == null || value.isBlank() || value.length() > 500) {
+            throw new InvalidInput("reason");
+        }
+        for (int i = 0; i < value.length(); i++) {
+            if (Character.isISOControl(value.charAt(i))) {
+                throw new InvalidInput("reason");
+            }
+        }
+        return value;
+    }
+
+    private static void changed(int rows) {
+        if (rows != 1) {
+            throw new IllegalStateException("password reset: " + rows + " rows changed");
+        }
+    }
+
+    private Instant now() {
+        return clock.instant().truncatedTo(ChronoUnit.MICROS);
+    }
+}

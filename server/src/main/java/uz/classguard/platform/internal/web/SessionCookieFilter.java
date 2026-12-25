@@ -32,7 +32,7 @@ final class SessionCookieFilter extends OncePerRequestFilter {
      * routes whose proof is a link (SRS §6.2).
      */
     private static final Set<String> SIGN_IN = Set.of("/api/v1/session", "/api/v1/operator-session",
-            "/api/v1/invitations/accept");
+            "/api/v1/invitations/accept", "/api/v1/password-resets/complete");
 
     private final ConsoleAuthentication authentication;
 

@@ -30,6 +30,20 @@ class NoSecondFactorBypassTest {
         assertThat(completions).containsExactly(SignInCompletion.SecondFactorRequired.class.getName());
     }
 
+    /** FR-IAM-009 with FR-IAM-002/4: the only reset factor check of the normal program completes no reset (B-8). */
+    @Test
+    void theOnlyResetFactorCheckOfTheNormalProgramCompletesNothing() {
+        List<String> checks = SERVER.stream()
+                .filter(c -> c.isAssignableTo(uz.classguard.identity.internal.reset.ResetFactorCheck.class)
+                        && !c.isInterface())
+                .map(JavaClass::getName).toList();
+        assertThat(checks).containsExactly(
+                uz.classguard.identity.internal.reset.ResetFactorCheck.FactorNotAvailable.class.getName());
+        assertThat(new uz.classguard.identity.internal.reset.ResetFactorCheck.FactorNotAvailable()
+                .check(null, null, null, "123456"))
+                .isEqualTo(uz.classguard.identity.internal.reset.ResetFactorCheck.Outcome.NOT_AVAILABLE);
+    }
+
     /** The bypass and the rule that requires the test mark exist, but only in the insecure-test build. */
     @Test
     void theBypassLivesOnlyInTheInsecureTestBuild() {

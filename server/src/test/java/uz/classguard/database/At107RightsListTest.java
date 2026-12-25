@@ -50,6 +50,7 @@ class At107RightsListTest {
                         "app.databasechangelog classguard_migration",
                         "app.databasechangeloglock classguard_migration",
                         "app.invitation " + ORG,
+                        "app.password_reset " + ORG,
                         "app.job " + ORG,
                         "app.operator_account " + ORG,
                         "app.operator_known_browser " + ORG,
@@ -89,6 +90,7 @@ class At107RightsListTest {
                 .containsExactlyElementsOf(new TreeSet<>(List.of(
                         "app.context_check classguard_app DELETE,INSERT,SELECT",
                         "app.invitation classguard_app INSERT,SELECT",
+                        "app.password_reset classguard_app INSERT,SELECT",
                         "app.job classguard_app SELECT",
                         "app.operator_account classguard_app SELECT",
                         "app.operator_known_browser classguard_app DELETE,INSERT,SELECT",
@@ -128,6 +130,7 @@ class At107RightsListTest {
                  GROUP BY table_schema, table_name, grantee, privilege_type;"""))
                 .containsExactlyElementsOf(new TreeSet<>(List.of(
                         "app.invitation classguard_app UPDATE revision,state",
+                        "app.password_reset classguard_app UPDATE ended_at,state",
                         "app.job classguard_app UPDATE last_finished_at,last_result,last_started_at,locked_by,"
                                 + "locked_until,next_start_at",
                         "app.operator_account classguard_app UPDATE completed_at,name,password_hash,revision,state",
@@ -182,6 +185,11 @@ class At107RightsListTest {
                         "lookup column invitation.organization_id", "lookup column invitation.id",
                         "lookup column invitation.token_hash", "lookup column invitation.state",
                         "lookup column invitation.expires_at",
+                        "function lookup.password_reset(text) owner=classguard_lookup_owner definer=true"
+                                + " execute=classguard_app public=false",
+                        "lookup column password_reset.organization_id", "lookup column password_reset.id",
+                        "lookup column password_reset.token_hash", "lookup column password_reset.state",
+                        "lookup column password_reset.expires_at",
                         // Written exception (§3.4): the function owner may bypass row rules, only these columns.
                         "lookup column organization.id", "lookup column organization.display_name",
                         "lookup column organization.sign_in_name",

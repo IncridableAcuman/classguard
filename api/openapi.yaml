@@ -516,6 +516,80 @@ paths:
           $ref: '#/components/responses/Error'
         '503':
           $ref: '#/components/responses/Error'
+  /api/v1/users/{id}/password-reset:
+    post:
+      tags: [users]
+      operationId: startPasswordReset
+      summary: An owner resets the password of another user (FR-IAM-009)
+      description: >-
+        Owner (user.manage) with a recent verification (V). A newer reset replaces an open
+        older one. The link is shown once, valid for 1 hour, stored only as a hash. Own account
+        409; unknown or foreign account 404. In the storage state 503.
+      security:
+        - userSession: []
+      parameters:
+        - {name: id, in: path, required: true, schema: {type: string, format: uuid}}
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              type: object
+              additionalProperties: false
+              required: [reason]
+              properties:
+                reason: {type: string, minLength: 1, maxLength: 500}
+      responses:
+        '201':
+          description: Reset started.
+          content:
+            application/json:
+              schema:
+                type: object
+                additionalProperties: false
+                required: [id, link, expiresAt]
+                properties:
+                  id: {type: string, format: uuid}
+                  link: {type: string}
+                  expiresAt: {type: string, format: date-time}
+        '400': {$ref: '#/components/responses/Error'}
+        '401': {$ref: '#/components/responses/Error'}
+        '403': {$ref: '#/components/responses/Error'}
+        '404': {$ref: '#/components/responses/Error'}
+        '409': {$ref: '#/components/responses/Error'}
+        '422': {$ref: '#/components/responses/Error'}
+        '503': {$ref: '#/components/responses/Error'}
+  /api/v1/password-resets/complete:
+    post:
+      tags: [users]
+      operationId: completePasswordReset
+      summary: Set a new password with a reset link (FR-IAM-009)
+      description: >-
+        No session; the link is the proof. Ends all sessions and known browsers of the user;
+        state and second factor are kept. Every unusable link gives 401 link_refused. Until the
+        second factor exists (B-8) the normal program answers 403 verification_required and
+        changes nothing.
+      security: []
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              type: object
+              additionalProperties: false
+              required: [token, newPassword, factorCode]
+              properties:
+                token: {type: string}
+                newPassword: {type: string, minLength: 12, maxLength: 128}
+                factorCode: {type: string, minLength: 1, maxLength: 64}
+      responses:
+        '204':
+          description: Password set.
+        '400': {$ref: '#/components/responses/Error'}
+        '401': {$ref: '#/components/responses/Error'}
+        '403': {$ref: '#/components/responses/Error'}
+        '422': {$ref: '#/components/responses/Error'}
+        '503': {$ref: '#/components/responses/Error'}
   /api/v1/audit-events:
     get:
       tags: [audit]
@@ -640,7 +714,7 @@ components:
           type: string
           enum: [malformed, sign_in_refused, session_ended, origin_refused, unsupported_type, overloaded,
                  permission_missing, verification_required, not_found, already_exists, state_conflict,
-                 invalid_value, link_refused, unexpected]
+                 invalid_value, link_refused, code_refused, unexpected]
         message:
           type: string
         field:
