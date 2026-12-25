@@ -8,7 +8,7 @@ this file does not replace them. Newest entry last.
 | Item | State |
 |---|---|
 | Latest accepted part | M1 Part 7 (D-130, 2026-12-25) |
-| Active work | M1 Part 8 (sign-in): report written, waiting for the PO decision |
+| Active work | M1 Part 9 (automated tests) |
 | GitHub push | The agent cannot push (no credentials in its shell: no `gh`, no credential helper, no SSH key). The owner pushes from their own terminal; last confirmed `origin/main` = `a08da6e` (2026-12-25). |
 
 ## Blockers (need the Product Owner)
@@ -63,3 +63,4 @@ this file does not replace them. Newest entry last.
 | 2026-12-25 | API, M1 Part 8.10 | ADR-024 approved for part 8 by PO (D-134). `api/openapi.yaml` for the four part 8 routes; contract test checks route list and real answers of the insecure-test build against the file. The normal build's `register_factor` answer is described but checked only by the existing sign-in tests | `cleanTest build`: 422 PASS | see `git log` | BLOCKED (B-2) | Part 8 report and acceptance request (sign-in measurement of part 6 still open) |
 | 2026-12-25 | Telemetry, M1 Part 8.11 | Sign-in measurement (D-135): refused sign-ins counted in memory, hourly rows in `app.telemetry_hour`, provisional quota 2,160 rows per kind. Not done: limit of the counting table and its 503 (D-76; value D-68 `OPEN`), so `table_full` is never produced; sizes of audit log / server log / counting table with warnings (NFR-OBS-004) | `cleanTest build`: 425 PASS | see `git log` | BLOCKED (B-2) | Part 8 report and acceptance request |
 | 2026-12-25 | M1 Part 8 fixes and report | Fixes found while checking AT coverage: strict JSON (unknown field / wrong type → 400, AT-084, `d37b217`); limits for parallel attempts (50 parallel → at most 5 calculated, AT-006; change file 0010, `5a49f56`); new tests for limits (b), (c) and the end of the waiting time. Report `PHASE_04_M1_PART_8_ACCEPTANCE_REPORT.md` with choices C-1 to C-8 | `cleanTest build`: 429 PASS | see `git log` | BLOCKED (B-2) | PO decision on Part 8 (not self-accepted) |
+| 2026-12-25 | Decisions | Part 8 accepted (D-136), choices C-1 to C-8 confirmed (D-137) | none needed (documentation) | see `git log` | BLOCKED (B-2) | Part 9 |

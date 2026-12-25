@@ -4,7 +4,7 @@
 |---|---|
 | Date | 2026-12-25 |
 | Basis | D-130 (part 7 accepted), readiness plan §1 row 8 and §2 row 8, D-132 (K-22 variant 3), D-133 (Argon2id library), D-134 (ADR-024 for part 8), D-135 (sign-in measurement), D-41, D-50 to D-55, D-58, D-60 to D-63, D-66, D-74 to D-77, SECURITY_ARCHITECTURE §2, §2.2, DATABASE_ARCHITECTURE §3, SRS FR-IAM-001 to FR-IAM-004, FR-IAM-007, FR-AUD-004, NFR-OBS-004, NFR-SEC-006 |
-| Status | **Waiting for the decision of the Product Owner.** The agent does not accept its own work. |
+| Status | **ACCEPTED by the Product Owner on 2026-12-25 (D-136); choices C-1 to C-8 confirmed (D-137).** |
 | Commits | `2b15ec3` (8.1), `f393f42` (8.2), `a7aa629`, `87a0618` (8.3), `83e0f49`, `e34afd3`, `a571d66` (8.4), `022b885`, `2b02e9b` (8.5), `f28f068` (8.6), `c7f1ceb` (8.7), `df302c0` (8.8), `315aec2` (8.9), `83cec90` (8.10), `16fac47` (8.11), fixes `d37b217` (strict JSON) and `5a49f56` (limits for parallel attempts) |
 
 ## 1. What was built
