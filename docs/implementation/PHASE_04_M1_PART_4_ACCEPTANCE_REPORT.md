@@ -5,7 +5,7 @@
 | Date | 2026-12-25 |
 | Authorization | Product Owner, 2026-12-25: "M1 Part 4 — Liquibase. Part 4 ni boshlashga ruxsat beraman" (after D-125) |
 | Basis | ADR-006, D-94, D-95, D-118 (H-2), D-119 (AT-195/196 move), D-122 (NV-6), P3-3 (M-3), P3-11 (variant A), C-14, D-121 |
-| Status | **READY FOR PRODUCT OWNER ACCEPTANCE.** This report does not accept part 4. |
+| Status | **ACCEPTED by the Product Owner on 2026-12-25 (D-126).** O-1 (system user) stays open. AT-193 PASS (D-127). The rest of this report is the evidence as it was presented. |
 
 ## 1. What was built
 
