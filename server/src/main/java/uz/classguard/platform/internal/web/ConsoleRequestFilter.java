@@ -6,6 +6,10 @@ import jakarta.servlet.http.HttpServletRequest;
 import jakarta.servlet.http.HttpServletResponse;
 import java.io.IOException;
 import java.util.Set;
+import jakarta.servlet.ReadListener;
+import jakarta.servlet.ServletInputStream;
+import jakarta.servlet.http.HttpServletRequestWrapper;
+import java.io.ByteArrayInputStream;
 import org.springframework.http.MediaType;
 import org.springframework.web.filter.OncePerRequestFilter;
 
@@ -18,6 +22,9 @@ import org.springframework.web.filter.OncePerRequestFilter;
 final class ConsoleRequestFilter extends OncePerRequestFilter {
 
     private static final Set<String> READING = Set.of("GET", "HEAD", "OPTIONS");
+
+    /** NFR-SEC-006: the largest console request (1 MB); the inventory limit of 5 MB belongs to the agent API. */
+    static final int MAX_BODY = 1024 * 1024;
 
     @Override
     protected boolean shouldNotFilter(HttpServletRequest request) {
@@ -44,6 +51,72 @@ final class ConsoleRequestFilter extends OncePerRequestFilter {
             ApiErrorWriter.write(response, 415, "unsupported_type", "Only JSON is accepted.");
             return;
         }
+        if (request.getContentLengthLong() > MAX_BODY) {
+            ApiErrorWriter.write(response, 413, "too_large", "Request too large.");
+            return;
+        }
+        if (request.getContentLengthLong() < 0 && body) {
+            // No length given (chunked): read at most one byte more than the limit, then pass the read body on.
+            byte[] read = request.getInputStream().readNBytes(MAX_BODY + 1);
+            if (read.length > MAX_BODY) {
+                ApiErrorWriter.write(response, 413, "too_large", "Request too large.");
+                return;
+            }
+            chain.doFilter(new ReadBody(request, read), response);
+            return;
+        }
         chain.doFilter(request, response);
+    }
+
+    /** A request whose body was already read, within the limit. */
+    private static final class ReadBody extends HttpServletRequestWrapper {
+
+        private final byte[] body;
+
+        ReadBody(HttpServletRequest request, byte[] body) {
+            super(request);
+            this.body = body;
+        }
+
+        @Override
+        public int getContentLength() {
+            return body.length;
+        }
+
+        @Override
+        public long getContentLengthLong() {
+            return body.length;
+        }
+
+        @Override
+        public ServletInputStream getInputStream() {
+            ByteArrayInputStream in = new ByteArrayInputStream(body);
+            return new ServletInputStream() {
+                @Override
+                public int read() {
+                    return in.read();
+                }
+
+                @Override
+                public int read(byte[] b, int off, int len) {
+                    return in.read(b, off, len);
+                }
+
+                @Override
+                public boolean isFinished() {
+                    return in.available() == 0;
+                }
+
+                @Override
+                public boolean isReady() {
+                    return true;
+                }
+
+                @Override
+                public void setReadListener(ReadListener listener) {
+                    throw new UnsupportedOperationException("no asynchronous reading");
+                }
+            };
+        }
     }
 }

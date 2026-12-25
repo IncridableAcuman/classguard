@@ -1,0 +1,267 @@
+package uz.classguard.database;
+
+import static org.assertj.core.api.Assertions.assertThat;
+
+import java.util.ArrayList;
+import java.util.LinkedHashMap;
+import java.util.List;
+import java.util.Map;
+import java.util.UUID;
+import org.junit.jupiter.api.AfterAll;
+import org.junit.jupiter.api.BeforeAll;
+import org.junit.jupiter.api.Test;
+import uz.classguard.audit.internal.TestAuditLogs;
+import uz.classguard.organization.api.CreationResult;
+import uz.classguard.organization.api.NewOrganization;
+import uz.classguard.organization.api.OperatorActor;
+import uz.classguard.organization.internal.TestOrganizations;
+import uz.classguard.platform.api.Access;
+import uz.classguard.platform.api.OrganizationId;
+import uz.classguard.platform.api.Storage;
+import uz.classguard.platform.api.StorageException;
+import uz.classguard.support.TestDatabase;
+import uz.classguard.support.TestMaterial;
+import uz.classguard.support.TestStorage;
+
+/**
+ * Tenant isolation over every table, with data of two organizations and of the platform, on the real PostgreSQL
+ * with the real application account (DATABASE_ARCHITECTURE §3, §3.4; AT-019, AT-020; readiness plan §5). The tables
+ * are read from the database, so a new table is covered at once: it needs a row rule of the right form and, if it
+ * belongs to an organization, rows in the seed below.
+ */
+class TenantIsolationTest {
+
+    /** Tables without row rules, with their written reason (as in AT-019). */
+    private static final List<String> EXCEPTIONS = List.of("app.databasechangelog", "app.databasechangeloglock",
+            "app.structure_version");
+
+    private static TestMaterial material;
+    private static TestDatabase database;
+    private static TestStorage testStorage;
+    private static Storage storage;
+    private static OrganizationId a;
+    private static OrganizationId b;
+    /** Customer table → column with the organization. */
+    private static final Map<String, String> CUSTOMER = new LinkedHashMap<>();
+    private static final List<String> PLATFORM = new ArrayList<>();
+
+    @BeforeAll
+    static void start() {
+        material = TestMaterial.create();
+        database = TestDatabase.dedicated("localhost");
+        testStorage = new TestStorage(database, material);
+        storage = testStorage.storage();
+        a = organization("tenant-a");
+        b = organization("tenant-b");
+        for (OrganizationId org : List.of(a, b)) {
+            String id = "'" + org.value() + "'";
+            sql("WITH u AS (INSERT INTO app.user_account (organization_id, id, email, name, role, state,"
+                    + " password_hash, created_at, revision) VALUES (" + id + ", gen_random_uuid(), 'u@example.org',"
+                    + " 'U', 'owner', 'active', chr(36) || 'argon2id' || chr(36) || 'v=19', now(), 1) RETURNING id),"
+                    + " s AS (INSERT INTO app.user_session (organization_id, id, user_id, token_hash, started_at,"
+                    + " last_activity_at) SELECT " + id + ", gen_random_uuid(), u.id, encode(sha256(gen_random_uuid()"
+                    + "::text::bytea), 'hex'), now(), now() FROM u)"
+                    + " INSERT INTO app.user_known_browser (organization_id, id, user_id, value_hash, started_at,"
+                    + " expires_at) SELECT " + id + ", gen_random_uuid(), u.id, encode(sha256(gen_random_uuid()::text"
+                    + "::bytea), 'hex'), now(), now() + interval '1 day' FROM u;"
+                    + " INSERT INTO app.organization_audit_window (organization_id, window_start, first_at, last_at)"
+                    + " VALUES (" + id + ", to_timestamp(0), to_timestamp(0), to_timestamp(0));"
+                    + " INSERT INTO app.organization_audit_window_account (organization_id, window_start, account_id)"
+                    + " VALUES (" + id + ", to_timestamp(0), gen_random_uuid());"
+                    + " INSERT INTO app.context_check (organization_id, id, note) VALUES (" + id + ", 1, 'x');");
+        }
+        sql("INSERT INTO app.context_check (organization_id, id, note) VALUES (NULL, 1, 'platform');"
+                + " INSERT INTO app.sign_in_failure (id, key_hash, network, occurred_at, kind, state) VALUES"
+                + " (gen_random_uuid(), repeat('a', 64), '192.0.2.1', now(), 'password', 'failure');"
+                + " INSERT INTO app.telemetry_hour (kind, hour_start, hour_end, count) VALUES ('storage',"
+                + " date_trunc('hour', now()), date_trunc('hour', now()) + interval '1 hour', 1);"
+                + " INSERT INTO app.operator_account (id, email, name, state, password_hash, created_at, completed_at,"
+                + " revision) VALUES (gen_random_uuid(), 'op@example.org', 'Op', 'active',"
+                + " chr(36) || 'argon2id' || chr(36) || 'v=19', now(), now(), 1);"
+                + " INSERT INTO app.job (name, next_start_at) VALUES ('tenant_check', now()) ON CONFLICT DO NOTHING;"
+                + " INSERT INTO app.operator_setup_link (id, operator_id, token_hash, created_at, expires_at, state)"
+                + " SELECT gen_random_uuid(), id, repeat('b', 64), now(), now() + interval '1 hour', 'open'"
+                + " FROM app.operator_account;"
+                + " INSERT INTO app.operator_session (id, operator_id, token_hash, started_at, last_activity_at)"
+                + " SELECT gen_random_uuid(), id, repeat('c', 64), now(), now() FROM app.operator_account;"
+                + " INSERT INTO app.operator_known_browser (id, operator_id, value_hash, started_at, expires_at)"
+                + " SELECT gen_random_uuid(), id, repeat('d', 64), now(), now() + interval '1 day'"
+                + " FROM app.operator_account;"
+                + " INSERT INTO app.platform_audit_window (window_start, first_at, last_at) VALUES (to_timestamp(0),"
+                + " to_timestamp(0), to_timestamp(0));");
+        for (String row : sql("""
+                SELECT n.nspname || '.' || c.relname || '|' || coalesce((SELECT a.attname FROM pg_attribute a
+                         WHERE a.attrelid = c.oid AND a.attname = 'organization_id' AND NOT a.attisdropped), '')
+                  FROM pg_class c JOIN pg_namespace n ON n.oid = c.relnamespace
+                 WHERE n.nspname IN ('app', 'audit') AND c.relkind IN ('r', 'p') AND NOT c.relispartition
+                 ORDER BY 1;""").split("\n")) {
+            String table = row.split("\\|", -1)[0];
+            String column = row.split("\\|", -1)[1];
+            if (EXCEPTIONS.contains(table) || table.equals("app.context_check")) {
+                continue;
+            }
+            if (table.equals("app.organization")) {
+                CUSTOMER.put(table, "id");
+            } else if (!column.isEmpty()) {
+                CUSTOMER.put(table, column);
+            } else {
+                PLATFORM.add(table);
+            }
+        }
+    }
+
+    @AfterAll
+    static void stop() {
+        testStorage.close();
+        database.close();
+        material.close();
+    }
+
+    private static OrganizationId organization(String name) {
+        return ((CreationResult.Created) TestOrganizations.creation(storage, TestAuditLogs.real())
+                .create(new NewOrganization("Org " + name, name, "owner@example.org", null),
+                        new OperatorActor(UUID.randomUUID(), "Operator", null, "setup"))).organization();
+    }
+
+    private static String sql(String query) {
+        return database.admin("classguard", query);
+    }
+
+    private static long adminCount(String table, String column, OrganizationId org) {
+        return Long.parseLong(sql("SELECT count(*) FROM " + table + " WHERE " + column + " = '" + org.value() + "';"));
+    }
+
+    /** Every table, and every part of a divided table, has exactly one forced row rule of its kind. */
+    @Test
+    void everyTableHasOneRowRuleOfItsKind() {
+        String[] rules = sql("""
+                SELECT t.name || '|' || t.relrowsecurity || '|' || t.relforcerowsecurity || '|' || t.parent || '|'
+                       || (SELECT count(*) FROM pg_policies pol WHERE pol.schemaname || '.' || pol.tablename = t.name)
+                       || '|' || coalesce((SELECT string_agg(pol.permissive || ':' || pol.cmd || ':'
+                       || (pol.qual = pol.with_check) || ':' || pol.qual, ';') FROM pg_policies pol
+                       WHERE pol.schemaname || '.' || pol.tablename = t.name), '')
+                  FROM (SELECT n.nspname || '.' || c.relname AS name, c.relrowsecurity, c.relforcerowsecurity,
+                               coalesce((SELECT pn.nspname || '.' || pc.relname FROM pg_inherits i
+                                  JOIN pg_class pc ON pc.oid = i.inhparent
+                                  JOIN pg_namespace pn ON pn.oid = pc.relnamespace WHERE i.inhrelid = c.oid), '')
+                                  AS parent
+                          FROM pg_class c JOIN pg_namespace n ON n.oid = c.relnamespace
+                         WHERE n.nspname IN ('app', 'audit') AND c.relkind IN ('r', 'p')) t
+                 WHERE t.name NOT IN ('app.databasechangelog', 'app.databasechangeloglock',
+                       'app.structure_version', 'app.context_check')
+                 ORDER BY 1;""").split("\n");
+        assertThat(rules).hasSizeGreaterThan(20);
+        assertThat(CUSTOMER).as("customer tables found").containsKeys("app.organization", "app.user_account",
+                "app.user_session", "app.user_known_browser", "audit.organization_record", "app.invitation");
+        assertThat(PLATFORM).as("platform tables found").contains("audit.platform_record", "app.sign_in_failure",
+                "app.operator_account", "app.telemetry_hour", "app.sign_in_serial");
+        for (String line : rules) {
+            String[] f = line.split("\\|", 6);
+            String table = f[3].isEmpty() ? f[0] : f[3];
+            assertThat(f[1] + f[2]).as(line + ": row rules enabled and forced").isEqualTo("truetrue");
+            if (!f[3].isEmpty()) {
+                // A part of a divided table: reached through its table, whose rule applies; read directly, its
+                // forced row rules without a rule of its own show nothing (and the application has no right on it).
+                assertThat(f[4]).as(line + ": a part has no rule of its own").isEqualTo("0");
+                assertThat(sql("SELECT has_table_privilege('classguard_app', '" + f[0] + "', 'SELECT,INSERT,UPDATE,"
+                        + "DELETE');")).as(line + ": no right on the part").isEqualTo("f");
+                continue;
+            }
+            assertThat(f[4]).as(line + ": exactly one rule").isEqualTo("1");
+            assertThat(f[5]).as(line + ": permissive, for all commands, same rule for reading and writing")
+                    .startsWith("PERMISSIVE:ALL:true:");
+            String qual = f[5].substring("PERMISSIVE:ALL:true:".length());
+            if (CUSTOMER.containsKey(table)) {
+                assertThat(qual).as(line).contains("current_setting('classguard.context'::text, true) = 'organization'")
+                        .contains(CUSTOMER.get(table) + " = (NULLIF(current_setting('classguard.organization_id'");
+            } else {
+                assertThat(PLATFORM).as(table + " is a platform table").contains(table);
+                assertThat(qual).as(line)
+                        .isEqualTo("(current_setting('classguard.context'::text, true) = 'platform'::text)");
+            }
+        }
+    }
+
+    /** Organization A sees all its rows and no row of B, in every customer table. */
+    @Test
+    void organizationASeesOnlyItsOwnRowsInEveryCustomerTable() {
+        CUSTOMER.forEach((table, column) -> {
+            assertThat(adminCount(table, column, b)).as(table + ": the seed has rows of B").isPositive();
+            long seen = storage.inOrganization(a, Access.READ_ONLY, s -> s.queryOne(
+                    "SELECT count(*) AS n FROM " + table).orElseThrow().getLong("n"));
+            long ofB = storage.inOrganization(a, Access.READ_ONLY, s -> s.queryOne(
+                    "SELECT count(*) AS n FROM " + table + " WHERE " + column + " = ?", b).orElseThrow()
+                    .getLong("n"));
+            assertThat(ofB).as(table + ": rows of B seen by A").isZero();
+            assertThat(seen).as(table + ": all rows of A").isEqualTo(adminCount(table, column, a));
+        });
+    }
+
+    /** Organization B changes and removes nothing of A, in every customer table. */
+    @Test
+    void organizationBChangesNothingOfA() {
+        Map<String, Long> before = new LinkedHashMap<>();
+        CUSTOMER.forEach((table, column) -> before.put(table, adminCount(table, column, a)));
+        CUSTOMER.forEach((table, column) -> {
+            for (String change : List.of("DELETE FROM " + table + " WHERE " + column + " = ?",
+                    "UPDATE " + table + " SET " + column + " = " + column + " WHERE " + column + " = ?")) {
+                try {
+                    int changed = storage.inOrganization(b, Access.READ_WRITE, s -> s.update(change, a));
+                    assertThat(changed).as(change).isZero();
+                } catch (StorageException.NotPermitted refused) {
+                    // No right for this change at all: also nothing changed.
+                }
+            }
+        });
+        CUSTOMER.forEach((table, column) -> assertThat(adminCount(table, column, a)).as(table)
+                .isEqualTo(before.get(table)));
+    }
+
+    /** The platform context sees no customer row; an organization context sees no platform row. */
+    @Test
+    void platformAndOrganizationContextsDoNotMix() {
+        CUSTOMER.keySet().forEach(table -> {
+            long seen = storage.inPlatform(Access.READ_ONLY, s -> s.queryOne(
+                    "SELECT count(*) AS n FROM " + table).orElseThrow().getLong("n"));
+            assertThat(seen).as("platform: " + table).isZero();
+        });
+        for (String table : PLATFORM) {
+            assertThat(Long.parseLong(sql("SELECT count(*) FROM " + table + ";"))).as(table + ": the seed has rows")
+                    .isPositive();
+            try {
+                long seen = storage.inOrganization(a, Access.READ_ONLY, s -> s.queryOne(
+                        "SELECT count(*) AS n FROM " + table).orElseThrow().getLong("n"));
+                assertThat(seen).as("A: " + table).isZero();
+            } catch (StorageException.NotPermitted refused) {
+                // The application has no right to read this table at all.
+            }
+        }
+    }
+
+    /** Without a context the application account sees nothing in any table and adds nothing (no bypass). */
+    @Test
+    void withoutAContextTheApplicationSeesAndAddsNothing() {
+        List<String> tables = new ArrayList<>(CUSTOMER.keySet());
+        tables.addAll(PLATFORM);
+        tables.add("app.context_check");
+        String list = String.join(",", tables.stream().map(t -> "'" + t + "'").toList());
+        var result = database.psql("classguard", "SET ROLE classguard_app;\n"
+                + "DO $$ DECLARE t text; n bigint; seen text := ''; BEGIN\n"
+                + " FOREACH t IN ARRAY ARRAY[" + list + "] LOOP\n"
+                + "  BEGIN EXECUTE format('SELECT count(*) FROM %s', t) INTO n;\n"
+                + "   IF n > 0 THEN seen := seen || t || '=' || n || ' '; END IF;\n"
+                + "  EXCEPTION WHEN insufficient_privilege THEN NULL; END;\n"
+                + " END LOOP;\n"
+                + " IF seen <> '' THEN RAISE EXCEPTION 'visible without context: %', seen; END IF;\n"
+                + "END $$;\n"
+                + "SELECT current_setting('row_security');");
+        assertThat(result.getExitCode()).as(result.getStderr()).isZero();
+        assertThat(result.getStdout().strip()).as("row security is on").isEqualTo("on");
+        var insert = database.psql("classguard", "SET ROLE classguard_app; INSERT INTO app.user_account"
+                + " (organization_id, id, email, name, role, state, password_hash, created_at, revision) VALUES ('"
+                + a.value() + "', gen_random_uuid(), 'x@example.org', 'X', 'owner', 'active',"
+                + " chr(36) || 'argon2id' || chr(36) || 'v=19', now(), 1);");
+        assertThat(insert.getExitCode()).isNotZero();
+        assertThat(insert.getStderr()).contains("row-level security");
+    }
+}

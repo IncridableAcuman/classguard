@@ -200,9 +200,9 @@ public final class SignInService {
                 // wait as the gate lets calculate), and an attempt whose limit is already reached by earlier
                 // attempts is blocked before any calculation.
                 boolean pending = storage.inPlatform(Access.READ_WRITE, s -> {
-                    s.queryOne("SELECT singleton FROM app.sign_in_serial FOR UPDATE");
+                    s.queryOne("SELECT singleton FROM app.sign_in_serial FOR UPDATE").orElseThrow();
                     boolean reached = browser.isPresent() ? knownBrowsers.ownLimitReached(s, browser.get(), now())
-                            : waitingTimeRuns(s, key, network) || reachedLimit(s, key, network).isPresent();
+                            : blockedInOneRead(s, key, network);
                     if (reached) {
                         return false;
                     }
@@ -269,7 +269,7 @@ public final class SignInService {
         return storage.inPlatform(Access.READ_ONLY, s -> waitingTimeRuns(s, key, network));
     }
 
-    private boolean waitingTimeRuns(StorageSession s, String key, String network) {
+    boolean waitingTimeRuns(StorageSession s, String key, String network) {
         Instant since = now().minus(settings.waitingTime());
         return s.queryOne("SELECT 1 AS one FROM app.sign_in_failure"
                 + " WHERE kind = 'wait_start' AND occurred_at > ? AND ((wait_limit = 'account_address'"
@@ -381,8 +381,44 @@ public final class SignInService {
         }
     }
 
+    /**
+     * T1 decision (FR-IAM-003/1, /2, /5, FR-AUD-004/7): a running waiting time, or a limit already reached by the
+     * attempts before this one. One statement, so one snapshot under READ COMMITTED: a waiting time that another
+     * transaction commits meanwhile is either seen (then it blocks) or not seen (then the counts before it, which
+     * started it, block). Rows of T1 cannot appear meanwhile, because T1 holds the lock of {@code app.sign_in_serial}.
+     */
+    boolean blockedInOneRead(StorageSession s, String key, String network) {
+        Instant now = now();
+        long waiting = settings.waitingTime().toSeconds();
+        Row row = s.queryOne("WITH w AS (SELECT wait_limit, max(occurred_at) AS started FROM app.sign_in_failure"
+                + " WHERE kind = 'wait_start' AND ((wait_limit = 'account_address' AND key_hash = ? AND network = ?)"
+                + " OR (wait_limit = 'address' AND network = ?) OR (wait_limit = 'account' AND key_hash = ?))"
+                + " GROUP BY wait_limit),"
+                + " e AS (SELECT"
+                + " (SELECT started FROM w WHERE wait_limit = 'account_address') + ? * interval '1 second' AS aa,"
+                + " (SELECT started FROM w WHERE wait_limit = 'address') + ? * interval '1 second' AS ad,"
+                + " (SELECT started FROM w WHERE wait_limit = 'account') + ? * interval '1 second' AS ac)"
+                + " SELECT EXISTS (SELECT 1 FROM w WHERE started > ?) AS waiting,"
+                + " count(*) FILTER (WHERE f.key_hash = ? AND f.network = ? AND f.occurred_at > ?"
+                + " AND (e.aa IS NULL OR f.occurred_at > e.aa)) AS account_address,"
+                + " count(*) FILTER (WHERE f.network = ? AND f.occurred_at > ?"
+                + " AND (e.ad IS NULL OR f.occurred_at > e.ad)) AS address,"
+                + " count(*) FILTER (WHERE f.key_hash = ? AND f.kind = 'password' AND f.occurred_at > ?"
+                + " AND (e.ac IS NULL OR f.occurred_at > e.ac)) AS account"
+                + " FROM e LEFT JOIN app.sign_in_failure f ON f.kind IN ('password', 'second_factor')"
+                + " AND f.state IN ('pending', 'failure') AND f.known_browser_hash IS NULL AND f.occurred_at > ?"
+                + " GROUP BY e.aa, e.ad, e.ac",
+                key, network, network, key, waiting, waiting, waiting, now.minus(settings.waitingTime()),
+                key, network, now.minus(settings.shortWindow()),
+                network, now.minus(settings.shortWindow()),
+                key, now.minus(settings.longWindow()),
+                now.minus(settings.longWindow())).orElseThrow();
+        return row.getBoolean("waiting") || row.getLong("account_address") >= settings.accountAddress()
+                || row.getLong("address") >= settings.address() || row.getLong("account") >= settings.accountPasswords();
+    }
+
     /** FR-IAM-003/1: the first limit that this failure reaches, counting the attempt row of this request. */
-    private Optional<Limit> reachedLimit(StorageSession p, String key, String network) {
+    Optional<Limit> reachedLimit(StorageSession p, String key, String network) {
         Instant now = now();
         Row counts = p.queryOne("SELECT"
                 + " count(*) FILTER (WHERE key_hash = ? AND network = ? AND occurred_at > ?) AS account_address,"

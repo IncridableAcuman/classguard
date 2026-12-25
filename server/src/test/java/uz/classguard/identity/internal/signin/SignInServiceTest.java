@@ -293,7 +293,7 @@ class SignInServiceTest {
     }
 
     /** AT-006: of 50 parallel wrong attempts for one account from one address, at most 5 are calculated. */
-    @Test
+    @org.junit.jupiter.api.RepeatedTest(10)
     void ofFiftyParallelAttemptsAtMostFiveAreCalculated() throws Exception {
         Org org = organization("active");
         SignInService service = service(TestAuditLogs.real(), new PasswordGate(4, Duration.ofSeconds(10), 64),

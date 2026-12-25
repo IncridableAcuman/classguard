@@ -26,6 +26,19 @@ if ! flock -n 9; then
     exit 3
 fi
 
+# Preconditions: fail at once with a clear reason instead of deep inside a step.
+for tool in docker git flock od; do
+    command -v "$tool" >/dev/null 2>&1 || { echo "check: '$tool' is needed but not found" >&2; exit 2; }
+done
+if ! docker info >/dev/null 2>&1; then
+    echo "check: Docker is not reachable (it runs the test databases and both scanners)" >&2
+    exit 2
+fi
+if [ "$ONLY_SCANS" = false ] && ! command -v java >/dev/null 2>&1 && [ -z "${JAVA_HOME:-}" ]; then
+    echo "check: Java 21 is needed for the build (no java on PATH, no JAVA_HOME)" >&2
+    exit 2
+fi
+
 SCRATCH="$(mktemp -d)"
 trap 'rm -rf "$SCRATCH"' EXIT
 FAILED=()
@@ -38,6 +51,10 @@ gitleaks_git() { # $1: repository
 }
 gitleaks_stdin() {
     docker run --rm -i --network none "$GITLEAKS_IMAGE" stdin --redact --no-banner --log-level warn --exit-code 1
+}
+uncommitted() { # $1: repository. Changed tracked files, and new files git does not ignore (git diff omits those).
+    git -C "$1" diff HEAD
+    git -C "$1" ls-files -z --others --exclude-standard | (cd "$1" && xargs -0 -r cat --)
 }
 osv() { # $1: folder with lock files; rest: --lockfile names
     local folder="$1"; shift
@@ -57,6 +74,10 @@ git -C "$SCRATCH/leak" -c user.name=check -c user.email=check@example.invalid co
 if gitleaks_git "$SCRATCH/leak" >/dev/null 2>&1; then
     FAILED+=("self-test: the secret scan did not find a planted secret")
 fi
+printf 'key = "%s"\n' "ghp_$(od -An -tx1 -N18 /dev/urandom | tr -d ' \n')" >"$SCRATCH/leak/new-file.txt"
+if uncommitted "$SCRATCH/leak" | gitleaks_stdin >/dev/null 2>&1; then
+    FAILED+=("self-test: the secret scan did not find a secret in a new, not yet committed file")
+fi
 printf 'com.google.guava:guava:32.1.3-android=testRuntimeClasspath\nempty=\n' >"$SCRATCH/gradle.lockfile"
 if osv "$SCRATCH" gradle.lockfile >/dev/null 2>&1; then
     FAILED+=("self-test: the dependency scan did not find a known weak library")
@@ -70,6 +91,11 @@ if [ "$ONLY_SCANS" = false ]; then
     if ! (cd "$ROOT/server" && ./gradlew --no-daemon cleanTest build); then
         FAILED+=("Gradle build or tests failed")
     fi
+    # Totals from the test reports of this run (cleanTest removed older ones).
+    TOTALS="$(cat "$ROOT"/server/build/test-results/*/*.xml 2>/dev/null | grep -o '<testsuite [^>]*>' \
+        | sed -E 's/.* tests="([0-9]+)" skipped="([0-9]+)" failures="([0-9]+)" errors="([0-9]+)".*/\1 \2 \3 \4/' \
+        | awk '{t+=$1; s+=$2; f+=$3+$4} END {printf "%d tests, %d failed, %d skipped", t, f, s}')"
+    echo "test reports: $TOTALS"
 fi
 
 step "secret scan: git history"
@@ -77,7 +103,7 @@ if ! gitleaks_git "$ROOT"; then
     FAILED+=("secret scan: finding in the git history")
 fi
 step "secret scan: changes not yet committed"
-if ! git -C "$ROOT" diff HEAD | gitleaks_stdin; then
+if ! uncommitted "$ROOT" | gitleaks_stdin; then
     FAILED+=("secret scan: finding in changes not yet committed")
 fi
 
