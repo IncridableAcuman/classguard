@@ -1,4 +1,4 @@
 /**
- * Inner part of organization. Empty in M1 part 1.
+ * Inner part of organization: storage of organizations and invitations (M1 part 7).
  */
 package uz.classguard.organization.internal;

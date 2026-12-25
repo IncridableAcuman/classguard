@@ -72,8 +72,8 @@ class MigrationProgramTest {
               FROM app.databasechangelog
             ORDER BY 1;""";
 
-    /** Change sets of the product change log (files 0001, 0002, 0003 with two). */
-    private static final int CHANGE_SETS = 4;
+    /** Change sets of the product change log (files 0001, 0002, 0003 with two, 0004). */
+    private static final int CHANGE_SETS = 5;
 
     private static TestDatabase database;
     private static TestMaterial material;
@@ -122,7 +122,8 @@ class MigrationProgramTest {
                 SELECT string_agg(c.relname || ':' || pg_get_userbyid(c.relowner), ',' ORDER BY c.relname)
                   FROM pg_class c WHERE c.relnamespace = 'app'::regnamespace AND c.relkind = 'r';"""))
                 .isEqualTo("context_check:classguard_migration,databasechangelog:classguard_migration,"
-                        + "databasechangeloglock:classguard_migration,organization_chain:classguard_migration,"
+                        + "databasechangeloglock:classguard_migration,invitation:classguard_migration,"
+                        + "organization:classguard_migration,organization_chain:classguard_migration,"
                         + "platform_chain:classguard_migration,structure_version:classguard_migration");
         assertThat(database.admin("classguard", """
                 SELECT has_table_privilege('classguard_app', 'app.structure_version', 'SELECT'),
