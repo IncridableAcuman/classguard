@@ -34,7 +34,7 @@ The Product Owner approved the **direction** (D-08) and chose Java 21 with Sprin
 | ADR-021 | Typed settings and tasks, no free commands | `PROPOSED` |
 | ADR-022 | Method for operation: open; Docker Compose only for local development | `OPEN` |
 | ADR-023 | Continuous archiving with a trusted recovery point | `PROPOSED` |
-| ADR-024 | API described in one OpenAPI file, version in the path | `DEFERRED` (D-89): judged again before M1 part 8 |
+| ADR-024 | API described in one OpenAPI file, version in the path | `APPROVED` for M1 part 8 (D-134); earlier `DEFERRED` (D-89) |
 | ADR-025 | Structured logs, local measurements, outside availability check | `PROPOSED` |
 | ADR-026 | One repository with CI on GitHub | `APPROVED WITH CONDITIONS` (D-87), not final |
 | ADR-027 | macOS agent after the pilot | `DEFERRED` |
@@ -381,7 +381,7 @@ The Product Owner approved the **direction** (D-08) and chose Java 21 with Sprin
 
 | Field | Content |
 |---|---|
-| Status | `DEFERRED` (D-89, 2026-12-24): judged again before M1 part 8. M1 parts 1 to 5 have only `/health` (AT-099) and no OpenAPI file. Earlier: `PROPOSED` |
+| Status | `APPROVED` for M1 part 8 (D-134, 2026-12-25): file `api/openapi.yaml` without `/health`, contract test with a test-only library. Earlier: `DEFERRED` (D-89, 2026-12-24): judged again before M1 part 8. M1 parts 1 to 5 have only `/health` (AT-099) and no OpenAPI file. Earlier: `PROPOSED` |
 | Context | Console, tests, and server must agree. |
 | Alternatives | Code first; GraphQL; versions in headers |
 | Advantages | Generated types for console and agent; contract tests for the server; good for review |
