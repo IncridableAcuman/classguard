@@ -135,9 +135,11 @@ class AuditSchemaTest {
     void onlyMigrationIsAMemberOfThePartitionOwnerAndWithoutInheritance() {
         assertThat(sql("""
                 SELECT string_agg(pg_get_userbyid(member) || '>' || pg_get_userbyid(roleid) || ':' || inherit_option
-                                  || set_option || admin_option, ',')
+                                  || set_option || admin_option, ','
+                                  ORDER BY pg_get_userbyid(roleid))
                   FROM pg_auth_members
                  WHERE pg_get_userbyid(member) LIKE 'classguard%' OR pg_get_userbyid(roleid) LIKE 'classguard%';"""))
-                .isEqualTo("classguard_migration>classguard_partition_owner:falsetruefalse");
+                .isEqualTo("classguard_migration>classguard_lookup_owner:falsetruefalse,"
+                        + "classguard_migration>classguard_partition_owner:falsetruefalse");
     }
 }

@@ -56,7 +56,10 @@ class At107RightsListTest {
                         "app.operator_session " + ORG,
                         "app.operator_setup_link " + ORG,
                         "app.organization " + ORG,
+                        "app.organization_audit_window " + ORG,
+                        "app.organization_audit_window_account " + ORG,
                         "app.organization_chain " + ORG,
+                        "app.platform_audit_window " + ORG,
                         "app.platform_chain " + ORG,
                         "app.sign_in_failure " + ORG,
                         "app.structure_version classguard_migration",
@@ -90,7 +93,10 @@ class At107RightsListTest {
                         "app.operator_session classguard_app DELETE,INSERT,SELECT",
                         "app.operator_setup_link classguard_app SELECT",
                         "app.organization classguard_app INSERT,SELECT",
+                        "app.organization_audit_window classguard_app INSERT,SELECT",
+                        "app.organization_audit_window_account classguard_app INSERT,SELECT",
                         "app.organization_chain classguard_app INSERT,SELECT",
+                        "app.platform_audit_window classguard_app INSERT,SELECT",
                         "app.platform_chain classguard_app SELECT",
                         "app.sign_in_failure classguard_app INSERT,SELECT",
                         "app.structure_version classguard_app SELECT",
@@ -122,8 +128,11 @@ class At107RightsListTest {
                                 + "last_verified_at",
                         "app.operator_setup_link classguard_app UPDATE state",
                         "app.organization classguard_app UPDATE display_name,recovery_contact,revision,state",
+                        "app.organization_audit_window classguard_app UPDATE blocked,combined_start,last_at,no_wait,over_limit,overflow,summarized",
                         "app.organization_chain classguard_app UPDATE last_position,last_value",
+                        "app.platform_audit_window classguard_app UPDATE blocked,combined_start,last_at,no_wait,over_limit,overflow,summarized",
                         "app.platform_chain classguard_app UPDATE last_position,last_value",
+                        "app.sign_in_failure classguard_app UPDATE state",
                         "app.user_account classguard_app UPDATE disabled_at,name,password_hash,revision,role,state",
                         "app.user_known_browser classguard_app UPDATE end_reason,ended_at",
                         "app.user_session classguard_app UPDATE end_reason,ended_at,last_activity_at,"
@@ -140,11 +149,28 @@ class At107RightsListTest {
                                      WHERE r.oid <> p.proowner AND r.rolname LIKE 'classguard%'
                                        AND has_function_privilege(r.oid, p.oid, 'EXECUTE')), '-')
                        || ' public=' || has_function_privilege('public', p.oid, 'EXECUTE')
-                  FROM pg_proc p WHERE p.pronamespace IN ('app'::regnamespace, 'audit'::regnamespace)
+                  FROM pg_proc p WHERE p.pronamespace IN ('app'::regnamespace, 'audit'::regnamespace, 'lookup'::regnamespace)
                 UNION ALL
-                SELECT 'view ' || schemaname || '.' || viewname FROM pg_views WHERE schemaname IN ('app', 'audit');"""))
-                .containsExactly("function audit.create_parts(integer) owner=classguard_partition_owner definer=true"
-                        + " execute=classguard_partition_maintenance public=false");
+                SELECT 'view ' || schemaname || '.' || viewname FROM pg_views WHERE schemaname IN ('app', 'audit', 'lookup')
+                UNION ALL
+                SELECT 'lookup column ' || table_name || '.' || column_name FROM information_schema.column_privileges
+                 WHERE grantee = 'classguard_lookup_owner' AND privilege_type = 'SELECT';"""))
+                .containsExactlyElementsOf(new TreeSet<>(List.of(
+                        "function audit.create_parts(integer) owner=classguard_partition_owner definer=true"
+                                + " execute=classguard_partition_maintenance public=false",
+                        "function lookup.sign_in_account(text,text) owner=classguard_lookup_owner definer=true"
+                                + " execute=classguard_app public=false",
+                        "function lookup.user_session(text) owner=classguard_lookup_owner definer=true"
+                                + " execute=classguard_app public=false",
+                        // Written exception (§3.4): the function owner may bypass row rules, only these columns.
+                        "lookup column organization.id", "lookup column organization.sign_in_name",
+                        "lookup column organization.state", "lookup column user_account.email",
+                        "lookup column user_account.id", "lookup column user_account.organization_id",
+                        "lookup column user_account.password_hash", "lookup column user_account.state",
+                        "lookup column user_session.ended_at", "lookup column user_session.id",
+                        "lookup column user_session.last_activity_at", "lookup column user_session.last_verified_at",
+                        "lookup column user_session.organization_id", "lookup column user_session.started_at",
+                        "lookup column user_session.token_hash", "lookup column user_session.user_id")));
     }
 
     @Test
@@ -158,7 +184,7 @@ class At107RightsListTest {
                        || coalesce((SELECT string_agg(r.rolname, ',' ORDER BY r.rolname) FROM pg_roles r
                                      WHERE r.oid <> n.nspowner AND (r.rolname LIKE 'classguard%' OR r.rolname = 'public')
                                        AND has_schema_privilege(r.oid, n.oid, 'CREATE')), '-')
-                  FROM pg_namespace n WHERE nspname IN ('app', 'audit', 'public')
+                  FROM pg_namespace n WHERE nspname IN ('app', 'audit', 'lookup', 'public')
                 UNION ALL
                 SELECT 'role ' || rolname || ' login=' || rolcanlogin || ' super=' || rolsuper || ' bypassrls='
                        || rolbypassrls || ' createrole=' || rolcreaterole || ' createdb=' || rolcreatedb
@@ -169,17 +195,20 @@ class At107RightsListTest {
                   FROM pg_auth_members
                  WHERE pg_get_userbyid(member) LIKE 'classguard%' OR pg_get_userbyid(roleid) LIKE 'classguard%';"""))
                 .containsExactlyElementsOf(new TreeSet<>(List.of(
+                        "member classguard_migration>classguard_lookup_owner inherit=false set=true admin=false",
                         "member classguard_migration>classguard_partition_owner inherit=false set=true admin=false",
                         "role classguard_app login=true super=false bypassrls=false createrole=false createdb=false",
+                        "role classguard_lookup_owner login=false super=false bypassrls=true createrole=false createdb=false",
                         "role classguard_migration login=true super=false bypassrls=false createrole=false"
                                 + " createdb=false",
                         "role classguard_partition_maintenance login=true super=false bypassrls=false"
                                 + " createrole=false createdb=false",
                         "role classguard_partition_owner login=false super=false bypassrls=false createrole=false"
                                 + " createdb=false",
-                        "schema app owner=classguard_migration usage=classguard_app create=-",
+                        "schema app owner=classguard_migration usage=classguard_app,classguard_lookup_owner create=-",
                         "schema audit owner=classguard_partition_owner usage=classguard_app,"
                                 + "classguard_partition_maintenance create=-",
+                        "schema lookup owner=classguard_migration usage=classguard_app,classguard_lookup_owner create=classguard_lookup_owner",
                         "schema public owner=pg_database_owner usage=- create=-")));
     }
 }

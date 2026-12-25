@@ -53,9 +53,10 @@ class ApplicationRoleSecurityTest {
                 SELECT count(*) FROM pg_auth_members m JOIN pg_roles r ON r.oid = m.member
                  WHERE r.rolname = 'classguard_app';""")).isEqualTo("0");
         assertThat(database.admin("classguard", """
-                SELECT string_agg(pg_get_userbyid(m.roleid) || ':' || m.inherit_option || m.set_option, ',')
+                SELECT string_agg(pg_get_userbyid(m.roleid) || ':' || m.inherit_option || m.set_option, ','
+                                  ORDER BY pg_get_userbyid(m.roleid))
                   FROM pg_auth_members m JOIN pg_roles r ON r.oid = m.member
-                 WHERE r.rolname = 'classguard_migration';""")).isEqualTo("classguard_partition_owner:falsetrue");
+                 WHERE r.rolname = 'classguard_migration';""")).isEqualTo("classguard_lookup_owner:falsetrue,classguard_partition_owner:falsetrue");
         assertThat(database.admin("classguard", """
                 SELECT pg_get_userbyid(datdba) FROM pg_database WHERE datname = 'classguard';""")).isEqualTo("postgres");
         assertThat(database.admin("classguard", """

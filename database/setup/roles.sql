@@ -28,6 +28,10 @@ BEGIN
     IF NOT EXISTS (SELECT FROM pg_catalog.pg_roles WHERE rolname = 'classguard_partition_maintenance') THEN
         CREATE ROLE classguard_partition_maintenance LOGIN;
     END IF;
+    -- Part 8 (DATABASE_ARCHITECTURE §3, §3.4): function owner of the early lookups; nobody signs in.
+    IF NOT EXISTS (SELECT FROM pg_catalog.pg_roles WHERE rolname = 'classguard_lookup_owner') THEN
+        CREATE ROLE classguard_lookup_owner NOLOGIN;
+    END IF;
 END
 $$;
 
@@ -54,6 +58,10 @@ ALTER ROLE classguard_partition_owner NOLOGIN NOSUPERUSER NOCREATEDB NOCREATEROL
 ALTER ROLE classguard_partition_maintenance LOGIN NOSUPERUSER NOCREATEDB NOCREATEROLE NOINHERIT NOREPLICATION
     NOBYPASSRLS CONNECTION LIMIT 1;
 ALTER ROLE classguard_partition_maintenance SET lock_timeout = '2s';
+-- Function owner (part 8, §3.4): owns only the early lookups, may bypass row rules (that is its purpose), has only
+-- the needed column rights (given by the change files) and CREATE in schema lookup. The migration account cannot
+-- create a role that bypasses row rules, so the administrator creates it here.
+ALTER ROLE classguard_lookup_owner NOLOGIN NOSUPERUSER NOCREATEDB NOCREATEROLE NOINHERIT NOREPLICATION BYPASSRLS;
 
 -- No membership of a product role in any role (predefined roles included), §C4. The only membership is given again
 -- below: migration in the partition owner with INHERIT FALSE, SET TRUE (§3.1, D-72).
@@ -65,7 +73,7 @@ BEGIN
                JOIN pg_catalog.pg_roles r ON r.oid = a.member
                JOIN pg_catalog.pg_roles g ON g.oid = a.roleid
               WHERE r.rolname IN ('classguard_app', 'classguard_migration', 'classguard_partition_owner',
-                                  'classguard_partition_maintenance')
+                                  'classguard_partition_maintenance', 'classguard_lookup_owner')
     LOOP
         EXECUTE format('REVOKE %I FROM %I', m.grp, m.member);
     END LOOP;
@@ -106,3 +114,14 @@ REVOKE ALL ON SCHEMA audit FROM PUBLIC;
 GRANT USAGE ON SCHEMA audit TO classguard_app, classguard_partition_maintenance;
 GRANT classguard_partition_owner TO classguard_migration WITH INHERIT FALSE, SET TRUE;
 ALTER DEFAULT PRIVILEGES FOR ROLE classguard_partition_owner REVOKE EXECUTE ON FUNCTIONS FROM PUBLIC;
+
+-- Part 8 (§3.4): schema lookup for the early lookups. Owned by migration; only the function owner may create in it.
+-- Migration may switch to the function owner for a change file (INHERIT FALSE); it is on the AT-107 list for that.
+CREATE SCHEMA IF NOT EXISTS lookup AUTHORIZATION classguard_migration;
+ALTER SCHEMA lookup OWNER TO classguard_migration;
+REVOKE ALL ON SCHEMA lookup FROM PUBLIC;
+GRANT USAGE, CREATE ON SCHEMA lookup TO classguard_lookup_owner;
+GRANT USAGE ON SCHEMA lookup TO classguard_app;
+GRANT USAGE ON SCHEMA app TO classguard_lookup_owner;
+GRANT classguard_lookup_owner TO classguard_migration WITH INHERIT FALSE, SET TRUE;
+ALTER DEFAULT PRIVILEGES FOR ROLE classguard_lookup_owner REVOKE EXECUTE ON FUNCTIONS FROM PUBLIC;

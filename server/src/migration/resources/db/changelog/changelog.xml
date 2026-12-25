@@ -15,4 +15,5 @@
     <include file="0003-audit.sql" relativeToChangelogFile="true"/>
     <include file="0004-organization.sql" relativeToChangelogFile="true"/>
     <include file="0005-identity.sql" relativeToChangelogFile="true"/>
+    <include file="0006-sign-in.sql" relativeToChangelogFile="true"/>
 </databaseChangeLog>
