@@ -37,6 +37,8 @@ class At019CustomerRecordsTest {
                     + HASH + "', " + NOW + ", " + NOW + " + interval '1 hour', 'open', 1)",
             "INSERT INTO app.organization_chain (organization_id, last_position, last_value) VALUES (?, 0, '" + HASH
                     + "')",
+            "INSERT INTO app.device_group (organization_id, id, name, created_at, revision)"
+                    + " VALUES (?, gen_random_uuid(), 'G', " + NOW + ", 1)",
             "INSERT INTO app.user_account (organization_id, id, email, name, role, state, password_hash, created_at,"
                     + " revision) VALUES (?, gen_random_uuid(), 'u@example.org', 'U', 'owner', 'active',"
                     + " chr(36) || 'argon2id' || chr(36) || 'v=19', " + NOW + ", 1)",
@@ -98,6 +100,7 @@ class At019CustomerRecordsTest {
         }
         assertThat(database.admin("classguard", "SELECT (SELECT count(*) FROM app.organization)"
                 + " + (SELECT count(*) FROM app.invitation) + (SELECT count(*) FROM app.organization_chain)"
+                + " + (SELECT count(*) FROM app.device_group)"
                 + " + (SELECT count(*) FROM audit.organization_record) + (SELECT count(*) FROM app.user_account)"
                 + " + (SELECT count(*) FROM app.user_session) + (SELECT count(*) FROM app.user_known_browser)"
                 + " + (SELECT count(*) FROM app.organization_audit_window)"

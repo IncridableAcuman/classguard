@@ -58,7 +58,18 @@ class RouteRulesTest {
             Map.entry("GET /api/v1/audit-events", "audit.read"),
             Map.entry("POST /api/v1/users/{id}/password-reset", "user.manage+V"),
             Map.entry("POST /api/v1/password-resets/complete", "OPEN"),
-            Map.entry("PUT /api/v1/me/password", "SESSION+V")));
+            Map.entry("PUT /api/v1/me/password", "SESSION+V"),
+            Map.entry("GET /api/v1/devices", "device.read"),
+            Map.entry("GET /api/v1/devices/{id}", "device.read"),
+            Map.entry("GET /api/v1/devices/{id}/events", "device.read"),
+            Map.entry("PATCH /api/v1/devices/{id}", "device.manage"),
+            Map.entry("POST /api/v1/devices/{id}/revoke", "device.manage+V"),
+            Map.entry("POST /api/v1/devices/{id}/retire", "device.manage+V"),
+            Map.entry("GET /api/v1/groups", "device.read"),
+            Map.entry("POST /api/v1/groups", "group.manage"),
+            Map.entry("PATCH /api/v1/groups/{id}", "group.manage"),
+            Map.entry("DELETE /api/v1/groups/{id}", "group.manage"),
+            Map.entry("POST /api/v1/groups/{id}/members", "group.manage")));
 
     private static final RecentVerification NEVER = p -> false;
     private static final RecentVerification ALWAYS = p -> true;

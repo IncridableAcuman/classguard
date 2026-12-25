@@ -23,8 +23,8 @@ public final class ModuleRules {
 
     /**
      * Approved direct dependencies (BACKEND_ARCHITECTURE.md §2). An arrow points to the {@code api} package
-     * of the target. device, enrollment and policy are not built in M1; their arrows to platform are added
-     * when they are built (D-108). enrollment and policy to audit are DEFERRED (D-110). Tasks and releases
+     * of the target. device is built from M3 (console side) with its arrow to platform (D-108); enrollment and
+     * policy are not built yet, their arrows to platform are added when they are built (D-108). enrollment and policy to audit are DEFERRED (D-110). Tasks and releases
      * are not modules (D-111).
      */
     public static final Map<String, Set<String>> APPROVED;
@@ -35,7 +35,7 @@ public final class ModuleRules {
         approved.put("audit", Set.of("platform"));
         approved.put("organization", Set.of("audit", "platform"));
         approved.put("identity", Set.of("organization", "audit", "platform"));
-        approved.put("device", Set.of("organization", "audit"));
+        approved.put("device", Set.of("organization", "audit", "platform"));
         approved.put("enrollment", Set.of("device", "identity"));
         approved.put("policy", Set.of("device"));
         APPROVED = java.util.Collections.unmodifiableMap(approved);

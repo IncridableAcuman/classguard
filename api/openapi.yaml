@@ -16,6 +16,7 @@ tags:
   - name: organization
   - name: users
   - name: audit
+  - name: devices
 paths:
   /api/v1/session:
     post:
@@ -621,6 +622,350 @@ paths:
         '403': {$ref: '#/components/responses/Error'}
         '422': {$ref: '#/components/responses/Error'}
         '503': {$ref: '#/components/responses/Error'}
+  /api/v1/devices:
+    get:
+      tags: [devices]
+      operationId: listDevices
+      summary: Devices of the own organization (FR-ADM-001, FR-MON-002)
+      description: >-
+        device.read. Sort name (default) or lastSeen (newest first, never connected last); pages of
+        50 (at most 200). connection is computed from the server's time of the last heartbeat
+        (online up to 180 s). The value checking is accepted but no device is in it yet (FR-MON-002/4
+        not built). Devices are created only by enrollment, which waits for D-110.
+      security:
+        - userSession: []
+      parameters:
+        - {name: search, in: query, required: false, schema: {type: string, maxLength: 100}}
+        - {name: state, in: query, required: false, schema: {type: string, enum: [pending, active, revoked, retired]}}
+        - {name: connection, in: query, required: false, schema: {type: string, enum: [online, offline, never_connected, checking]}}
+        - {name: os, in: query, required: false, schema: {type: string, enum: [linux, windows, macos]}}
+        - {name: groupId, in: query, required: false, schema: {type: string, format: uuid}}
+        - {name: sort, in: query, required: false, schema: {type: string, enum: [name, lastSeen]}}
+        - {name: cursor, in: query, required: false, schema: {type: string}}
+        - {name: limit, in: query, required: false, schema: {type: integer, minimum: 1, maximum: 200}}
+      responses:
+        '200':
+          description: One page.
+          content:
+            application/json:
+              schema:
+                type: object
+                additionalProperties: false
+                required: [items, nextCursor, serverTime]
+                properties:
+                  items: {type: array, items: {$ref: '#/components/schemas/Device'}}
+                  nextCursor: {type: [string, 'null']}
+                  serverTime: {type: string, format: date-time}
+        '400': {$ref: '#/components/responses/Error'}
+        '401': {$ref: '#/components/responses/Error'}
+        '403': {$ref: '#/components/responses/Error'}
+        '422': {$ref: '#/components/responses/Error'}
+        '503': {$ref: '#/components/responses/Error'}
+  /api/v1/devices/{id}:
+    get:
+      tags: [devices]
+      operationId: getDevice
+      summary: One device (FR-ADM-002); facts, health and policy results are not collected yet (B-11)
+      security:
+        - userSession: []
+      parameters:
+        - {name: id, in: path, required: true, schema: {type: string, format: uuid}}
+      responses:
+        '200':
+          description: The device.
+          content:
+            application/json:
+              schema: {$ref: '#/components/schemas/DeviceDetails'}
+        '400': {$ref: '#/components/responses/Error'}
+        '401': {$ref: '#/components/responses/Error'}
+        '403': {$ref: '#/components/responses/Error'}
+        '404': {$ref: '#/components/responses/Error'}
+        '503': {$ref: '#/components/responses/Error'}
+    patch:
+      tags: [devices]
+      operationId: changeDevice
+      summary: Ownership type (FR-DEV-006); only corporate is accepted
+      security:
+        - userSession: []
+      parameters:
+        - {name: id, in: path, required: true, schema: {type: string, format: uuid}}
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              type: object
+              additionalProperties: false
+              required: [ownership, revision]
+              properties:
+                ownership: {type: string, enum: [corporate]}
+                revision: {type: integer, minimum: 1}
+      responses:
+        '200':
+          description: The device.
+          content:
+            application/json:
+              schema: {$ref: '#/components/schemas/DeviceDetails'}
+        '400': {$ref: '#/components/responses/Error'}
+        '401': {$ref: '#/components/responses/Error'}
+        '403': {$ref: '#/components/responses/Error'}
+        '404': {$ref: '#/components/responses/Error'}
+        '409': {$ref: '#/components/responses/Error'}
+        '422': {$ref: '#/components/responses/Error'}
+        '503': {$ref: '#/components/responses/Error'}
+  /api/v1/devices/{id}/events:
+    get:
+      tags: [devices]
+      operationId: listDeviceEvents
+      summary: Device history, newest first (FR-ADM-002/1)
+      security:
+        - userSession: []
+      parameters:
+        - {name: id, in: path, required: true, schema: {type: string, format: uuid}}
+        - {name: type, in: query, required: false, schema: {type: string, maxLength: 40}}
+        - {name: from, in: query, required: false, schema: {type: string, format: date-time}}
+        - {name: to, in: query, required: false, schema: {type: string, format: date-time}}
+        - {name: cursor, in: query, required: false, schema: {type: string}}
+        - {name: limit, in: query, required: false, schema: {type: integer, minimum: 1, maximum: 200}}
+      responses:
+        '200':
+          description: One page.
+          content:
+            application/json:
+              schema:
+                type: object
+                additionalProperties: false
+                required: [items, nextCursor, serverTime]
+                properties:
+                  items: {type: array, items: {$ref: '#/components/schemas/DeviceEvent'}}
+                  nextCursor: {type: [string, 'null']}
+                  serverTime: {type: string, format: date-time}
+        '400': {$ref: '#/components/responses/Error'}
+        '401': {$ref: '#/components/responses/Error'}
+        '403': {$ref: '#/components/responses/Error'}
+        '404': {$ref: '#/components/responses/Error'}
+        '422': {$ref: '#/components/responses/Error'}
+        '503': {$ref: '#/components/responses/Error'}
+  /api/v1/devices/{id}/revoke:
+    post:
+      tags: [devices]
+      operationId: revokeDevice
+      summary: End the trust in a device at once (FR-DEV-004); also in the storage state
+      description: >-
+        device.manage and V. Pending or active only; every credential of the device ends. Revoked or
+        retired 409. There is no way back to active.
+      security:
+        - userSession: []
+      parameters:
+        - {name: id, in: path, required: true, schema: {type: string, format: uuid}}
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              type: object
+              additionalProperties: false
+              required: [reason]
+              properties:
+                reason: {type: string, minLength: 1, maxLength: 500}
+      responses:
+        '200':
+          description: Revoked.
+          content:
+            application/json:
+              schema: {$ref: '#/components/schemas/DeviceChange'}
+        '400': {$ref: '#/components/responses/Error'}
+        '401': {$ref: '#/components/responses/Error'}
+        '403': {$ref: '#/components/responses/Error'}
+        '404': {$ref: '#/components/responses/Error'}
+        '409': {$ref: '#/components/responses/Error'}
+        '422': {$ref: '#/components/responses/Error'}
+        '503': {$ref: '#/components/responses/Error'}
+  /api/v1/devices/{id}/retire:
+    post:
+      tags: [devices]
+      operationId: retireDevice
+      summary: Request retirement (active) or retire at once (revoked) (FR-DEV-005)
+      description: >-
+        device.manage and V. Active: retirement requested (a repeat answers the existing time). Revoked:
+        retired without contact, removal not confirmed. Pending or retired 409.
+      security:
+        - userSession: []
+      parameters:
+        - {name: id, in: path, required: true, schema: {type: string, format: uuid}}
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              type: object
+              additionalProperties: false
+              required: [reason]
+              properties:
+                reason: {type: string, minLength: 1, maxLength: 500}
+      responses:
+        '200':
+          description: Requested or retired.
+          content:
+            application/json:
+              schema: {$ref: '#/components/schemas/DeviceChange'}
+        '400': {$ref: '#/components/responses/Error'}
+        '401': {$ref: '#/components/responses/Error'}
+        '403': {$ref: '#/components/responses/Error'}
+        '404': {$ref: '#/components/responses/Error'}
+        '409': {$ref: '#/components/responses/Error'}
+        '422': {$ref: '#/components/responses/Error'}
+        '503': {$ref: '#/components/responses/Error'}
+  /api/v1/groups:
+    get:
+      tags: [devices]
+      operationId: listGroups
+      summary: Static groups (FR-DEV-007); members via GET /api/v1/devices?groupId=
+      security:
+        - userSession: []
+      parameters:
+        - {name: cursor, in: query, required: false, schema: {type: string}}
+        - {name: limit, in: query, required: false, schema: {type: integer, minimum: 1, maximum: 200}}
+      responses:
+        '200':
+          description: One page.
+          content:
+            application/json:
+              schema:
+                type: object
+                additionalProperties: false
+                required: [items, nextCursor, serverTime]
+                properties:
+                  items: {type: array, items: {$ref: '#/components/schemas/Group'}}
+                  nextCursor: {type: [string, 'null']}
+                  serverTime: {type: string, format: date-time}
+        '400': {$ref: '#/components/responses/Error'}
+        '401': {$ref: '#/components/responses/Error'}
+        '403': {$ref: '#/components/responses/Error'}
+        '422': {$ref: '#/components/responses/Error'}
+        '503': {$ref: '#/components/responses/Error'}
+    post:
+      tags: [devices]
+      operationId: createGroup
+      summary: Create a static group (FR-DEV-007)
+      security:
+        - userSession: []
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              type: object
+              additionalProperties: false
+              required: [name]
+              properties:
+                name: {type: string, minLength: 1, maxLength: 100}
+      responses:
+        '201':
+          description: Created.
+          content:
+            application/json:
+              schema: {$ref: '#/components/schemas/Group'}
+        '400': {$ref: '#/components/responses/Error'}
+        '401': {$ref: '#/components/responses/Error'}
+        '403': {$ref: '#/components/responses/Error'}
+        '409': {$ref: '#/components/responses/Error'}
+        '422': {$ref: '#/components/responses/Error'}
+        '503': {$ref: '#/components/responses/Error'}
+  /api/v1/groups/{id}:
+    patch:
+      tags: [devices]
+      operationId: renameGroup
+      summary: Rename a static group (FR-DEV-007)
+      security:
+        - userSession: []
+      parameters:
+        - {name: id, in: path, required: true, schema: {type: string, format: uuid}}
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              type: object
+              additionalProperties: false
+              required: [name, revision]
+              properties:
+                name: {type: string, minLength: 1, maxLength: 100}
+                revision: {type: integer, minimum: 1}
+      responses:
+        '200':
+          description: The group.
+          content:
+            application/json:
+              schema: {$ref: '#/components/schemas/Group'}
+        '400': {$ref: '#/components/responses/Error'}
+        '401': {$ref: '#/components/responses/Error'}
+        '403': {$ref: '#/components/responses/Error'}
+        '404': {$ref: '#/components/responses/Error'}
+        '409': {$ref: '#/components/responses/Error'}
+        '422': {$ref: '#/components/responses/Error'}
+        '503': {$ref: '#/components/responses/Error'}
+    delete:
+      tags: [devices]
+      operationId: deleteGroup
+      summary: Delete a static group and its memberships (FR-DEV-007)
+      description: confirm is needed only for a group with an assigned policy; policies do not exist yet.
+      security:
+        - userSession: []
+      parameters:
+        - {name: id, in: path, required: true, schema: {type: string, format: uuid}}
+        - {name: confirm, in: query, required: false, schema: {type: boolean}}
+      responses:
+        '204':
+          description: Deleted.
+        '400': {$ref: '#/components/responses/Error'}
+        '401': {$ref: '#/components/responses/Error'}
+        '403': {$ref: '#/components/responses/Error'}
+        '404': {$ref: '#/components/responses/Error'}
+        '503': {$ref: '#/components/responses/Error'}
+  /api/v1/groups/{id}/members:
+    post:
+      tags: [devices]
+      operationId: changeGroupMembers
+      summary: Add or remove members, or preview (FR-DEV-007)
+      description: >-
+        A device of another organization or an unknown one gives 404; a revoked or retired device
+        409. affectedPolicies is empty until the policy module exists.
+      security:
+        - userSession: []
+      parameters:
+        - {name: id, in: path, required: true, schema: {type: string, format: uuid}}
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              type: object
+              additionalProperties: false
+              properties:
+                add: {type: array, maxItems: 500, items: {type: string, format: uuid}}
+                remove: {type: array, maxItems: 500, items: {type: string, format: uuid}}
+                previewOnly: {type: boolean}
+      responses:
+        '200':
+          description: Affected devices and policies.
+          content:
+            application/json:
+              schema:
+                type: object
+                additionalProperties: false
+                required: [affectedPolicies, affectedDevices, changed]
+                properties:
+                  affectedPolicies: {type: array, items: {type: string}}
+                  affectedDevices: {type: integer}
+                  changed: {type: boolean}
+        '400': {$ref: '#/components/responses/Error'}
+        '401': {$ref: '#/components/responses/Error'}
+        '403': {$ref: '#/components/responses/Error'}
+        '404': {$ref: '#/components/responses/Error'}
+        '409': {$ref: '#/components/responses/Error'}
+        '422': {$ref: '#/components/responses/Error'}
+        '503': {$ref: '#/components/responses/Error'}
   /api/v1/audit-events:
     get:
       tags: [audit]
@@ -782,6 +1127,72 @@ components:
           enum: [active, suspended]
         deviceCount:
           type: integer
+    Device:
+      type: object
+      additionalProperties: false
+      required: [id, name, os, connection, stale, lastSeen, state, agentVersion]
+      properties:
+        id: {type: string, format: uuid}
+        name: {type: string}
+        os: {type: string, enum: [linux, windows, macos]}
+        connection: {type: string, enum: [online, offline, never_connected, checking]}
+        stale: {type: boolean}
+        lastSeen: {type: [string, 'null'], format: date-time}
+        state: {type: string, enum: [pending, active, revoked, retired]}
+        agentVersion: {type: [string, 'null']}
+    DeviceDetails:
+      allOf:
+        - $ref: '#/components/schemas/Device'
+        - type: object
+          required: [ownership, groups, suspectedCopy, revision]
+          properties:
+            osVersion: {type: [string, 'null']}
+            ownership: {type: string, enum: [corporate, byod, shared, kiosk]}
+            groups:
+              type: array
+              items:
+                type: object
+                required: [id, name]
+                properties:
+                  id: {type: string, format: uuid}
+                  name: {type: string}
+            keyProtection: {type: [string, 'null']}
+            suspectedCopy: {type: boolean}
+            possibleEarlierDevice: {type: [string, 'null'], format: uuid}
+            createdAt: {type: string, format: date-time}
+            activatedAt: {type: [string, 'null'], format: date-time}
+            revokedAt: {type: [string, 'null'], format: date-time}
+            retirementRequestedAt: {type: [string, 'null'], format: date-time}
+            retiredAt: {type: [string, 'null'], format: date-time}
+            removalConfirmed: {type: [boolean, 'null']}
+            revision: {type: integer}
+    DeviceChange:
+      type: object
+      additionalProperties: false
+      required: [state, retirementRequestedAt, revision]
+      properties:
+        state: {type: string, enum: [pending, active, revoked, retired]}
+        retirementRequestedAt: {type: [string, 'null'], format: date-time}
+        revision: {type: integer}
+    DeviceEvent:
+      type: object
+      additionalProperties: false
+      required: [id, time, type, summary]
+      properties:
+        id: {type: string, format: uuid}
+        time: {type: string, format: date-time}
+        type: {type: string}
+        summary: {type: string}
+    Group:
+      type: object
+      additionalProperties: false
+      required: [id, name, deviceCount, policies, revision]
+      properties:
+        id: {type: string, format: uuid}
+        name: {type: string}
+        deviceCount: {type: integer}
+        policies: {type: array, items: {type: string}}
+        revision: {type: integer}
     AuditParty:
       type: object
       additionalProperties: false

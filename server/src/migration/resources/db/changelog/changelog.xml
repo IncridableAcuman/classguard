@@ -23,4 +23,5 @@
     <include file="0011-organization-list.sql" relativeToChangelogFile="true"/>
     <include file="0012-invitation-lookup.sql" relativeToChangelogFile="true"/>
     <include file="0013-password-reset.sql" relativeToChangelogFile="true"/>
+    <include file="0014-device.sql" relativeToChangelogFile="true"/>
 </databaseChangeLog>

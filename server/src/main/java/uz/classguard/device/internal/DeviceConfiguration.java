@@ -1,0 +1,28 @@
+package uz.classguard.device.internal;
+
+import java.time.Clock;
+import org.springframework.context.annotation.Bean;
+import org.springframework.context.annotation.Configuration;
+import uz.classguard.audit.api.AuditLog;
+import uz.classguard.platform.api.AuditStorageState;
+import uz.classguard.platform.api.Storage;
+
+/** Beans of the device module (console side of M3). */
+@Configuration(proxyBeanMethods = false)
+class DeviceConfiguration {
+
+    @Bean
+    DeviceDirectory deviceDirectory(Storage storage) {
+        return new DeviceDirectory(storage, Clock.systemUTC());
+    }
+
+    @Bean
+    DeviceLifecycle deviceLifecycle(Storage storage, AuditLog audit, AuditStorageState storageState) {
+        return new DeviceLifecycle(storage, audit, storageState, Clock.systemUTC());
+    }
+
+    @Bean
+    DeviceGroups deviceGroups(Storage storage, AuditLog audit, AuditStorageState storageState) {
+        return new DeviceGroups(storage, audit, storageState, Clock.systemUTC());
+    }
+}

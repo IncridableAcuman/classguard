@@ -49,6 +49,11 @@ class At107RightsListTest {
                         "app.context_check " + ORG,
                         "app.databasechangelog classguard_migration",
                         "app.databasechangeloglock classguard_migration",
+                        "app.device " + ORG,
+                        "app.device_credential " + ORG,
+                        "app.device_event " + ORG,
+                        "app.device_group " + ORG,
+                        "app.device_group_member " + ORG,
                         "app.invitation " + ORG,
                         "app.password_reset " + ORG,
                         "app.job " + ORG,
@@ -89,6 +94,11 @@ class At107RightsListTest {
                  GROUP BY n.nspname, c.relname, r.rolname;"""))
                 .containsExactlyElementsOf(new TreeSet<>(List.of(
                         "app.context_check classguard_app DELETE,INSERT,SELECT",
+                        "app.device classguard_app SELECT",
+                        "app.device_credential classguard_app SELECT",
+                        "app.device_event classguard_app INSERT,SELECT",
+                        "app.device_group classguard_app DELETE,INSERT,SELECT",
+                        "app.device_group_member classguard_app DELETE,INSERT,SELECT",
                         "app.invitation classguard_app INSERT,SELECT",
                         "app.password_reset classguard_app INSERT,SELECT",
                         "app.job classguard_app SELECT",
@@ -129,6 +139,10 @@ class At107RightsListTest {
                    AND privilege_type = 'UPDATE'
                  GROUP BY table_schema, table_name, grantee, privilege_type;"""))
                 .containsExactlyElementsOf(new TreeSet<>(List.of(
+                        "app.device classguard_app UPDATE ownership,removal_confirmed,retired_at,"
+                                + "retirement_requested_at,revision,revoked_at,state",
+                        "app.device_credential classguard_app UPDATE end_reason,ended_at",
+                        "app.device_group classguard_app UPDATE name,revision",
                         "app.invitation classguard_app UPDATE revision,state",
                         "app.password_reset classguard_app UPDATE ended_at,state",
                         "app.job classguard_app UPDATE last_finished_at,last_result,last_started_at,locked_by,"

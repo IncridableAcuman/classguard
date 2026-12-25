@@ -75,7 +75,7 @@ class ModuleRulesFixtureTest {
     @Test
     void aModuleWithoutHandWrittenRulesIsCoveredByTheApprovedList() {
         String base = "fixture.newmodule";
-        assertThat(ModuleRules.APPROVED.get("device")).isEqualTo(Set.of("organization", "audit"));
+        assertThat(ModuleRules.APPROVED.get("device")).isEqualTo(Set.of("organization", "audit", "platform"));
         EvaluationResult result = ModuleRules.onlyApprovedDirectDependencies(base, "device",
                 ModuleRules.APPROVED.get("device")).evaluate(load(base));
         String report = result.getFailureReport().toString();

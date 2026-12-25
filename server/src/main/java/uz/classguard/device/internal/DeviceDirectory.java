@@ -1,0 +1,308 @@
+package uz.classguard.device.internal;
+
+import java.time.Clock;
+import java.time.Instant;
+import java.time.temporal.ChronoUnit;
+import java.util.ArrayList;
+import java.util.List;
+import java.util.Locale;
+import java.util.Optional;
+import java.util.Set;
+import java.util.UUID;
+import java.util.regex.Pattern;
+import uz.classguard.organization.api.InvalidInput;
+import uz.classguard.platform.api.Access;
+import uz.classguard.platform.api.ConsoleAuthentication.ConsolePrincipal;
+import uz.classguard.platform.api.OrganizationId;
+import uz.classguard.platform.api.Row;
+import uz.classguard.platform.api.Storage;
+
+/**
+ * Reading devices of the session's organization (SRS §6.3, FR-ADM-001, FR-ADM-002, FR-MON-002).
+ * <ul>
+ * <li>{@code GET /api/v1/devices}: search in the name, filters state, connection, system and group; sort by name
+ * (default) or last contact (newest first, never connected last); pages of 50 (at most 200) with a cursor that
+ * carries the sort key and the identity, so pages neither repeat nor skip a device. The cursor holds only values for
+ * placeholders; the organization always comes from the session (forced row rules).</li>
+ * <li>{@code GET /api/v1/devices/{id}}: the list fields and ownership type, groups, key protection of the present
+ * credential, suspected copy, possible earlier device, lifecycle times and revision. Facts, health and policy results
+ * are not shown: nothing collects them before B-11.</li>
+ * <li>{@code GET /api/v1/devices/{id}/events}: the device history, newest first, filters type and time.</li>
+ * </ul>
+ * A device of another organization is not found (404, FR-ORG-004/2).
+ */
+public class DeviceDirectory {
+
+    static final int DEFAULT_PAGE = 50;
+    static final int MAX_PAGE = 200;
+    static final Set<String> STATES = Set.of("pending", "active", "revoked", "retired");
+    static final Set<String> SYSTEMS = Set.of("linux", "windows", "macos");
+    private static final Pattern EVENT_TYPE = Pattern.compile("[a-z]+(_[a-z]+)*");
+
+    public enum Sort { NAME, LAST_SEEN }
+
+    public record Filter(String search, String state, String connection, String os, UUID groupId, String sort,
+            String cursor, Integer limit) {
+    }
+
+    public record Listed(UUID id, String name, String os, String connection, boolean stale, Instant lastSeen,
+            String state, String agentVersion) {
+    }
+
+    public record Page<T>(List<T> items, String nextCursor) {
+    }
+
+    public record GroupRef(UUID id, String name) {
+    }
+
+    public record Details(Listed device, String osVersion, String ownership, List<GroupRef> groups,
+            String keyProtection, boolean suspectedCopy, UUID possibleEarlierDevice, Instant createdAt,
+            Instant activatedAt, Instant revokedAt, Instant retirementRequestedAt, Instant retiredAt,
+            Boolean removalConfirmed, long revision) {
+    }
+
+    public record Event(UUID id, Instant time, String type, String summary) {
+    }
+
+    public record EventFilter(String type, Instant from, Instant to, String cursor, Integer limit) {
+    }
+
+    private static final String COLUMNS = "id, name, os, os_version, agent_version, state, ownership, created_at,"
+            + " activated_at, revoked_at, retirement_requested_at, retired_at, removal_confirmed, last_seen_at,"
+            + " suspected_copy, earlier_device_id, revision";
+
+    private final Storage storage;
+    private final Clock clock;
+
+    public DeviceDirectory(Storage storage, Clock clock) {
+        this.storage = storage;
+        this.clock = clock;
+    }
+
+    public Page<Listed> list(ConsolePrincipal reader, Filter f) {
+        OrganizationId organization = reader(reader);
+        Instant now = now();
+        Query q = query(f, now);
+        return storage.inOrganization(organization, Access.READ_ONLY, s -> {
+            List<Row> rows = s.query(q.sql(), q.values().toArray());
+            List<Listed> items = new ArrayList<>();
+            for (Row r : rows.subList(0, Math.min(q.size(), rows.size()))) {
+                items.add(listed(r, now));
+            }
+            String next = rows.size() > q.size() ? cursor(q.sort(), rows.get(q.size() - 1)) : null;
+            return new Page<>(List.copyOf(items), next);
+        });
+    }
+
+    public Optional<Details> details(ConsolePrincipal reader, UUID id) {
+        OrganizationId organization = reader(reader);
+        Instant now = now();
+        return storage.inOrganization(organization, Access.READ_ONLY, s -> {
+            Optional<Row> found = s.queryOne("SELECT " + COLUMNS + " FROM app.device WHERE id = ?", id);
+            if (found.isEmpty()) {
+                return Optional.empty();
+            }
+            Row r = found.get();
+            List<GroupRef> groups = new ArrayList<>();
+            for (Row g : s.query("SELECT g.id, g.name FROM app.device_group_member m JOIN app.device_group g"
+                    + " ON g.organization_id = m.organization_id AND g.id = m.group_id WHERE m.device_id = ?"
+                    + " ORDER BY lower(g.name), g.id", id)) {
+                groups.add(new GroupRef(g.getUuid("id"), g.getString("name")));
+            }
+            String protection = s.queryOne("SELECT key_protection FROM app.device_credential WHERE device_id = ?"
+                    + " AND ended_at IS NULL ORDER BY started_at DESC, id LIMIT 1", id)
+                    .map(c -> c.getString("key_protection")).orElse(null);
+            return Optional.of(new Details(listed(r, now), r.getString("os_version"), r.getString("ownership"),
+                    List.copyOf(groups), protection, Boolean.TRUE.equals(r.getBoolean("suspected_copy")),
+                    r.getUuid("earlier_device_id"), r.getInstant("created_at"), r.getInstant("activated_at"),
+                    r.getInstant("revoked_at"), r.getInstant("retirement_requested_at"), r.getInstant("retired_at"),
+                    r.getBoolean("removal_confirmed"), r.getLong("revision")));
+        });
+    }
+
+    /** Empty when the device does not exist in the organization. */
+    public Optional<Page<Event>> events(ConsolePrincipal reader, UUID device, EventFilter f) {
+        OrganizationId organization = reader(reader);
+        if (f.type() != null && (f.type().length() > 40 || !EVENT_TYPE.matcher(f.type()).matches())) {
+            throw new InvalidInput("type");
+        }
+        if (f.from() != null && f.to() != null && !f.from().isBefore(f.to())) {
+            throw new InvalidInput("to");
+        }
+        int size = DeviceInput.limit(f.limit(), DEFAULT_PAGE, MAX_PAGE);
+        StringBuilder sql = new StringBuilder("SELECT id, occurred_at, type, summary FROM app.device_event"
+                + " WHERE device_id = ?");
+        List<Object> values = new ArrayList<>(List.of(device));
+        if (f.type() != null) {
+            sql.append(" AND type = ?");
+            values.add(f.type());
+        }
+        if (f.from() != null) {
+            sql.append(" AND occurred_at >= ?");
+            values.add(f.from());
+        }
+        if (f.to() != null) {
+            sql.append(" AND occurred_at < ?");
+            values.add(f.to());
+        }
+        if (f.cursor() != null) {
+            String[] parts = DeviceInput.parts(DeviceInput.decode(f.cursor()));
+            if (!parts[0].equals("e")) {
+                throw new InvalidInput("cursor");
+            }
+            Instant time;
+            try {
+                time = Instant.parse(parts[1]);
+            } catch (RuntimeException e) {
+                throw new InvalidInput("cursor");
+            }
+            sql.append(" AND (occurred_at < ? OR (occurred_at = ? AND id > ?))");
+            values.add(time);
+            values.add(time);
+            values.add(DeviceInput.uuid(parts[2], "cursor"));
+        }
+        sql.append(" ORDER BY occurred_at DESC, id LIMIT ?");
+        values.add(size + 1);
+        return storage.inOrganization(organization, Access.READ_ONLY, s -> {
+            if (s.queryOne("SELECT id FROM app.device WHERE id = ?", device).isEmpty()) {
+                return Optional.empty();
+            }
+            List<Row> rows = s.query(sql.toString(), values.toArray());
+            List<Event> items = new ArrayList<>();
+            for (Row r : rows.subList(0, Math.min(size, rows.size()))) {
+                items.add(new Event(r.getUuid("id"), r.getInstant("occurred_at"), r.getString("type"),
+                        r.getString("summary")));
+            }
+            String next = null;
+            if (rows.size() > size) {
+                Event last = items.get(items.size() - 1);
+                next = DeviceInput.encode("e|" + last.time() + "|" + last.id());
+            }
+            return Optional.of(new Page<>(List.copyOf(items), next));
+        });
+    }
+
+    // ------------------------------------------------------------- list query
+
+    record Query(String sql, List<Object> values, Sort sort, int size) {
+    }
+
+    /** Fixed SQL text with placeholders only; every value is checked before. */
+    static Query query(Filter f, Instant now) {
+        int size = DeviceInput.limit(f.limit(), DEFAULT_PAGE, MAX_PAGE);
+        Sort sort = sort(f.sort());
+        StringBuilder sql = new StringBuilder("SELECT " + COLUMNS + ", lower(name) AS name_key FROM app.device d"
+                + " WHERE true");
+        List<Object> values = new ArrayList<>();
+        if (f.search() != null) {
+            String search = DeviceInput.text(f.search(), 100, "search");
+            sql.append(" AND strpos(lower(name), ?) > 0");
+            values.add(search.toLowerCase(Locale.ROOT));
+        }
+        if (f.state() != null) {
+            if (!STATES.contains(f.state())) {
+                throw new InvalidInput("state");
+            }
+            sql.append(" AND state = ?");
+            values.add(f.state());
+        }
+        if (f.os() != null) {
+            if (!SYSTEMS.contains(f.os())) {
+                throw new InvalidInput("os");
+            }
+            sql.append(" AND os = ?");
+            values.add(f.os());
+        }
+        if (f.connection() != null) {
+            Connection connection = Connection.parse(f.connection());
+            if (connection == null) {
+                throw new InvalidInput("connection");
+            }
+            Instant limit = now.minus(Connection.ONLINE_LIMIT);
+            switch (connection) {
+                case ONLINE -> {
+                    sql.append(" AND last_seen_at >= ?");
+                    values.add(limit);
+                }
+                case OFFLINE -> {
+                    sql.append(" AND last_seen_at < ?");
+                    values.add(limit);
+                }
+                case NEVER_CONNECTED -> sql.append(" AND last_seen_at IS NULL");
+                // FR-MON-002/4 is not built: no device is ever in this state, so the filter finds none.
+                case CHECKING -> sql.append(" AND false");
+            }
+        }
+        if (f.groupId() != null) {
+            sql.append(" AND EXISTS (SELECT 1 FROM app.device_group_member m WHERE m.organization_id ="
+                    + " d.organization_id AND m.device_id = d.id AND m.group_id = ?)");
+            values.add(f.groupId());
+        }
+        if (f.cursor() != null) {
+            String[] parts = DeviceInput.parts(DeviceInput.decode(f.cursor()));
+            UUID after = DeviceInput.uuid(parts[2], "cursor");
+            if (sort == Sort.NAME && parts[0].equals("n")) {
+                sql.append(" AND (lower(name), id) > (?, ?)");
+                values.add(parts[1]);
+                values.add(after);
+            } else if (sort == Sort.LAST_SEEN && parts[0].equals("l") && parts[1].isEmpty()) {
+                sql.append(" AND last_seen_at IS NULL AND id > ?");
+                values.add(after);
+            } else if (sort == Sort.LAST_SEEN && parts[0].equals("l")) {
+                Instant seen;
+                try {
+                    seen = Instant.parse(parts[1]);
+                } catch (RuntimeException e) {
+                    throw new InvalidInput("cursor");
+                }
+                sql.append(" AND (last_seen_at < ? OR (last_seen_at = ? AND id > ?) OR last_seen_at IS NULL)");
+                values.add(seen);
+                values.add(seen);
+                values.add(after);
+            } else {
+                throw new InvalidInput("cursor");
+            }
+        }
+        sql.append(sort == Sort.NAME ? " ORDER BY lower(name), id" : " ORDER BY last_seen_at DESC NULLS LAST, id");
+        sql.append(" LIMIT ?");
+        values.add(size + 1);
+        return new Query(sql.toString(), values, sort, size);
+    }
+
+    static Sort sort(String value) {
+        if (value == null || value.equals("name")) {
+            return Sort.NAME;
+        }
+        if (value.equals("lastSeen")) {
+            return Sort.LAST_SEEN;
+        }
+        throw new InvalidInput("sort");
+    }
+
+    private static String cursor(Sort sort, Row last) {
+        if (sort == Sort.NAME) {
+            return DeviceInput.encode("n|" + last.getString("name_key") + "|" + last.getUuid("id"));
+        }
+        Instant seen = last.getInstant("last_seen_at");
+        return DeviceInput.encode("l|" + (seen == null ? "" : seen.toString()) + "|" + last.getUuid("id"));
+    }
+
+    static Listed listed(Row r, Instant now) {
+        Instant lastSeen = r.getInstant("last_seen_at");
+        return new Listed(r.getUuid("id"), r.getString("name"), r.getString("os"),
+                Connection.of(lastSeen, now).code(), Connection.stale(lastSeen, r.getInstant("created_at"), now),
+                lastSeen, r.getString("state"), r.getString("agent_version"));
+    }
+
+    private static OrganizationId reader(ConsolePrincipal p) {
+        if (p == null || p.organization() == null || !p.permissions().contains("device.read")) {
+            throw new IllegalStateException("device reading: not a user with device.read");
+        }
+        return p.organization();
+    }
+
+    private Instant now() {
+        return clock.instant().truncatedTo(ChronoUnit.MICROS);
+    }
+
+}
