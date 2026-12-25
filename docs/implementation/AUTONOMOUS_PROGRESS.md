@@ -46,3 +46,7 @@ this file does not replace them. Newest entry last.
 | 2026-12-25 | Isolation, M1 Part 7 | AT-020 database part | `cleanTest build`: 343 PASS | `37e6035` | BLOCKED (B-2) | Part 7 report |
 | 2026-12-25 | Documentation | Part 7 report and acceptance request | none needed (documentation) | see `git log` | BLOCKED (B-2) | PO decision on Part 7 |
 | 2026-12-25 | Decisions | Part 7 accepted (D-130), choices A-1 to A-5 confirmed (D-131) | none needed (documentation) | see `git log` | BLOCKED (B-2) | Part 8 |
+| 2026-12-25 | Decisions | K-22 variant 3 (D-132), BouncyCastle 1.87 (D-133) recorded | none needed (documentation) | `d02f7a3` | BLOCKED (B-2) | 8.1 |
+| 2026-12-25 | Identity, M1 Part 8.1 | Argon2id hashing (ADR-012), bounded password gate (D-52, D-58, D-63); about 27 ms per check on the developer computer | `cleanTest build`: 349 PASS | `2b15ec3` | BLOCKED (B-2) | 8.2 |
+| 2026-12-25 | Identity, M1 Part 8.2 | Function owner and early lookups, pending attempt rows, 15-minute window rows (change file 0006) | `cleanTest build`: 351 PASS | `f393f42` | BLOCKED (B-2) | 8.3 |
+| 2026-12-25 | Identity, M1 Part 8.3 | Password step in the order of D-132, limits of FR-IAM-003, single records and window counts of FR-AUD-004, storage state F1 | `cleanTest build`: 359 PASS | `a7aa629` | BLOCKED (B-2) | 8.4 routes, cookies, Spring Security |
