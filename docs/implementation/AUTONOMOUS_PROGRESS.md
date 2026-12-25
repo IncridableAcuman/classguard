@@ -1,0 +1,38 @@
+# Autonomous progress log
+
+Short record of each completed logical task (CLAUDE.md §12). Detailed evidence stays in the part reports;
+this file does not replace them. Newest entry last.
+
+## Current state
+
+| Item | State |
+|---|---|
+| Latest accepted part | M1 Part 3 (D-125, 2026-12-25) |
+| Part waiting for acceptance | M1 Part 4: `PHASE_04_M1_PART_4_ACCEPTANCE_REPORT.md` (READY FOR PRODUCT OWNER ACCEPTANCE) |
+| Next eligible implementation | M1 Part 5 (`/health`, AT-099), **BLOCKED** until Part 4 is accepted |
+| GitHub push | The agent cannot push (no credentials in its shell: no `gh`, no credential helper, no SSH key). The owner pushed `206270d`, `dd8446e`, `78594d6` from their own terminal; `origin/main` = `78594d6`. |
+
+## Blockers (need the Product Owner)
+
+| # | Blocker | Affects | What unblocks it |
+|---|---|---|---|
+| B-1 | Part 4 acceptance not given | Part 5 and later | Product Owner decision (acceptance request in the Part 4 report §7) |
+| B-2 | No GitHub credentials in the agent's shell | pushes by the agent | The owner pushes (`git push origin main`) or sets up access for this shell |
+| B-3 | System user `classguard-migrate` not created (needs sudo) | Part 4 O-1 | `sudo database/scripts/install-migration-user.sh`, then `setup.sh`, `migrate.sh`, `check-migration-user.sh` |
+| B-4 | AT-193 status after NV-6 | AT-193 | Product Owner decision per D-122 |
+
+## Documentation conflicts recorded
+
+| # | Conflict | Followed |
+|---|---|---|
+| C-1 | `CLAUDE.md` §16 says Part 3 is only READY FOR ACCEPTANCE and Part 4 must not start. The register has D-125 (Part 3 ACCEPTED, Part 4 permitted, 2026-12-25). | The register (higher priority, CLAUDE.md §3). `CLAUDE.md` is left unchanged; it is the owner's file. |
+| C-2 | The file is named `CLAUDE.md ` (trailing space), so Claude Code does not load it automatically. | Reported to the owner; not renamed. |
+
+## Log
+
+| Date | Module / part | Task | Tests | Commit | Push | Next |
+|---|---|---|---|---|---|---|
+| 2026-12-25 | Platform storage, M1 Part 3 | Closure (D-117 to D-124) and acceptance record D-125 | `cleanTest build`: 257 PASS | `206270d` | pushed by the owner | README |
+| 2026-12-25 | Repository | README with a short project description | none needed (documentation) | `dd8446e` | pushed by the owner | Part 4 |
+| 2026-12-25 | Migration, M1 Part 4 | Liquibase migration program, change files 1 and 2, server structure version check, H-2, AT-195/196 move, NV-6, migration user scripts | `cleanTest build`: 289 PASS; H-2 criteria 1–5 PASS (isolated Compose); end to end on Compose PASS; migration user scripts NOT RUN (B-3) | `78594d6` | pushed by the owner | Part 5 after B-1 |
+| 2026-12-25 | Repository | This progress log | none needed (documentation) | see `git log` | BLOCKED (B-2) | waiting for B-1 |
