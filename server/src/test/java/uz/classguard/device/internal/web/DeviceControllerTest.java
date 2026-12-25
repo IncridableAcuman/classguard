@@ -162,8 +162,12 @@ class DeviceControllerTest {
                 .andExpect(jsonPath("$.policies").isEmpty());
         mvc.perform(post("/api/v1/groups").contentType(MediaType.APPLICATION_JSON).content("{\"name\":\"Lab\"}"))
                 .andExpect(status().isConflict()).andExpect(jsonPath("$.code").value("already_exists"));
-        when(groups.delete(eq(admin), eq(id), any(), any())).thenReturn(new DeviceGroups.Result.Deleted());
-        mvc.perform(delete("/api/v1/groups/" + id)).andExpect(status().isNoContent());
+        when(groups.delete(eq(admin), eq(id), eq(false), any(), any())).thenReturn(
+                new DeviceGroups.Result.ConfirmationMissing(List.of("Exam")));
+        mvc.perform(delete("/api/v1/groups/" + id)).andExpect(status().isConflict())
+                .andExpect(jsonPath("$.code").value("state_conflict")).andExpect(jsonPath("$.field").value("confirm"));
+        when(groups.delete(eq(admin), eq(id), eq(true), any(), any())).thenReturn(new DeviceGroups.Result.Deleted());
+        mvc.perform(delete("/api/v1/groups/" + id).param("confirm", "true")).andExpect(status().isNoContent());
         UUID device = UUID.randomUUID();
         when(groups.members(eq(admin), eq(id), eq(List.of(device)), eq(null), eq(true), any(), any()))
                 .thenReturn(new DeviceGroups.Result.Members(List.of(), 1, false));

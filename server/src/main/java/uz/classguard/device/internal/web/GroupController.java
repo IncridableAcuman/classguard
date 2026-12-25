@@ -29,8 +29,9 @@ import uz.classguard.platform.api.RequestNumber;
 
 /**
  * Static group routes (SRS §6.3, FR-DEV-007). The members of a group are read with {@code GET /api/v1/devices
- * ?groupId=}. {@code DELETE} accepts {@code confirm}; it is needed only for a group with an assigned policy, which
- * cannot exist before the policy module.
+ * ?groupId=}. {@code DELETE} needs {@code confirm=true} for a group with an assigned policy: without it 409
+ * {@code state_conflict} with field {@code confirm} (SRS §6.3 "409 confirmation missing"); with it the assignments
+ * end together with the group.
  */
 @RestController
 class GroupController {
@@ -100,7 +101,8 @@ class GroupController {
         if (group == null) {
             return DeviceAnswers.notFound();
         }
-        return answer(groups.delete(principal, group, RequestNumber.current(), request.getRemoteAddr()));
+        return answer(groups.delete(principal, group, Boolean.TRUE.equals(confirm), RequestNumber.current(),
+                request.getRemoteAddr()));
     }
 
     @PostMapping(path = "/api/v1/groups/{id}/members", consumes = MediaType.APPLICATION_JSON_VALUE,
@@ -154,6 +156,9 @@ class GroupController {
                     "Changed by someone else.", "revision");
             case DeviceGroups.Result.DeviceEnded e -> DeviceAnswers.conflict("state_conflict",
                     "A revoked or retired device cannot be added.", "add");
+            case DeviceGroups.Result.ConfirmationMissing c -> DeviceAnswers.conflict("state_conflict",
+                    "Policies are assigned to this group: " + String.join(", ", c.policies())
+                            + ". Deleting it ends these assignments; confirm to delete.", "confirm");
         };
     }
 

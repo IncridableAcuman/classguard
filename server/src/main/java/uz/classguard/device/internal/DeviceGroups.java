@@ -17,6 +17,7 @@ import uz.classguard.audit.api.ActorKind;
 import uz.classguard.audit.api.AuditLog;
 import uz.classguard.audit.api.AuditRecord;
 import uz.classguard.audit.api.AuditResult;
+import uz.classguard.device.api.GroupPolicies;
 import uz.classguard.organization.api.InvalidInput;
 import uz.classguard.platform.api.Access;
 import uz.classguard.platform.api.AuditStorageState;
@@ -31,16 +32,21 @@ import uz.classguard.platform.api.StorageSession;
  * <ul>
  * <li>Names: 1 to 100 characters without control characters or surrounding spaces; unique in the organization
  * regardless of capital letters (409 {@code already_exists}; the table enforces it as well).</li>
- * <li>Rename with the revision (409 {@code old_revision}). Delete removes the memberships, then the group; a group
- * with an assigned policy would need {@code confirm}, but policies do not exist before the policy module, so no
- * confirmation can be missing yet.</li>
+ * <li>Rename with the revision (409 {@code old_revision}). Delete locks the group, then reads its policies: with an
+ * assigned policy and without {@code confirm} it is 409 {@code state_conflict} (field {@code confirm}, "409
+ * confirmation missing") and nothing changes; with {@code confirm} the assignments end first, each with its
+ * {@code policy.assignment_changed} record, then the memberships and the group (FR-DEV-007 alternative flow). An
+ * assignment locks its groups FOR SHARE, so it waits for the delete and then finds no group (404), or the delete
+ * waits for it and then sees the new assignment.</li>
  * <li>Members: {@code add} and {@code remove} (each at most 500 device identities, none in both). A device that does
  * not exist in the organization, also one of another organization, gives 404 (criterion 3, FR-ORG-004/2); adding a
  * revoked or retired device gives 409. Adding a member twice changes nothing. {@code previewOnly} answers the number
- * of affected devices without a change. The answer's {@code affectedPolicies} is empty: no policy exists yet.</li>
+ * of affected devices without a change. {@code affectedPolicies} names the policies assigned to the group (AC-09.2).</li>
  * <li>Every change locks the group row and is stored with its audit record ({@code group.created},
  * {@code group.changed}, {@code group.deleted}); changes are ordinary (503 in the storage state).</li>
  * </ul>
+ * The policies of groups come from {@link GroupPolicies}, which the policy module implements (device never uses
+ * policy).
  */
 public class DeviceGroups {
 
@@ -71,17 +77,24 @@ public class DeviceGroups {
         /** An added device is revoked or retired (409). */
         record DeviceEnded(UUID device) implements Result {
         }
+
+        /** The group has assigned policies and {@code confirm} was not given (409, FR-DEV-007). */
+        record ConfirmationMissing(List<String> policies) implements Result {
+        }
     }
 
     private final Storage storage;
     private final AuditLog audit;
     private final AuditStorageState storageState;
+    private final GroupPolicies policies;
     private final Clock clock;
 
-    public DeviceGroups(Storage storage, AuditLog audit, AuditStorageState storageState, Clock clock) {
+    public DeviceGroups(Storage storage, AuditLog audit, AuditStorageState storageState, GroupPolicies policies,
+            Clock clock) {
         this.storage = storage;
         this.audit = audit;
         this.storageState = storageState;
+        this.policies = policies;
         this.clock = clock;
     }
 
@@ -105,9 +118,13 @@ public class DeviceGroups {
         values.add(size + 1);
         return storage.inOrganization(organization, Access.READ_ONLY, s -> {
             List<Row> rows = s.query(sql.toString(), values.toArray());
+            List<Row> shown = rows.subList(0, Math.min(size, rows.size()));
+            Map<UUID, List<String>> assigned = policies.assigned(s, shown.stream().map(r -> r.getUuid("id"))
+                    .toList());
             List<Group> items = new ArrayList<>();
-            for (Row r : rows.subList(0, Math.min(size, rows.size()))) {
-                items.add(group(r));
+            for (Row r : shown) {
+                items.add(new Group(r.getUuid("id"), r.getString("name"), r.getLong("device_count"),
+                        assigned.getOrDefault(r.getUuid("id"), List.of()), r.getLong("revision")));
             }
             String next = null;
             if (rows.size() > size) {
@@ -165,11 +182,11 @@ public class DeviceGroups {
             } else {
                 after = revision;
             }
-            return new Result.Done(new Group(id, checked, count(s, id), List.of(), after));
+            return new Result.Done(new Group(id, checked, count(s, id), policiesOf(s, id), after));
         });
     }
 
-    public Result delete(ConsolePrincipal admin, UUID id, String requestId, String address) {
+    public Result delete(ConsolePrincipal admin, UUID id, boolean confirm, String requestId, String address) {
         OrganizationId organization = organization(admin, "group.manage");
         storageState.refuseOrdinaryChange();
         return storage.inOrganization(organization, Access.READ_WRITE, s -> {
@@ -177,13 +194,21 @@ public class DeviceGroups {
             if (found.isEmpty()) {
                 return new Result.NotFound();
             }
+            String name = found.get().getString("name");
+            List<String> assigned = policiesOf(s, id);
+            if (!assigned.isEmpty() && !confirm) {
+                return new Result.ConfirmationMissing(assigned);
+            }
+            List<String> ended = assigned.isEmpty() ? List.of()
+                    : policies.endForDeletedGroup(s, id, name, admin, requestId, address);
             int members = s.update("DELETE FROM app.device_group_member WHERE group_id = ?", id);
             if (s.update("DELETE FROM app.device_group WHERE id = ?", id) != 1) {
                 throw new IllegalStateException("group delete: group not deleted");
             }
             TreeMap<String, String> details = new TreeMap<>();
             details.put("members_removed", Integer.toString(members));
-            record(s, admin, requestId, address, "group.deleted", id, found.get().getString("name"), details);
+            details.put("policy_assignments_ended", Integer.toString(ended.size()));
+            record(s, admin, requestId, address, "group.deleted", id, name, details);
             return new Result.Deleted();
         });
     }
@@ -235,8 +260,9 @@ public class DeviceGroups {
             List<UUID> toAdd = adding.stream().filter(d -> !members.contains(d)).toList();
             List<UUID> toRemove = removing.stream().filter(members::contains).toList();
             int affected = toAdd.size() + toRemove.size();
+            List<String> affectedPolicies = policiesOf(s, id);
             if (previewOnly || affected == 0) {
-                return new Result.Members(List.of(), affected, false);
+                return new Result.Members(affectedPolicies, affected, false);
             }
             for (UUID device : toAdd) {
                 s.update("INSERT INTO app.device_group_member (organization_id, group_id, device_id, added_at)"
@@ -251,7 +277,7 @@ public class DeviceGroups {
             details.put("added", Integer.toString(toAdd.size()));
             details.put("removed", Integer.toString(toRemove.size()));
             record(s, admin, requestId, address, "group.changed", id, group.get().getString("name"), details);
-            return new Result.Members(List.of(), affected, true);
+            return new Result.Members(affectedPolicies, affected, true);
         });
     }
 
@@ -305,9 +331,8 @@ public class DeviceGroups {
                 .map(r -> r.getLong("n")).orElse(0L);
     }
 
-    private static Group group(Row r) {
-        return new Group(r.getUuid("id"), r.getString("name"), r.getLong("device_count"), List.of(),
-                r.getLong("revision"));
+    private List<String> policiesOf(StorageSession s, UUID group) {
+        return policies.assigned(s, List.of(group)).getOrDefault(group, List.of());
     }
 
     private void record(StorageSession s, ConsolePrincipal admin, String requestId, String address, String action,

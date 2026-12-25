@@ -22,6 +22,7 @@ import java.util.UUID;
 import org.junit.jupiter.api.BeforeEach;
 import org.junit.jupiter.api.Test;
 import uz.classguard.audit.api.AuditLog;
+import uz.classguard.device.api.GroupPolicies;
 import uz.classguard.organization.api.InvalidInput;
 import uz.classguard.platform.api.ConsoleAuthentication.ConsolePrincipal;
 import uz.classguard.platform.api.Storage;
@@ -34,8 +35,9 @@ class DeviceGroupsTest {
     private final Storage storage = mock(Storage.class);
     private final StorageSession session = mock(StorageSession.class);
     private final AuditLog audit = mock(AuditLog.class);
+    private final GroupPolicies links = mock(GroupPolicies.class);
     private boolean storageStateActive;
-    private final DeviceGroups groups = new DeviceGroups(storage, audit, () -> storageStateActive,
+    private final DeviceGroups groups = new DeviceGroups(storage, audit, () -> storageStateActive, links,
             Clock.fixed(NOW, ZoneOffset.UTC));
     private final ConsolePrincipal admin = DeviceTestSupport.principal(DeviceTestSupport.IT_ADMIN);
     private final UUID group = UUID.randomUUID();
@@ -102,9 +104,55 @@ class DeviceGroupsTest {
         lockedGroup(1);
         when(session.update(contains("DELETE FROM app.device_group_member"), eq(group))).thenReturn(4);
         when(session.update(contains("DELETE FROM app.device_group WHERE"), eq(group))).thenReturn(1);
-        assertThat(groups.delete(admin, group, "r", null)).isInstanceOf(DeviceGroups.Result.Deleted.class);
+        assertThat(groups.delete(admin, group, false, "r", null)).isInstanceOf(DeviceGroups.Result.Deleted.class);
         verify(audit).recordInOrganization(eq(session), argThat(r -> r.action().equals("group.deleted")
-                && r.details().get("members_removed").equals("4")));
+                && r.details().get("members_removed").equals("4")
+                && r.details().get("policy_assignments_ended").equals("0")));
+        verify(links, never()).endForDeletedGroup(any(), any(), any(), any(), any(), any());
+    }
+
+    /** FR-DEV-007 alternative flow, SRS §6.3 "409 confirmation missing": nothing changes without confirm. */
+    @Test
+    void aGroupWithAssignedPoliciesNeedsConfirmation() {
+        lockedGroup(1);
+        when(links.assigned(session, List.of(group))).thenReturn(java.util.Map.of(group, List.of("Exam", "Lab")));
+        assertThat(groups.delete(admin, group, false, "r", null))
+                .isEqualTo(new DeviceGroups.Result.ConfirmationMissing(List.of("Exam", "Lab")));
+        verify(session).queryOne(contains("FOR UPDATE"), eq(group));
+        verify(session, never()).update(anyString(), any(Object[].class));
+        verify(links, never()).endForDeletedGroup(any(), any(), any(), any(), any(), any());
+        verifyNoInteractions(audit);
+    }
+
+    /** With confirm, the assignments end (with their own records) before the memberships and the group. */
+    @Test
+    void confirmedDeleteEndsTheAssignmentsInTheSameTransactionFirst() {
+        lockedGroup(1);
+        when(links.assigned(session, List.of(group))).thenReturn(java.util.Map.of(group, List.of("Exam", "Lab")));
+        when(links.endForDeletedGroup(session, group, "Lab", admin, "r", "10.0.0.9"))
+                .thenReturn(List.of("Exam", "Lab"));
+        when(session.update(contains("DELETE FROM app.device_group WHERE"), eq(group))).thenReturn(1);
+        assertThat(groups.delete(admin, group, true, "r", "10.0.0.9")).isInstanceOf(DeviceGroups.Result.Deleted.class);
+        org.mockito.InOrder order = org.mockito.Mockito.inOrder(session, links);
+        order.verify(session).queryOne(contains("FOR UPDATE"), eq(group));
+        order.verify(links).endForDeletedGroup(session, group, "Lab", admin, "r", "10.0.0.9");
+        order.verify(session).update(contains("DELETE FROM app.device_group_member"), eq(group));
+        order.verify(session).update(contains("DELETE FROM app.device_group WHERE"), eq(group));
+        verify(audit).recordInOrganization(eq(session), argThat(r -> r.action().equals("group.deleted")
+                && r.details().get("policy_assignments_ended").equals("2")));
+    }
+
+    @Test
+    void theListNamesThePoliciesOfEachGroup() {
+        UUID other = UUID.randomUUID();
+        when(session.query(contains("FROM app.device_group g"), any(Object[].class))).thenReturn(List.of(
+                DeviceTestSupport.row("id", group, "name", "Lab", "name_key", "lab", "revision", 1L, "device_count", 0L),
+                DeviceTestSupport.row("id", other, "name", "Room", "name_key", "room", "revision", 2L,
+                        "device_count", 0L)));
+        when(links.assigned(session, List.of(group, other))).thenReturn(java.util.Map.of(group, List.of("Exam")));
+        assertThat(groups.list(DeviceTestSupport.principal(DeviceTestSupport.IT_ADMIN), null, null).items())
+                .containsExactly(new DeviceGroups.Group(group, "Lab", 0, List.of("Exam"), 1),
+                        new DeviceGroups.Group(other, "Room", 0, List.of(), 2));
     }
 
     private void devices() {
@@ -148,8 +196,10 @@ class DeviceGroupsTest {
                 .thenReturn(Optional.of(DeviceTestSupport.row("name", "Lab", "revision", 1L)));
         devices();
         storageStateActive = true;
+        // AC-09.2: the preview names the policies of the group before saving.
+        when(links.assigned(session, List.of(group))).thenReturn(java.util.Map.of(group, List.of("Lab policy")));
         assertThat(groups.members(admin, group, List.of(active), List.of(member), true, "r", null))
-                .isEqualTo(new DeviceGroups.Result.Members(List.of(), 2, false));
+                .isEqualTo(new DeviceGroups.Result.Members(List.of("Lab policy"), 2, false));
         verify(session, never()).update(anyString(), any(Object[].class));
         verifyNoInteractions(audit);
     }
@@ -187,7 +237,7 @@ class DeviceGroupsTest {
         storageStateActive = true;
         assertThatThrownBy(() -> groups.create(admin, "Lab", "r", null))
                 .isInstanceOf(StorageException.StorageFull.class);
-        assertThatThrownBy(() -> groups.delete(admin, group, "r", null))
+        assertThatThrownBy(() -> groups.delete(admin, group, false, "r", null))
                 .isInstanceOf(StorageException.StorageFull.class);
         storageStateActive = false;
         ConsolePrincipal readOnly = DeviceTestSupport.principal(DeviceTestSupport.READ_ONLY);

@@ -22,8 +22,9 @@ class DeviceConfiguration {
     }
 
     @Bean
-    DeviceGroups deviceGroups(Storage storage, AuditLog audit, AuditStorageState storageState) {
-        return new DeviceGroups(storage, audit, storageState, Clock.systemUTC());
+    DeviceGroups deviceGroups(Storage storage, AuditLog audit, AuditStorageState storageState,
+            uz.classguard.device.api.GroupPolicies policies) {
+        return new DeviceGroups(storage, audit, storageState, policies, Clock.systemUTC());
     }
 
     /** Read access of policy to static groups (approved arrow policy → device, FR-POL-002). */

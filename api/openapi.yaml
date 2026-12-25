@@ -910,7 +910,12 @@ paths:
       tags: [devices]
       operationId: deleteGroup
       summary: Delete a static group and its memberships (FR-DEV-007)
-      description: confirm is needed only for a group with an assigned policy; policies do not exist yet.
+      description: >-
+        confirm=true is needed for a group with an assigned policy (FR-DEV-007 alternative flow).
+        Without it the answer is 409 state_conflict with field confirm (SRS §6.3 "409 confirmation
+        missing") and nothing changes. With it the policy assignments of the group end in the same
+        transaction, each recorded as policy.assignment_changed (reason group_deleted), then the
+        memberships and the group (group.deleted).
       security:
         - userSession: []
       parameters:
@@ -923,6 +928,7 @@ paths:
         '401': {$ref: '#/components/responses/Error'}
         '403': {$ref: '#/components/responses/Error'}
         '404': {$ref: '#/components/responses/Error'}
+        '409': {$ref: '#/components/responses/Error'}
         '503': {$ref: '#/components/responses/Error'}
   /api/v1/groups/{id}/members:
     post:
@@ -931,7 +937,8 @@ paths:
       summary: Add or remove members, or preview (FR-DEV-007)
       description: >-
         A device of another organization or an unknown one gives 404; a revoked or retired device
-        409. affectedPolicies is empty until the policy module exists.
+        409. affectedPolicies names the policies assigned to the group (AC-09.2), also in the
+        preview.
       security:
         - userSession: []
       parameters:
@@ -1411,7 +1418,7 @@ components:
         id: {type: string, format: uuid}
         name: {type: string}
         deviceCount: {type: integer}
-        policies: {type: array, items: {type: string}}
+        policies: {type: array, items: {type: string}, description: Names of the policies assigned to the group, by name.}
         revision: {type: integer}
     PolicySettings:
       description: >-
