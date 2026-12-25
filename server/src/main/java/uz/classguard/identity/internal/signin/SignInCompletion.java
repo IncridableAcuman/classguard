@@ -14,10 +14,12 @@ public interface SignInCompletion {
 
     /**
      * The account whose password was correct, and the attempt. {@code organization} is {@code null} for a Platform
-     * Operator; then the work runs in the platform context and {@code user} is the operator.
+     * Operator; then the work runs in the platform context and {@code user} is the operator. The canonical names are
+     * for a new known browser; {@code knownBrowser} is the valid known browser of this request, or {@code null}.
      */
     record PasswordAccepted(uz.classguard.platform.api.OrganizationId organization, java.util.UUID user,
-            SignInService.Attempt attempt) {
+            SignInService.Attempt attempt, String canonicalSignInName, String canonicalEmail,
+            KnownBrowsers.Known knownBrowser) {
     }
 
     /**

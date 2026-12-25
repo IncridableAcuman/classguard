@@ -8,12 +8,15 @@ import java.time.Duration;
  */
 public final class SessionCookies {
 
+    /** Name of the cookie with the values of known browsers (SECURITY_ARCHITECTURE §2.1). */
+    public static final String BROWSER = "__Host-cg_browser";
+
     private SessionCookies() {
     }
 
     /** Header value that stores the session value for at most {@code maxAge}. */
     public static String set(String name, String value, Duration maxAge) {
-        if (!value.matches("[A-Za-z0-9_-]{1,128}")) {
+        if (!value.matches("[A-Za-z0-9_.-]{1,400}")) {
             throw new IllegalArgumentException("session cookie: value not allowed");
         }
         return name + "=" + value + "; Max-Age=" + maxAge.toSeconds() + "; Path=/; Secure; HttpOnly; SameSite=Strict";

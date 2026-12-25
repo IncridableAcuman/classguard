@@ -73,7 +73,7 @@ class MigrationProgramTest {
             ORDER BY 1;""";
 
     /** Change sets of the product change log (files 0001, 0002, 0003 with two, 0004, 0005, 0006). */
-    private static final int CHANGE_SETS = 7;
+    private static final int CHANGE_SETS = 8;
 
     private static TestDatabase database;
     private static TestMaterial material;
@@ -102,7 +102,8 @@ class MigrationProgramTest {
     /** Removes everything the change files made, as the one-time setup leaves it (admin only). */
     private static void resetToSetup() {
         database.admin("classguard", "DROP SCHEMA app CASCADE; DROP SCHEMA audit CASCADE;"
-                + " DROP FUNCTION IF EXISTS lookup.sign_in_account(text, text), lookup.user_session(text);");
+                + " DROP FUNCTION IF EXISTS lookup.sign_in_account(text, text), lookup.user_session(text),"
+                + " lookup.user_known_browser(text);");
         database.setup();
     }
 

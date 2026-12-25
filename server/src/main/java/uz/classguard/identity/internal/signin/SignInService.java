@@ -35,6 +35,9 @@ import uz.classguard.platform.api.StorageSession;
  * calculation runs outside every transaction, with equal work for unknown or malformed accounts.</li>
  * <li>T2, one transaction: success writes the session and its record and closes the attempt row; a failure records
  * singly below the limits of FR-AUD-004/1, otherwise counts in the window, and may start a waiting time.</li>
+ * <li>A valid known browser of exactly this account ({@link KnownBrowsers}) is not stopped by a waiting time of (a)
+ * to (c); its attempt rows carry its hash, count only for its own limit and never for (a) to (c). At its own limit
+ * it ends in T2 with its record, and a waiting time of kind (a) starts for the account and the address.</li>
  * </ol>
  * The answer comes only after T2. Every storage failure starts the storage state and gives the one 503, with no
  * session; a stored attempt row still counts (FR-IAM-001/8). Records of unknown or malformed accounts hold only the
@@ -42,8 +45,21 @@ import uz.classguard.platform.api.StorageSession;
  */
 public final class SignInService {
 
-    /** Typed input of the password step; {@link #toString()} shows nothing. */
-    public record Attempt(String signInName, String email, String password, String networkAddress, String requestId) {
+    /**
+     * Typed input of the password step, with the values of the known-browser cookie; {@link #toString()} shows
+     * nothing.
+     */
+    public record Attempt(String signInName, String email, String password, String networkAddress, String requestId,
+            List<String> knownBrowsers) {
+
+        public Attempt {
+            knownBrowsers = List.copyOf(knownBrowsers);
+        }
+
+        public Attempt(String signInName, String email, String password, String networkAddress, String requestId) {
+            this(signInName, email, password, networkAddress, requestId, List.of());
+        }
+
         @Override
         public String toString() {
             return "Attempt[values hidden]";
@@ -51,7 +67,13 @@ public final class SignInService {
     }
 
     /** Typed input of the operator's password step ({@code POST /api/v1/operator-session}); hides its values. */
-    public record OperatorAttempt(String email, String password, String networkAddress, String requestId) {
+    public record OperatorAttempt(String email, String password, String networkAddress, String requestId,
+            List<String> knownBrowsers) {
+
+        public OperatorAttempt(String email, String password, String networkAddress, String requestId) {
+            this(email, password, networkAddress, requestId, List.of());
+        }
+
         @Override
         public String toString() {
             return "OperatorAttempt[values hidden]";
@@ -64,7 +86,9 @@ public final class SignInService {
     }
 
     private enum Limit {
-        ACCOUNT_ADDRESS("account_address"), ADDRESS("address"), ACCOUNT("account");
+        ACCOUNT_ADDRESS("account_address"), ADDRESS("address"), ACCOUNT("account"),
+        /** D-50: the own limit of a known browser; it starts a waiting time of kind (a). */
+        KNOWN_BROWSER("known_browser");
 
         final String code;
 
@@ -83,6 +107,7 @@ public final class SignInService {
     private final Clock clock;
     private final Semaphore delayed;
     private final SignInCompletion completion;
+    private final KnownBrowsers knownBrowsers;
 
     public SignInService(Storage storage, AuditLog audit, PasswordHashing hashing, PasswordGate gate,
             StorageState storageState, FailureKey failureKey, SignInSettings settings, Clock clock,
@@ -97,6 +122,7 @@ public final class SignInService {
         this.settings = settings;
         this.clock = clock;
         this.delayed = new Semaphore(settings.delayedLimit());
+        this.knownBrowsers = new KnownBrowsers(storage, audit);
     }
 
     /** The password step of a user of an organization. */
@@ -110,7 +136,7 @@ public final class SignInService {
      */
     public SignInResult signInOperator(OperatorAttempt attempt) {
         return run(new Attempt(null, attempt.email(), attempt.password(), attempt.networkAddress(),
-                attempt.requestId()), true);
+                attempt.requestId(), attempt.knownBrowsers()), true);
     }
 
     private SignInResult run(Attempt attempt, boolean operator) {
@@ -136,29 +162,39 @@ public final class SignInService {
                     : operator ? lookupOperator(email) : lookup(name, email);
             boolean known = account.isPresent();
             UUID existing = account.map(Account::id).orElse(null);
-            if (waitingTimeRuns(key, network)) {
+            // FR-IAM-003/3, /4: a valid known browser of exactly this account has its own count and is not affected
+            // by (a) to (c). Looked up for every well-formed attempt, so the work does not show the account.
+            String canonicalName = name == null ? null : name.value();
+            Optional<KnownBrowsers.Known> browser = email == null ? Optional.empty()
+                    : knownBrowsers.find(attempt.knownBrowsers(), canonicalName, email.value(), now())
+                            .filter(b -> existing != null && existing.equals(b.account())
+                                    && java.util.Objects.equals(b.organization(), account.get().organization()));
+            if (browser.isEmpty() && waitingTimeRuns(key, network)) {
                 countIn(account.map(Account::organization), CountedKind.BLOCKED, existing);
                 delay();
                 return new SignInResult.Refused();
             }
             UUID attemptId = UUID.randomUUID();
             String storedHash = existing == null ? null : account.get().passwordHash();
+            String browserHash = browser.map(KnownBrowsers.Known::hash).orElse(null);
             boolean passwordMatches = gate.run(() -> {
                 storage.inPlatform(Access.READ_WRITE, s -> s.update("INSERT INTO app.sign_in_failure (id, key_hash,"
-                        + " network, occurred_at, kind, request_id, state) VALUES (?, ?, ?, ?, 'password', ?,"
-                        + " 'pending')", attemptId, key, network, now(), attempt.requestId()));
+                        + " network, occurred_at, kind, request_id, state, known_browser_hash) VALUES (?, ?, ?, ?,"
+                        + " 'password', ?, 'pending', ?)", attemptId, key, network, now(), attempt.requestId(),
+                        browserHash));
                 return hashing.matches(attempt.password(), storedHash);
             });
             if (passwordMatches && "active".equals(account.get().organizationState())
                     && "active".equals(account.get().state())) {
-                return succeed(account.get(), attemptId, attempt);
+                return succeed(account.get(), attemptId, attempt, canonicalName, email.value(),
+                        browser.orElse(null));
             }
             String reason = email == null ? "wrong_form" : !known ? (operator ? "unknown_account"
                     : "unknown_organization") : existing == null ? "unknown_account"
                     : !"active".equals(account.get().organizationState()) ? "suspended_organization"
                     : "not_completed".equals(account.get().state()) ? "incomplete_account"
                     : !"active".equals(account.get().state()) ? "disabled_account" : "wrong_password";
-            fail(account, attemptId, key, network, attempt, reason, operator);
+            fail(account, attemptId, key, network, attempt, reason, operator, browser);
             return new SignInResult.Refused();
         } catch (PasswordGate.Overloaded e) {
             return new SignInResult.Unavailable();
@@ -229,9 +265,10 @@ public final class SignInService {
         }
     }
 
-    private SignInResult succeed(Account account, UUID attemptId, Attempt attempt) {
+    private SignInResult succeed(Account account, UUID attemptId, Attempt attempt, String canonicalName,
+            String canonicalEmail, KnownBrowsers.Known browser) {
         SignInCompletion.PasswordAccepted accepted = new SignInCompletion.PasswordAccepted(account.organization(),
-                account.id(), attempt);
+                account.id(), attempt, canonicalName, canonicalEmail, browser);
         if (account.organization() == null) {
             return storage.inPlatform(Access.READ_WRITE, s -> {
                 SignInResult result = completion.complete(s, accepted);
@@ -256,7 +293,7 @@ public final class SignInService {
     }
 
     private void fail(Optional<Account> account, UUID attemptId, String key, String network, Attempt attempt,
-            String reason, boolean operator) {
+            String reason, boolean operator, Optional<KnownBrowsers.Known> browser) {
         Optional<OrganizationId> organization = account.map(Account::organization);
         UUID existing = account.map(Account::id).orElse(null);
         TreeMap<String, String> details = new TreeMap<>();
@@ -264,9 +301,16 @@ public final class SignInService {
         // Counted before T2 in an own read (the table is closed in an organization context); the attempt row of this
         // request is already committed and pending, so it counts. Parallel failures may both start a waiting time,
         // which only repeats the same refusal.
-        Optional<Limit> started = storage.inPlatform(Access.READ_ONLY, p -> reachedLimit(p, key, network));
+        Optional<Limit> started = storage.inPlatform(Access.READ_ONLY, p -> browser.isPresent()
+                ? (knownBrowsers.ownLimitReached(p, browser.get(), now()) ? Optional.of(Limit.KNOWN_BROWSER)
+                        : Optional.<Limit>empty())
+                : reachedLimit(p, key, network));
+        boolean endBrowser = browser.isPresent() && started.isPresent();
         if (organization.isPresent()) {
             storage.inOrganization(organization.get(), Access.READ_WRITE, s -> {
+                if (endBrowser) {
+                    knownBrowsers.endAtOwnLimit(s, browser.get(), attempt.requestId(), attempt.networkAddress());
+                }
                 recordOrCount(s, attempt, existing, details, started, false);
                 s.changeToPlatform();
                 closeFailure(s, attemptId, key, network, started);
@@ -275,6 +319,9 @@ public final class SignInService {
         } else {
             storage.inPlatform(Access.READ_WRITE, s -> {
                 closeFailure(s, attemptId, key, network, started);
+                if (endBrowser) {
+                    knownBrowsers.endAtOwnLimit(s, browser.get(), attempt.requestId(), attempt.networkAddress());
+                }
                 recordOrCount(s, attempt, operator ? existing : null, details, started, operator);
                 return null;
             });
@@ -302,7 +349,7 @@ public final class SignInService {
                 + " count(*) FILTER (WHERE network = ? AND occurred_at > ?) AS address,"
                 + " count(*) FILTER (WHERE key_hash = ? AND kind = 'password' AND occurred_at > ?) AS account"
                 + " FROM app.sign_in_failure WHERE kind IN ('password', 'second_factor')"
-                + " AND state IN ('pending', 'failure') AND occurred_at > ?",
+                + " AND state IN ('pending', 'failure') AND known_browser_hash IS NULL AND occurred_at > ?",
                 key, network, since(p, Limit.ACCOUNT_ADDRESS, key, network, now.minus(settings.shortWindow())),
                 network, since(p, Limit.ADDRESS, key, network, now.minus(settings.shortWindow())),
                 key, since(p, Limit.ACCOUNT, key, network, now.minus(settings.longWindow())),
@@ -312,6 +359,7 @@ public final class SignInService {
                 case ACCOUNT_ADDRESS -> settings.accountAddress();
                 case ADDRESS -> settings.address();
                 case ACCOUNT -> settings.accountPasswords();
+                case KNOWN_BROWSER -> throw new IllegalStateException("own limit of a known browser");
             };
             if (counts.getLong(limit.code) >= max) {
                 return Optional.of(limit);
@@ -335,11 +383,13 @@ public final class SignInService {
             case ACCOUNT_ADDRESS -> "key_hash = ? AND network = ?";
             case ADDRESS -> "network = ?";
             case ACCOUNT -> "key_hash = ?";
+            case KNOWN_BROWSER -> throw new IllegalStateException("own limit of a known browser");
         };
         Object[] values = switch (limit) {
             case ACCOUNT_ADDRESS -> new Object[] {limit.code, key, network};
             case ADDRESS -> new Object[] {limit.code, network};
             case ACCOUNT -> new Object[] {limit.code, key};
+            case KNOWN_BROWSER -> throw new IllegalStateException("own limit of a known browser");
         };
         Optional<Row> last = p.queryOne("SELECT max(occurred_at) AS started FROM app.sign_in_failure"
                 + " WHERE kind = 'wait_start' AND wait_limit = ? AND " + match, values);
@@ -351,7 +401,7 @@ public final class SignInService {
         if (started.isPresent()) {
             s.update("INSERT INTO app.sign_in_failure (id, key_hash, network, occurred_at, kind, wait_limit, state)"
                     + " VALUES (?, ?, ?, ?, 'wait_start', ?, 'failure')", UUID.randomUUID(), key, network, now(),
-                    started.get().code);
+                    started.get() == Limit.KNOWN_BROWSER ? Limit.ACCOUNT_ADDRESS.code : started.get().code);
         }
     }
 }

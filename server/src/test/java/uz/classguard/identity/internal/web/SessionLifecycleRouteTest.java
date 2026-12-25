@@ -156,6 +156,8 @@ class SessionLifecycleRouteTest {
         assertThat(setCookie).matches("__Host-cg_user=[A-Za-z0-9_-]{43}; Max-Age=43200; Path=/; Secure; HttpOnly;"
                 + " SameSite=Strict");
         assertThat(setCookie).doesNotContainIgnoringCase("domain");
+        assertThat(response.headers().allValues("Set-Cookie")).anySatisfy(c -> assertThat(c).matches(
+                "__Host-cg_browser=[A-Za-z0-9_-]{43}; Max-Age=7776000; Path=/; Secure; HttpOnly; SameSite=Strict"));
 
         HttpResponse<String> me = me(setCookie.substring(0, setCookie.indexOf(';')));
         assertThat(me.statusCode()).isEqualTo(200);

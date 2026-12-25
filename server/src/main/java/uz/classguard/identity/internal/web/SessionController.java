@@ -16,7 +16,9 @@ import org.springframework.web.bind.annotation.GetMapping;
 import org.springframework.web.bind.annotation.PostMapping;
 import org.springframework.web.bind.annotation.RequestBody;
 import org.springframework.web.bind.annotation.RestController;
+import java.util.List;
 import uz.classguard.identity.internal.session.ConsoleSessions;
+import uz.classguard.identity.internal.signin.KnownBrowsers;
 import uz.classguard.identity.internal.signin.SignInResult;
 import uz.classguard.identity.internal.signin.SignInService;
 import uz.classguard.platform.api.ApiError;
@@ -74,9 +76,11 @@ class SessionController {
             produces = MediaType.APPLICATION_JSON_VALUE)
     ResponseEntity<?> signIn(@RequestBody SignInBody body, HttpServletRequest request,
             @CookieValue(name = ConsoleAuthentication.USER_COOKIE, required = false) String earlierUser,
-            @CookieValue(name = ConsoleAuthentication.OPERATOR_COOKIE, required = false) String earlierOperator) {
+            @CookieValue(name = ConsoleAuthentication.OPERATOR_COOKIE, required = false) String earlierOperator,
+            @CookieValue(name = SessionCookies.BROWSER, required = false) String browserCookie) {
+        List<String> browsers = KnownBrowsers.parse(browserCookie);
         return answer(signIn.signIn(new SignInService.Attempt(body.signInName(), body.email(), body.password(),
-                request.getRemoteAddr(), RequestNumber.current())), earlierUser, earlierOperator);
+                request.getRemoteAddr(), RequestNumber.current(), browsers)), earlierUser, earlierOperator, browsers);
     }
 
     /** {@code POST /api/v1/operator-session}: the same neutral answers and limits as for users (SRS §6). */
@@ -84,23 +88,27 @@ class SessionController {
             produces = MediaType.APPLICATION_JSON_VALUE)
     ResponseEntity<?> signInOperator(@RequestBody OperatorSignInBody body, HttpServletRequest request,
             @CookieValue(name = ConsoleAuthentication.USER_COOKIE, required = false) String earlierUser,
-            @CookieValue(name = ConsoleAuthentication.OPERATOR_COOKIE, required = false) String earlierOperator) {
+            @CookieValue(name = ConsoleAuthentication.OPERATOR_COOKIE, required = false) String earlierOperator,
+            @CookieValue(name = SessionCookies.BROWSER, required = false) String browserCookie) {
+        List<String> browsers = KnownBrowsers.parse(browserCookie);
         return answer(signIn.signInOperator(new SignInService.OperatorAttempt(body.email(), body.password(),
-                request.getRemoteAddr(), RequestNumber.current())), earlierUser, earlierOperator);
+                request.getRemoteAddr(), RequestNumber.current(), browsers)), earlierUser, earlierOperator, browsers);
     }
 
-    private ResponseEntity<?> answer(SignInResult result, String earlierUser, String earlierOperator) {
+    private ResponseEntity<?> answer(SignInResult result, String earlierUser, String earlierOperator,
+            List<String> browsers) {
         return switch (result) {
             case SignInResult.FactorNeeded f -> ResponseEntity.ok(Map.of("nextStep", "register_factor"));
             case SignInResult.Refused r -> ResponseEntity.status(HttpStatus.UNAUTHORIZED)
                     .body(ApiError.of("sign_in_refused", "Sign-in refused."));
             case SignInResult.Unavailable u -> unavailable();
-            case SignInResult.SignedIn s -> signedIn(s, earlierUser, earlierOperator);
+            case SignInResult.SignedIn s -> signedIn(s, earlierUser, earlierOperator, browsers);
         };
     }
 
     /** A complete sign-in ends the earlier session of either kind in this browser (FR-IAM-004/4, D-55). */
-    private ResponseEntity<?> signedIn(SignInResult.SignedIn signedIn, String earlierUser, String earlierOperator) {
+    private ResponseEntity<?> signedIn(SignInResult.SignedIn signedIn, String earlierUser, String earlierOperator,
+            List<String> browsers) {
         try {
             if (earlierUser != null) {
                 sessions.endEarlier(earlierUser);
@@ -119,6 +127,8 @@ class SessionController {
         if ((operator ? earlierUser : earlierOperator) != null) {
             answer.header(HttpHeaders.SET_COOKIE, SessionCookies.clear(other));
         }
+        answer.header(HttpHeaders.SET_COOKIE, SessionCookies.set(SessionCookies.BROWSER,
+                KnownBrowsers.cookieAfter(browsers, signedIn.browser()), KnownBrowsers.VALIDITY));
         return answer.body(Map.of("nextStep", "none"));
     }
 

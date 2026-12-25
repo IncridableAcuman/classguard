@@ -162,6 +162,8 @@ class At107RightsListTest {
                                 + " execute=classguard_app public=false",
                         "function lookup.user_session(text) owner=classguard_lookup_owner definer=true"
                                 + " execute=classguard_app public=false",
+                        "function lookup.user_known_browser(text) owner=classguard_lookup_owner definer=true"
+                                + " execute=classguard_app public=false",
                         // Written exception (§3.4): the function owner may bypass row rules, only these columns.
                         "lookup column organization.id", "lookup column organization.sign_in_name",
                         "lookup column organization.state", "lookup column user_account.email",
@@ -170,7 +172,11 @@ class At107RightsListTest {
                         "lookup column user_session.ended_at", "lookup column user_session.id",
                         "lookup column user_session.last_activity_at", "lookup column user_session.last_verified_at",
                         "lookup column user_session.organization_id", "lookup column user_session.started_at",
-                        "lookup column user_session.token_hash", "lookup column user_session.user_id")));
+                        "lookup column user_session.token_hash", "lookup column user_session.user_id",
+                        "lookup column user_known_browser.organization_id", "lookup column user_known_browser.id",
+                        "lookup column user_known_browser.user_id", "lookup column user_known_browser.value_hash",
+                        "lookup column user_known_browser.expires_at",
+                        "lookup column user_known_browser.ended_at")));
     }
 
     @Test

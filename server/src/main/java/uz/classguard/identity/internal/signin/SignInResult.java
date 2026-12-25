@@ -7,7 +7,8 @@ import uz.classguard.platform.api.OrganizationId;
 public sealed interface SignInResult {
 
     /** A session; {@code organization} is {@code null} for a Platform Operator. Only in the insecure-test build. */
-    record SignedIn(OrganizationId organization, UUID user, UUID session, SessionToken token) implements SignInResult {
+    record SignedIn(OrganizationId organization, UUID user, UUID session, SessionToken token,
+            KnownBrowsers.Registered browser) implements SignInResult {
     }
 
     /** Correct password; the second factor must follow (normal program). No session exists. */

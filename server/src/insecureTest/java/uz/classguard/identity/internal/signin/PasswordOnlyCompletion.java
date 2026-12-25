@@ -38,7 +38,8 @@ public final class PasswordOnlyCompletion implements SignInCompletion {
             audit.recordInPlatform(s, new AuditRecord(accepted.attempt().requestId(), ActorKind.OPERATOR,
                     accepted.user(), null, accepted.attempt().networkAddress(), "signin.succeeded",
                     AuditResult.SUCCESS, "operator", accepted.user(), null, details));
-            return new SignInResult.SignedIn(null, accepted.user(), session, token);
+            return new SignInResult.SignedIn(null, accepted.user(), session, token,
+                    KnownBrowsers.register(s, accepted, now));
         }
         s.update("INSERT INTO app.user_session (organization_id, id, user_id, token_hash, started_at,"
                 + " last_activity_at) VALUES (?, ?, ?, ?, ?, ?)", accepted.organization(), session, accepted.user(),
@@ -48,6 +49,7 @@ public final class PasswordOnlyCompletion implements SignInCompletion {
         audit.recordInOrganization(s, new AuditRecord(accepted.attempt().requestId(), ActorKind.USER, accepted.user(),
                 null, accepted.attempt().networkAddress(), "signin.succeeded", AuditResult.SUCCESS, "user",
                 accepted.user(), null, details));
-        return new SignInResult.SignedIn(accepted.organization(), accepted.user(), session, token);
+        return new SignInResult.SignedIn(accepted.organization(), accepted.user(), session, token,
+                KnownBrowsers.register(s, accepted, now));
     }
 }
