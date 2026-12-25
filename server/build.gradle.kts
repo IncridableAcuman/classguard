@@ -55,6 +55,22 @@ configurations.named(retention.implementationConfigurationName) {
 configurations.named(retention.runtimeOnlyConfigurationName) {
     extendsFrom(configurations.runtimeOnly.get())
 }
+// The insecure-test build has its own retention command (accepts only a test database).
+insecureTest.compileClasspath += retention.output
+insecureTest.runtimeClasspath += retention.output
+
+// The migration command of the insecure-test build (accepts only a test database): an own source set, so that
+// Liquibase is never on the class path of the insecure-test server.
+val insecureTestMigrate: SourceSet by sourceSets.creating {
+    compileClasspath += migration.output + sourceSets.main.get().output
+    runtimeClasspath += migration.output + sourceSets.main.get().output
+}
+configurations.named(insecureTestMigrate.implementationConfigurationName) {
+    extendsFrom(migrationImplementation)
+}
+configurations.named(insecureTestMigrate.runtimeOnlyConfigurationName) {
+    extendsFrom(migrationRuntimeOnly)
+}
 
 dependencies {
     // Spring Boot BOM: versions of all Spring-managed libraries (no own versions).
@@ -94,6 +110,7 @@ dependencies {
     testImplementation(insecureTest.output)
     // The tests run the retention program against temporary databases.
     testImplementation(retention.output)
+    testImplementation(insecureTestMigrate.output)
     testImplementation("org.liquibase:liquibase-core")
 }
 
@@ -131,7 +148,7 @@ val insecureTestJar by tasks.registering(Jar::class) {
     description = "Jar of the separate insecure-test build (SECURITY_ARCHITECTURE §2.2)."
     archiveFileName = "classguard-insecure-test.jar"
     destinationDirectory = layout.buildDirectory.dir("insecure-test-jar")
-    from(insecureTest.output)
+    from(insecureTest.output) { exclude("uz/classguard/retention/**") }
     from(sourceSets.main.get().output)
     val libraries = configurations.named(insecureTest.runtimeClasspathConfigurationName)
     manifest {
@@ -142,11 +159,46 @@ val insecureTestJar by tasks.registering(Jar::class) {
             })
     }
 }
+val insecureTestRetentionJar by tasks.registering(Jar::class) {
+    description = "Retention command of the insecure-test build (accepts only a test database)."
+    archiveFileName = "classguard-insecure-test-retention.jar"
+    destinationDirectory = layout.buildDirectory.dir("insecure-test-jar")
+    from(insecureTest.output) { include("uz/classguard/retention/**") }
+    from(retention.output)
+    from(sourceSets.main.get().output)
+    val libraries = configurations.named(retention.runtimeClasspathConfigurationName)
+    manifest {
+        attributes(
+            "Main-Class" to "uz.classguard.retention.InsecureTestRetention",
+            "Class-Path" to libraries.map { configuration ->
+                configuration.incoming.artifacts.artifactFiles.files.joinToString(" ") { "lib/" + it.name }
+            })
+    }
+}
+val insecureTestMigrateJar by tasks.registering(Jar::class) {
+    description = "Migration command of the insecure-test build (accepts only a test database)."
+    archiveFileName = "classguard-insecure-test-migrate.jar"
+    destinationDirectory = layout.buildDirectory.dir("insecure-test-jar")
+    from(insecureTestMigrate.output)
+    from(migration.output)
+    from(sourceSets.main.get().output) { include(sharedWithMigration) }
+    val libraries = configurations.named(insecureTestMigrate.runtimeClasspathConfigurationName)
+    manifest {
+        attributes(
+            "Main-Class" to "uz.classguard.migration.InsecureTestMigration",
+            "Class-Path" to libraries.map { configuration ->
+                configuration.incoming.artifacts.artifactFiles.files.joinToString(" ") { "lib/" + it.name }
+            })
+    }
+}
 val installInsecureTest by tasks.registering(Sync::class) {
-    description = "Puts the insecure-test build and its libraries into build/insecure-test-dist."
+    description = "Puts the insecure-test build, its two commands and their libraries into build/insecure-test-dist."
     into(layout.buildDirectory.dir("insecure-test-dist"))
-    from(insecureTestJar)
-    into("lib") { from(configurations.named(insecureTest.runtimeClasspathConfigurationName)) }
+    from(insecureTestJar, insecureTestRetentionJar, insecureTestMigrateJar)
+    into("lib") {
+        from(configurations.named(insecureTest.runtimeClasspathConfigurationName))
+        from(configurations.named(insecureTestMigrate.runtimeClasspathConfigurationName))
+    }
 }
 
 // The retention program with its libraries next to it (lib/), for its own system user.

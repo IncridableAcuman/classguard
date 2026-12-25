@@ -45,6 +45,17 @@ public final class MigrationProgram {
     /** A second run waits at most this long for the lock of a first one (one migration at a time, D-95). */
     static final long LOCK_WAIT_MINUTES = 1;
 
+    /**
+     * What the program accepts of the test mark (SECURITY_ARCHITECTURE §2.2, AT-004): a refusal or {@code null}. This
+     * program has only {@link #NORMAL}; the rule that requires the mark exists only in the insecure-test build.
+     */
+    interface MarkRule {
+        String refusal(boolean marked);
+    }
+
+    /** The normal program refuses a test database. */
+    static final MarkRule NORMAL = marked -> marked ? TestMark.NORMAL_REFUSAL : null;
+
     private MigrationProgram() {
     }
 
@@ -54,10 +65,15 @@ public final class MigrationProgram {
 
     /** Runs the program and returns its exit code; never throws. Public for the tests of the server's database. */
     public static int run(String[] arguments, PrintStream out, PrintStream err) {
+        return run(arguments, out, err, NORMAL);
+    }
+
+    /** As {@link #run(String[], PrintStream, PrintStream)}, with the given rule for the test mark. */
+    static int run(String[] arguments, PrintStream out, PrintStream err, MarkRule markRule) {
         try {
             MigrationSettings settings = MigrationSettings.parse(arguments, new SecretFilePolicy());
             Result result = migrate(settings, new ClassLoaderResourceAccessor(MigrationProgram.class.getClassLoader()),
-                    CHANGELOG);
+                    CHANGELOG, LOCK_WAIT_MINUTES, markRule);
             out.println("migration: done; " + result.applied() + " change set(s) applied; structure version "
                     + result.version());
             return 0;
@@ -84,11 +100,17 @@ public final class MigrationProgram {
     /** As above, with the longest wait for the lock of another run (0: try once; for tests). */
     static Result migrate(MigrationSettings settings, ResourceAccessor resources, String changelog,
             long lockWaitMinutes) {
+        return migrate(settings, resources, changelog, lockWaitMinutes, NORMAL);
+    }
+
+    static Result migrate(MigrationSettings settings, ResourceAccessor resources, String changelog,
+            long lockWaitMinutes, MarkRule markRule) {
         try (Connection connection = connect(settings)) {
             requireMigrationAccount(connection);
             // AT-004: the normal migration program refuses a test database (the insecure-test build has its own).
-            if (TestMark.present(connection)) {
-                throw new MigrationException(MigrationException.DATABASE, TestMark.NORMAL_REFUSAL);
+            String markRefusal = markRule.refusal(TestMark.present(connection));
+            if (markRefusal != null) {
+                throw new MigrationException(MigrationException.DATABASE, markRefusal);
             }
             int before = journalRows(connection);
             update(connection, resources, changelog, lockWaitMinutes);

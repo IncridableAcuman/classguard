@@ -55,6 +55,17 @@ public final class RetentionProgram {
     private static final Pattern LOOPBACK_JDBC_URL = Pattern.compile(
             "jdbc:postgresql://(127\\.0\\.0\\.1|localhost|\\[::1\\])(:[0-9]{1,5})?/[A-Za-z0-9_]+");
 
+    /**
+     * What the program accepts of the test mark (AT-004): a refusal or {@code null}. This program has only
+     * {@link #NORMAL}; the rule that requires the mark exists only in the insecure-test build.
+     */
+    interface MarkRule {
+        String refusal(boolean marked);
+    }
+
+    static final MarkRule NORMAL = marked -> marked ? "this database has the test mark; the normal retention program"
+            + " does not run on a test database" : null;
+
     private RetentionProgram() {
     }
 
@@ -64,6 +75,11 @@ public final class RetentionProgram {
 
     /** Runs the program and returns its exit code; never throws. */
     public static int run(String[] arguments, PrintStream out, PrintStream err) {
+        return run(arguments, out, err, NORMAL);
+    }
+
+    /** As {@link #run(String[], PrintStream, PrintStream)}, with the given rule for the test mark. */
+    static int run(String[] arguments, PrintStream out, PrintStream err, MarkRule markRule) {
         DatabaseAccount account;
         Path caCertificate;
         List<String> problems = new ArrayList<>();
@@ -96,7 +112,7 @@ public final class RetentionProgram {
         account = new DatabaseAccount(url, username, passwordFile);
         try (HikariDataSource dataSource = new DataSourceFactory(new SecretFilePolicy()).create(account,
                 caCertificate, PoolSettings.defaults().withMaximumPoolSize(1))) {
-            String refusal = refusal(dataSource);
+            String refusal = refusal(dataSource, markRule);
             if (refusal != null) {
                 err.println("retention: " + refusal);
                 return DATABASE;
@@ -117,7 +133,7 @@ public final class RetentionProgram {
     }
 
     /** The account, the test mark and the structure version; {@code null} when all fit. */
-    static String refusal(HikariDataSource dataSource) {
+    static String refusal(HikariDataSource dataSource, MarkRule markRule) {
         try (Connection connection = dataSource.getConnection()) {
             try (PreparedStatement statement = connection.prepareStatement(
                     "SELECT current_user, rolsuper, rolbypassrls FROM pg_roles WHERE rolname = current_user");
@@ -127,9 +143,9 @@ public final class RetentionProgram {
                     return "account refused: the application account, superuser or BYPASSRLS";
                 }
             }
-            if (TestMark.present(connection)) {
-                return "this database has the test mark; the normal retention program does not run on a test"
-                        + " database";
+            String markRefusal = markRule.refusal(TestMark.present(connection));
+            if (markRefusal != null) {
+                return markRefusal;
             }
             OptionalInt version = StructureVersion.read(connection);
             if (version.isEmpty() || version.getAsInt() != StructureVersion.EXPECTED) {
