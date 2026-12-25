@@ -23,7 +23,7 @@ public final class JdbcStorage implements Storage {
     /** Name of the context mark: {@code organization} or {@code platform}. */
     public static final String CONTEXT_SETTING = "classguard.context";
 
-    private static final String SET_CONTEXT = "SELECT set_config('" + ORGANIZATION_SETTING + "', ?, true), "
+    static final String SET_CONTEXT = "SELECT set_config('" + ORGANIZATION_SETTING + "', ?, true), "
             + "set_config('" + CONTEXT_SETTING + "', ?, true)";
 
     private final JdbcClient jdbc;

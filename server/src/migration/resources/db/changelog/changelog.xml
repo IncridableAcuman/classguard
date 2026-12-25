@@ -12,4 +12,5 @@
             http://www.liquibase.org/xml/ns/dbchangelog/dbchangelog-latest.xsd">
     <include file="0001-structure-version.sql" relativeToChangelogFile="true"/>
     <include file="0002-context-check.sql" relativeToChangelogFile="true"/>
+    <include file="0003-audit.sql" relativeToChangelogFile="true"/>
 </databaseChangeLog>

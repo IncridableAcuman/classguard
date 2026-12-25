@@ -21,4 +21,14 @@ public interface StorageSession {
 
     /** The organization of the context; empty in the platform context. */
     Optional<OrganizationId> organization();
+
+    /**
+     * Ends the organization context and goes on in the platform context, in the same transaction
+     * (DATABASE_ARCHITECTURE §3: creation of an organization writes its own records first, then the platform
+     * record). Allowed only once and only from an organization context; there is no way back, so the lock order
+     * "organization chains before the platform chain" holds.
+     *
+     * @throws IllegalStateException in the platform context
+     */
+    void changeToPlatform();
 }

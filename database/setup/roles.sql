@@ -1,4 +1,4 @@
--- One-time setup of the ClassGuard database, M1 parts 3 and 4 (DATABASE_ARCHITECTURE.md §3.3; part 3 package
+-- One-time setup of the ClassGuard database, M1 parts 3, 4 and 7 (DATABASE_ARCHITECTURE.md §3.3; part 3 package
 -- §B4.3, §C4). Runs as the administrator inside the container, in the database classguard:
 --   database/scripts/setup.sh
 -- It can run again: every statement leaves the same state.
@@ -21,6 +21,13 @@ BEGIN
     IF NOT EXISTS (SELECT FROM pg_catalog.pg_roles WHERE rolname = 'classguard_migration') THEN
         CREATE ROLE classguard_migration LOGIN;
     END IF;
+    -- Part 7 (D-72, D-92, D-121): partition owner (nobody signs in) and partition maintenance (DATABASE_ARCHITECTURE §3.1).
+    IF NOT EXISTS (SELECT FROM pg_catalog.pg_roles WHERE rolname = 'classguard_partition_owner') THEN
+        CREATE ROLE classguard_partition_owner NOLOGIN;
+    END IF;
+    IF NOT EXISTS (SELECT FROM pg_catalog.pg_roles WHERE rolname = 'classguard_partition_maintenance') THEN
+        CREATE ROLE classguard_partition_maintenance LOGIN;
+    END IF;
 END
 $$;
 
@@ -40,7 +47,16 @@ ALTER ROLE classguard_migration LOGIN NOSUPERUSER NOCREATEDB NOCREATEROLE NOINHE
     CONNECTION LIMIT 2;
 ALTER ROLE classguard_migration SET lock_timeout = '10s';
 
--- No membership of a product role in any role (predefined roles included), §C4.
+-- Partition owner (part 7, §3.1): owns the audit tables, their parts and the two partition functions; nothing else.
+ALTER ROLE classguard_partition_owner NOLOGIN NOSUPERUSER NOCREATEDB NOCREATEROLE NOINHERIT NOREPLICATION NOBYPASSRLS;
+-- Partition maintenance (part 7, §3.1): login only for the maintenance program (own system user; its sign-in line in
+-- pg_hba.conf comes with that program). Only runs the partition functions; no right on any table.
+ALTER ROLE classguard_partition_maintenance LOGIN NOSUPERUSER NOCREATEDB NOCREATEROLE NOINHERIT NOREPLICATION
+    NOBYPASSRLS CONNECTION LIMIT 1;
+ALTER ROLE classguard_partition_maintenance SET lock_timeout = '2s';
+
+-- No membership of a product role in any role (predefined roles included), §C4. The only membership is given again
+-- below: migration in the partition owner with INHERIT FALSE, SET TRUE (§3.1, D-72).
 DO $$
 DECLARE m record;
 BEGIN
@@ -48,7 +64,8 @@ BEGIN
                FROM pg_catalog.pg_auth_members a
                JOIN pg_catalog.pg_roles r ON r.oid = a.member
                JOIN pg_catalog.pg_roles g ON g.oid = a.roleid
-              WHERE r.rolname IN ('classguard_app', 'classguard_migration')
+              WHERE r.rolname IN ('classguard_app', 'classguard_migration', 'classguard_partition_owner',
+                                  'classguard_partition_maintenance')
     LOOP
         EXECUTE format('REVOKE %I FROM %I', m.grp, m.member);
     END LOOP;
@@ -61,6 +78,7 @@ BEGIN
     EXECUTE format('REVOKE ALL ON DATABASE %I FROM PUBLIC', current_database());
     EXECUTE format('GRANT CONNECT ON DATABASE %I TO classguard_app', current_database());
     EXECUTE format('GRANT CONNECT ON DATABASE %I TO classguard_migration', current_database());
+    EXECUTE format('GRANT CONNECT ON DATABASE %I TO classguard_partition_maintenance', current_database());
     EXECUTE format('ALTER DATABASE %I OWNER TO postgres', current_database());
 END
 $$;
@@ -77,3 +95,14 @@ GRANT USAGE ON SCHEMA app TO classguard_app;
 -- Functions made by the migration account are not executable by PUBLIC by default (§B4.3; globally, not per
 -- schema, because a global right cannot be removed per schema).
 ALTER DEFAULT PRIVILEGES FOR ROLE classguard_migration REVOKE EXECUTE ON FUNCTIONS FROM PUBLIC;
+
+-- Part 7 (D-72, D-92, D-121; DATABASE_ARCHITECTURE §3.1, §3.3): schema audit, owned by the partition owner, because
+-- the owner of a schema can drop its tables. The migration account may switch to the partition owner for a change
+-- file (INHERIT FALSE: it never uses those rights by itself). The partition maintenance account is never a member of
+-- the partition owner. No CREATE on audit for anybody else.
+CREATE SCHEMA IF NOT EXISTS audit AUTHORIZATION classguard_partition_owner;
+ALTER SCHEMA audit OWNER TO classguard_partition_owner;
+REVOKE ALL ON SCHEMA audit FROM PUBLIC;
+GRANT USAGE ON SCHEMA audit TO classguard_app, classguard_partition_maintenance;
+GRANT classguard_partition_owner TO classguard_migration WITH INHERIT FALSE, SET TRUE;
+ALTER DEFAULT PRIVILEGES FOR ROLE classguard_partition_owner REVOKE EXECUTE ON FUNCTIONS FROM PUBLIC;

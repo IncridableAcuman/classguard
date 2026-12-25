@@ -48,9 +48,14 @@ class ApplicationRoleSecurityTest {
                 SELECT rolsuper, rolinherit, rolcreaterole, rolcreatedb, rolcanlogin, rolreplication, rolbypassrls
                   FROM pg_roles WHERE rolname = 'classguard_app';""");
         assertThat(attributes).isEqualTo("f|f|f|f|t|f|f");
+        // Part 7: the only membership is migration in the partition owner, without inheritance (§3.1).
         assertThat(database.admin("classguard", """
                 SELECT count(*) FROM pg_auth_members m JOIN pg_roles r ON r.oid = m.member
-                 WHERE r.rolname IN ('classguard_app', 'classguard_migration');""")).isEqualTo("0");
+                 WHERE r.rolname = 'classguard_app';""")).isEqualTo("0");
+        assertThat(database.admin("classguard", """
+                SELECT string_agg(pg_get_userbyid(m.roleid) || ':' || m.inherit_option || m.set_option, ',')
+                  FROM pg_auth_members m JOIN pg_roles r ON r.oid = m.member
+                 WHERE r.rolname = 'classguard_migration';""")).isEqualTo("classguard_partition_owner:falsetrue");
         assertThat(database.admin("classguard", """
                 SELECT pg_get_userbyid(datdba) FROM pg_database WHERE datname = 'classguard';""")).isEqualTo("postgres");
         assertThat(database.admin("classguard", """

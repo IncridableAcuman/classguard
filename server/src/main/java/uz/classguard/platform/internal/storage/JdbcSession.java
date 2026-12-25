@@ -25,7 +25,7 @@ final class JdbcSession implements StorageSession {
 
     private final JdbcClient jdbc;
     private final TransactionStatus status;
-    private final OrganizationId organization;
+    private OrganizationId organization;
     private final Thread owner = Thread.currentThread();
     private boolean open = true;
     private boolean failed;
@@ -72,6 +72,20 @@ final class JdbcSession implements StorageSession {
     public Optional<OrganizationId> organization() {
         usable();
         return Optional.ofNullable(organization);
+    }
+
+    @Override
+    public void changeToPlatform() {
+        usable();
+        if (organization == null) {
+            throw new IllegalStateException("changeToPlatform: the context is already the platform context");
+        }
+        try {
+            jdbc.sql(JdbcStorage.SET_CONTEXT).param("").param("platform").query().singleRow();
+        } catch (RuntimeException e) {
+            throw fail(e);
+        }
+        organization = null;
     }
 
     void close() {

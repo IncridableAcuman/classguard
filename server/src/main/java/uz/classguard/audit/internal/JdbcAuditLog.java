@@ -1,0 +1,112 @@
+package uz.classguard.audit.internal;
+
+import java.time.Clock;
+import java.time.Instant;
+import java.util.UUID;
+import org.springframework.beans.factory.annotation.Autowired;
+import org.springframework.stereotype.Component;
+import uz.classguard.audit.api.AuditLog;
+import uz.classguard.audit.api.AuditRecord;
+import uz.classguard.audit.api.StoredAuditRecord;
+import uz.classguard.platform.api.OrganizationId;
+import uz.classguard.platform.api.Row;
+import uz.classguard.platform.api.StorageSession;
+
+/**
+ * Audit log on the tables of change file 0003: records in {@code audit.*_record} (divided by month, read and add
+ * only), chain state in {@code app.*_chain} (locked with FOR UPDATE for each record). The row rules of the tables
+ * let only the context's own rows through.
+ */
+@Component
+class JdbcAuditLog implements AuditLog {
+
+    private static final String COLUMNS = "id, stored_at, request_id, actor_kind, actor_id, actor_name,"
+            + " network_address, action, result, target_kind, target_id, target_name, details, previous_value,"
+            + " chain_value";
+    private static final String VALUES = "?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, CAST(? AS jsonb), ?, ?";
+
+    private final Clock clock;
+
+    @Autowired
+    JdbcAuditLog() {
+        this(Clock.systemUTC());
+    }
+
+    JdbcAuditLog(Clock clock) {
+        this.clock = clock;
+    }
+
+    @Override
+    public void startOrganizationChain(StorageSession session) {
+        OrganizationId organization = session.organization()
+                .orElseThrow(() -> new IllegalStateException("audit: no organization context"));
+        if (session.queryOne("SELECT 1 AS one FROM app.organization_chain WHERE organization_id = ?",
+                organization).isPresent()) {
+            throw new IllegalStateException("audit: the chain of this organization exists already");
+        }
+        session.update("INSERT INTO app.organization_chain (organization_id, last_position, last_value)"
+                + " VALUES (?, 0, ?)", organization, ChainValue.GENESIS);
+    }
+
+    @Override
+    public StoredAuditRecord recordInOrganization(StorageSession session, AuditRecord record) {
+        OrganizationId organization = session.organization()
+                .orElseThrow(() -> new IllegalStateException("audit: no organization context"));
+        Row chain = session.queryOne("SELECT last_position, last_value FROM app.organization_chain"
+                + " WHERE organization_id = ? FOR UPDATE", organization)
+                .orElseThrow(() -> new IllegalStateException("audit: the chain of this organization is not started"));
+        long position = chain.getLong("last_position") + 1;
+        String previous = chain.getString("last_value");
+        UUID id = UUID.randomUUID();
+        Instant storedAt = ChainValue.storedTime(clock.instant());
+        String value = ChainValue.of(previous, "organization:" + organization.value(), position, id, storedAt,
+                record);
+        session.update("INSERT INTO audit.organization_record (organization_id, position, " + COLUMNS
+                + ") VALUES (?, ?, " + VALUES + ")", parameters(organization, position, id, storedAt, record,
+                previous, value));
+        int changed = session.update("UPDATE app.organization_chain SET last_position = ?, last_value = ?"
+                + " WHERE organization_id = ? AND last_position = ?", position, value, organization, position - 1);
+        requireOne(changed);
+        return new StoredAuditRecord(id, position, storedAt, value);
+    }
+
+    @Override
+    public StoredAuditRecord recordInPlatform(StorageSession session, AuditRecord record) {
+        if (session.organization().isPresent()) {
+            throw new IllegalStateException("audit: the platform chain needs the platform context");
+        }
+        Row chain = session.queryOne("SELECT last_position, last_value FROM app.platform_chain FOR UPDATE")
+                .orElseThrow(() -> new IllegalStateException("audit: the platform chain is missing"));
+        long position = chain.getLong("last_position") + 1;
+        String previous = chain.getString("last_value");
+        UUID id = UUID.randomUUID();
+        Instant storedAt = ChainValue.storedTime(clock.instant());
+        String value = ChainValue.of(previous, "platform", position, id, storedAt, record);
+        session.update("INSERT INTO audit.platform_record (position, " + COLUMNS + ") VALUES (?, " + VALUES + ")",
+                parameters(null, position, id, storedAt, record, previous, value));
+        int changed = session.update("UPDATE app.platform_chain SET last_position = ?, last_value = ?"
+                + " WHERE last_position = ?", position, value, position - 1);
+        requireOne(changed);
+        return new StoredAuditRecord(id, position, storedAt, value);
+    }
+
+    private static Object[] parameters(OrganizationId organization, long position, UUID id, Instant storedAt,
+            AuditRecord r, String previous, String value) {
+        Object[] common = {position, id, storedAt, r.requestId(), r.actorCode(), r.actorId(), r.actorName(),
+            r.networkAddress(), r.action(), r.resultCode(), r.targetKind(), r.targetId(), r.targetName(),
+            ChainValue.json(r.details()), previous, value};
+        if (organization == null) {
+            return common;
+        }
+        Object[] all = new Object[common.length + 1];
+        all[0] = organization;
+        System.arraycopy(common, 0, all, 1, common.length);
+        return all;
+    }
+
+    private static void requireOne(int changed) {
+        if (changed != 1) {
+            throw new IllegalStateException("audit: chain state changed by another transaction");
+        }
+    }
+}

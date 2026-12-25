@@ -42,21 +42,28 @@ class MigrationProgramTest {
             SELECT 'table ' || c.relname || ' kind=' || c.relkind::text || ' owner=' || pg_get_userbyid(c.relowner)
                    || ' acl=' || coalesce(c.relacl::text, '-') || ' rls=' || c.relrowsecurity
                    || ' force=' || c.relforcerowsecurity
-              FROM pg_class c JOIN pg_namespace n ON n.oid = c.relnamespace WHERE n.nspname = 'app'
+              FROM pg_class c JOIN pg_namespace n ON n.oid = c.relnamespace WHERE n.nspname IN ('app', 'audit')
             UNION ALL
             SELECT 'column ' || table_name || '.' || column_name || ' ' || data_type || ' null=' || is_nullable
                    || ' default=' || coalesce(column_default, '-')
-              FROM information_schema.columns WHERE table_schema = 'app'
+              FROM information_schema.columns WHERE table_schema IN ('app', 'audit')
             UNION ALL
             SELECT 'constraint ' || conrelid::regclass || ' ' || conname || ' ' || pg_get_constraintdef(oid)
-              FROM pg_constraint WHERE connamespace = 'app'::regnamespace
+              FROM pg_constraint WHERE connamespace IN ('app'::regnamespace, 'audit'::regnamespace)
             UNION ALL
             SELECT 'policy ' || tablename || ' ' || policyname || ' ' || permissive || ' ' || roles::text || ' '
                    || cmd || ' ' || coalesce(qual, '-') || ' ' || coalesce(with_check, '-')
-              FROM pg_policies WHERE schemaname = 'app'
+              FROM pg_policies WHERE schemaname IN ('app', 'audit')
             UNION ALL
             SELECT 'schema app owner=' || pg_get_userbyid(nspowner) || ' acl=' || coalesce(nspacl::text, '-')
               FROM pg_namespace WHERE nspname = 'app'
+            UNION ALL
+            SELECT 'function ' || p.oid::regprocedure::text || ' owner=' || pg_get_userbyid(p.proowner)
+                   || ' acl=' || coalesce(p.proacl::text, '-') || ' definer=' || p.prosecdef
+                   || ' config=' || coalesce(array_to_string(p.proconfig, ','), '-')
+              FROM pg_proc p WHERE p.pronamespace IN ('app'::regnamespace, 'audit'::regnamespace)
+            UNION ALL
+            SELECT 'chain platform ' || last_position || ' ' || last_value FROM app.platform_chain
             UNION ALL
             SELECT 'version ' || version FROM app.structure_version
             UNION ALL
@@ -64,6 +71,9 @@ class MigrationProgramTest {
                    || ' ' || md5sum
               FROM app.databasechangelog
             ORDER BY 1;""";
+
+    /** Change sets of the product change log (files 0001, 0002, 0003 with two). */
+    private static final int CHANGE_SETS = 4;
 
     private static TestDatabase database;
     private static TestMaterial material;
@@ -91,7 +101,7 @@ class MigrationProgramTest {
 
     /** Removes everything the change files made, as the one-time setup leaves it (admin only). */
     private static void resetToSetup() {
-        database.admin("classguard", "DROP SCHEMA app CASCADE;");
+        database.admin("classguard", "DROP SCHEMA app CASCADE; DROP SCHEMA audit CASCADE;");
         database.setup();
     }
 
@@ -105,14 +115,15 @@ class MigrationProgramTest {
                 new PrintStream(err, true, StandardCharsets.UTF_8));
         assertThat(code).as(err.toString(StandardCharsets.UTF_8)).isZero();
         assertThat(out.toString(StandardCharsets.UTF_8))
-                .contains("2 change set(s) applied; structure version " + StructureVersion.EXPECTED);
+                .contains(CHANGE_SETS + " change set(s) applied; structure version " + StructureVersion.EXPECTED);
 
-        assertThat(migrate(MigrationProgram.CHANGELOG)).isEqualTo(new MigrationProgram.Result(0, 2));
+        assertThat(migrate(MigrationProgram.CHANGELOG)).isEqualTo(new MigrationProgram.Result(0, StructureVersion.EXPECTED));
         assertThat(database.admin("classguard", """
                 SELECT string_agg(c.relname || ':' || pg_get_userbyid(c.relowner), ',' ORDER BY c.relname)
                   FROM pg_class c WHERE c.relnamespace = 'app'::regnamespace AND c.relkind = 'r';"""))
                 .isEqualTo("context_check:classguard_migration,databasechangelog:classguard_migration,"
-                        + "databasechangeloglock:classguard_migration,structure_version:classguard_migration");
+                        + "databasechangeloglock:classguard_migration,organization_chain:classguard_migration,"
+                        + "platform_chain:classguard_migration,structure_version:classguard_migration");
         assertThat(database.admin("classguard", """
                 SELECT has_table_privilege('classguard_app', 'app.structure_version', 'SELECT'),
                        has_table_privilege('classguard_app', 'app.structure_version', 'UPDATE'),
@@ -142,12 +153,13 @@ class MigrationProgramTest {
                         e -> assertThat(e.exitCode()).isEqualTo(MigrationException.DATABASE))
                 .hasMessageContaining("structure version is 1, expected " + StructureVersion.EXPECTED);
         assertThat(database.admin("classguard", "SELECT version FROM app.structure_version;")).isEqualTo("1");
-        assertThat(migrate(MigrationProgram.CHANGELOG)).isEqualTo(new MigrationProgram.Result(1, 2));
+        assertThat(migrate(MigrationProgram.CHANGELOG)).isEqualTo(new MigrationProgram.Result(CHANGE_SETS - 1, StructureVersion.EXPECTED));
 
         assertThat(database.admin("classguard", SNAPSHOT)).isEqualTo(together);
         assertThat(together).contains("table context_check kind=r owner=classguard_migration",
                 "rls=true force=true", "policy context_check context_check_organization",
-                "policy context_check context_check_platform", "version 2",
+                "policy context_check context_check_platform", "version " + StructureVersion.EXPECTED, "table organization_record kind=p owner=classguard_partition_owner",
+                "function audit.create_parts(integer) owner=classguard_partition_owner",
                 "schema app owner=classguard_migration");
     }
 
@@ -165,7 +177,7 @@ class MigrationProgramTest {
         assertThat(database.admin("classguard",
                 "SELECT to_regclass('app.should_not_exist') IS NULL, (SELECT version FROM app.structure_version),"
                         + " (SELECT count(*) FROM app.databasechangelog),"
-                        + " (SELECT bool_or(locked) FROM app.databasechangeloglock);")).isEqualTo("t|2|2|f");
+                        + " (SELECT bool_or(locked) FROM app.databasechangeloglock);")).isEqualTo("t|" + StructureVersion.EXPECTED + "|" + CHANGE_SETS + "|f");
     }
 
     /** ADR-006: an applied file is never changed; Liquibase refuses a changed one and applies nothing. */
@@ -203,7 +215,7 @@ class MigrationProgramTest {
             database.admin("classguard", "UPDATE app.databasechangeloglock SET locked = false, lockgranted = NULL,"
                     + " lockedby = NULL WHERE id = 1;");
         }
-        assertThat(migrate(MigrationProgram.CHANGELOG)).isEqualTo(new MigrationProgram.Result(0, 2));
+        assertThat(migrate(MigrationProgram.CHANGELOG)).isEqualTo(new MigrationProgram.Result(0, StructureVersion.EXPECTED));
     }
 
     /** The program refuses an account that does not own the schema app (the setup has not run, or a wrong one). */
