@@ -1,0 +1,43 @@
+import { Navigate, Route, Routes } from 'react-router';
+import { AuthProvider } from './auth/AuthContext';
+import { RequireAuth } from './auth/RequireAuth';
+import { ToastProvider } from './components/Toasts';
+import { Layout } from './components/Layout';
+import { SignInPage } from './pages/SignInPage';
+import { DevicesPage } from './pages/DevicesPage';
+import { DeviceDetailsPage } from './pages/DeviceDetailsPage';
+import { GroupsPage } from './pages/GroupsPage';
+import { GroupDetailsPage } from './pages/GroupDetailsPage';
+import { ErrorState } from './components/States';
+
+export function AppRoutes() {
+  return (
+    <Routes>
+      <Route path="/sign-in" element={<SignInPage />} />
+      <Route
+        element={
+          <RequireAuth>
+            <Layout />
+          </RequireAuth>
+        }
+      >
+        <Route index element={<Navigate to="/devices" replace />} />
+        <Route path="/devices" element={<RequireAuth permission="device.read"><DevicesPage /></RequireAuth>} />
+        <Route path="/devices/:id" element={<RequireAuth permission="device.read"><DeviceDetailsPage /></RequireAuth>} />
+        <Route path="/groups" element={<RequireAuth permission="device.read"><GroupsPage /></RequireAuth>} />
+        <Route path="/groups/:id" element={<RequireAuth permission="device.read"><GroupDetailsPage /></RequireAuth>} />
+        <Route path="*" element={<ErrorState title="Page not found" message="This page does not exist." />} />
+      </Route>
+    </Routes>
+  );
+}
+
+export function App() {
+  return (
+    <ToastProvider>
+      <AuthProvider>
+        <AppRoutes />
+      </AuthProvider>
+    </ToastProvider>
+  );
+}

@@ -1,0 +1,199 @@
+import { screen, waitFor, within } from '@testing-library/react';
+import userEvent from '@testing-library/user-event';
+import { describe, expect, it } from 'vitest';
+import { renderAt } from '../test/render';
+import { details, error, fakeServer, group, IT_ADMIN, me, page, READ_ONLY } from '../test/server';
+import type { DeviceDetails } from '../api/types';
+
+function serve(device: DeviceDetails | (() => unknown), permissions = IT_ADMIN, extra: Parameters<typeof fakeServer>[0] = {}) {
+  return fakeServer({
+    'GET /api/v1/me': { status: 200, body: me(permissions) },
+    'GET /api/v1/devices/d-1': typeof device === 'function' ? (device as never) : { status: 200, body: device },
+    'GET /api/v1/devices/d-1/events': page([
+      { id: 'e-1', time: '2026-12-24T10:00:00Z', type: 'ownership_changed', summary: 'Ownership type set to corporate' },
+    ]),
+    'GET /api/v1/audit-events': page([
+      {
+        id: 'a-1', time: '2026-12-24T10:00:00Z', actor: { kind: 'user', id: 'u-1', name: 'Aziza Admin' },
+        action: 'device.ownership_changed', target: { kind: 'device', id: 'd-1', name: 'Lab-PC-01' },
+        result: 'success', address: '127.0.0.1', chainValue: 'x',
+      },
+    ]),
+    'GET /api/v1/groups': page([group()]),
+    ...extra,
+  });
+}
+
+describe('device details', () => {
+  it('shows identity, lifecycle, ownership, groups and honest "not reported" states', async () => {
+    serve(details({ groups: [{ id: 'g-1', name: 'Room 101' }] }));
+    renderAt('/devices/d-1');
+    expect(await screen.findByRole('heading', { name: 'Lab-PC-01', level: 1 })).toBeInTheDocument();
+    expect(screen.getByText('d-1')).toBeInTheDocument();
+    expect(screen.getByText('Linux 24.04')).toBeInTheDocument();
+    expect(screen.getByText('Corporate')).toBeInTheDocument();
+    expect(screen.getByRole('link', { name: 'Room 101' })).toHaveAttribute('href', '/groups/g-1');
+    expect(screen.getByText(/Not reported yet\. Facts, health and policy results/)).toBeInTheDocument();
+    // Key protection is not reported by this device: no invented value.
+    expect(screen.getAllByText('Not reported').length).toBeGreaterThan(0);
+  });
+
+  it('reads the history, newest first, with a type filter and "Show more"', async () => {
+    const server = serve(details());
+    server.set('GET /api/v1/devices/d-1/events', (call) =>
+      call.query.get('cursor') === 'n2'
+        ? page([{ id: 'e-0', time: '2026-12-20T10:00:00Z', type: 'revoked', summary: 'Older entry' }])
+        : page([{ id: 'e-1', time: '2026-12-24T10:00:00Z', type: 'ownership_changed', summary: 'Newest entry' }], 'n2'),
+    );
+    renderAt('/devices/d-1');
+    const history = await screen.findByRole('region', { name: 'History' });
+    expect(await within(history).findByText('Newest entry')).toBeInTheDocument();
+    const user = userEvent.setup();
+    await user.click(within(history).getByRole('button', { name: 'Show more' }));
+    expect(await within(history).findByText('Older entry')).toBeInTheDocument();
+    await user.selectOptions(within(history).getByLabelText('Event type'), 'revoked');
+    await waitFor(() => expect(server.callsTo('GET /api/v1/devices/d-1/events').at(-1)!.query.get('type')).toBe('revoked'));
+  });
+
+  it('shows who acted from the audit log only with audit.read', async () => {
+    serve(details());
+    renderAt('/devices/d-1');
+    const audit = await screen.findByRole('region', { name: 'Audit trail' });
+    expect(await within(audit).findByText('Aziza Admin')).toBeInTheDocument();
+  });
+
+  it('hides every change button from a Read-only Operator', async () => {
+    const server = serve(details(), READ_ONLY);
+    renderAt('/devices/d-1');
+    await screen.findByRole('heading', { name: 'Lab-PC-01', level: 1 });
+    for (const name of [/Revoke/, /Retire/, /Change/, /Add to group/]) {
+      expect(screen.queryByRole('button', { name })).not.toBeInTheDocument();
+    }
+    expect(screen.queryByRole('region', { name: 'Audit trail' })).not.toBeInTheDocument();
+    expect(server.callsTo('GET /api/v1/audit-events')).toHaveLength(0);
+  });
+
+  it('answers 404 for an unknown or foreign device', async () => {
+    serve(() => error(404, 'not_found'));
+    renderAt('/devices/d-1');
+    expect(await screen.findByText('Device not found')).toBeInTheDocument();
+  });
+
+  it('requires a reason before revoking', async () => {
+    const server = serve(details());
+    renderAt('/devices/d-1');
+    const user = userEvent.setup();
+    await user.click(await screen.findByRole('button', { name: 'Revoke…' }));
+    const dialog = screen.getByRole('dialog', { name: 'Revoke device' });
+    expect(within(dialog).getByText(/every credential of the device ends/)).toBeInTheDocument();
+    await user.click(within(dialog).getByRole('button', { name: 'Revoke device' }));
+    expect(within(dialog).getByRole('alert')).toHaveTextContent('Enter a reason.');
+    expect(server.callsTo('POST /api/v1/devices/d-1/revoke')).toHaveLength(0);
+  });
+
+  it('shows 403 verification_required as a refusal, never as success (B-8)', async () => {
+    const server = serve(details(), IT_ADMIN, {
+      'POST /api/v1/devices/d-1/revoke': error(403, 'verification_required'),
+    });
+    renderAt('/devices/d-1');
+    const user = userEvent.setup();
+    await user.click(await screen.findByRole('button', { name: 'Revoke…' }));
+    const dialog = screen.getByRole('dialog', { name: 'Revoke device' });
+    await user.type(within(dialog).getByLabelText(/Reason/), 'Laptop lost');
+    await user.click(within(dialog).getByRole('button', { name: 'Revoke device' }));
+    expect(await within(dialog).findByText(/Second-factor verification required/)).toBeInTheDocument();
+    expect(within(dialog).getByText(/Nothing was changed/)).toBeInTheDocument();
+    expect(server.callsTo('POST /api/v1/devices/d-1/revoke')[0]?.body).toEqual({ reason: 'Laptop lost' });
+    expect(screen.queryByText(/is revoked/)).not.toBeInTheDocument();
+    expect(screen.getAllByText('Active').length).toBeGreaterThan(0);
+  });
+
+  it('after a successful revoke, loads the device and the history again', async () => {
+    let revoked = false;
+    const server = serve(() => ({
+      status: 200,
+      body: revoked ? details({ state: 'revoked', revokedAt: '2026-12-25T10:00:00Z' }) : details(),
+    }), IT_ADMIN, {
+      'POST /api/v1/devices/d-1/revoke': () => {
+        revoked = true;
+        return { status: 200, body: { state: 'revoked', retirementRequestedAt: null, revision: 4 } };
+      },
+    });
+    renderAt('/devices/d-1');
+    const user = userEvent.setup();
+    await user.click(await screen.findByRole('button', { name: 'Revoke…' }));
+    await user.type(screen.getByLabelText(/Reason/), 'Stolen');
+    await user.click(within(screen.getByRole('dialog')).getByRole('button', { name: 'Revoke device' }));
+    expect(await screen.findByText('Lab-PC-01 is revoked.')).toBeInTheDocument();
+    await waitFor(() => expect(screen.queryByRole('button', { name: 'Revoke…' })).not.toBeInTheDocument());
+    expect(screen.getByRole('button', { name: 'Retire…' })).toBeInTheDocument();
+    expect(server.callsTo('GET /api/v1/devices/d-1/events').length).toBeGreaterThanOrEqual(2);
+  });
+
+  it('explains retirement of a revoked device and handles verification_required', async () => {
+    serve(details({ state: 'revoked', revokedAt: '2026-12-24T10:00:00Z' }), IT_ADMIN, {
+      'POST /api/v1/devices/d-1/retire': error(403, 'verification_required'),
+    });
+    renderAt('/devices/d-1');
+    const user = userEvent.setup();
+    await user.click(await screen.findByRole('button', { name: 'Retire…' }));
+    const dialog = screen.getByRole('dialog', { name: 'Retire device' });
+    expect(within(dialog).getByText(/retired at once without contact/)).toBeInTheDocument();
+    await user.type(within(dialog).getByLabelText(/Reason/), 'Disposed');
+    await user.click(within(dialog).getByRole('button', { name: 'Retire device' }));
+    expect(await within(dialog).findByText(/Second-factor verification required/)).toBeInTheDocument();
+  });
+
+  it('closes a dialog with Escape', async () => {
+    serve(details());
+    renderAt('/devices/d-1');
+    const user = userEvent.setup();
+    await user.click(await screen.findByRole('button', { name: 'Retire…' }));
+    expect(screen.getByRole('dialog')).toBeInTheDocument();
+    await user.keyboard('{Escape}');
+    expect(screen.queryByRole('dialog')).not.toBeInTheDocument();
+  });
+
+  it('changes the ownership type after confirmation, with the revision', async () => {
+    const server = serve(details(), IT_ADMIN, {
+      'PATCH /api/v1/devices/d-1': { status: 200, body: details({ revision: 3 }) },
+    });
+    renderAt('/devices/d-1');
+    const user = userEvent.setup();
+    await user.click(await screen.findByRole('button', { name: 'Change…' }));
+    const dialog = screen.getByRole('dialog', { name: 'Ownership type' });
+    expect(within(dialog).getByLabelText(/BYOD/)).toBeDisabled();
+    expect(within(dialog).getByLabelText(/Kiosk/)).toBeDisabled();
+    await user.click(within(dialog).getByRole('button', { name: 'Continue' }));
+    expect(within(dialog).getByText(/Press Save again to confirm/)).toBeInTheDocument();
+    expect(server.callsTo('PATCH /api/v1/devices/d-1')).toHaveLength(0);
+    await user.click(within(dialog).getByRole('button', { name: 'Save' }));
+    expect(await screen.findByText('Ownership of Lab-PC-01 saved.')).toBeInTheDocument();
+    expect(server.callsTo('PATCH /api/v1/devices/d-1')[0]?.body).toEqual({ ownership: 'corporate', revision: 3 });
+  });
+
+  it('reports an ownership change made by someone else (409 old_revision) and reloads', async () => {
+    const server = serve(details(), IT_ADMIN, { 'PATCH /api/v1/devices/d-1': error(409, 'old_revision') });
+    renderAt('/devices/d-1');
+    const user = userEvent.setup();
+    await user.click(await screen.findByRole('button', { name: 'Change…' }));
+    await user.click(screen.getByRole('button', { name: 'Continue' }));
+    await user.click(screen.getByRole('button', { name: 'Save' }));
+    expect(await screen.findByText(/Someone else changed this/)).toBeInTheDocument();
+    await waitFor(() => expect(server.callsTo('GET /api/v1/devices/d-1').length).toBeGreaterThanOrEqual(2));
+  });
+
+  it('adds the device to a group', async () => {
+    const server = serve(details(), IT_ADMIN, {
+      'POST /api/v1/groups/g-1/members': { status: 200, body: { affectedPolicies: [], affectedDevices: 1, changed: true } },
+    });
+    renderAt('/devices/d-1');
+    const user = userEvent.setup();
+    await user.click(await screen.findByRole('button', { name: 'Add to group…' }));
+    const dialog = screen.getByRole('dialog', { name: 'Add to group' });
+    await user.selectOptions(await within(dialog).findByLabelText('Group'), 'g-1');
+    await user.click(within(dialog).getByRole('button', { name: 'Add' }));
+    expect(await screen.findByText('Lab-PC-01 added to the group.')).toBeInTheDocument();
+    expect(server.callsTo('POST /api/v1/groups/g-1/members')[0]?.body).toEqual({ add: ['d-1'] });
+  });
+});

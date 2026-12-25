@@ -1,0 +1,125 @@
+import { screen, waitFor } from '@testing-library/react';
+import userEvent from '@testing-library/user-event';
+import { describe, expect, it } from 'vitest';
+import { renderAt } from '../test/render';
+import { error, fakeServer, me, page, READ_ONLY } from '../test/server';
+
+describe('authentication and protected routes', () => {
+  it('sends an anonymous visitor to sign-in and back to the page after a complete sign-in', async () => {
+    let signedIn = false;
+    const server = fakeServer({
+      'GET /api/v1/me': () => (signedIn ? { status: 200, body: me() } : error(401, 'session_ended')),
+      'POST /api/v1/session': () => {
+        signedIn = true;
+        return { status: 200, body: { nextStep: 'none' } };
+      },
+      'GET /api/v1/devices': page([]),
+      'GET /api/v1/groups': page([]),
+    });
+    renderAt('/groups');
+    expect(await screen.findByRole('heading', { name: 'Sign in' })).toBeInTheDocument();
+    const user = userEvent.setup();
+    await user.type(screen.getByLabelText('Organization sign-in name'), 'school-7');
+    await user.type(screen.getByLabelText('E-mail address'), 'aziza@example.org');
+    await user.type(screen.getByLabelText('Password'), 'Tashkent-river-42');
+    await user.click(screen.getByRole('button', { name: 'Sign in' }));
+    expect(await screen.findByRole('heading', { name: 'Groups' })).toBeInTheDocument();
+    expect(screen.getByTestId('location')).toHaveTextContent('/groups');
+    expect(server.callsTo('POST /api/v1/session')[0]?.body).toEqual({
+      signInName: 'school-7',
+      email: 'aziza@example.org',
+      password: 'Tashkent-river-42',
+    });
+    // Nothing of the session or the password is kept in browser storage.
+    expect(window.localStorage.length).toBe(0);
+    expect(window.sessionStorage.length).toBe(0);
+  });
+
+  it('shows the neutral refusal and clears the password', async () => {
+    fakeServer({ 'GET /api/v1/me': error(401, 'session_ended'), 'POST /api/v1/session': error(401, 'sign_in_refused') });
+    renderAt('/sign-in');
+    const user = userEvent.setup();
+    await user.type(await screen.findByLabelText('Organization sign-in name'), 'school-7');
+    await user.type(screen.getByLabelText('E-mail address'), 'a@example.org');
+    await user.type(screen.getByLabelText('Password'), 'wrong');
+    await user.click(screen.getByRole('button', { name: 'Sign in' }));
+    expect(await screen.findByText(/Sign-in refused/)).toBeInTheDocument();
+    expect(screen.getByLabelText('Password')).toHaveValue('');
+  });
+
+  it('reports a required second factor without pretending to sign in (B-8)', async () => {
+    const server = fakeServer({
+      'GET /api/v1/me': error(401, 'session_ended'),
+      'POST /api/v1/session': { status: 200, body: { nextStep: 'register_factor' } },
+    });
+    renderAt('/sign-in');
+    const user = userEvent.setup();
+    await user.type(await screen.findByLabelText('Organization sign-in name'), 'school-7');
+    await user.type(screen.getByLabelText('E-mail address'), 'a@example.org');
+    await user.type(screen.getByLabelText('Password'), 'right-password');
+    await user.click(screen.getByRole('button', { name: 'Sign in' }));
+    expect(await screen.findByText(/Second factor required/)).toBeInTheDocument();
+    expect(screen.getByText(/You are not signed in/)).toBeInTheDocument();
+    expect(screen.getByTestId('location')).toHaveTextContent('/sign-in');
+    expect(server.callsTo('GET /api/v1/me')).toHaveLength(1);
+  });
+
+  it('validates the sign-in form before sending', async () => {
+    const server = fakeServer({ 'GET /api/v1/me': error(401, 'session_ended') });
+    renderAt('/sign-in');
+    await userEvent.setup().click(await screen.findByRole('button', { name: 'Sign in' }));
+    expect(screen.getByRole('alert')).toHaveTextContent(/Enter the organization sign-in name/);
+    expect(server.callsTo('POST /api/v1/session')).toHaveLength(0);
+  });
+
+  it('returns to sign-in with a notice when the server ends the session', async () => {
+    fakeServer({
+      'GET /api/v1/me': { status: 200, body: me() },
+      'GET /api/v1/devices': error(401, 'session_ended'),
+      'GET /api/v1/groups': page([]),
+    });
+    renderAt('/devices');
+    expect(await screen.findByText(/Your session has ended/)).toBeInTheDocument();
+    expect(screen.getByRole('heading', { name: 'Sign in' })).toBeInTheDocument();
+  });
+
+  it('signs out on the server and returns to sign-in', async () => {
+    const server = fakeServer({
+      'GET /api/v1/me': { status: 200, body: me() },
+      'GET /api/v1/devices': page([]),
+      'GET /api/v1/groups': page([]),
+      'DELETE /api/v1/session': { status: 204 },
+    });
+    renderAt('/devices');
+    await userEvent.setup().click(await screen.findByRole('button', { name: 'Sign out' }));
+    await waitFor(() => expect(screen.getByTestId('location')).toHaveTextContent('/sign-in'));
+    expect(server.callsTo('DELETE /api/v1/session')).toHaveLength(1);
+  });
+
+  it('shows the forbidden state without device.read and hides the navigation', async () => {
+    fakeServer({ 'GET /api/v1/me': { status: 200, body: me(['policy.read'], 'custom') } });
+    renderAt('/devices');
+    expect(await screen.findByText('Not permitted')).toBeInTheDocument();
+    expect(screen.queryByRole('link', { name: 'Devices' })).not.toBeInTheDocument();
+  });
+
+  it('tells a Platform Operator that devices belong to organizations', async () => {
+    fakeServer({ 'GET /api/v1/me': { status: 200, body: { ...me(READ_ONLY), organization: null } } });
+    renderAt('/devices');
+    expect(await screen.findByText('Not available for Platform Operators')).toBeInTheDocument();
+  });
+
+  it('offers a retry when the session cannot be loaded', async () => {
+    let fail = true;
+    fakeServer({
+      'GET /api/v1/me': () => (fail ? error(503, 'overloaded') : { status: 200, body: me() }),
+      'GET /api/v1/devices': page([]),
+      'GET /api/v1/groups': page([]),
+    });
+    renderAt('/devices');
+    expect(await screen.findByText(/server is busy/)).toBeInTheDocument();
+    fail = false;
+    await userEvent.setup().click(screen.getByRole('button', { name: 'Try again' }));
+    expect(await screen.findByRole('heading', { name: 'Devices' })).toBeInTheDocument();
+  });
+});

@@ -64,10 +64,10 @@ class ServerStartupTest {
 
             for (String protocol : List.of("TLSv1.3", "TLSv1.2")) {
                 HttpResponse<String> response = client(protocol, true).send(
-                        HttpRequest.newBuilder(URI.create("https://localhost:" + port + "/")).GET().build(),
+                        HttpRequest.newBuilder(URI.create("https://localhost:" + port + "/no-such-route")).GET().build(),
                         HttpResponse.BodyHandlers.ofString());
-                // No open route at "/" (part 8: refused without a session); the answer proves a working TLS connection
-                // with a checked name.
+                // No route at this path (part 8: refused without a session; "/" is the console page since ADR-003
+                // was applied); the answer proves a working TLS connection with a checked name.
                 assertThat(response.statusCode()).as(protocol).isEqualTo(401);
                 assertThat(response.sslSession()).get().satisfies(s -> assertThat(s.getProtocol()).isEqualTo(protocol));
             }

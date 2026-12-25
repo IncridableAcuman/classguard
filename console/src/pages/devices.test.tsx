@@ -1,0 +1,112 @@
+import { screen, waitFor, within } from '@testing-library/react';
+import userEvent from '@testing-library/user-event';
+import { describe, expect, it } from 'vitest';
+import { renderAt } from '../test/render';
+import { device, error, fakeServer, group, me, page } from '../test/server';
+
+function base(devices: Parameters<typeof fakeServer>[0][string]) {
+  return fakeServer({
+    'GET /api/v1/me': { status: 200, body: me() },
+    'GET /api/v1/groups': page([group({ id: 'g-1', name: 'Room 101' })]),
+    'GET /api/v1/devices': devices,
+  });
+}
+
+describe('device list', () => {
+  it('shows the fields of the server, including its connection state', async () => {
+    base(page([
+      device(),
+      device({ id: 'd-2', name: 'Lab-PC-02', connection: 'never_connected', lastSeen: null, state: 'pending', agentVersion: null, stale: true }),
+    ]));
+    renderAt('/devices');
+    const rows = await screen.findAllByRole('row');
+    expect(rows).toHaveLength(3);
+    const first = within(rows[1]!);
+    expect(first.getByRole('link', { name: 'Lab-PC-01' })).toHaveAttribute('href', '/devices/d-1');
+    expect(first.getByText('Active')).toBeInTheDocument();
+    expect(first.getByText('Online')).toBeInTheDocument();
+    expect(first.getByText('Linux')).toBeInTheDocument();
+    expect(first.getByText('1 min ago')).toBeInTheDocument();
+    const second = within(rows[2]!);
+    expect(second.getByText('Never connected')).toBeInTheDocument();
+    expect(second.getByText('Stale')).toBeInTheDocument();
+    expect(second.getByText('Never')).toBeInTheDocument();
+    expect(second.getByText('Not reported')).toBeInTheDocument();
+  });
+
+  it('sends search, filters and sort to the server and keeps them in the address', async () => {
+    const server = base(page([device()]));
+    renderAt('/devices');
+    const user = userEvent.setup();
+    await screen.findByRole('link', { name: 'Lab-PC-01' });
+    await user.type(screen.getByLabelText('Search devices by name'), 'lab');
+    await user.click(screen.getByRole('button', { name: 'Search' }));
+    await user.selectOptions(screen.getByLabelText('State'), 'active');
+    await user.selectOptions(screen.getByLabelText('Connection'), 'offline');
+    await user.selectOptions(screen.getByLabelText('Operating system'), 'windows');
+    await user.selectOptions(screen.getByLabelText('Group'), 'g-1');
+    await user.selectOptions(screen.getByLabelText('Sort'), 'lastSeen');
+    await waitFor(() => {
+      const last = server.callsTo('GET /api/v1/devices').at(-1)!;
+      expect(Object.fromEntries(last.query)).toEqual({
+        search: 'lab', state: 'active', connection: 'offline', os: 'windows', groupId: 'g-1', sort: 'lastSeen', limit: '50',
+      });
+    });
+    expect(screen.getByTestId('location')).toHaveTextContent('sort=lastSeen');
+    expect(screen.getByText(/Showing members of group/)).toHaveTextContent('Room 101');
+  });
+
+  it('pages forward with the cursor of the server and back again', async () => {
+    const server = base((call) =>
+      call.query.get('cursor') === 'c2'
+        ? page([device({ id: 'd-9', name: 'Zeta-PC' })])
+        : page([device()], 'c2'),
+    );
+    renderAt('/devices');
+    const user = userEvent.setup();
+    await screen.findByRole('link', { name: 'Lab-PC-01' });
+    expect(screen.getByRole('button', { name: 'Previous' })).toBeDisabled();
+    await user.click(screen.getByRole('button', { name: 'Next' }));
+    expect(await screen.findByRole('link', { name: 'Zeta-PC' })).toBeInTheDocument();
+    expect(screen.getByText('Page 2')).toBeInTheDocument();
+    expect(screen.getByRole('button', { name: 'Next' })).toBeDisabled();
+    await user.click(screen.getByRole('button', { name: 'Previous' }));
+    expect(await screen.findByRole('link', { name: 'Lab-PC-01' })).toBeInTheDocument();
+    expect(server.callsTo('GET /api/v1/devices').map((c) => c.query.get('cursor'))).toEqual([null, 'c2', null]);
+  });
+
+  it('explains the real empty state: devices come only from enrollment (D-110)', async () => {
+    base(page([]));
+    renderAt('/devices');
+    expect(await screen.findByText('No devices yet')).toBeInTheDocument();
+    expect(screen.getByText(/D-110/)).toBeInTheDocument();
+    expect(screen.queryByRole('button', { name: /enrol/i })).not.toBeInTheDocument();
+  });
+
+  it('has a different empty state for filters, with a way to clear them', async () => {
+    const server = base(page([]));
+    renderAt('/devices?state=retired');
+    expect(await screen.findByText('No device matches these filters')).toBeInTheDocument();
+    await userEvent.setup().click(screen.getByRole('button', { name: 'Clear filters' }));
+    await waitFor(() => expect(server.callsTo('GET /api/v1/devices').at(-1)!.query.get('state')).toBeNull());
+  });
+
+  it('shows the error and loads again on retry', async () => {
+    let fail = true;
+    base(() => (fail ? error(503, 'overloaded') : page([device()])));
+    renderAt('/devices');
+    expect(await screen.findByText(/server is busy/)).toBeInTheDocument();
+    fail = false;
+    await userEvent.setup().click(screen.getByRole('button', { name: 'Try again' }));
+    expect(await screen.findByRole('link', { name: 'Lab-PC-01' })).toBeInTheDocument();
+  });
+
+  it('shows a loading state while the server answers', async () => {
+    let release: () => void = () => {};
+    base(() => new Promise((resolve) => { release = () => resolve(page([device()])); }));
+    renderAt('/devices');
+    expect(await screen.findByText(/Loading devices/)).toBeInTheDocument();
+    release();
+    expect(await screen.findByRole('link', { name: 'Lab-PC-01' })).toBeInTheDocument();
+  });
+});

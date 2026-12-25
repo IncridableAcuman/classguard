@@ -1,0 +1,41 @@
+# ClassGuard web console
+
+React 19 + TypeScript, built with Vite, routing with React Router (ADR-003, D-148). The server delivers the built
+files from its own HTTPS origin, so the console uses the server's session cookie, exact-Origin rule and content
+policy unchanged. Nothing is stored in localStorage or sessionStorage.
+
+## Commands
+
+```bash
+npm ci                 # exact versions from package-lock.json; install scripts are off (.npmrc)
+npm run typecheck      # TypeScript, strict
+npm test               # unit and component tests (Vitest, jsdom); no server needed
+npm run build          # writes dist/
+npm run dev:build      # rebuilds dist/ on every change
+```
+
+Serve `dist/` with the server by adding `--classguard.console.directory=/absolute/path/to/console/dist`. Without
+that setting the console routes answer 404; with a wrong directory the server refuses to start.
+
+## Structure
+
+| Path | Content |
+|---|---|
+| `src/api/` | `client.ts` (the one HTTP client, errors), `endpoints.ts` (every route once), `types.ts` (contracts of `api/openapi.yaml`) |
+| `src/auth/` | Current user from `GET /api/v1/me`, sign-in, sign-out, protected routes, permission checks |
+| `src/components/` | Layout, dialogs, toasts, loading/empty/error states, badges, pager |
+| `src/pages/` | Devices, device details (history, audit trail, ownership, revoke, retire), groups, group details |
+| `src/test/` | Test helpers: a recording stand-in for the server (unit tests only) |
+| `e2e/` | Browser checks against a real running server (Playwright) |
+
+## End-to-end checks
+
+`npm run e2e` drives a real server (the insecure-test build on a test-marked database). It needs:
+
+- `CLASSGUARD_E2E_ACCOUNTS`: a directory with `owner-password`, `admin-password` and `reader-password` (mode 600,
+  outside the repository);
+- optionally `CLASSGUARD_E2E_URL` (default `https://localhost:8443`), `CLASSGUARD_E2E_ORG` (default `e2e-school`) and
+  `CLASSGUARD_E2E_CHROMIUM` (an installed Chromium).
+
+Without `CLASSGUARD_E2E_ACCOUNTS` the tests are skipped. The procedure and the last results are in
+`docs/implementation/M3_CONSOLE_E2E.md`.

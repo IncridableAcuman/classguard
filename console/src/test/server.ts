@@ -1,0 +1,113 @@
+import { vi } from 'vitest';
+import type { Device, DeviceDetails, Group, Me } from '../api/types';
+
+/**
+ * A recording stand-in for the server in unit tests only: each handler answers one "METHOD /path" with the status and
+ * body of the contract in api/openapi.yaml. Unmatched requests fail the test loudly.
+ */
+export interface Call {
+  method: string;
+  path: string;
+  query: URLSearchParams;
+  body: unknown;
+}
+
+type Answer = { status: number; body?: unknown };
+type Handler = (call: Call) => Answer | Promise<Answer>;
+
+export function fakeServer(handlers: Record<string, Handler | Answer>) {
+  const calls: Call[] = [];
+  const fetchMock = vi.fn(async (input: RequestInfo | URL, init?: RequestInit) => {
+    const url = new URL(String(input), 'https://localhost:8443');
+    const method = init?.method ?? 'GET';
+    const call: Call = {
+      method,
+      path: url.pathname,
+      query: url.searchParams,
+      body: init?.body ? JSON.parse(String(init.body)) : undefined,
+    };
+    calls.push(call);
+    const handler = handlers[`${method} ${url.pathname}`];
+    if (!handler) throw new Error(`unexpected request ${method} ${url.pathname}${url.search}`);
+    const answer = typeof handler === 'function' ? await handler(call) : handler;
+    return new Response(answer.body === undefined ? null : JSON.stringify(answer.body), {
+      status: answer.status,
+      headers: { 'Content-Type': 'application/json' },
+    });
+  });
+  vi.stubGlobal('fetch', fetchMock);
+  return {
+    calls,
+    set(key: string, handler: Handler | Answer) {
+      handlers[key] = handler;
+    },
+    callsTo(key: string) {
+      const [method, path] = key.split(' ');
+      return calls.filter((c) => c.method === method && c.path === path);
+    },
+  };
+}
+
+export const error = (status: number, code: string, field: string | null = null): Answer => ({
+  status,
+  body: { code, message: code, field, requestId: 'r-1' },
+});
+
+export const IT_ADMIN = ['audit.read', 'device.enroll', 'device.manage', 'device.read', 'group.manage', 'policy.manage', 'policy.read'];
+export const READ_ONLY = ['device.read', 'policy.read'];
+
+export function me(permissions: string[] = IT_ADMIN, role = 'it_administrator'): Me {
+  return {
+    user: { id: 'u-1', name: 'Aziza Admin', email: 'aziza@example.org' },
+    organization: { id: 'o-1', name: 'School 7', signInName: 'school-7' },
+    role,
+    permissions,
+    sessionEndsAt: '2026-12-25T12:00:00Z',
+    notices: [],
+  };
+}
+
+export const SERVER_TIME = '2026-12-25T10:00:00Z';
+
+export function device(overrides: Partial<Device> = {}): Device {
+  return {
+    id: 'd-1',
+    name: 'Lab-PC-01',
+    os: 'linux',
+    connection: 'online',
+    stale: false,
+    lastSeen: '2026-12-25T09:59:00Z',
+    state: 'active',
+    agentVersion: '1.0.0',
+    ...overrides,
+  };
+}
+
+export function details(overrides: Partial<DeviceDetails> = {}): DeviceDetails {
+  return {
+    ...device(),
+    osVersion: '24.04',
+    ownership: 'corporate',
+    groups: [],
+    keyProtection: null,
+    suspectedCopy: false,
+    possibleEarlierDevice: null,
+    createdAt: '2026-12-01T08:00:00Z',
+    activatedAt: '2026-12-01T08:05:00Z',
+    revokedAt: null,
+    retirementRequestedAt: null,
+    retiredAt: null,
+    removalConfirmed: null,
+    revision: 3,
+    ...overrides,
+  };
+}
+
+export function group(overrides: Partial<Group> = {}): Group {
+  return { id: 'g-1', name: 'Room 101', deviceCount: 0, policies: [], revision: 1, ...overrides };
+}
+
+export const page = <T>(items: T[], nextCursor: string | null = null) => ({
+  status: 200,
+  body: { items, nextCursor, serverTime: SERVER_TIME },
+});

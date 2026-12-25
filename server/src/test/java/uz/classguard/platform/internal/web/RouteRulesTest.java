@@ -43,6 +43,14 @@ class RouteRulesTest {
     /** SRS §6 rows of the routes that exist: "OPEN", "SESSION", or the permission, with "+V" for a verified route. */
     private static final Map<String, String> SRS_ROUTES = new TreeMap<>(Map.ofEntries(
             Map.entry("GET /health", "OPEN"),
+            // Console files (ADR-003, ConsoleFiles): static pages and built assets, no data.
+            Map.entry("GET /", "OPEN"),
+            Map.entry("GET /sign-in", "OPEN"),
+            Map.entry("GET /devices", "OPEN"),
+            Map.entry("GET /devices/{id}", "OPEN"),
+            Map.entry("GET /groups", "OPEN"),
+            Map.entry("GET /groups/{id}", "OPEN"),
+            Map.entry("GET /assets/{name}", "OPEN"),
             Map.entry("POST /api/v1/session", "OPEN"),
             Map.entry("POST /api/v1/operator-session", "OPEN"),
             Map.entry("GET /api/v1/me", "SESSION"),

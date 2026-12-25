@@ -5,12 +5,23 @@ import org.springframework.stereotype.Component;
 import uz.classguard.platform.api.RouteRule;
 import uz.classguard.platform.api.RouteRules;
 
-/** Permission entry of {@code /health} (SRS §6.4: no session; the only health route, D-91, D-96). */
+/**
+ * Permission entries of {@code /health} (SRS §6.4: no session; the only health route, D-91, D-96) and of the console
+ * files ({@link ConsoleFiles}, ADR-003): static pages without data, open like the sign-in page they lead to. Every
+ * datum the console shows comes from an API route with its own entry.
+ */
 @Component
 class PlatformRoutes implements RouteRules {
 
     @Override
     public List<RouteRule> rules() {
-        return List.of(RouteRule.open("GET", "/health"));
+        return List.of(RouteRule.open("GET", "/health"),
+                RouteRule.open("GET", "/"),
+                RouteRule.open("GET", "/sign-in"),
+                RouteRule.open("GET", "/devices"),
+                RouteRule.open("GET", "/devices/{id}"),
+                RouteRule.open("GET", "/groups"),
+                RouteRule.open("GET", "/groups/{id}"),
+                RouteRule.open("GET", "/assets/{name}"));
     }
 }

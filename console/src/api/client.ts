@@ -1,0 +1,118 @@
+import type { ErrorBody } from './types';
+
+/**
+ * The one HTTP client of the console. The session is the server's own HttpOnly cookie (ADR-010): the console
+ * never sees, stores or sends a session value itself, and keeps nothing in localStorage or sessionStorage.
+ * Forged requests are refused by the server through the exact Origin, which the browser sets on every changing
+ * request of this same-origin page, and by JSON-only bodies (SECURITY_ARCHITECTURE §2).
+ */
+export class ApiError extends Error {
+  readonly status: number;
+  readonly code: string;
+  readonly field: string | null;
+  readonly requestId: string | null;
+
+  constructor(status: number, body: Partial<ErrorBody> | null) {
+    super(body?.message ?? `Request failed (${status})`);
+    this.name = 'ApiError';
+    this.status = status;
+    this.code = body?.code ?? (status === 0 ? 'network' : 'unexpected');
+    this.field = body?.field ?? null;
+    this.requestId = body?.requestId ?? null;
+  }
+}
+
+/** Called once for every 401 session_ended, so the console can return to sign-in. */
+let sessionEndedListener: (() => void) | null = null;
+
+export function onSessionEnded(listener: (() => void) | null): void {
+  sessionEndedListener = listener;
+}
+
+type Query = Record<string, string | number | boolean | undefined | null>;
+
+export function withQuery(path: string, query?: Query): string {
+  if (!query) return path;
+  const params = new URLSearchParams();
+  for (const [key, value] of Object.entries(query)) {
+    if (value !== undefined && value !== null && value !== '') params.set(key, String(value));
+  }
+  const text = params.toString();
+  return text ? `${path}?${text}` : path;
+}
+
+export interface RequestOptions {
+  method?: 'GET' | 'POST' | 'PATCH' | 'PUT' | 'DELETE';
+  body?: unknown;
+  query?: Query;
+  signal?: AbortSignal;
+}
+
+export async function request<T>(path: string, options: RequestOptions = {}): Promise<T> {
+  const method = options.method ?? 'GET';
+  const headers: Record<string, string> = { Accept: 'application/json' };
+  if (options.body !== undefined) headers['Content-Type'] = 'application/json';
+  let response: Response;
+  try {
+    response = await fetch(withQuery(path, options.query), {
+      method,
+      headers,
+      body: options.body === undefined ? undefined : JSON.stringify(options.body),
+      credentials: 'same-origin',
+      cache: 'no-store',
+      signal: options.signal,
+    });
+  } catch (failure) {
+    if (failure instanceof DOMException && failure.name === 'AbortError') throw failure;
+    throw new ApiError(0, { code: 'network', message: 'The server cannot be reached.' });
+  }
+  if (response.status === 204) return undefined as T;
+  const text = await response.text();
+  let body: unknown = null;
+  if (text) {
+    try {
+      body = JSON.parse(text);
+    } catch {
+      body = null;
+    }
+  }
+  if (!response.ok) {
+    const error = new ApiError(response.status, body as Partial<ErrorBody> | null);
+    if (response.status === 401 && error.code === 'session_ended' && !path.endsWith('/session')) {
+      sessionEndedListener?.();
+    }
+    throw error;
+  }
+  return body as T;
+}
+
+/** A user-facing sentence for an error code of SRS §6.1. */
+export function describeError(error: unknown): string {
+  if (!(error instanceof ApiError)) return 'Something went wrong. Try again.';
+  switch (error.code) {
+    case 'network':
+      return 'The server cannot be reached. Check the connection and try again.';
+    case 'session_ended':
+      return 'Your session has ended. Sign in again.';
+    case 'permission_missing':
+      return 'Your role does not permit this action.';
+    case 'verification_required':
+      return 'This action needs a recent second-factor verification. Second-factor sign-in is not available yet, so the server refuses the action.';
+    case 'not_found':
+      return 'Not found. It may have been removed, or it belongs to another organization.';
+    case 'old_revision':
+      return 'Someone else changed this in the meantime. The latest data has been loaded; check it and try again.';
+    case 'state_conflict':
+      return 'The current state does not permit this action.';
+    case 'already_exists':
+      return 'This name is already used.';
+    case 'invalid_value':
+      return error.field ? `Invalid value: ${error.field}.` : 'Invalid value.';
+    case 'overloaded':
+      return 'The server is busy or storage is full. Nothing was changed. Try again later.';
+    case 'origin_refused':
+      return 'The request was refused because it did not come from the console address.';
+    default:
+      return error.message || 'Something went wrong. Try again.';
+  }
+}

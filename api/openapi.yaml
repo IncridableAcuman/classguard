@@ -1090,7 +1090,7 @@ components:
           type: string
           enum: [malformed, sign_in_refused, session_ended, origin_refused, unsupported_type, overloaded,
                  permission_missing, verification_required, not_found, already_exists, state_conflict,
-                 invalid_value, link_refused, code_refused, unexpected]
+                 old_revision, invalid_value, link_refused, code_refused, unexpected]
         message:
           type: string
         field:

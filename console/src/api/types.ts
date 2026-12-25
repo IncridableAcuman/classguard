@@ -1,0 +1,115 @@
+// Contracts of api/openapi.yaml (schemas Me, Device, DeviceDetails, DeviceChange, DeviceEvent, Group, Error,
+// AuditEvent, User). Field names are the server's; nothing here is invented.
+
+export type DeviceState = 'pending' | 'active' | 'revoked' | 'retired';
+export type Connection = 'online' | 'offline' | 'never_connected' | 'checking';
+export type Os = 'linux' | 'windows' | 'macos';
+export type Ownership = 'corporate' | 'byod' | 'shared' | 'kiosk';
+
+export interface Me {
+  user: { id: string; name: string; email: string };
+  organization: { id: string; name: string; signInName: string } | null;
+  role: string;
+  permissions: string[];
+  sessionEndsAt: string;
+  notices: unknown[];
+}
+
+export interface SignInAnswer {
+  nextStep: 'register_factor' | 'verify_factor' | 'none';
+}
+
+export interface Page<T> {
+  items: T[];
+  nextCursor: string | null;
+  serverTime?: string;
+}
+
+export interface Device {
+  id: string;
+  name: string;
+  os: Os;
+  connection: Connection;
+  stale: boolean;
+  lastSeen: string | null;
+  state: DeviceState;
+  agentVersion: string | null;
+}
+
+export interface DeviceDetails extends Device {
+  osVersion: string | null;
+  ownership: Ownership;
+  groups: { id: string; name: string }[];
+  keyProtection: string | null;
+  suspectedCopy: boolean;
+  possibleEarlierDevice: string | null;
+  createdAt: string;
+  activatedAt: string | null;
+  revokedAt: string | null;
+  retirementRequestedAt: string | null;
+  retiredAt: string | null;
+  removalConfirmed: boolean | null;
+  revision: number;
+}
+
+export interface DeviceChange {
+  state: DeviceState;
+  retirementRequestedAt: string | null;
+  revision: number;
+}
+
+export interface DeviceEvent {
+  id: string;
+  time: string;
+  type: string;
+  summary: string;
+}
+
+export interface Group {
+  id: string;
+  name: string;
+  deviceCount: number;
+  policies: string[];
+  revision: number;
+}
+
+export interface MemberChange {
+  affectedPolicies: string[];
+  affectedDevices: number;
+  changed: boolean;
+}
+
+export interface AuditParty {
+  kind: string | null;
+  id: string | null;
+  name: string | null;
+}
+
+export interface AuditEvent {
+  id: string;
+  time: string;
+  actor: AuditParty;
+  action: string;
+  target: AuditParty;
+  result: 'success' | 'refused' | 'failed';
+  address: string | null;
+  chainValue: string;
+}
+
+export interface ErrorBody {
+  code: string;
+  message: string;
+  field?: string | null;
+  requestId?: string;
+}
+
+export interface DeviceFilter {
+  search?: string;
+  state?: DeviceState | '';
+  connection?: Connection | '';
+  os?: Os | '';
+  groupId?: string;
+  sort?: 'name' | 'lastSeen';
+  cursor?: string;
+  limit?: number;
+}
