@@ -44,6 +44,8 @@ dependencies {
 
     // Passwords with Argon2id (ADR-012, D-133): Argon2PasswordEncoder of Spring Security (version from the BOM)
     // needs BouncyCastle, which the BOM does not manage (version in libs.versions.toml).
+    // Access rules of every route (BACKEND_ARCHITECTURE §1: Spring Security, default "refuse"); version from the BOM.
+    implementation("org.springframework.boot:spring-boot-starter-security")
     implementation("org.springframework.security:spring-security-crypto")
     runtimeOnly(libs.bcprov)
 

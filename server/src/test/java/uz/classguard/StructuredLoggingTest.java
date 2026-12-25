@@ -48,7 +48,7 @@ class StructuredLoggingTest {
                             URI.create("https://localhost:" + port + "/organizations/fake-path-value"))
                     .timeout(Duration.ofSeconds(30)).GET().build(), HttpResponse.BodyHandlers.ofString());
             assertThat(health.statusCode()).isEqualTo(200);
-            assertThat(missing.statusCode()).isEqualTo(404);
+            assertThat(missing.statusCode()).isEqualTo(401);
             String healthNumber = health.headers().firstValue("X-Request-Id").orElseThrow();
             String missingNumber = missing.headers().firstValue("X-Request-Id").orElseThrow();
             assertThat(healthNumber).matches("[0-9a-f-]{36}").isNotEqualTo(missingNumber);
@@ -66,7 +66,7 @@ class StructuredLoggingTest {
             Map<String, Object> missingLine = requestLine(lines, missingNumber);
             // A pattern, never the path: "-" (no handler) or the pattern of Spring Boot's resource handler.
             assertThat(missingLine.get("route")).isIn("-", "/**");
-            assertThat(((Number) missingLine.get("status")).intValue()).isEqualTo(404);
+            assertThat(((Number) missingLine.get("status")).intValue()).isEqualTo(401);
 
             String written = output.getAll();
             assertThat(written).doesNotContain("fake-query-value").doesNotContain("fake-path-value")

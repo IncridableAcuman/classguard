@@ -66,8 +66,9 @@ class ServerStartupTest {
                 HttpResponse<String> response = client(protocol, true).send(
                         HttpRequest.newBuilder(URI.create("https://localhost:" + port + "/")).GET().build(),
                         HttpResponse.BodyHandlers.ofString());
-                // No route exists in part 1; the answer proves a working TLS connection with a checked name.
-                assertThat(response.statusCode()).as(protocol).isEqualTo(404);
+                // No open route at "/" (part 8: refused without a session); the answer proves a working TLS connection
+                // with a checked name.
+                assertThat(response.statusCode()).as(protocol).isEqualTo(401);
                 assertThat(response.sslSession()).get().satisfies(s -> assertThat(s.getProtocol()).isEqualTo(protocol));
             }
 

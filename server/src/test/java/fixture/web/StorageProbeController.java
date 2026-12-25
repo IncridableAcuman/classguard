@@ -9,6 +9,15 @@ import uz.classguard.platform.api.Storage;
 @RestController
 public class StorageProbeController {
 
+    /** Opens only the test route, before the server's own rules (which refuse every unknown route since part 8). */
+    @org.springframework.context.annotation.Bean
+    @org.springframework.core.annotation.Order(0)
+    org.springframework.security.web.SecurityFilterChain storageProbeAccess(
+            org.springframework.security.config.annotation.web.builders.HttpSecurity http) throws Exception {
+        return http.securityMatcher("/test/storage").authorizeHttpRequests(a -> a.anyRequest().permitAll())
+                .csrf(c -> c.disable()).build();
+    }
+
     private final Storage storage;
 
     public StorageProbeController(Storage storage) {

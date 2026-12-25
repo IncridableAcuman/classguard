@@ -105,12 +105,16 @@ class HealthEndpointTest {
         for (String path : new String[] {"/readiness", "/live", "/actuator/health", "/actuator", "/health/db",
                 "/healthz"}) {
             HttpResponse<String> answer = send("GET", path);
-            assertThat(answer.statusCode()).as(path).isEqualTo(404);
+            // Part 8: every route other than /health and sign-in needs a session (default "refuse"), so an unknown
+            // address gets 401 session_ended before any routing; no health answer either way.
+            assertThat(answer.statusCode()).as(path).isEqualTo(401);
+            assertThat(answer.body()).as(path).doesNotContain("status");
             assertNoDetail(answer.body());
         }
         for (String method : new String[] {"POST", "PUT", "DELETE", "PATCH"}) {
             HttpResponse<String> answer = send(method, "/health");
-            assertThat(answer.statusCode()).as(method).isEqualTo(405);
+            assertThat(answer.statusCode()).as(method).isIn(401, 403, 405);
+            assertThat(answer.body()).as(method).doesNotContain("\"status\"");
             assertNoDetail(answer.body());
         }
         assertThat(plainHttpAnswer(port)).as("no plain HTTP answer (D-91)")
