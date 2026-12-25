@@ -15,6 +15,7 @@ tags:
   - name: session
   - name: organization
   - name: users
+  - name: audit
 paths:
   /api/v1/session:
     post:
@@ -515,6 +516,52 @@ paths:
           $ref: '#/components/responses/Error'
         '503':
           $ref: '#/components/responses/Error'
+  /api/v1/audit-events:
+    get:
+      tags: [audit]
+      operationId: listAuditEvents
+      summary: Read the audit log of the own organization (FR-AUD-003)
+      description: >-
+        Owner or IT Administrator with audit.read (Read-only Operator 403). Newest first by chain
+        position; cursor is the last position of the page. Reading is recorded at most once per user
+        and UTC clock hour, before content is shown; if that record cannot be stored, 503 and no content.
+      security:
+        - userSession: []
+      parameters:
+        - {name: from, in: query, required: false, schema: {type: string, format: date-time}}
+        - {name: to, in: query, required: false, schema: {type: string, format: date-time}}
+        - {name: actor, in: query, required: false, schema: {type: string, format: uuid}}
+        - {name: action, in: query, required: false, schema: {type: string}}
+        - {name: target, in: query, required: false, schema: {type: string, format: uuid}}
+        - {name: cursor, in: query, required: false, schema: {type: string}}
+        - {name: limit, in: query, required: false, schema: {type: integer, minimum: 1, maximum: 200}}
+      responses:
+        '200':
+          description: One page.
+          content:
+            application/json:
+              schema:
+                type: object
+                additionalProperties: false
+                required: [items, nextCursor, serverTime]
+                properties:
+                  items:
+                    type: array
+                    items:
+                      $ref: '#/components/schemas/AuditEvent'
+                  nextCursor:
+                    type: [string, 'null']
+                  serverTime:
+                    type: string
+                    format: date-time
+        '401':
+          $ref: '#/components/responses/Error'
+        '403':
+          $ref: '#/components/responses/Error'
+        '422':
+          $ref: '#/components/responses/Error'
+        '503':
+          $ref: '#/components/responses/Error'
 components:
   securitySchemes:
     userSession:
@@ -630,6 +677,41 @@ components:
           enum: [active, suspended]
         deviceCount:
           type: integer
+    AuditParty:
+      type: object
+      additionalProperties: false
+      required: [kind, id, name]
+      properties:
+        kind:
+          type: [string, 'null']
+        id:
+          type: [string, 'null']
+        name:
+          type: [string, 'null']
+    AuditEvent:
+      type: object
+      additionalProperties: false
+      required: [id, time, actor, action, target, result, address, chainValue]
+      properties:
+        id:
+          type: string
+          format: uuid
+        time:
+          type: string
+          format: date-time
+        actor:
+          $ref: '#/components/schemas/AuditParty'
+        action:
+          type: string
+        target:
+          $ref: '#/components/schemas/AuditParty'
+        result:
+          type: string
+          enum: [success, refused, failed]
+        address:
+          type: [string, 'null']
+        chainValue:
+          type: string
     User:
       type: object
       additionalProperties: false
