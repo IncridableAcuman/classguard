@@ -28,7 +28,7 @@ import uz.classguard.platform.api.Storage;
  * The parts are checked at most once per second. Storage marks of F3 (reserve, sizes) are `OPEN` (K-4) and not part of
  * this check.
  */
-public final class StorageState {
+public final class StorageState implements uz.classguard.platform.api.AuditStorageState {
 
     static final Duration REFRESH = Duration.ofSeconds(1);
     static final Duration SAFETY_DEADLINE = Duration.ofDays(7);
@@ -79,8 +79,10 @@ public final class StorageState {
         }
     }
 
+    /** {@inheritDoc} Same check as {@link #refusesSignIn()}: S or Z. */
+    @Override
     public boolean active() {
-        return failed.get();
+        return refusesSignIn();
     }
 
     /** Return to N: checks the parts again and stores the record "storage state ends"; true when ended. */

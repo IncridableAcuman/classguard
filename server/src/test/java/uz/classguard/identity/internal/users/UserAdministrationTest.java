@@ -55,8 +55,10 @@ class UserAdministrationTest {
     private final StorageSession session = mock(StorageSession.class);
     private final AuditLog audit = mock(AuditLog.class);
     private final Invitations invitations = mock(Invitations.class);
+    private boolean storageStateActive;
     private final UserAdministration users = new UserAdministration(storage, audit, invitations,
-            new PasswordHashing(), new PasswordGate(2, Duration.ofSeconds(2), 4), Clock.fixed(NOW, ZoneOffset.UTC));
+            new PasswordHashing(), new PasswordGate(2, Duration.ofSeconds(2), 4), Clock.fixed(NOW, ZoneOffset.UTC),
+            () -> storageStateActive);
     private final OrganizationId organization = new OrganizationId(UUID.randomUUID());
     private final ConsolePrincipal owner = new ConsolePrincipal(organization, UUID.randomUUID(), "Owner One",
             UUID.randomUUID(), Permissions.of("owner"), NOW.plusSeconds(600), NOW);
@@ -300,5 +302,30 @@ class UserAdministrationTest {
         verify(audit).recordInOrganization(eq(session), record.capture());
         assertThat(record.getValue().action()).isEqualTo("user.accepted");
         assertThat(record.getValue().toString()).doesNotContain("Tashkent-river-42");
+    }
+
+    /** FR-ORG-003/4 with FR-AUD-004/12: in the storage state only disabling is performed. */
+    @Test
+    void inTheStorageStateOnlyDisablingIsPerformed() {
+        storageStateActive = true;
+        UUID other = UUID.randomUUID();
+        locked(user(target, "it_administrator", "active", 1), user(other, "owner", "active", 1));
+        when(session.update(anyString(), any(Object[].class))).thenReturn(1);
+
+        assertThat(users.change(owner, target, null, "disabled", 1L, "r", null))
+                .isInstanceOf(UserAdministration.Change.Changed.class);
+        verify(audit).recordInOrganization(eq(session), any());
+
+        assertThatThrownBy(() -> users.change(owner, target, "owner", null, 2L, "r", null))
+                .isInstanceOf(uz.classguard.platform.api.StorageException.StorageFull.class);
+        assertThatThrownBy(() -> users.change(owner, target, null, "active", 2L, "r", null))
+                .isInstanceOf(uz.classguard.platform.api.StorageException.StorageFull.class);
+        assertThatThrownBy(() -> users.invite(owner, "p@x.org", "owner", "r", null))
+                .isInstanceOf(uz.classguard.platform.api.StorageException.StorageFull.class);
+        assertThatThrownBy(() -> users.cancelInvitation(owner, UUID.randomUUID(), "r", null))
+                .isInstanceOf(uz.classguard.platform.api.StorageException.StorageFull.class);
+        assertThatThrownBy(() -> users.accept("tok", "Name", "Tashkent-river-42", "r", null))
+                .isInstanceOf(uz.classguard.platform.api.StorageException.StorageFull.class);
+        verifyNoInteractions(invitations);
     }
 }

@@ -7,6 +7,7 @@ import uz.classguard.audit.api.AuditLog;
 import uz.classguard.identity.internal.password.PasswordGate;
 import uz.classguard.identity.internal.password.PasswordHashing;
 import uz.classguard.organization.api.Invitations;
+import uz.classguard.platform.api.AuditStorageState;
 import uz.classguard.platform.api.Storage;
 
 /** Beans of the user administration (FR-ORG-002, FR-ORG-003); the password gate is shared with sign-in. */
@@ -15,7 +16,7 @@ class UserConfiguration {
 
     @Bean
     UserAdministration userAdministration(Storage storage, AuditLog audit, Invitations invitations,
-            PasswordHashing hashing, PasswordGate gate) {
-        return new UserAdministration(storage, audit, invitations, hashing, gate, Clock.systemUTC());
+            PasswordHashing hashing, PasswordGate gate, AuditStorageState storageState) {
+        return new UserAdministration(storage, audit, invitations, hashing, gate, Clock.systemUTC(), storageState);
     }
 }

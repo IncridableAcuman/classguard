@@ -15,6 +15,7 @@ import uz.classguard.audit.api.AuditResult;
 import uz.classguard.organization.api.InvalidInput;
 import uz.classguard.organization.api.OperatorActor;
 import uz.classguard.platform.api.Access;
+import uz.classguard.platform.api.AuditStorageState;
 import uz.classguard.platform.api.OrganizationId;
 import uz.classguard.platform.api.Row;
 import uz.classguard.platform.api.Storage;
@@ -63,16 +64,18 @@ public class OrganizationAdministration {
     private final Storage storage;
     private final AuditLog audit;
     private final Clock clock;
+    private final AuditStorageState storageState;
 
     @Autowired
-    OrganizationAdministration(Storage storage, AuditLog audit) {
-        this(storage, audit, Clock.systemUTC());
+    OrganizationAdministration(Storage storage, AuditLog audit, AuditStorageState storageState) {
+        this(storage, audit, Clock.systemUTC(), storageState);
     }
 
-    OrganizationAdministration(Storage storage, AuditLog audit, Clock clock) {
+    OrganizationAdministration(Storage storage, AuditLog audit, Clock clock, AuditStorageState storageState) {
         this.storage = storage;
         this.audit = audit;
         this.clock = clock;
+        this.storageState = storageState;
     }
 
     /**
@@ -113,6 +116,8 @@ public class OrganizationAdministration {
             throw new InvalidInput("state");
         }
         String checkedReason = FreeText.check(reason, 500, "reason");
+        // FR-AUD-004/12: suspension and reactivation are ordinary changes (503 in the storage state).
+        storageState.refuseOrdinaryChange();
         OrganizationId organization = new OrganizationId(id);
         return storage.inOrganization(organization, Access.READ_WRITE, s -> {
             Optional<Row> row = s.queryOne("SELECT sign_in_name, state FROM app.organization WHERE id = ? FOR UPDATE",

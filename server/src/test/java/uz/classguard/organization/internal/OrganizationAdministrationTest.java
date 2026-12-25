@@ -45,8 +45,9 @@ class OrganizationAdministrationTest {
     private final Storage storage = mock(Storage.class);
     private final StorageSession session = mock(StorageSession.class);
     private final AuditLog audit = mock(AuditLog.class);
+    private boolean storageStateActive;
     private final OrganizationAdministration administration = new OrganizationAdministration(storage, audit,
-            Clock.fixed(Instant.parse("2026-12-25T10:00:00Z"), ZoneOffset.UTC));
+            Clock.fixed(Instant.parse("2026-12-25T10:00:00Z"), ZoneOffset.UTC), () -> storageStateActive);
     private final OperatorActor actor = new OperatorActor(UUID.randomUUID(), "Operator", "127.0.0.1", "req-1");
     private final UUID id = UUID.randomUUID();
 
@@ -182,5 +183,14 @@ class OrganizationAdministrationTest {
         assertThat(OrganizationAdministration.pageSize(200)).isEqualTo(200);
         assertThatThrownBy(() -> OrganizationAdministration.pageSize(0)).isInstanceOf(InvalidInput.class);
         assertThatThrownBy(() -> OrganizationAdministration.pageSize(201)).isInstanceOf(InvalidInput.class);
+    }
+
+    /** FR-AUD-004/12: in the storage state, suspension and reactivation get 503 and change nothing. */
+    @Test
+    void theStorageStateRefusesStateChanges() {
+        storageStateActive = true;
+        assertThatThrownBy(() -> administration.changeState(id, "suspended", "x", actor))
+                .isInstanceOf(uz.classguard.platform.api.StorageException.StorageFull.class);
+        verifyNoInteractions(storage, audit);
     }
 }

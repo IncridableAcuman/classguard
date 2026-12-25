@@ -22,6 +22,7 @@ import uz.classguard.organization.api.OrganizationCreation;
 import uz.classguard.organization.api.Role;
 import uz.classguard.organization.api.SignInName;
 import uz.classguard.platform.api.Access;
+import uz.classguard.platform.api.AuditStorageState;
 import uz.classguard.platform.api.OrganizationId;
 import uz.classguard.platform.api.Storage;
 import uz.classguard.platform.api.StorageException;
@@ -44,16 +45,27 @@ class OrganizationCreationService implements OrganizationCreation {
     private final Storage storage;
     private final AuditLog audit;
     private final Clock clock;
+    private final AuditStorageState storageState;
 
     @Autowired
+    OrganizationCreationService(Storage storage, AuditLog audit, AuditStorageState storageState) {
+        this(storage, audit, Clock.systemUTC(), storageState);
+    }
+
+    /** For tests that do not concern the storage state. */
     OrganizationCreationService(Storage storage, AuditLog audit) {
-        this(storage, audit, Clock.systemUTC());
+        this(storage, audit, Clock.systemUTC(), () -> false);
     }
 
     OrganizationCreationService(Storage storage, AuditLog audit, Clock clock) {
+        this(storage, audit, clock, () -> false);
+    }
+
+    OrganizationCreationService(Storage storage, AuditLog audit, Clock clock, AuditStorageState storageState) {
         this.storage = storage;
         this.audit = audit;
         this.clock = clock;
+        this.storageState = storageState;
     }
 
     private record Checked(String displayName, SignInName signInName, EmailAddress ownerEmail,
@@ -71,6 +83,8 @@ class OrganizationCreationService implements OrganizationCreation {
 
     @Override
     public CreationResult create(NewOrganization input, OperatorActor actor) {
+        // FR-AUD-004/12: in the storage state an ordinary change gets 503 and is not performed.
+        storageState.refuseOrdinaryChange();
         Checked checked;
         try {
             checked = check(input);

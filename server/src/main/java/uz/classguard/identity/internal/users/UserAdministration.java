@@ -20,6 +20,7 @@ import uz.classguard.organization.api.InvalidInput;
 import uz.classguard.organization.api.Invitations;
 import uz.classguard.organization.api.Role;
 import uz.classguard.platform.api.Access;
+import uz.classguard.platform.api.AuditStorageState;
 import uz.classguard.platform.api.ConsoleAuthentication.ConsolePrincipal;
 import uz.classguard.platform.api.OrganizationId;
 import uz.classguard.platform.api.Row;
@@ -102,9 +103,11 @@ public final class UserAdministration {
     private final PasswordHashing hashing;
     private final PasswordGate gate;
     private final Clock clock;
+    private final AuditStorageState storageState;
 
     public UserAdministration(Storage storage, AuditLog audit, Invitations invitations, PasswordHashing hashing,
-            PasswordGate gate, Clock clock) {
+            PasswordGate gate, Clock clock, AuditStorageState storageState) {
+        this.storageState = storageState;
         this.storage = storage;
         this.audit = audit;
         this.invitations = invitations;
@@ -156,6 +159,11 @@ public final class UserAdministration {
         }
         if (revision == null || revision < 1) {
             throw new InvalidInput("revision");
+        }
+        // FR-AUD-004/12, FR-ORG-003/4: disabling still works in the storage state (change and record together or
+        // not at all); every other change of a user is refused with 503.
+        if (!"disabled".equals(state)) {
+            storageState.refuseOrdinaryChange();
         }
         return storage.inOrganization(organization(owner), Access.READ_WRITE, s -> {
             List<Row> locked = s.query("SELECT id, name, email, role, state, revision FROM app.user_account"
@@ -220,6 +228,7 @@ public final class UserAdministration {
             String networkAddress) {
         EmailAddress address = EmailAddress.parse(email, "email");
         Role invited = Role.valueOf(storedRole(role).toUpperCase(java.util.Locale.ROOT));
+        storageState.refuseOrdinaryChange();
         return storage.inOrganization(organization(owner), Access.READ_WRITE, s -> {
             if (s.queryOne("SELECT id FROM app.user_account WHERE email = ? AND state = 'active'", address.value())
                     .isPresent()) {
@@ -240,6 +249,8 @@ public final class UserAdministration {
 
     public Invitations.Cancellation cancelInvitation(ConsolePrincipal owner, UUID id, String requestId,
             String networkAddress) {
+        organization(owner);
+        storageState.refuseOrdinaryChange();
         return storage.inOrganization(organization(owner), Access.READ_WRITE, s -> {
             Invitations.Cancellation result = invitations.cancel(s, id);
             if (result == Invitations.Cancellation.CANCELLED) {
@@ -262,6 +273,7 @@ public final class UserAdministration {
         if (!PasswordRule.acceptable(password)) {
             throw new InvalidInput("password");
         }
+        storageState.refuseOrdinaryChange();
         Instant now = now();
         Optional<Invitations.Found> found = storage.inPlatform(Access.READ_ONLY,
                 s -> invitations.find(s, token, now));
