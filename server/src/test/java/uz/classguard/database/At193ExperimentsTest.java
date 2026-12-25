@@ -18,7 +18,8 @@ import uz.classguard.support.TestDatabase;
 /**
  * AT-193 experiments NV-1 to NV-5, NV-8 to NV-11 (part 3 package §B17.2, §C5) on PostgreSQL 18.7, in a
  * container of their own, one database per point, test roles {@code cgt_*} only. Each point records its
- * statement results in build/at193/evidence.txt. NV-6 (Liquibase) and NV-10 (c) (optional) are not run here.
+ * statement results in build/at193/evidence.txt. NV-6 (Liquibase) runs in At193Nv6LiquibaseTest (part 4, D-122);
+ * NV-10 (c) (optional) is not run.
  * The AT-193 specification itself is PROPOSED (P3-1): these results are evidence, not an acceptance.
  */
 @TestMethodOrder(MethodOrderer.OrderAnnotation.class)

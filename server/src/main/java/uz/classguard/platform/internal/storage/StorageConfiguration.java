@@ -1,6 +1,9 @@
 package uz.classguard.platform.internal.storage;
 
 import com.zaxxer.hikari.HikariDataSource;
+import java.sql.Connection;
+import java.sql.SQLException;
+import javax.sql.DataSource;
 import org.springframework.context.annotation.Bean;
 import org.springframework.context.annotation.Configuration;
 import org.springframework.transaction.PlatformTransactionManager;
@@ -22,8 +25,29 @@ public class StorageConfiguration {
 
     @Bean(destroyMethod = "close")
     HikariDataSource dataSource(ClassGuardConfiguration configuration, PoolSettings settings) {
-        return new DataSourceFactory(new SecretFilePolicy()).create(configuration.applicationDatabase(),
-                configuration.databaseCaCertificateFile(), settings);
+        HikariDataSource dataSource = new DataSourceFactory(new SecretFilePolicy()).create(
+                configuration.applicationDatabase(), configuration.databaseCaCertificateFile(), settings);
+        try {
+            requireExpectedStructure(dataSource);
+            return dataSource;
+        } catch (RuntimeException e) {
+            dataSource.close();
+            throw e;
+        }
+    }
+
+    /** D-94: the server starts only on the structure version of its own build (change file 1). */
+    static void requireExpectedStructure(DataSource dataSource) {
+        String refusal;
+        try (Connection connection = dataSource.getConnection()) {
+            refusal = StructureVersion.refusal(StructureVersion.read(connection));
+        } catch (SQLException e) {
+            throw new DatabaseStartupException("database: cannot read the structure version ("
+                    + DataSourceFactory.reason(e) + ")", e);
+        }
+        if (refusal != null) {
+            throw new DatabaseStartupException(refusal, null);
+        }
     }
 
     @Bean

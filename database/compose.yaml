@@ -5,6 +5,7 @@
 #   export CLASSGUARD_SECRETS_DIR=~/.config/classguard/local-secrets   # mode 700, files mode 600
 #   database/scripts/start.sh    # new TLS material, start, wait until healthy
 #   database/scripts/setup.sh    # roles, rights, password of the application account (SCRAM verifier)
+#   database/scripts/migrate.sh  # part 4: change files, as the system user classguard-migrate (install-migration-user.sh)
 # Secret files in that directory: postgres-admin, app-db; postgres-tls/ is made by start.sh.
 #
 # Docker rights are equal to root rights (C-19). Only the developer manages this container; the server
@@ -57,8 +58,11 @@ services:
       options:
         max-size: "10m"
         max-file: "3"
+    # H-2 (D-118, part 4): the check uses the Unix socket as the PostgreSQL system user (local peer line of
+    # pg_hba.conf), so it is accepted without a password and writes no FATAL line. Over TCP it hit the
+    # reject lines and wrote two FATAL lines every 5 seconds.
     healthcheck:
-      test: ["CMD", "pg_isready", "-U", "postgres", "-d", "classguard", "-h", "127.0.0.1"]
+      test: ["CMD", "gosu", "postgres", "pg_isready", "-q", "-h", "/run/postgresql", "-d", "classguard"]
       interval: 5s
       timeout: 3s
       retries: 12

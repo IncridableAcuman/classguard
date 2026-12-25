@@ -18,6 +18,8 @@ class ArchitectureTest {
 
     private static final JavaClasses PRODUCTION = new ClassFileImporter()
             .withImportOption(ImportOption.Predefined.DO_NOT_INCLUDE_TESTS)
+            // The migration program is a separate program of the build (D-94), checked by MigrationArchitectureTest.
+            .withImportOption(MigrationArchitectureTest.SERVER_ONLY)
             .importPackages("uz.classguard");
 
     @TestFactory

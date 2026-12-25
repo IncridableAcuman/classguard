@@ -58,8 +58,15 @@ class ApplicationRoleSecurityTest {
                      + (SELECT count(*) FROM pg_namespace WHERE nspowner = r.oid)
                      + (SELECT count(*) FROM pg_proc WHERE proowner = r.oid)
                   FROM pg_roles r WHERE r.rolname = 'classguard_app';""")).isEqualTo("0");
+        // Part 4 (P3-11): the migration account can sign in, only for the migration program, and has no attribute
+        // beyond LOGIN; it owns the schema app, the application owns nothing.
         assertThat(database.admin("classguard", """
-                SELECT rolcanlogin FROM pg_roles WHERE rolname = 'classguard_migration';""")).isEqualTo("f");
+                SELECT rolsuper, rolinherit, rolcreaterole, rolcreatedb, rolcanlogin, rolreplication, rolbypassrls,
+                       rolconnlimit
+                  FROM pg_roles WHERE rolname = 'classguard_migration';""")).isEqualTo("f|f|f|f|t|f|f|2");
+        assertThat(database.admin("classguard", """
+                SELECT pg_get_userbyid(nspowner) FROM pg_namespace WHERE nspname = 'app';"""))
+                .isEqualTo("classguard_migration");
     }
 
     @Test
@@ -99,7 +106,16 @@ class ApplicationRoleSecurityTest {
         "SET SESSION AUTHORIZATION postgres",
         "ALTER ROLE classguard_app BYPASSRLS",
         "SELECT pg_read_file('/etc/passwd')",
-        "COPY cgt_rls.notes TO '/tmp/x'"
+        "COPY cgt_rls.notes TO '/tmp/x'",
+        // Part 4: the server cannot change the structure that the migration program made (D-94).
+        "CREATE TABLE app.x (a int)",
+        "DROP TABLE app.context_check",
+        "ALTER TABLE app.context_check NO FORCE ROW LEVEL SECURITY",
+        "UPDATE app.structure_version SET version = 3",
+        "DELETE FROM app.structure_version",
+        "INSERT INTO app.databasechangelog (id, author, filename, dateexecuted, orderexecuted, exectype)"
+                + " VALUES ('x', 'x', 'x', now(), 99, 'EXECUTED')",
+        "UPDATE app.databasechangeloglock SET locked = true"
     })
     void databaseRefusesStructureAndPrivilegeChanges(String sql) throws Exception {
         try (Connection c = support.dataSource.getConnection(); Statement s = c.createStatement()) {

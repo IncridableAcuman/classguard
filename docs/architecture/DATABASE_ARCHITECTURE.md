@@ -97,7 +97,7 @@ The tables of the slice are added to this list when they are built. **Not in thi
 
 | Database account | Used by | Rights |
 |---|---|---|
-| Migration | Liquibase step only, an own small program (D-94) | Owns schema `app` (name proposed) and its tables, **not** the audit tables, which the partition owner owns (D-72, §3.1); changes the structure; changes audit tables only after `SET ROLE` to the partition owner (NV-6, NOT VERIFIED). Earlier text: "Owns the tables; changes the structure" |
+| Migration | Liquibase step only, an own small program (D-94) | Owns schema `app` (name proposed) and its tables, **not** the audit tables, which the partition owner owns (D-72, §3.1); changes the structure; changes audit tables only after `SET ROLE` to the partition owner (NV-6: verified on 18.7 with Liquibase 5.0.5 on 2026-12-25, variant 1a; see the part 4 acceptance report). Earlier text: "Owns the tables; changes the structure" |
 | Application | Running server, also its jobs | Read and write within the present context. Audit records: add and read. State of the audit chain: read and update. Structure version: read. No `TRUNCATE`; no structure. |
 | Retention | Separate program, daily | Deletes expired data, one organization at a time, and in one more run the platform data (failed sign-ins, operator sessions, setup links, platform audit records); adds the audit record about it |
 | Backup | Separate system service | Physical copy and log archive |

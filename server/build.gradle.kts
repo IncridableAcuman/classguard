@@ -18,6 +18,17 @@ repositories {
     mavenCentral()
 }
 
+// Part 4 (D-94, C-14 a): the migration program is an own source set of the same build, with its own
+// dependencies and its own entry point. Liquibase is on its class path only, never on the server's
+// (verifyRuntimeClasspath, K-13). It reuses two classes of the server: the secret file rules (D-113) and
+// the expected structure version, so both programs always agree on them.
+val migration: SourceSet by sourceSets.creating {
+    compileClasspath += sourceSets.main.get().output
+    runtimeClasspath += sourceSets.main.get().output
+}
+val migrationImplementation: Configuration by configurations.getting
+val migrationRuntimeOnly: Configuration by configurations.getting
+
 dependencies {
     // Spring Boot BOM: versions of all Spring-managed libraries (no own versions).
     implementation(platform(SpringBootPlugin.BOM_COORDINATES))
@@ -38,6 +49,46 @@ dependencies {
     testImplementation(libs.archunit.junit5)
     // Temporary PostgreSQL instances for tests only (P3-5 A); never on the run-time class path (K-23).
     testImplementation("org.testcontainers:testcontainers")
+
+    // Migration program of part 4 (D-94): Liquibase and the PostgreSQL driver, versions from the BOM.
+    migrationImplementation(platform(SpringBootPlugin.BOM_COORDINATES))
+    migrationImplementation("org.liquibase:liquibase-core")
+    migrationRuntimeOnly("org.postgresql:postgresql")
+    // The tests run the migration program against temporary databases (and NV-6 of AT-193).
+    testImplementation(migration.output)
+    testImplementation("org.liquibase:liquibase-core")
+}
+
+// Classes of the server that the migration program reuses (only JDK dependencies).
+val sharedWithMigration = listOf(
+    "uz/classguard/platform/internal/secret/**",
+    "uz/classguard/platform/internal/storage/StructureVersion.class")
+
+// The migration program as a plain jar with its libraries next to it (lib/), so that it can be installed
+// for its own system user without the repository (P3-11).
+val migrationJar by tasks.registering(Jar::class) {
+    description = "Jar of the migration program (D-94)."
+    archiveFileName = "classguard-migrate.jar"
+    destinationDirectory = layout.buildDirectory.dir("migration-jar")
+    from(migration.output)
+    from(sourceSets.main.get().output) { include(sharedWithMigration) }
+    val libraries = configurations.named(migration.runtimeClasspathConfigurationName)
+    manifest {
+        attributes(
+            "Main-Class" to "uz.classguard.migration.MigrationProgram",
+            "Class-Path" to libraries.map { configuration ->
+                configuration.incoming.artifacts.artifactFiles.files.joinToString(" ") { "lib/" + it.name }
+            })
+    }
+}
+val installMigration by tasks.registering(Sync::class) {
+    description = "Puts the migration program and its libraries into build/migration-dist (D-94)."
+    into(layout.buildDirectory.dir("migration-dist"))
+    from(migrationJar)
+    into("lib") { from(configurations.named(migration.runtimeClasspathConfigurationName)) }
+}
+tasks.assemble {
+    dependsOn(installMigration)
 }
 
 tasks.withType<JavaCompile>().configureEach {
@@ -52,6 +103,12 @@ tasks.test {
     systemProperty("junit.jupiter.execution.parallel.enabled", "false")
     // No helper container with the Docker socket (R-12); the tests remove their own containers.
     environment("TESTCONTAINERS_RYUK_DISABLED", "true")
+    // The packaged migration program is run as its own process by MigrationProgramProcessTest.
+    dependsOn(installMigration)
+    val distribution = layout.buildDirectory.dir("migration-dist")
+    jvmArgumentProviders.add(CommandLineArgumentProvider {
+        listOf("-Dclassguard.test.migration-dist=" + distribution.get().asFile.absolutePath)
+    })
 }
 
 // K-13, K-23: no migration tool, no test container library and no Docker client in the server program.

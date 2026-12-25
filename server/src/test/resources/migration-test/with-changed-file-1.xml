@@ -1,0 +1,9 @@
+<?xml version="1.0" encoding="UTF-8"?>
+<databaseChangeLog xmlns="http://www.liquibase.org/xml/ns/dbchangelog"
+        xmlns:xsi="http://www.w3.org/2001/XMLSchema-instance"
+        xsi:schemaLocation="http://www.liquibase.org/xml/ns/dbchangelog
+            http://www.liquibase.org/xml/ns/dbchangelog/dbchangelog-latest.xsd">
+    <!-- Change file 1 changed after it was applied: Liquibase must refuse it (forward only, ADR-006). -->
+    <include file="migration-test/0001-changed.sql"/>
+    <include file="db/changelog/0002-context-check.sql"/>
+</databaseChangeLog>

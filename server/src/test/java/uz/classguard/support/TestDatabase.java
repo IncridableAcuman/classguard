@@ -30,6 +30,7 @@ public final class TestDatabase implements AutoCloseable {
     public static final String IMAGE =
             "postgres:18.7@sha256:5bf055c7e002b432aea71501b03b09c53097f68e4456a87529efb48637fae579";
     public static final String APP_ROLE = "classguard_app";
+    public static final String MIGRATION_ROLE = "classguard_migration";
     public static final String LABEL = "classguard.test";
 
     private static final Path DATABASE_DIR = Path.of("..", "database").toAbsolutePath().normalize();
@@ -73,20 +74,31 @@ public final class TestDatabase implements AutoCloseable {
         this.container = c;
     }
 
-    /** One instance for the whole test run, set up with roles.sql; removed when the JVM ends. */
+    /**
+     * One instance for the whole test run, set up with roles.sql and migrated by the migration program of this
+     * build (part 4), so that the server may start on it; removed when the JVM ends.
+     */
     public static synchronized TestDatabase shared() {
         if (shared == null) {
             TestDatabase database = new TestDatabase("localhost");
             database.start();
             database.setup();
+            database.migrate();
             Runtime.getRuntime().addShutdownHook(new Thread(database::close));
             shared = database;
         }
         return shared;
     }
 
-    /** A new instance of its own; the caller closes it. The certificate names {@code serverName}. */
+    /** A new instance of its own, set up and migrated; the caller closes it. The certificate names {@code serverName}. */
     public static TestDatabase dedicated(String serverName) {
+        TestDatabase database = dedicatedWithoutMigration(serverName);
+        database.migrate();
+        return database;
+    }
+
+    /** A new instance of its own, set up with roles.sql but not migrated (for the tests of the migration program). */
+    public static TestDatabase dedicatedWithoutMigration(String serverName) {
         TestDatabase database = new TestDatabase(serverName);
         database.start();
         database.setup();
@@ -104,9 +116,43 @@ public final class TestDatabase implements AutoCloseable {
 
     /** Sets the password of the application role from a secret file, as a SCRAM verifier (P3-6 P-A). */
     public void setApplicationPassword(Path secretFile) {
+        setPassword(APP_ROLE, secretFile);
+    }
+
+    /** Sets the password of the migration role from a secret file, as a SCRAM verifier (P3-6 P-A). */
+    public void setMigrationPassword(Path secretFile) {
+        setPassword(MIGRATION_ROLE, secretFile);
+    }
+
+    private void setPassword(String role, Path secretFile) {
         String password = new String(readFile(secretFile), StandardCharsets.UTF_8).strip();
-        runFile(("ALTER ROLE " + APP_ROLE + " PASSWORD '" + ScramVerifier.of(password) + "';\n")
+        runFile(("ALTER ROLE " + role + " PASSWORD '" + ScramVerifier.of(password) + "';\n")
                 .getBytes(StandardCharsets.UTF_8), "postgres");
+    }
+
+    /**
+     * Arguments of the migration program for this instance, with a new fake migration password (set in the
+     * database) in a private file of {@code material}.
+     */
+    public List<String> migrationArguments(TestMaterial material) {
+        Path secret = material.secretFile("migration-db-" + UUID.randomUUID());
+        setMigrationPassword(secret);
+        return List.of("--classguard.migration.url=" + url(),
+                "--classguard.migration.username=" + MIGRATION_ROLE,
+                "--classguard.migration.password-file=" + secret,
+                "--classguard.migration.ca-certificate-file=" + caCertificate());
+    }
+
+    /** Applies the change files with the migration program of this build, as its own account (part 4). */
+    public void migrate() {
+        java.io.ByteArrayOutputStream out = new java.io.ByteArrayOutputStream();
+        java.io.ByteArrayOutputStream err = new java.io.ByteArrayOutputStream();
+        int code = uz.classguard.migration.MigrationProgram.run(migrationArguments(tls).toArray(String[]::new),
+                new java.io.PrintStream(out, true, StandardCharsets.UTF_8),
+                new java.io.PrintStream(err, true, StandardCharsets.UTF_8));
+        if (code != 0) {
+            throw new IllegalStateException("migration failed (" + code + "): " + err.toString(StandardCharsets.UTF_8));
+        }
     }
 
     /** Runs SQL as the administrator in the given database and returns the unaligned output. */

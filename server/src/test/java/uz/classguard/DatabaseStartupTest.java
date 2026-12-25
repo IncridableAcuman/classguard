@@ -29,6 +29,7 @@ import uz.classguard.platform.api.Access;
 import uz.classguard.platform.api.Storage;
 import uz.classguard.platform.internal.config.ConfigurationException;
 import uz.classguard.platform.internal.storage.DatabaseStartupException;
+import uz.classguard.platform.internal.storage.StructureVersion;
 import uz.classguard.support.TestDatabase;
 import uz.classguard.support.TestMaterial;
 
@@ -61,13 +62,21 @@ class DatabaseStartupTest {
                     s -> s.queryOne("SELECT current_user AS u").orElseThrow().getString("u"))).isEqualTo("classguard_app");
             assertThat(context.getEnvironment().getProperty("spring.sql.init.mode")).isEqualTo("never");
             assertThat(context.getBeanNamesForType(JdbcClient.class)).hasSizeLessThanOrEqualTo(1);
-            assertThat(classPresent("liquibase.Liquibase")).isFalse();
+            // Since part 4 the test class path holds Liquibase (the tests run the migration program); that it is
+            // never on the server's run-time class path is checked by verifyRuntimeClasspath (K-13). Here: the
+            // running server has no Liquibase object.
+            assertThat(java.util.Arrays.stream(context.getBeanDefinitionNames()).map(context::getType)
+                    .filter(java.util.Objects::nonNull).map(Class::getName))
+                    .noneMatch(name -> name.startsWith("liquibase."));
             assertThat(classPresent("org.flywaydb.core.Flyway")).isFalse();
         }
         assertNoSecret(output);
     }
 
-    /** The server signs in only with the application account; the migration account is NOLOGIN (P3-3, P3-11). */
+    /**
+     * The server signs in only with the application account (P3-3, D-119); since part 4 the migration account can
+     * sign in, but only the migration program uses it.
+     */
     @Test
     void serverNeverSignsInWithTheMigrationAccount() {
         try (ConfigurableApplicationContext context = start(material.validArguments(0))) {
@@ -77,7 +86,7 @@ class DatabaseStartupTest {
                             + " WHERE application_name = 'classguard-server';");
             assertThat(accounts).isEqualTo("classguard_app");
             assertThat(TestDatabase.shared().admin("classguard",
-                    "SELECT rolcanlogin FROM pg_roles WHERE rolname = 'classguard_migration';")).isEqualTo("f");
+                    "SELECT count(*) FROM pg_stat_activity WHERE usename = 'classguard_migration';")).isEqualTo("0");
         }
     }
 
@@ -144,9 +153,33 @@ class DatabaseStartupTest {
     /** AT-206 (proposed): a certificate of the right authority but for another name is refused. */
     @Test
     void refusesAServerWhoseCertificateNamesAnotherHost() {
-        try (TestDatabase other = TestDatabase.dedicated("db.invalid")) {
+        try (TestDatabase other = TestDatabase.dedicatedWithoutMigration("db.invalid")) {
             assertRefusedWith(material.validArguments(0, other), "database: cannot connect");
         }
+    }
+
+    /**
+     * Part 4 (D-94): the server starts only on the structure version of its own build. It refuses a database that
+     * was never migrated, an older and a newer version, and starts once the migration program has run.
+     */
+    @Test
+    void refusesToStartUnlessTheStructureVersionIsTheExpectedOne(CapturedOutput output) {
+        try (TestDatabase other = TestDatabase.dedicatedWithoutMigration("localhost")) {
+            List<String> arguments = material.validArguments(0, other);
+            assertRefusedWith(arguments, "database: no structure version found");
+            other.migrate();
+            other.admin("classguard", "UPDATE app.structure_version SET version = "
+                    + (StructureVersion.EXPECTED - 1) + ";");
+            assertRefusedWith(arguments, "is older than " + StructureVersion.EXPECTED);
+            other.admin("classguard", "UPDATE app.structure_version SET version = "
+                    + (StructureVersion.EXPECTED + 1) + ";");
+            assertRefusedWith(arguments, "is newer than " + StructureVersion.EXPECTED);
+            other.admin("classguard", "UPDATE app.structure_version SET version = " + StructureVersion.EXPECTED + ";");
+            try (ConfigurableApplicationContext context = start(arguments)) {
+                assertThat(context.isRunning()).isTrue();
+            }
+        }
+        assertNoSecret(output);
     }
 
     @Test

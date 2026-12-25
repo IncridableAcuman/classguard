@@ -1,11 +1,12 @@
--- One-time setup of the ClassGuard database, M1 part 3 (DATABASE_ARCHITECTURE.md §3.3; part 3 package
+-- One-time setup of the ClassGuard database, M1 parts 3 and 4 (DATABASE_ARCHITECTURE.md §3.3; part 3 package
 -- §B4.3, §C4). Runs as the administrator inside the container, in the database classguard:
 --   database/scripts/setup.sh
 -- It can run again: every statement leaves the same state.
 -- No password is set here: passwords are set separately as SCRAM verifiers (P3-6 P-A, setup.sh).
 --
 -- Only the two roles of the approved core of ADR-005 (§2.2) are made: the application account and the
--- migration account. The migration account stays NOLOGIN until part 4 (P3-11). D-98 is decided as
+-- migration account. From part 4 the migration account can sign in (P3-11), only to apply the change files
+-- through the migration program (D-94); it owns the schema app. D-98 is decided as
 -- variant B, phased (D-121): the other roles of variant B (partition owner, partition maintenance, function
 -- owner, retention, operator command) are made only in the part that first needs them, by its own reviewed
 -- setup step with its own tests; none is made in advance.
@@ -18,7 +19,7 @@ BEGIN
         CREATE ROLE classguard_app LOGIN;
     END IF;
     IF NOT EXISTS (SELECT FROM pg_catalog.pg_roles WHERE rolname = 'classguard_migration') THEN
-        CREATE ROLE classguard_migration NOLOGIN;
+        CREATE ROLE classguard_migration LOGIN;
     END IF;
 END
 $$;
@@ -32,8 +33,12 @@ ALTER ROLE classguard_app SET lock_timeout = '5s';
 ALTER ROLE classguard_app SET idle_in_transaction_session_timeout = '15s';
 ALTER ROLE classguard_app SET transaction_timeout = '15s';
 
--- Migration account: made, not usable before part 4.
-ALTER ROLE classguard_migration NOLOGIN NOSUPERUSER NOCREATEDB NOCREATEROLE NOINHERIT NOREPLICATION NOBYPASSRLS;
+-- Migration account (part 4): sign-in only for the migration program; no attribute beyond LOGIN. One
+-- connection is used by Liquibase; two allow a second run to wait for the lock instead of failing at once.
+-- A structure change never waits long for a lock held by the server, so it never blocks the server for long.
+ALTER ROLE classguard_migration LOGIN NOSUPERUSER NOCREATEDB NOCREATEROLE NOINHERIT NOREPLICATION NOBYPASSRLS
+    CONNECTION LIMIT 2;
+ALTER ROLE classguard_migration SET lock_timeout = '10s';
 
 -- No membership of a product role in any role (predefined roles included), §C4.
 DO $$
@@ -55,8 +60,20 @@ DO $$
 BEGIN
     EXECUTE format('REVOKE ALL ON DATABASE %I FROM PUBLIC', current_database());
     EXECUTE format('GRANT CONNECT ON DATABASE %I TO classguard_app', current_database());
+    EXECUTE format('GRANT CONNECT ON DATABASE %I TO classguard_migration', current_database());
     EXECUTE format('ALTER DATABASE %I OWNER TO postgres', current_database());
 END
 $$;
 REVOKE ALL ON SCHEMA public FROM PUBLIC;
 ALTER SCHEMA public OWNER TO pg_database_owner;
+
+-- Schema app (part 4, D-92 setup row phased by D-121): owned by the migration account, which creates every
+-- object of the change files there. The application may only use it; its rights on each object come from the
+-- change files. No right for PUBLIC.
+CREATE SCHEMA IF NOT EXISTS app AUTHORIZATION classguard_migration;
+ALTER SCHEMA app OWNER TO classguard_migration;
+REVOKE ALL ON SCHEMA app FROM PUBLIC;
+GRANT USAGE ON SCHEMA app TO classguard_app;
+-- Functions made by the migration account are not executable by PUBLIC by default (§B4.3; globally, not per
+-- schema, because a global right cannot be removed per schema).
+ALTER DEFAULT PRIVILEGES FOR ROLE classguard_migration REVOKE EXECUTE ON FUNCTIONS FROM PUBLIC;

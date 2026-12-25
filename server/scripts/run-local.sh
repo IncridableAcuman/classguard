@@ -5,7 +5,8 @@
 # certificate is never added to a trust store.
 # The database secret is a file in CLASSGUARD_SECRETS_DIR (mode 700, files 600): app-db (D-105). The server has
 # no migration account (P3-3); the migration secret is used only by the migration program (part 4).
-# Part 3: the database must run first (database/scripts/start.sh and setup.sh); the server trusts only the
+# Part 3: the database must run first (database/scripts/start.sh and setup.sh; from part 4 also migrate.sh,
+# because the server refuses a database without the structure version of its build); the server trusts only the
 # database authority in postgres-tls/ca.crt (P3-7 A). The server never needs Docker rights (P3-15): until a
 # separate server user exists, it warns at the start. Running as the developer is a time-limited exception
 # for local M1 only (P3-15 DK-D); a deployment needs the separate user (DK-A).

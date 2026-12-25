@@ -1,0 +1,15 @@
+<?xml version="1.0" encoding="UTF-8"?>
+<!--
+  Root of the change files of ClassGuard (ADR-006, D-95). It only lists the files in their order; every change
+  is written as SQL in its own file. Published files are never changed (Liquibase refuses a changed file); a
+  correction is a new file at the end. Each new file ends by setting the structure version, and
+  StructureVersion.EXPECTED of the server is raised with it.
+-->
+<databaseChangeLog
+        xmlns="http://www.liquibase.org/xml/ns/dbchangelog"
+        xmlns:xsi="http://www.w3.org/2001/XMLSchema-instance"
+        xsi:schemaLocation="http://www.liquibase.org/xml/ns/dbchangelog
+            http://www.liquibase.org/xml/ns/dbchangelog/dbchangelog-latest.xsd">
+    <include file="0001-structure-version.sql" relativeToChangelogFile="true"/>
+    <include file="0002-context-check.sql" relativeToChangelogFile="true"/>
+</databaseChangeLog>
