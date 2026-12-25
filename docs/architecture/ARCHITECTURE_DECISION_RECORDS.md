@@ -13,7 +13,7 @@ The Product Owner approved the **direction** (D-08) and chose Java 21 with Sprin
 |---|---|---|
 | ADR-001 | Modular monolith | `APPROVED WITH CONDITIONS` (D-82), not final |
 | ADR-002 | Java 21 with Spring Boot for the server, Go for the agent | `APPROVED WITH CONDITIONS` (D-83) for the server, not final |
-| ADR-003 | React and TypeScript console, delivered by the server | `PROPOSED` |
+| ADR-003 | React and TypeScript console, delivered by the server | `APPROVED` (D-148, 2026-12-25) |
 | ADR-004 | PostgreSQL 18 as the only database | `APPROVED WITH CONDITIONS` (D-84), not final |
 | ADR-005 | Shared tables with program checks and row-level security | `PROPOSED`; revision accepted (D-88); additions in ADR-005A |
 | ADR-006 | Written SQL through Spring, Liquibase as a separate forward-only step | `APPROVED WITH CONDITIONS` (D-85), not final |
@@ -71,7 +71,7 @@ The Product Owner approved the **direction** (D-08) and chose Java 21 with Sprin
 
 | Field | Content |
 |---|---|
-| Status | `PROPOSED` |
+| Status | `APPROVED` (D-148, 2026-12-25): the Product Owner explicitly authorized frontend development in the M3 console mission, which is the separate decision D-78 required; no approved decision conflicts. Applied in `console/`: React 19, TypeScript, Vite build, React Router; the server delivers the built files from its own HTTPS origin (`ConsoleFiles`, setting `classguard.console.directory`), so sessions, the exact-Origin rule and the content policy stay as they are. Earlier: `PROPOSED` |
 | Context | SRS §6 requires a JSON API. The console needs lists, filters, previews, and live state. |
 | Alternatives | Pages created on the server with small scripts; Vue; Svelte; native application |
 | Advantages | Uses the same API as tests; much documentation; good AI support |

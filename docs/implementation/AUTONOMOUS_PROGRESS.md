@@ -71,6 +71,7 @@ this file does not replace them. Newest entry last.
 | 2026-12-25 | Identity, auth mission | Password reset by an owner (FR-IAM-009/1, /2, /3, /5, /6): start, link completion, change file 0013, structure version 13 | 320 non-Docker tests PASS; 0013 and all statements checked on native PostgreSQL 18.1; Docker tests DEFERRED | `d3daae7` | BLOCKED (B-2) | own password |
 | 2026-12-25 | Identity, auth mission | Own password change `PUT /api/v1/me/password` (FR-IAM-004/3, FR-IAM-003/6), users and operators | 326 non-Docker tests PASS; operator statements checked on native PostgreSQL; Docker tests DEFERRED | `51b17ab` | BLOCKED (B-2) | B-8 request |
 | 2026-12-25 | Device, M3 console side | Module device (D-108): device list, details, history, revoke, retire, ownership type, static groups; change file 0014, structure version 14; NoEnrollmentBypassTest | 369 non-Docker tests PASS; 0014, all statements and the row locking checked on native PostgreSQL 18.1; Docker tests DEFERRED | `71806d3` | BLOCKED (B-2) | progress |
+| 2026-12-25 | Console, M3 frontend | Web console in `console/` (React + TypeScript, ADR-003 applied after D-148): sign-in, devices, device details, history, audit trail, ownership, revoke, retire, groups, members; served by the server (`ConsoleFiles`); OpenAPI `old_revision` | Frontend 47 unit tests PASS; backend 373 non-Docker tests PASS; 6 Playwright tests PASS against the real insecure-test server; Docker tests DEFERRED | `db0b607` | BLOCKED (B-2) | progress |
 
 ## M2 session of 2026-12-25 (Product Owner mission "2-hour autonomous backend")
 
@@ -167,7 +168,39 @@ it is no longer excluded.
 
 | # | Blocker | Affects | What unblocks it |
 |---|---|---|---|
-| B-13 | Web console: D-78 says "the frontend starts only after a separate decision of the Product Owner"; ADR-003 (React, delivered by the server) is `PROPOSED`; no frontend exists in the repository | FR-ADM-001/3, /4, FR-ADM-002/3 (display part), FR-DEV-006/2, FR-DEV-007/2 (display part), every console page | PO decision that starts the frontend, and approval of ADR-003 |
+| B-13 | **RESOLVED by D-148 (2026-12-25): the frontend is built.** Earlier: web console: D-78 says "the frontend starts only after a separate decision of the Product Owner"; ADR-003 (React, delivered by the server) is `PROPOSED`; no frontend exists in the repository | FR-ADM-001/3, /4, FR-ADM-002/3 (display part), FR-DEV-006/2, FR-DEV-007/2 (display part), every console page | PO decision that starts the frontend, and approval of ADR-003 |
 | B-9 | Unchanged: devices are created only by enrollment (D-110); the application has no INSERT right on devices or credentials | FR-DEV-001 to FR-DEV-003, activation pending to active | PO decision on D-110 |
 | B-11 | Unchanged: heartbeat, inventory, agent completion of retirement | FR-DEV-003, FR-DEV-004/1 (refusal of agent requests), FR-DEV-005/2, FR-MON-001, FR-MON-002/3, /4, FR-INV-* | PO approval of ADR-002 (agent), ADR-007, ADR-008, ADR-009 (agent TLS) |
 | — | Automatic retirement after 30 days offline needs a job (ADR-013 `PROPOSED`) | FR-DEV-005/3 (that path) | Approval of ADR-013 |
+
+### M3 console frontend mission (2026-12-25)
+
+**Product Owner decisions entered:** D-148 starts the web console and approves ADR-003 (ends B-13). D-149 is the
+permanent rule that backend and frontend are built together as one vertical slice.
+
+**Choices to confirm:**
+
+| # | Choice | Basis |
+|---|---|---|
+| FE-C1 | The server serves the built console from a directory named by `classguard.console.directory`. Gradle does not build Node, so the offline Java build stays as it is. Without the setting, the console routes answer 404 | ADR-003 "static files inside the server program" |
+| FE-C2 | The console page routes (`/`, `/sign-in`, `/devices`, `/devices/{id}`, `/groups`, `/groups/{id}`, `/assets/{name}`) are open route entries. They are static files without data | FR-IAM-007 (data only through API routes) |
+| FE-C3 | The device history shows the SRS fields (time, type, summary). The actor comes from the audit trail (`GET /api/v1/audit-events?target=`), shown only with `audit.read` | SRS §6.3 |
+| FE-C4 | The group details page finds the group in the group list, because SRS §6.3 has no route for a single group. Members come from `GET /api/v1/devices?groupId=` | SRS §6.3 |
+| FE-C5 | The connection filter does not offer "checking", because no device can be in that state yet (M3-C2) | FR-MON-002/4 |
+| FE-C6 | No UI library and no data-fetching library: React, React Router, own small components | Solo effort, supply chain |
+| FE-C7 | End-to-end checks use the insecure-test build on a test-marked scratch database. One operator account was inserted there (B-7); the organization and the users came through the real API. No device was inserted | D-110, B-7, SECURITY_ARCHITECTURE §2.2 |
+
+**Decision request (not built):** the mission asks for "eligible user search" for ownership. In the SRS, ownership
+is only the ownership **type**: corporate, BYOD, shared, kiosk; only corporate in the MVP (FR-DEV-006, PATCH with
+`ownership` and `revision`). No requirement names a user as owner of a device. The console therefore shows and
+changes the ownership type only. If a device should have a responsible user, that is a new requirement: a column,
+a route change, a check that the user is in the same organization, and an audit action. It needs a Product Owner
+decision first.
+
+**Remaining blocks in the console:**
+- Device details, history, ownership, revoke, retire, membership and paging could not run end to end, because no
+  device exists (D-110). They are covered by unit tests.
+- A real 403 `verification_required` cannot be shown end to end. The normal build cannot complete a sign-in (B-8),
+  and the insecure-test build has no "V" check by design. It is covered by unit tests.
+- `scripts/check.sh` is a Part 10 file with uncommitted changes, so it does not run the console tests yet. Add
+  `npm ci && npm run typecheck && npm test` in `console/` to it when Part 10 is closed.
