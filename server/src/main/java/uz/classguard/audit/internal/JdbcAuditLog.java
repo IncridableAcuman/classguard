@@ -109,4 +109,59 @@ class JdbcAuditLog implements AuditLog {
             throw new IllegalStateException("audit: chain state changed by another transaction");
         }
     }
+
+    /** Actions of failed sign-ins that use the limit of single records. */
+    static final String FAILURE_ACTIONS = "starts_with(action, 'signin.') AND action <> 'signin.succeeded'";
+
+    @Override
+    public java.util.Optional<StoredAuditRecord> recordFailureWithinLimit(StorageSession session,
+            AuditRecord record, int perHour, int perDay) {
+        Instant now = ChainValue.storedTime(clock.instant());
+        Instant hour = now.truncatedTo(java.time.temporal.ChronoUnit.HOURS);
+        Instant day = now.truncatedTo(java.time.temporal.ChronoUnit.DAYS);
+        Row counts;
+        if (session.organization().isPresent()) {
+            OrganizationId organization = session.organization().get();
+            session.queryOne("SELECT last_position FROM app.organization_chain WHERE organization_id = ? FOR UPDATE",
+                    organization).orElseThrow(() -> new IllegalStateException("audit: the chain is not started"));
+            counts = session.queryOne("SELECT count(*) FILTER (WHERE stored_at >= ?) AS in_hour, count(*) AS in_day"
+                    + " FROM audit.organization_record WHERE organization_id = ? AND stored_at >= ? AND "
+                    + FAILURE_ACTIONS, hour, organization, day).orElseThrow();
+        } else {
+            session.queryOne("SELECT last_position FROM app.platform_chain FOR UPDATE")
+                    .orElseThrow(() -> new IllegalStateException("audit: the platform chain is missing"));
+            counts = session.queryOne("SELECT count(*) FILTER (WHERE stored_at >= ?) AS in_hour, count(*) AS in_day"
+                    + " FROM audit.platform_record WHERE stored_at >= ? AND " + FAILURE_ACTIONS, hour, day)
+                    .orElseThrow();
+        }
+        if (counts.getLong("in_hour") >= perHour || counts.getLong("in_day") >= perDay) {
+            return java.util.Optional.empty();
+        }
+        return java.util.Optional.of(session.organization().isPresent()
+                ? recordInOrganization(session, record) : recordInPlatform(session, record));
+    }
+
+    @Override
+    public void count(StorageSession session, uz.classguard.audit.api.CountedKind kind,
+            java.util.UUID existingAccount) {
+        Instant now = ChainValue.storedTime(clock.instant());
+        Instant window = Instant.ofEpochSecond(now.getEpochSecond() / 900 * 900);
+        String column = kind.name().toLowerCase(java.util.Locale.ROOT);
+        String add = " DO UPDATE SET " + column + " = LEAST(w." + column + "::bigint + 1, 2147483647)::integer,"
+                + " overflow = w.overflow OR w." + column + " = 2147483647, last_at = GREATEST(w.last_at, EXCLUDED.last_at)";
+        if (session.organization().isPresent()) {
+            OrganizationId organization = session.organization().get();
+            session.update("INSERT INTO app.organization_audit_window AS w (organization_id, window_start, " + column
+                    + ", first_at, last_at) VALUES (?, ?, 1, ?, ?) ON CONFLICT (organization_id, window_start)" + add,
+                    organization, window, now, now);
+            if (existingAccount != null) {
+                session.update("INSERT INTO app.organization_audit_window_account (organization_id, window_start,"
+                        + " account_id) VALUES (?, ?, ?) ON CONFLICT DO NOTHING", organization, window,
+                        existingAccount);
+            }
+        } else {
+            session.update("INSERT INTO app.platform_audit_window AS w (window_start, " + column
+                    + ", first_at, last_at) VALUES (?, 1, ?, ?) ON CONFLICT (window_start)" + add, window, now, now);
+        }
+    }
 }

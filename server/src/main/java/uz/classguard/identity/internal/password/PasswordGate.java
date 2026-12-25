@@ -30,6 +30,7 @@ public final class PasswordGate {
     private final long waitNanos;
     private final AtomicInteger waiting = new AtomicInteger();
     private final AtomicInteger delayedOrRefused = new AtomicInteger();
+    private volatile boolean overloaded;
 
     public PasswordGate(int parallel, Duration longestWait, int queueLimit) {
         if (parallel < 1 || queueLimit < 0 || longestWait.isNegative()) {
@@ -47,11 +48,13 @@ public final class PasswordGate {
             if (waiting.incrementAndGet() > queueLimit) {
                 waiting.decrementAndGet();
                 delayedOrRefused.incrementAndGet();
+                overloaded = true;
                 throw new Overloaded();
             }
             try {
                 if (!places.tryAcquire(waitNanos, TimeUnit.NANOSECONDS)) {
                     delayedOrRefused.incrementAndGet();
+                    overloaded = true;
                     throw new Overloaded();
                 }
             } catch (InterruptedException e) {
@@ -65,7 +68,23 @@ public final class PasswordGate {
             return calculation.get();
         } finally {
             places.release();
+            endOverloadIfFree();
         }
+    }
+
+    private void endOverloadIfFree() {
+        if (overloaded && places.availablePermits() > 0 && waiting.get() == 0) {
+            overloaded = false;
+        }
+    }
+
+    /**
+     * D-63, FR-IAM-001/5: true after a sign-in waited its full time or found the queue full, until a place is free and
+     * no sign-in waits. Every sign-in then gets the same 503 before any other check.
+     */
+    public boolean overloaded() {
+        endOverloadIfFree();
+        return overloaded;
     }
 
     /** True while no place is free or a sign-in is waiting (for the operations view and the telemetry). */

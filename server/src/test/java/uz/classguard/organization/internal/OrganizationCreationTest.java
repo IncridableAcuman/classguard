@@ -236,5 +236,16 @@ class OrganizationCreationTest {
             maybeFail();
             return real.recordInPlatform(session, record);
         }
+
+        @Override
+        public java.util.Optional<StoredAuditRecord> recordFailureWithinLimit(StorageSession session,
+                AuditRecord record, int perHour, int perDay) {
+            return real.recordFailureWithinLimit(session, record, perHour, perDay);
+        }
+
+        @Override
+        public void count(StorageSession session, uz.classguard.audit.api.CountedKind kind, UUID existingAccount) {
+            real.count(session, kind, existingAccount);
+        }
     }
 }

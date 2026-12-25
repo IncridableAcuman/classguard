@@ -32,4 +32,22 @@ public interface AuditLog {
      * @throws IllegalStateException outside the platform context
      */
     StoredAuditRecord recordInPlatform(StorageSession session, AuditRecord record);
+
+    /**
+     * FR-AUD-004/1: stores a single record of a failed sign-in only while the log of the session's context has fewer
+     * than {@code perHour} such records in the present UTC hour and fewer than {@code perDay} in the present UTC day
+     * (actions starting with {@code signin.}, except success). The chain is locked first, so the limit also holds for
+     * parallel requests (criterion 7).
+     *
+     * @return the stored record, or empty when the limit is reached (the caller then counts the event)
+     */
+    java.util.Optional<StoredAuditRecord> recordFailureWithinLimit(StorageSession session, AuditRecord record,
+            int perHour, int perDay);
+
+    /**
+     * FR-AUD-004/2, /3: counts one event in the 15-minute UTC window of the session's log. The first event of a
+     * window stores its mark. A counter that reaches its highest value stays there and marks the window
+     * {@code overflow}. {@code existingAccount} (or {@code null}) is counted once per window.
+     */
+    void count(StorageSession session, CountedKind kind, java.util.UUID existingAccount);
 }
