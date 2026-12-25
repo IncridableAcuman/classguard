@@ -1,5 +1,6 @@
 /**
- * Public API of device. Empty in the M3 console part: no other module uses devices yet. Enrollment (FR-DEV-002) will
- * create devices through this API once D-110 is decided; policy and tasks follow later (BACKEND_ARCHITECTURE §2).
+ * Public API of device. {@link uz.classguard.device.api.GroupReach} lets policy (approved arrow policy → device)
+ * check static groups and count their devices inside its own transaction. Enrollment (FR-DEV-002) will create devices
+ * through this API once its decision is made (BACKEND_ARCHITECTURE §2).
  */
 package uz.classguard.device.api;

@@ -1,0 +1,28 @@
+package uz.classguard.policy.internal.web;
+
+import java.util.List;
+import org.springframework.stereotype.Component;
+import uz.classguard.platform.api.RouteRule;
+import uz.classguard.platform.api.RouteRules;
+
+/**
+ * Permission entries of the policy routes (SRS §6.3). Publishing is "V". Assigning is "V" except for the preview, so
+ * its entry checks the permission and {@link PolicyController} checks the verification for a real change with the
+ * same {@link uz.classguard.platform.api.RecentVerification} and the same 403 answer.
+ * {@code GET /api/v1/policies/{id}/results} (FR-POL-004) is not built: results come only from the agent (B-11).
+ */
+@Component
+class PolicyRoutes implements RouteRules {
+
+    @Override
+    public List<RouteRule> rules() {
+        return List.of(
+                RouteRule.permission("GET", "/api/v1/policies", "policy.read"),
+                RouteRule.permission("GET", "/api/v1/policies/{id}", "policy.read"),
+                RouteRule.permission("POST", "/api/v1/policies", "policy.manage"),
+                RouteRule.permission("PATCH", "/api/v1/policies/{id}", "policy.manage"),
+                RouteRule.permission("DELETE", "/api/v1/policies/{id}", "policy.manage"),
+                RouteRule.verified("POST", "/api/v1/policies/{id}/versions", "policy.manage"),
+                RouteRule.permission("PUT", "/api/v1/policies/{id}/assignments", "policy.manage"));
+    }
+}

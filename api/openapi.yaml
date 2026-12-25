@@ -17,6 +17,7 @@ tags:
   - name: users
   - name: audit
   - name: devices
+  - name: policies
 paths:
   /api/v1/session:
     post:
@@ -966,6 +967,225 @@ paths:
         '409': {$ref: '#/components/responses/Error'}
         '422': {$ref: '#/components/responses/Error'}
         '503': {$ref: '#/components/responses/Error'}
+  /api/v1/policies:
+    get:
+      tags: [policies]
+      operationId: listPolicies
+      summary: Policies that are not archived (FR-POL-001), by name
+      security:
+        - userSession: []
+      parameters:
+        - {name: cursor, in: query, required: false, schema: {type: string}}
+        - {name: limit, in: query, required: false, schema: {type: integer, minimum: 1, maximum: 200}}
+      responses:
+        '200':
+          description: One page.
+          content:
+            application/json:
+              schema:
+                type: object
+                additionalProperties: false
+                required: [items, nextCursor, serverTime]
+                properties:
+                  items: {type: array, items: {$ref: '#/components/schemas/ListedPolicy'}}
+                  nextCursor: {type: [string, 'null']}
+                  serverTime: {type: string, format: date-time}
+        '400': {$ref: '#/components/responses/Error'}
+        '401': {$ref: '#/components/responses/Error'}
+        '403': {$ref: '#/components/responses/Error'}
+        '422': {$ref: '#/components/responses/Error'}
+        '503': {$ref: '#/components/responses/Error'}
+    post:
+      tags: [policies]
+      operationId: createPolicy
+      summary: Create a policy with its draft (FR-POL-001); audit policy.draft_created
+      security:
+        - userSession: []
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              type: object
+              additionalProperties: false
+              required: [name]
+              properties:
+                name: {type: string, minLength: 1, maxLength: 100}
+                settings: {$ref: '#/components/schemas/PolicySettings'}
+      responses:
+        '201':
+          description: Created.
+          content:
+            application/json:
+              schema: {$ref: '#/components/schemas/Policy'}
+        '400': {$ref: '#/components/responses/Error'}
+        '401': {$ref: '#/components/responses/Error'}
+        '403': {$ref: '#/components/responses/Error'}
+        '409': {$ref: '#/components/responses/Error'}
+        '422': {$ref: '#/components/responses/Error'}
+        '503': {$ref: '#/components/responses/Error'}
+  /api/v1/policies/{id}:
+    get:
+      tags: [policies]
+      operationId: getPolicy
+      summary: Draft, versions with author, time and changes, groups, revision (FR-POL-001/4)
+      security:
+        - userSession: []
+      parameters:
+        - {name: id, in: path, required: true, schema: {type: string, format: uuid}}
+      responses:
+        '200':
+          description: The policy, also when archived.
+          content:
+            application/json:
+              schema: {$ref: '#/components/schemas/Policy'}
+        '400': {$ref: '#/components/responses/Error'}
+        '401': {$ref: '#/components/responses/Error'}
+        '403': {$ref: '#/components/responses/Error'}
+        '404': {$ref: '#/components/responses/Error'}
+        '503': {$ref: '#/components/responses/Error'}
+    patch:
+      tags: [policies]
+      operationId: changePolicy
+      summary: Change name and draft settings with the revision (FR-POL-001); audit policy.draft_changed
+      description: 409 old_revision for a second editor; 409 state_conflict for an archived policy.
+      security:
+        - userSession: []
+      parameters:
+        - {name: id, in: path, required: true, schema: {type: string, format: uuid}}
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              type: object
+              additionalProperties: false
+              required: [revision]
+              properties:
+                name: {type: string, minLength: 1, maxLength: 100}
+                settings: {$ref: '#/components/schemas/PolicySettings'}
+                revision: {type: integer, minimum: 1}
+      responses:
+        '200':
+          description: The policy.
+          content:
+            application/json:
+              schema: {$ref: '#/components/schemas/Policy'}
+        '400': {$ref: '#/components/responses/Error'}
+        '401': {$ref: '#/components/responses/Error'}
+        '403': {$ref: '#/components/responses/Error'}
+        '404': {$ref: '#/components/responses/Error'}
+        '409': {$ref: '#/components/responses/Error'}
+        '422': {$ref: '#/components/responses/Error'}
+        '503': {$ref: '#/components/responses/Error'}
+    delete:
+      tags: [policies]
+      operationId: archivePolicy
+      summary: Archive a policy without assignments; history remains (FR-POL-001); audit policy.archived
+      security:
+        - userSession: []
+      parameters:
+        - {name: id, in: path, required: true, schema: {type: string, format: uuid}}
+      responses:
+        '204':
+          description: Archived.
+        '400': {$ref: '#/components/responses/Error'}
+        '401': {$ref: '#/components/responses/Error'}
+        '403': {$ref: '#/components/responses/Error'}
+        '404': {$ref: '#/components/responses/Error'}
+        '409': {$ref: '#/components/responses/Error'}
+        '503': {$ref: '#/components/responses/Error'}
+  /api/v1/policies/{id}/versions:
+    post:
+      tags: [policies]
+      operationId: publishPolicyVersion
+      summary: Publish the draft (revision) or restore an earlier version (restoreVersion) (FR-POL-001)
+      description: >-
+        V. A published version can never be changed. Restoring version k publishes a new version
+        with the content of k. An empty draft is 422 (field settings); content equal to the current
+        version is 409 state_conflict (field unchanged). Audit policy.version_published or
+        policy.version_restored.
+      security:
+        - userSession: []
+      parameters:
+        - {name: id, in: path, required: true, schema: {type: string, format: uuid}}
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              type: object
+              additionalProperties: false
+              properties:
+                revision: {type: integer, minimum: 1}
+                restoreVersion: {type: integer, minimum: 1}
+      responses:
+        '201':
+          description: Published.
+          content:
+            application/json:
+              schema:
+                type: object
+                additionalProperties: false
+                required: [version, revision]
+                properties:
+                  version: {type: integer}
+                  revision: {type: integer}
+        '400': {$ref: '#/components/responses/Error'}
+        '401': {$ref: '#/components/responses/Error'}
+        '403': {$ref: '#/components/responses/Error'}
+        '404': {$ref: '#/components/responses/Error'}
+        '409': {$ref: '#/components/responses/Error'}
+        '422': {$ref: '#/components/responses/Error'}
+        '503': {$ref: '#/components/responses/Error'}
+  /api/v1/policies/{id}/assignments:
+    put:
+      tags: [policies]
+      operationId: assignPolicy
+      summary: Replace the groups of a policy, or preview the devices they reach (FR-POL-002)
+      description: >-
+        V except for previewOnly. Needs a published version (409 state_conflict, field
+        no_published_version). Unknown or foreign groups 404. affectedDevices counts pending and
+        active devices per system. An assignment does not mean that a device received or applied the
+        policy: delivery needs the agent (FR-POL-003, not built). Audit policy.assignment_changed.
+      security:
+        - userSession: []
+      parameters:
+        - {name: id, in: path, required: true, schema: {type: string, format: uuid}}
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              type: object
+              additionalProperties: false
+              required: [groupIds]
+              properties:
+                groupIds: {type: array, maxItems: 100, uniqueItems: true, items: {type: string, format: uuid}}
+                previewOnly: {type: boolean}
+      responses:
+        '200':
+          description: Reach, groups, and whether anything changed.
+          content:
+            application/json:
+              schema:
+                type: object
+                additionalProperties: false
+                required: [affectedDevices, totalDevices, groups, changed]
+                properties:
+                  affectedDevices:
+                    type: object
+                    additionalProperties: {type: integer}
+                  totalDevices: {type: integer}
+                  groups: {type: array, items: {$ref: '#/components/schemas/GroupRef'}}
+                  changed: {type: boolean}
+        '400': {$ref: '#/components/responses/Error'}
+        '401': {$ref: '#/components/responses/Error'}
+        '403': {$ref: '#/components/responses/Error'}
+        '404': {$ref: '#/components/responses/Error'}
+        '409': {$ref: '#/components/responses/Error'}
+        '422': {$ref: '#/components/responses/Error'}
+        '503': {$ref: '#/components/responses/Error'}
   /api/v1/audit-events:
     get:
       tags: [audit]
@@ -1192,6 +1412,82 @@ components:
         name: {type: string}
         deviceCount: {type: integer}
         policies: {type: array, items: {type: string}}
+        revision: {type: integer}
+    PolicySettings:
+      description: >-
+        Defined settings (FR-POL-001): firewall on (only true), screen-lock time 1 to 60 minutes.
+        null or absent means not managed. Another key is 422 with the field settings.<key>.
+      type: object
+      additionalProperties: false
+      properties:
+        firewall: {type: [boolean, 'null'], enum: [true, null]}
+        screenLockMinutes: {type: [integer, 'null'], minimum: 1, maximum: 60}
+    GroupRef:
+      type: object
+      additionalProperties: false
+      required: [id, name]
+      properties:
+        id: {type: string, format: uuid}
+        name: {type: [string, 'null']}
+    ListedPolicy:
+      type: object
+      additionalProperties: false
+      required: [id, name, currentVersion, groups]
+      properties:
+        id: {type: string, format: uuid}
+        name: {type: string}
+        currentVersion: {type: [integer, 'null']}
+        groups: {type: array, items: {$ref: '#/components/schemas/GroupRef'}}
+    Policy:
+      type: object
+      additionalProperties: false
+      required: [id, name, state, currentVersion, draft, versions, groups, createdAt, archivedAt, revision]
+      properties:
+        id: {type: string, format: uuid}
+        name: {type: string}
+        state: {type: string, enum: [active, archived]}
+        currentVersion: {type: [integer, 'null']}
+        draft:
+          type: object
+          additionalProperties: false
+          required: [settings, changedAt, changedBy, published]
+          properties:
+            settings: {$ref: '#/components/schemas/PolicySettings'}
+            changedAt: {type: string, format: date-time}
+            changedBy: {type: string}
+            published: {type: boolean, description: The draft equals the current version.}
+        versions:
+          description: Newest first.
+          type: array
+          items:
+            type: object
+            additionalProperties: false
+            required: [version, settings, publishedAt, publishedBy, restoredFrom, changes]
+            properties:
+              version: {type: integer}
+              settings: {$ref: '#/components/schemas/PolicySettings'}
+              publishedAt: {type: string, format: date-time}
+              publishedBy:
+                type: object
+                additionalProperties: false
+                required: [id, name]
+                properties:
+                  id: {type: string, format: uuid}
+                  name: {type: string}
+              restoredFrom: {type: [integer, 'null']}
+              changes:
+                type: array
+                items:
+                  type: object
+                  additionalProperties: false
+                  required: [setting, before, after]
+                  properties:
+                    setting: {type: string}
+                    before: {}
+                    after: {}
+        groups: {type: array, items: {$ref: '#/components/schemas/GroupRef'}}
+        createdAt: {type: string, format: date-time}
+        archivedAt: {type: [string, 'null'], format: date-time}
         revision: {type: integer}
     AuditParty:
       type: object

@@ -43,10 +43,10 @@ class ArchitectureTest {
         }
     }
 
-    /** device is built from M3 (console side, D-108); enrollment waits for D-110, the others for later parts. */
+    /** device (M3 console, D-108) and policy (D-150) are built; enrollment waits for D-110, the others for later parts. */
     @Test
     void modulesOutsideM1AreNotCreated() {
-        for (String module : List.of("enrollment", "policy", "notification", "tasks", "releases")) {
+        for (String module : List.of("enrollment", "notification", "tasks", "releases")) {
             assertThat(PRODUCTION.containPackage("uz.classguard." + module)).as(module).isFalse();
         }
     }

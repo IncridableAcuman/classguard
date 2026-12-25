@@ -24,4 +24,5 @@
     <include file="0012-invitation-lookup.sql" relativeToChangelogFile="true"/>
     <include file="0013-password-reset.sql" relativeToChangelogFile="true"/>
     <include file="0014-device.sql" relativeToChangelogFile="true"/>
+    <include file="0015-policy.sql" relativeToChangelogFile="true"/>
 </databaseChangeLog>

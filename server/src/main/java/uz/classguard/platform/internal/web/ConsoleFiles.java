@@ -94,6 +94,16 @@ class ConsoleFiles {
         return page();
     }
 
+    @GetMapping("/policies")
+    ResponseEntity<?> policies() {
+        return page();
+    }
+
+    @GetMapping("/policies/{id}")
+    ResponseEntity<?> policy() {
+        return page();
+    }
+
     private ResponseEntity<?> page() {
         if (directory == null) {
             return notFound();

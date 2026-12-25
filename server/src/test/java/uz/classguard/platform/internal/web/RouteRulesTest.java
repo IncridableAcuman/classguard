@@ -50,6 +50,8 @@ class RouteRulesTest {
             Map.entry("GET /devices/{id}", "OPEN"),
             Map.entry("GET /groups", "OPEN"),
             Map.entry("GET /groups/{id}", "OPEN"),
+            Map.entry("GET /policies", "OPEN"),
+            Map.entry("GET /policies/{id}", "OPEN"),
             Map.entry("GET /assets/{name}", "OPEN"),
             Map.entry("POST /api/v1/session", "OPEN"),
             Map.entry("POST /api/v1/operator-session", "OPEN"),
@@ -77,7 +79,15 @@ class RouteRulesTest {
             Map.entry("POST /api/v1/groups", "group.manage"),
             Map.entry("PATCH /api/v1/groups/{id}", "group.manage"),
             Map.entry("DELETE /api/v1/groups/{id}", "group.manage"),
-            Map.entry("POST /api/v1/groups/{id}/members", "group.manage")));
+            Map.entry("POST /api/v1/groups/{id}/members", "group.manage"),
+            Map.entry("GET /api/v1/policies", "policy.read"),
+            Map.entry("GET /api/v1/policies/{id}", "policy.read"),
+            Map.entry("POST /api/v1/policies", "policy.manage"),
+            Map.entry("PATCH /api/v1/policies/{id}", "policy.manage"),
+            Map.entry("DELETE /api/v1/policies/{id}", "policy.manage"),
+            Map.entry("POST /api/v1/policies/{id}/versions", "policy.manage+V"),
+            // SRS: "Session, V (not for preview)": the controller checks V for a real change (PolicyControllerTest).
+            Map.entry("PUT /api/v1/policies/{id}/assignments", "policy.manage")));
 
     private static final RecentVerification NEVER = p -> false;
     private static final RecentVerification ALWAYS = p -> true;
