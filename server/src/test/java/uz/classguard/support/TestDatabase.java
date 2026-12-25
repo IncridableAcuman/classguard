@@ -124,6 +124,16 @@ public final class TestDatabase implements AutoCloseable {
         setPassword(MIGRATION_ROLE, secretFile);
     }
 
+    /** Arguments of the retention program for this instance, with a new fake password in a private file. */
+    public List<String> retentionArguments(TestMaterial material) {
+        Path secret = material.secretFile("retention-db-" + UUID.randomUUID());
+        setPassword("classguard_retention", secret);
+        return List.of("--classguard.retention.url=" + url(),
+                "--classguard.retention.username=classguard_retention",
+                "--classguard.retention.password-file=" + secret,
+                "--classguard.retention.ca-certificate-file=" + caCertificate());
+    }
+
     private void setPassword(String role, Path secretFile) {
         String password = new String(readFile(secretFile), StandardCharsets.UTF_8).strip();
         runFile(("ALTER ROLE " + role + " PASSWORD '" + ScramVerifier.of(password) + "';\n")

@@ -98,13 +98,17 @@ class At107RightsListTest {
                         "app.organization_chain classguard_app INSERT,SELECT",
                         "app.platform_audit_window classguard_app INSERT,SELECT",
                         "app.platform_chain classguard_app SELECT",
+                        "app.platform_chain classguard_retention SELECT",
                         "app.sign_in_failure classguard_app INSERT,SELECT",
+                        "app.sign_in_failure classguard_retention DELETE,SELECT",
                         "app.structure_version classguard_app SELECT",
+                        "app.structure_version classguard_retention SELECT",
                         "app.user_account classguard_app INSERT,SELECT",
                         "app.user_known_browser classguard_app DELETE,INSERT,SELECT",
                         "app.user_session classguard_app DELETE,INSERT,SELECT",
                         "audit.organization_record classguard_app INSERT,SELECT",
-                        "audit.platform_record classguard_app INSERT,SELECT")));
+                        "audit.platform_record classguard_app INSERT,SELECT",
+                        "audit.platform_record classguard_retention INSERT,SELECT")));
     }
 
     /** UPDATE only on the listed columns: the sign-in name, identities and hashes can never be changed. */
@@ -132,6 +136,7 @@ class At107RightsListTest {
                         "app.organization_chain classguard_app UPDATE last_position,last_value",
                         "app.platform_audit_window classguard_app UPDATE blocked,combined_start,last_at,no_wait,over_limit,overflow,summarized",
                         "app.platform_chain classguard_app UPDATE last_position,last_value",
+                        "app.platform_chain classguard_retention UPDATE last_position,last_value",
                         "app.sign_in_failure classguard_app UPDATE state",
                         "app.user_account classguard_app UPDATE disabled_at,name,password_hash,revision,role,state",
                         "app.user_known_browser classguard_app UPDATE end_reason,ended_at",
@@ -211,9 +216,12 @@ class At107RightsListTest {
                                 + " createrole=false createdb=false",
                         "role classguard_partition_owner login=false super=false bypassrls=false createrole=false"
                                 + " createdb=false",
-                        "schema app owner=classguard_migration usage=classguard_app,classguard_lookup_owner create=-",
+                        "role classguard_retention login=true super=false bypassrls=false createrole=false"
+                                + " createdb=false",
+                        "schema app owner=classguard_migration usage=classguard_app,classguard_lookup_owner,classguard_retention"
+                                + " create=-",
                         "schema audit owner=classguard_partition_owner usage=classguard_app,"
-                                + "classguard_partition_maintenance create=-",
+                                + "classguard_partition_maintenance,classguard_retention create=-",
                         "schema lookup owner=classguard_migration usage=classguard_app,classguard_lookup_owner create=classguard_lookup_owner",
                         "schema public owner=pg_database_owner usage=- create=-")));
     }

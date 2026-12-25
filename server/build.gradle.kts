@@ -43,6 +43,19 @@ configurations.named(insecureTest.runtimeOnlyConfigurationName) {
     extendsFrom(configurations.runtimeOnly.get())
 }
 
+// Part 8 (DATABASE_ARCHITECTURE §3): the retention program, an own small program of the same build with its own
+// entry point, account and system user; it reuses the storage and audit classes of the server.
+val retention: SourceSet by sourceSets.creating {
+    compileClasspath += sourceSets.main.get().output
+    runtimeClasspath += sourceSets.main.get().output
+}
+configurations.named(retention.implementationConfigurationName) {
+    extendsFrom(configurations.implementation.get())
+}
+configurations.named(retention.runtimeOnlyConfigurationName) {
+    extendsFrom(configurations.runtimeOnly.get())
+}
+
 dependencies {
     // Spring Boot BOM: versions of all Spring-managed libraries (no own versions).
     implementation(platform(SpringBootPlugin.BOM_COORDINATES))
@@ -79,6 +92,8 @@ dependencies {
     testImplementation(migration.output)
     // The tests start the insecure-test build against test databases (AT-004) and use its completion.
     testImplementation(insecureTest.output)
+    // The tests run the retention program against temporary databases.
+    testImplementation(retention.output)
     testImplementation("org.liquibase:liquibase-core")
 }
 
@@ -134,8 +149,31 @@ val installInsecureTest by tasks.registering(Sync::class) {
     into("lib") { from(configurations.named(insecureTest.runtimeClasspathConfigurationName)) }
 }
 
+// The retention program with its libraries next to it (lib/), for its own system user.
+val retentionJar by tasks.registering(Jar::class) {
+    description = "Jar of the retention program (DATABASE_ARCHITECTURE §3)."
+    archiveFileName = "classguard-retention.jar"
+    destinationDirectory = layout.buildDirectory.dir("retention-jar")
+    from(retention.output)
+    from(sourceSets.main.get().output)
+    val libraries = configurations.named(retention.runtimeClasspathConfigurationName)
+    manifest {
+        attributes(
+            "Main-Class" to "uz.classguard.retention.RetentionProgram",
+            "Class-Path" to libraries.map { configuration ->
+                configuration.incoming.artifacts.artifactFiles.files.joinToString(" ") { "lib/" + it.name }
+            })
+    }
+}
+val installRetention by tasks.registering(Sync::class) {
+    description = "Puts the retention program and its libraries into build/retention-dist."
+    into(layout.buildDirectory.dir("retention-dist"))
+    from(retentionJar)
+    into("lib") { from(configurations.named(retention.runtimeClasspathConfigurationName)) }
+}
+
 tasks.assemble {
-    dependsOn(installMigration)
+    dependsOn(installMigration, installRetention)
 }
 
 tasks.withType<JavaCompile>().configureEach {

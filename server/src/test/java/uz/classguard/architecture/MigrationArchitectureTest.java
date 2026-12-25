@@ -21,12 +21,15 @@ class MigrationArchitectureTest {
     /** Classes of the separate insecure-test build (SECURITY_ARCHITECTURE §2.2); never part of the normal program. */
     static final String INSECURE_TEST_OUTPUT = "/classes/java/insecureTest/";
 
+    /** Classes of the retention program (own source set and jar). */
+    static final String RETENTION_OUTPUT = "/classes/java/retention/";
+
     /**
      * Import option for the server rules: everything except the classes of the migration program and of the
      * insecure-test build.
      */
     static final ImportOption SERVER_ONLY = location -> !location.contains(MIGRATION_OUTPUT)
-            && !location.contains(INSECURE_TEST_OUTPUT);
+            && !location.contains(INSECURE_TEST_OUTPUT) && !location.contains(RETENTION_OUTPUT);
 
 
     private static final JavaClasses MIGRATION = new ClassFileImporter()
