@@ -2,7 +2,8 @@ import { useState, type FormEvent } from 'react';
 import { Link } from 'react-router';
 import { api } from '../api/endpoints';
 import { ApiError, describeError } from '../api/client';
-import type { Branch } from '../api/types';
+import type { Branch, Department } from '../api/types';
+import { BuildingsPanel, placeLabel } from './BuildingsPanel';
 import { useAuth } from '../auth/AuthContext';
 import { useLoad } from '../components/useLoad';
 import { EmptyState, ErrorState, Loading } from '../components/States';
@@ -18,13 +19,15 @@ import { PageActions, PageHeader } from '../components/ui/page-header';
 import { Table, TableBody, TableCell, TableHead, TableHeader, TableRow } from '../components/ui/table';
 
 /**
- * Branches and their rooms (classroom track C-1, GET /api/v1/branches). Each room collects the computers of one
- * classroom; a computer is in at most one room. Rules per room follow with the website rules (C-2).
+ * Branches and their rooms (classroom track C-1, GET /api/v1/branches), with the optional buildings and floors of a
+ * branch and the department of each room (map section 3, D-189, D-190). Each room collects the computers of one
+ * classroom; a computer is in at most one room.
  */
 export function RoomsPage() {
   const { can } = useAuth();
   const manage = can('group.manage');
   const branches = useLoad((signal) => api.branches(signal), []);
+  const departments = useLoad((signal) => api.departments(signal), []);
 
   return (
     <section aria-labelledby="rooms-title">
@@ -49,13 +52,16 @@ export function RoomsPage() {
           {manage ? 'Create the first branch above, then add its rooms.' : 'An administrator can create branches and rooms.'}
         </EmptyState>
       ) : (
-        branches.data?.items.map((b) => <BranchCard key={b.id} branch={b} manage={manage} onChange={branches.reload} />)
+        branches.data?.items.map((b) => <BranchCard key={b.id} branch={b} manage={manage} onChange={branches.reload}
+          departments={departments.data?.items ?? []} />)
       )}
     </section>
   );
 }
 
-function BranchCard({ branch, manage, onChange }: { branch: Branch; manage: boolean; onChange: () => void }) {
+function BranchCard({ branch, manage, onChange, departments }: {
+  branch: Branch; manage: boolean; onChange: () => void; departments: Department[];
+}) {
   const [open, setOpen] = useState<null | 'rename' | 'delete'>(null);
   const titleId = `branch-${branch.id}`;
   return (
@@ -71,6 +77,7 @@ function BranchCard({ branch, manage, onChange }: { branch: Branch; manage: bool
           </PageActions>
         )}
       </CardHeader>
+      <BuildingsPanel branch={branch} manage={manage} onChange={onChange} />
       {branch.rooms.length === 0 ? (
         <p className="text-muted-foreground">No rooms in this branch yet.</p>
       ) : (
@@ -78,6 +85,8 @@ function BranchCard({ branch, manage, onChange }: { branch: Branch; manage: bool
           <TableHeader>
             <TableRow>
               <TableHead scope="col">Room</TableHead>
+              {(branch.buildings?.length ?? 0) > 0 && <TableHead scope="col">Building · floor</TableHead>}
+              <TableHead scope="col">Department</TableHead>
               <TableHead scope="col">Computers</TableHead>
             </TableRow>
           </TableHeader>
@@ -85,6 +94,8 @@ function BranchCard({ branch, manage, onChange }: { branch: Branch; manage: bool
             {branch.rooms.map((r) => (
               <TableRow key={r.id}>
                 <TableCell><Link to={`/rooms/${r.id}`}>{r.name}</Link></TableCell>
+                {(branch.buildings?.length ?? 0) > 0 && <TableCell>{placeLabel(branch, r.buildingId, r.floorId)}</TableCell>}
+                <TableCell>{departments.find((d) => d.id === r.departmentId)?.name ?? '—'}</TableCell>
                 <TableCell>{r.deviceCount}</TableCell>
               </TableRow>
             ))}

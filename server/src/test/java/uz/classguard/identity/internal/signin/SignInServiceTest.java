@@ -142,9 +142,17 @@ class SignInServiceTest {
         SignInService normal = new SignInService(storage, TestAuditLogs.real(), HASHING,
                 new PasswordGate(4, Duration.ofSeconds(2), 16),
                 new StorageState(storage, TestAuditLogs.real(), Clock.systemUTC()), KEY, SignInSettings.defaults(),
-                Clock.systemUTC(), new SignInCompletion.SecondFactorRequired());
+                Clock.systemUTC(), new SignInCompletion.SecondFactorRequired(
+                        new SecondFactors(FactorCipher.derivedFrom(new byte[32]), HASHING)));
         SignInService.Attempt attempt = attempt(org.name(), "user@example.org", PASSWORD, "192.0.2.20");
-        assertThat(normal.signIn(attempt)).isEqualTo(new SignInResult.FactorNeeded());
+        SignInResult result = normal.signIn(attempt);
+        assertThat(result).isInstanceOf(SignInResult.FactorNeeded.class);
+        assertThat(((SignInResult.FactorNeeded) result).step()).isEqualTo(SignInResult.FactorNeeded.REGISTER);
+        assertThat(((SignInResult.FactorNeeded) result).challenge()).isNotNull();
+        // D-181 Q3: the pending second step is stored, by hash only.
+        assertThat(sql("SELECT step || ' ' || (token_hash = '" + ((SignInResult.FactorNeeded) result).challenge()
+                .hash() + "') FROM app.sign_in_challenge WHERE organization_id = '" + org.id().value() + "';"))
+                .isEqualTo("register t");
         assertThat(sql("SELECT count(*) FROM app.user_session WHERE organization_id = '" + org.id().value() + "';"))
                 .isEqualTo("0");
         assertThat(sql("SELECT count(*) FROM audit.organization_record WHERE request_id = '" + attempt.requestId()

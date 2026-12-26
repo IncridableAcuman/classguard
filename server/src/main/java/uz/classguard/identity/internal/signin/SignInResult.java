@@ -11,8 +11,26 @@ public sealed interface SignInResult {
             KnownBrowsers.Registered browser) implements SignInResult {
     }
 
-    /** Correct password; the second factor must follow (normal program). No session exists. */
-    record FactorNeeded() implements SignInResult {
+    /**
+     * Correct password; the second factor must follow (normal program, D-181). No session exists. {@code step} is
+     * {@code register_factor} or {@code verify_factor}; {@code challenge} is the value of the pending step for the
+     * browser's cookie ({@code null} only inside T2, before the step is stored).
+     */
+    record FactorNeeded(String step, SessionToken challenge) implements SignInResult {
+
+        public static final String REGISTER = "register_factor";
+        public static final String VERIFY = "verify_factor";
+
+        public FactorNeeded {
+            if (!REGISTER.equals(step) && !VERIFY.equals(step)) {
+                throw new IllegalArgumentException("unknown step");
+            }
+        }
+
+        @Override
+        public String toString() {
+            return "FactorNeeded[" + step + "]";
+        }
     }
 
     /** The same 401 for every reason; carries no reason on purpose. */

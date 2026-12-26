@@ -13,6 +13,7 @@ import { useToast } from '../components/Toasts';
 import { osLabel } from '../format';
 import { RenameDialog } from './RoomsPage';
 import { TimetableSection } from './TimetableSection';
+import { RoomPlaceSection } from './RoomPlaceSection';
 import { FormError } from '../components/ui/alert';
 import { Button } from '../components/ui/button';
 import { Card, CardHeader } from '../components/ui/card';
@@ -38,6 +39,7 @@ export function RoomDetailsPage() {
     throw e;
   }), [id]);
   const branches = useLoad((signal) => api.branches(signal), []);
+  const departments = useLoad((signal) => api.departments(signal), []);
   const devices = useLoad((signal) => api.devices({ roomId: id, cursor, limit: 50 }, signal), [id, cursor]);
   const readRules = can('policy.read');
 
@@ -60,7 +62,8 @@ export function RoomDetailsPage() {
   if (room.error) return <ErrorState message={describeError(room.error)} onRetry={room.reload} />;
   const r = room.data;
   if (!r) return <ErrorState title="Room not found" message="This room does not exist or was deleted." />;
-  const branchName = branches.data?.items.find((b) => b.id === r.branchId)?.name;
+  const branch = branches.data?.items.find((b) => b.id === r.branchId);
+  const branchName = branch?.name;
   const items = devices.data?.items ?? [];
 
   return (
@@ -82,6 +85,10 @@ export function RoomDetailsPage() {
           </PageActions>
         )}
       </PageHeader>
+
+      <RoomPlaceSection key={`${r.id}-${r.revision}-${r.departmentId ?? ''}`} room={r} branch={branch}
+        departments={departments.data?.items ?? []} manage={manage}
+        onChange={() => { room.reload(); branches.reload(); departments.reload(); }} />
 
       {readRules && <TimetableSection roomId={r.id} manage={can('policy.manage')} />}
 

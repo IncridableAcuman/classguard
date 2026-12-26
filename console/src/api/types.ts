@@ -63,7 +63,30 @@ export interface Room {
   id: string;
   branchId: string;
   name: string;
+  /** Building and floor of the room's branch (D-189), or null. */
+  buildingId?: string | null;
+  floorId?: string | null;
+  /** Department of the room (D-190), or null. */
+  departmentId?: string | null;
   deviceCount: number;
+  revision: number;
+}
+
+/** A floor of a building; `level` orders the floors (0 ground floor, negative below ground). */
+export interface Floor {
+  id: string;
+  buildingId: string;
+  name: string;
+  level: number;
+  revision: number;
+}
+
+/** A building of a branch with its floors (map section 3, D-189). */
+export interface Building {
+  id: string;
+  branchId: string;
+  name: string;
+  floors: Floor[];
   revision: number;
 }
 
@@ -71,7 +94,29 @@ export interface Branch {
   id: string;
   name: string;
   rooms: Room[];
+  buildings?: Building[];
   revision: number;
+}
+
+/** A department (D-190): rooms of any branch and users; gives no access by itself. */
+export interface Department {
+  id: string;
+  name: string;
+  description: string;
+  roomCount: number;
+  memberCount: number;
+  revision: number;
+}
+
+export interface DepartmentDetails extends Department {
+  rooms: { id: string; name: string; branchId: string; branchName: string }[];
+  /** Only for a user with user.manage, else null. */
+  members: { id: string; name: string; email: string }[] | null;
+}
+
+export interface MembershipChange {
+  affected: number;
+  changed: boolean;
 }
 
 /** Website rules (classroom track C-2). `block`: the listed sites are closed; `allow_only`: only they open. */

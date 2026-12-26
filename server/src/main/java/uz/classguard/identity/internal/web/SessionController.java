@@ -69,7 +69,11 @@ class SessionController {
     private final ConsoleSessions sessions;
     private final RefusedRequests refused;
 
-    SessionController(SignInService signIn, ConsoleSessions sessions, RefusedRequests refused) {
+    private final SignedInAnswer signedInAnswer;
+
+    SessionController(SignInService signIn, ConsoleSessions sessions, RefusedRequests refused,
+            SignedInAnswer signedInAnswer) {
+        this.signedInAnswer = signedInAnswer;
         this.refused = refused;
         this.signIn = signIn;
         this.sessions = sessions;
@@ -103,40 +107,16 @@ class SessionController {
     private ResponseEntity<?> answer(SignInResult result, String earlierUser, String earlierOperator,
             List<String> browsers) {
         return switch (result) {
-            case SignInResult.FactorNeeded f -> ResponseEntity.ok(Map.of("nextStep", "register_factor"));
+            // D-181 Q3: the pending second step lives in an HttpOnly cookie for 5 minutes; no session yet.
+            case SignInResult.FactorNeeded f -> ResponseEntity.ok().header(HttpHeaders.SET_COOKIE,
+                    SessionCookies.set(SignedInAnswer.STEP_COOKIE, f.challenge().reveal(),
+                            java.time.Duration.ofMinutes(5))).body(Map.of("nextStep", f.step()));
             case SignInResult.Refused r -> ResponseEntity.status(HttpStatus.UNAUTHORIZED)
                     .body(ApiError.of("sign_in_refused", "Sign-in refused."));
             case SignInResult.Unavailable u -> unavailable();
-            case SignInResult.SignedIn s -> signedIn(s, earlierUser, earlierOperator, browsers);
+            case SignInResult.SignedIn s -> signedInAnswer.answer(s, earlierUser, earlierOperator, browsers,
+                    Map.of("nextStep", "none"));
         };
-    }
-
-    /** A complete sign-in ends the earlier session of either kind in this browser (FR-IAM-004/4, D-55). */
-    private ResponseEntity<?> signedIn(SignInResult.SignedIn signedIn, String earlierUser, String earlierOperator,
-            List<String> browsers) {
-        try {
-            if (earlierUser != null) {
-                sessions.endEarlier(earlierUser);
-            }
-            if (earlierOperator != null) {
-                sessions.endEarlierOperator(earlierOperator);
-            }
-        } catch (StorageException e) {
-            // FR-IAM-001/8: not a sign-in; counted like every sign-in refused for storage (NFR-OBS-004).
-            refused.count(RefusedRequests.Kind.STORAGE);
-            return unavailable();
-        }
-        boolean operator = signedIn.organization() == null;
-        ResponseEntity.BodyBuilder answer = ResponseEntity.ok().header(HttpHeaders.SET_COOKIE, SessionCookies.set(
-                operator ? ConsoleAuthentication.OPERATOR_COOKIE : ConsoleAuthentication.USER_COOKIE,
-                signedIn.token().reveal(), ConsoleSessions.LIMIT));
-        String other = operator ? ConsoleAuthentication.USER_COOKIE : ConsoleAuthentication.OPERATOR_COOKIE;
-        if ((operator ? earlierUser : earlierOperator) != null) {
-            answer.header(HttpHeaders.SET_COOKIE, SessionCookies.clear(other));
-        }
-        answer.header(HttpHeaders.SET_COOKIE, SessionCookies.set(SessionCookies.BROWSER,
-                KnownBrowsers.cookieAfter(browsers, signedIn.browser()), KnownBrowsers.VALIDITY));
-        return answer.body(Map.of("nextStep", "none"));
     }
 
     private static ResponseEntity<ApiError> unavailable() {

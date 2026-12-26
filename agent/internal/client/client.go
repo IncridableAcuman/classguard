@@ -107,6 +107,7 @@ type Beat struct {
 	AgentVersion        string `json:"agentVersion"`
 	OSVersion           string `json:"osVersion,omitempty"`
 	KeyProtection       string `json:"keyProtection,omitempty"`
+	PolicyChecksum      string `json:"policyChecksum,omitempty"` // checksum of the rules applied now (C-5b)
 	SessionAccount      string `json:"sessionAccount,omitempty"`
 	SessionAccountAdmin *bool  `json:"sessionAccountAdmin,omitempty"`
 }

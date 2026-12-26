@@ -53,6 +53,9 @@ class At107RightsListTest {
                         "app.department_member " + ORG,
                         "app.department_room " + ORG,
                         "app.context_check " + ORG,
+                        "app.custom_role " + ORG,
+                        "app.invitation_scope " + ORG,
+                        "app.user_scope " + ORG,
                         "app.databasechangelog classguard_migration",
                         "app.databasechangeloglock classguard_migration",
                         "app.device " + ORG,
@@ -119,6 +122,9 @@ class At107RightsListTest {
                  GROUP BY n.nspname, c.relname, r.rolname;"""))
                 .containsExactlyElementsOf(new TreeSet<>(List.of(
                         "app.context_check classguard_app DELETE,INSERT,SELECT",
+                        "app.custom_role classguard_app DELETE,INSERT,SELECT",
+                        "app.invitation_scope classguard_app INSERT,SELECT",
+                        "app.user_scope classguard_app DELETE,INSERT,SELECT",
                         "app.device classguard_app INSERT,SELECT",
                         "app.device_credential classguard_app INSERT,SELECT",
                         "app.device_event classguard_app INSERT,SELECT",
@@ -242,7 +248,8 @@ class At107RightsListTest {
                         "app.sign_in_failure classguard_app UPDATE state",
                         "app.sign_in_serial classguard_app UPDATE singleton",
                         "app.telemetry_hour classguard_app UPDATE count",
-                        "app.user_account classguard_app UPDATE disabled_at,factor_reset_at,name,password_hash,revision,role,state",
+                        "app.user_account classguard_app UPDATE custom_role_id,disabled_at,factor_reset_at,name,password_hash,revision,role,scope,state",
+                        "app.custom_role classguard_app UPDATE name,permissions,revision",
                         "app.user_known_browser classguard_app UPDATE end_reason,ended_at",
                         "app.user_session classguard_app UPDATE end_reason,ended_at,last_activity_at,"
                                 + "last_verified_at")));

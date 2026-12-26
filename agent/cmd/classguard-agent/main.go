@@ -1,8 +1,11 @@
 // Command classguard-agent is the ClassGuard endpoint agent, first step C-5a (D-169): it enrolls the computer with
 // an enrollment token, then sends a heartbeat every 30 s (D-157) with the system version and the account signed in
-// now (D-173, D-174). On Windows it runs as the service ClassGuardAgent under LocalSystem.
+// now (D-173, D-174). On Windows it runs as the service ClassGuardAgent under LocalSystem. C-5b: with a rules public
+// key installed it fetches the signed website rules, evaluates the room's timetable itself and applies the active
+// rule set in Chrome, Edge and Firefox (D-172).
 //
-//	classguard-agent enroll -server NAME[:PORT] -ca FILE -token-file FILE|- [-address HOST:PORT] [-data DIR] [-name NAME]
+//	classguard-agent enroll -server NAME[:PORT] -ca FILE -token-file FILE|- [-address HOST:PORT] [-data DIR] [-name NAME] [-rules-key FILE]
+//	classguard-agent rules-key -key FILE [-data DIR]   (administrator; the public key that signs the rules)
 //	classguard-agent run [-data DIR]
 //	classguard-agent install [-data DIR]      (Windows, administrator)
 //	classguard-agent uninstall                (Windows, administrator)
@@ -24,9 +27,12 @@ import (
 	"syscall"
 	"time"
 
+	"uz.classguard/agent/internal/apply"
 	"uz.classguard/agent/internal/beat"
 	"uz.classguard/agent/internal/client"
 	"uz.classguard/agent/internal/devicekey"
+	"uz.classguard/agent/internal/enforce"
+	"uz.classguard/agent/internal/rules"
 	"uz.classguard/agent/internal/state"
 	"uz.classguard/agent/internal/sysinfo"
 	"uz.classguard/agent/internal/winsvc"
@@ -45,9 +51,15 @@ func main() {
 		err = enroll(os.Args[2:])
 	case "run":
 		err = run(os.Args[2:])
+	case "rules-key":
+		err = rulesKey(os.Args[2:])
 	case "install":
 		err = install(os.Args[2:])
 	case "uninstall":
+		// The rules end with the agent: the browser policies it wrote are removed.
+		if _, e := enforce.Default().Apply(enforce.Build(nil)); e != nil {
+			fmt.Fprintln(os.Stderr, "classguard-agent: browser policies not removed:", e)
+		}
 		err = winsvc.Uninstall()
 	case "version":
 		fmt.Println(Version)
@@ -61,7 +73,7 @@ func main() {
 }
 
 func usage() {
-	fmt.Fprintln(os.Stderr, "usage: classguard-agent enroll|run|install|uninstall|version [options]")
+	fmt.Fprintln(os.Stderr, "usage: classguard-agent enroll|rules-key|run|install|uninstall|version [options]")
 	os.Exit(2)
 }
 
@@ -73,6 +85,7 @@ func enroll(args []string) error {
 	tokenFile := fs.String("token-file", "", `file with the enrollment token, or "-" for standard input`)
 	dir := fs.String("data", state.DefaultDir, "data directory")
 	name := fs.String("name", "", "device name (default: the computer name)")
+	keyFile := fs.String("rules-key", "", "file with the public key that signs the rules (optional; see rules-key)")
 	_ = fs.Parse(args)
 	if *server == "" || *ca == "" || *tokenFile == "" {
 		return errors.New("enroll needs -server, -ca and -token-file")
@@ -80,6 +93,15 @@ func enroll(args []string) error {
 	token, err := readToken(*tokenFile)
 	if err != nil {
 		return err
+	}
+	var rulesPublic []byte
+	if *keyFile != "" {
+		if rulesPublic, err = os.ReadFile(*keyFile); err != nil {
+			return err
+		}
+		if _, err := rules.ParsePublicKey(rulesPublic); err != nil {
+			return err
+		}
 	}
 	authority, err := os.ReadFile(*ca)
 	if err != nil {
@@ -124,6 +146,11 @@ func enroll(args []string) error {
 	if err := state.SaveAuthority(*dir, authority); err != nil {
 		return err
 	}
+	if rulesPublic != nil {
+		if err := rules.SaveKey(*dir, rulesPublic); err != nil {
+			return err
+		}
+	}
 	if err := state.Save(*dir, state.State{Server: *server, Address: *address, DeviceID: enrolled.DeviceID, EnrolledAt: time.Now().UTC()}); err != nil {
 		return err
 	}
@@ -151,6 +178,30 @@ func readToken(path string) (string, error) {
 		return "", errors.New("no enrollment token given")
 	}
 	return token, nil
+}
+
+// rulesKey installs or replaces the public key that signs the rules; the service reads it when it starts.
+func rulesKey(args []string) error {
+	fs := flag.NewFlagSet("rules-key", flag.ExitOnError)
+	keyFile := fs.String("key", "", "file with the public key (PEM PUBLIC KEY, or 32 bytes in base64)")
+	dir := fs.String("data", state.DefaultDir, "data directory")
+	_ = fs.Parse(args)
+	if *keyFile == "" {
+		return errors.New("rules-key needs -key")
+	}
+	data, err := os.ReadFile(*keyFile)
+	if err != nil {
+		return err
+	}
+	if err := state.Prepare(*dir); err != nil {
+		return fmt.Errorf("data directory: %w", err)
+	}
+	defer closeDir(*dir)
+	if err := rules.SaveKey(*dir, data); err != nil {
+		return err
+	}
+	fmt.Println("rules key installed; restart the service ClassGuardAgent to use it")
+	return nil
 }
 
 func run(args []string) error {
@@ -181,7 +232,27 @@ func run(args []string) error {
 	return nil
 }
 
-func prepare(dir string, log *slog.Logger) (*beat.Loop, error) {
+// agent runs the heartbeat and, with a rules key, the rules; it returns when ctx ends and both have stopped.
+type agent struct {
+	beat  *beat.Loop
+	rules *apply.Loop
+}
+
+func (a *agent) Run(ctx context.Context) {
+	done := make(chan struct{})
+	if a.rules != nil {
+		go func() {
+			defer close(done)
+			a.rules.Run(ctx)
+		}()
+	} else {
+		close(done)
+	}
+	a.beat.Run(ctx)
+	<-done
+}
+
+func prepare(dir string, log *slog.Logger) (*agent, error) {
 	s, err := state.Load(dir)
 	if err != nil {
 		return nil, fmt.Errorf("%w: run enroll first", err)
@@ -200,8 +271,18 @@ func prepare(dir string, log *slog.Logger) (*beat.Loop, error) {
 		return nil, err
 	}
 	log.Info("agent started", "version", Version, "device", s.DeviceID, "server", s.Server)
-	return &beat.Loop{Sender: c, Log: log, Report: func() client.Beat {
+	a := &agent{}
+	if publicKey, err := rules.LoadKey(dir); err == nil {
+		a.rules = &apply.Loop{Fetcher: c, System: enforce.Default(), Dir: dir, Device: s.DeviceID, Key: publicKey,
+			Log: log.With("part", "rules")}
+	} else {
+		log.Warn("website rules are not applied", "error", err)
+	}
+	a.beat = &beat.Loop{Sender: c, Log: log, Report: func() client.Beat {
 		b := client.Beat{AgentVersion: Version, OSVersion: sysinfo.OSVersion(), KeyProtection: protector.Kind()}
+		if a.rules != nil {
+			b.PolicyChecksum = a.rules.Checksum()
+		}
 		session, err := sysinfo.CurrentSession()
 		if err != nil {
 			log.Warn("signed-in account unknown", "error", err)
@@ -210,7 +291,8 @@ func prepare(dir string, log *slog.Logger) (*beat.Loop, error) {
 			b.SessionAccount, b.SessionAccountAdmin = session.Account, &admin
 		}
 		return b
-	}}, nil
+	}}
+	return a, nil
 }
 
 func install(args []string) error {

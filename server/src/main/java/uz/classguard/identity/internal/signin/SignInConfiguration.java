@@ -34,9 +34,26 @@ class SignInConfiguration {
         return new StorageState(storage, audit, Clock.systemUTC());
     }
 
+    /** D-181 Q4: the cipher of second-factor secrets, keyed from the server key file of failed sign-ins. */
     @Bean
-    SignInCompletion secondFactorRequired() {
-        return new SignInCompletion.SecondFactorRequired();
+    SecondFactors secondFactors(ServerKeys keys, PasswordHashing hashing) {
+        byte[] key = keys.signInFailureKey();
+        try {
+            return new SecondFactors(FactorCipher.derivedFrom(key), hashing);
+        } finally {
+            java.util.Arrays.fill(key, (byte) 0);
+        }
+    }
+
+    @Bean
+    SignInCompletion secondFactorRequired(SecondFactors factors) {
+        return new SignInCompletion.SecondFactorRequired(factors);
+    }
+
+    @Bean
+    SecondFactorStep secondFactorStep(Storage storage, AuditLog audit, SecondFactors factors, SignInService signIn,
+            PasswordGate gate) {
+        return new SecondFactorStep(storage, audit, factors, signIn, gate);
     }
 
     @Bean

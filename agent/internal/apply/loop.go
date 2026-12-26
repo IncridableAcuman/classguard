@@ -14,6 +14,7 @@ import (
 	"os"
 	"slices"
 	"strings"
+	"sync/atomic"
 	"time"
 
 	"uz.classguard/agent/internal/client"
@@ -53,6 +54,13 @@ type Loop struct {
 	applied    string // key of the plan written last ("-" for none); "" before the first write
 	appliedAt  time.Time
 	refusedLog time.Time
+	checksum   atomic.Value // string: the checksum of the rules written to the browsers
+}
+
+// Checksum is the checksum of the rules applied now, or "" before any (reported in the heartbeat).
+func (l *Loop) Checksum() string {
+	s, _ := l.checksum.Load().(string)
+	return s
 }
 
 // Run loads the kept rules, then fetches, evaluates and applies until ctx ends.
@@ -103,6 +111,7 @@ func (l *Loop) Step(ctx context.Context) {
 				l.Log.Info("rules applied", "ruleSet", key, "until", active.Until)
 			}
 			l.applied, l.appliedAt = key, now
+			l.checksum.Store(l.signed.Checksum)
 		}
 		if slices.Contains(changed, enforce.Firefox) {
 			l.stop("firefox policies changed", func(name, _ string) bool { return strings.EqualFold(name, "firefox.exe") })

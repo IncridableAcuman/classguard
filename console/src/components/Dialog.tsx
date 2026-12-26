@@ -10,11 +10,14 @@ export function Dialog({
   children,
   onClose,
   busy = false,
+  size = 'md',
 }: {
   title: string;
   children: ReactNode;
   onClose: () => void;
   busy?: boolean;
+  /** md for short forms, lg for dialogs with several sections or a table. */
+  size?: 'md' | 'lg';
 }) {
   const titleId = useId();
   const box = useRef<HTMLDivElement>(null);
@@ -60,7 +63,7 @@ export function Dialog({
       transition={{ duration: 0.15 }}
     >
       <motion.div
-        className="relative max-h-[90vh] w-full max-w-lg overflow-auto rounded-2xl border bg-card p-6 text-card-foreground shadow-2xl ring-1 ring-black/5"
+        className={`relative max-h-[90vh] w-full ${size === 'lg' ? 'max-w-3xl' : 'max-w-lg'} overflow-auto rounded-2xl border bg-card p-6 text-card-foreground shadow-2xl ring-1 ring-black/5`}
         role="dialog"
         aria-modal="true"
         aria-labelledby={titleId}

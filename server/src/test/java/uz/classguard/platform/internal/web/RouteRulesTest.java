@@ -66,11 +66,15 @@ class RouteRulesTest {
             Map.entry("GET /api/v1/organizations", "org.manage"),
             Map.entry("PATCH /api/v1/organizations/{id}", "org.manage+V"),
             Map.entry("GET /api/v1/users", "user.manage"),
+            Map.entry("GET /api/v1/roles", "user.manage"),
+            Map.entry("POST /api/v1/roles", "user.manage+V+W"),
+            Map.entry("PATCH /api/v1/roles/{id}", "user.manage+V+W"),
+            Map.entry("DELETE /api/v1/roles/{id}", "user.manage+V+W"),
             Map.entry("PATCH /api/v1/users/{id}", "user.manage+V"),
             Map.entry("POST /api/v1/invitations", "user.manage+V"),
             Map.entry("DELETE /api/v1/invitations/{id}", "user.manage"),
             Map.entry("POST /api/v1/invitations/accept", "OPEN"),
-            Map.entry("GET /api/v1/audit-events", "audit.read"),
+            Map.entry("GET /api/v1/audit-events", "audit.read+W"),
             Map.entry("POST /api/v1/users/{id}/password-reset", "user.manage+V"),
             Map.entry("POST /api/v1/password-resets/complete", "OPEN"),
             Map.entry("PUT /api/v1/me/password", "SESSION+V"),
@@ -86,16 +90,16 @@ class RouteRulesTest {
             Map.entry("PATCH /api/v1/devices/{id}", "device.manage"),
             Map.entry("POST /api/v1/devices/{id}/revoke", "device.manage+V"),
             Map.entry("POST /api/v1/devices/{id}/retire", "device.manage+V"),
-            Map.entry("GET /api/v1/groups", "device.read"),
-            Map.entry("POST /api/v1/groups", "group.manage"),
-            Map.entry("PATCH /api/v1/groups/{id}", "group.manage"),
-            Map.entry("DELETE /api/v1/groups/{id}", "group.manage"),
-            Map.entry("POST /api/v1/groups/{id}/members", "group.manage"),
+            Map.entry("GET /api/v1/groups", "device.read+W"),
+            Map.entry("POST /api/v1/groups", "group.manage+W"),
+            Map.entry("PATCH /api/v1/groups/{id}", "group.manage+W"),
+            Map.entry("DELETE /api/v1/groups/{id}", "group.manage+W"),
+            Map.entry("POST /api/v1/groups/{id}/members", "group.manage+W"),
             // Classroom track C-1 (D-165, docs/product/CLASSROOM_TRACK.md).
             Map.entry("GET /api/v1/branches", "device.read"),
-            Map.entry("POST /api/v1/branches", "group.manage"),
+            Map.entry("POST /api/v1/branches", "group.manage+W"),
             Map.entry("PATCH /api/v1/branches/{id}", "group.manage"),
-            Map.entry("DELETE /api/v1/branches/{id}", "group.manage"),
+            Map.entry("DELETE /api/v1/branches/{id}", "group.manage+W"),
             Map.entry("POST /api/v1/branches/{id}/rooms", "group.manage"),
             Map.entry("GET /api/v1/rooms/{id}", "device.read"),
             Map.entry("PATCH /api/v1/rooms/{id}", "group.manage"),
@@ -108,38 +112,38 @@ class RouteRulesTest {
             Map.entry("PATCH /api/v1/floors/{id}", "group.manage"),
             Map.entry("DELETE /api/v1/floors/{id}", "group.manage"),
             Map.entry("PUT /api/v1/rooms/{id}/place", "group.manage"),
-            Map.entry("GET /api/v1/departments", "device.read"),
-            Map.entry("POST /api/v1/departments", "group.manage"),
-            Map.entry("GET /api/v1/departments/{id}", "device.read"),
-            Map.entry("PATCH /api/v1/departments/{id}", "group.manage"),
-            Map.entry("DELETE /api/v1/departments/{id}", "group.manage"),
-            Map.entry("POST /api/v1/departments/{id}/rooms", "group.manage"),
-            Map.entry("POST /api/v1/departments/{id}/members", "user.manage"),
+            Map.entry("GET /api/v1/departments", "device.read+W"),
+            Map.entry("POST /api/v1/departments", "group.manage+W"),
+            Map.entry("GET /api/v1/departments/{id}", "device.read+W"),
+            Map.entry("PATCH /api/v1/departments/{id}", "group.manage+W"),
+            Map.entry("DELETE /api/v1/departments/{id}", "group.manage+W"),
+            Map.entry("POST /api/v1/departments/{id}/rooms", "group.manage+W"),
+            Map.entry("POST /api/v1/departments/{id}/members", "user.manage+W"),
             // Classroom track C-2 (D-165): website rules.
             Map.entry("GET /api/v1/site-rules", "policy.read"),
             Map.entry("GET /api/v1/site-rules/{id}", "policy.read"),
-            Map.entry("POST /api/v1/site-rules", "policy.manage"),
-            Map.entry("PATCH /api/v1/site-rules/{id}", "policy.manage"),
-            Map.entry("DELETE /api/v1/site-rules/{id}", "policy.manage"),
-            Map.entry("POST /api/v1/site-rules/{id}/versions", "policy.manage+V"),
+            Map.entry("POST /api/v1/site-rules", "policy.manage+W"),
+            Map.entry("PATCH /api/v1/site-rules/{id}", "policy.manage+W"),
+            Map.entry("DELETE /api/v1/site-rules/{id}", "policy.manage+W"),
+            Map.entry("POST /api/v1/site-rules/{id}/versions", "policy.manage+V+W"),
             Map.entry("PUT /api/v1/site-rules/{id}/rooms", "policy.manage"),
             // Classroom track C-3 (D-168): lesson timetables.
             Map.entry("GET /api/v1/rooms/{id}/timetable", "policy.read"),
             Map.entry("PUT /api/v1/rooms/{id}/timetable", "policy.manage"),
             Map.entry("GET /api/v1/timetable-settings", "policy.read"),
-            Map.entry("PUT /api/v1/timetable-settings", "policy.manage"),
-            Map.entry("GET /api/v1/policies", "policy.read"),
-            Map.entry("GET /api/v1/policies/{id}", "policy.read"),
-            Map.entry("POST /api/v1/policies", "policy.manage"),
-            Map.entry("PATCH /api/v1/policies/{id}", "policy.manage"),
-            Map.entry("DELETE /api/v1/policies/{id}", "policy.manage"),
-            Map.entry("POST /api/v1/policies/{id}/versions", "policy.manage+V"),
+            Map.entry("PUT /api/v1/timetable-settings", "policy.manage+W"),
+            Map.entry("GET /api/v1/policies", "policy.read+W"),
+            Map.entry("GET /api/v1/policies/{id}", "policy.read+W"),
+            Map.entry("POST /api/v1/policies", "policy.manage+W"),
+            Map.entry("PATCH /api/v1/policies/{id}", "policy.manage+W"),
+            Map.entry("DELETE /api/v1/policies/{id}", "policy.manage+W"),
+            Map.entry("POST /api/v1/policies/{id}/versions", "policy.manage+V+W"),
             // SRS: "Session, V (not for preview)": the controller checks V for a real change (PolicyControllerTest).
-            Map.entry("PUT /api/v1/policies/{id}/assignments", "policy.manage"),
+            Map.entry("PUT /api/v1/policies/{id}/assignments", "policy.manage+W"),
             // M4-0 (D-155): token management only; no agent route (D-110).
-            Map.entry("POST /api/v1/enrollment-tokens", "device.enroll"),
-            Map.entry("GET /api/v1/enrollment-tokens", "device.enroll"),
-            Map.entry("DELETE /api/v1/enrollment-tokens/{id}", "device.enroll"),
+            Map.entry("POST /api/v1/enrollment-tokens", "device.enroll+W"),
+            Map.entry("GET /api/v1/enrollment-tokens", "device.enroll+W"),
+            Map.entry("DELETE /api/v1/enrollment-tokens/{id}", "device.enroll+W"),
             // SRS §6.3 agent API: a device key in the TLS connection, then the enrollment token with that key
             // (D-110 option A, D-158, ADR-009: the route checks the kind of sign-in).
             Map.entry("POST /agent/v1/enroll", "DEVICE_KEY"),
@@ -173,7 +177,8 @@ class RouteRulesTest {
                 case PERMISSION -> rule.permission();
                 case ENROLLMENT -> "DEVICE_KEY";
             };
-            actual.put(rule.method() + " " + rule.pattern(), access + (rule.verification() ? "+V" : ""));
+            actual.put(rule.method() + " " + rule.pattern(), access + (rule.verification() ? "+V" : "")
+                    + (rule.organizationWide() ? "+W" : ""));
             if (rule.permission() != null) {
                 assertThat(Permissions.ALL).as("permission of %s", rule.pattern()).contains(rule.permission());
             }
@@ -286,6 +291,34 @@ class RouteRulesTest {
                 .isInstanceOf(IllegalArgumentException.class);
         assertThatThrownBy(() -> RouteRule.open("TRACE", "/x")).isInstanceOf(IllegalArgumentException.class);
         assertThatThrownBy(() -> RouteRule.open("GET", "x")).isInstanceOf(IllegalArgumentException.class);
+    }
+
+    /**
+     * D-186: a user whose scope is limited to branches or rooms, even holding every organization permission, is
+     * refused exactly on the routes for the whole organization (403 scope_insufficient); the same user with the whole
+     * organization is allowed there.
+     */
+    @Test
+    void aLimitedScopeIsRefusedExactlyOnRoutesForTheWholeOrganization() throws Exception {
+        ConsolePrincipal limited = new ConsolePrincipal(new OrganizationId(UUID.randomUUID()), UUID.randomUUID(),
+                "Name", UUID.randomUUID(), Permissions.of("owner"), Instant.parse("2026-12-25T10:30:00Z"), null,
+                uz.classguard.platform.api.AccessScope.limited(Set.of(UUID.randomUUID()), Set.of()));
+        ConsolePrincipal whole = principal(Permissions.of("owner"), false);
+        int refused = 0;
+        for (RouteRule rule : allRules()) {
+            if (rule.access() != RouteRule.Access.PERMISSION || !Permissions.of("owner").contains(rule.permission())) {
+                continue;
+            }
+            RouteAccess.Decision expected = rule.organizationWide() ? RouteAccess.Decision.SCOPE_INSUFFICIENT
+                    : RouteAccess.Decision.ALLOW;
+            assertThat(RouteAccess.decide(rule, limited, ALWAYS)).as("%s %s", rule.method(), rule.pattern())
+                    .isEqualTo(expected);
+            assertThat(RouteAccess.decide(rule, whole, ALWAYS)).isEqualTo(RouteAccess.Decision.ALLOW);
+            refused += rule.organizationWide() ? 1 : 0;
+        }
+        assertThat(refused).isGreaterThan(20);
+        assertThatThrownBy(() -> RouteRule.session("GET", "/x").wholeOrganization())
+                .isInstanceOf(IllegalArgumentException.class);
     }
 
     private static ConsolePrincipal principal(Set<String> permissions, boolean operator) {

@@ -231,7 +231,7 @@ public final class SignInService {
             if (passwordMatches && "active".equals(account.get().organizationState())
                     && "active".equals(account.get().state())) {
                 return succeed(account.get(), attemptId, attempt, canonicalName, email.value(),
-                        browser.orElse(null));
+                        browser.orElse(null), key);
             }
             String reason = email == null ? "wrong_form" : !known ? (operator ? "unknown_account"
                     : "unknown_organization") : existing == null ? "unknown_account"
@@ -316,22 +316,66 @@ public final class SignInService {
     }
 
     private SignInResult succeed(Account account, UUID attemptId, Attempt attempt, String canonicalName,
-            String canonicalEmail, KnownBrowsers.Known browser) {
+            String canonicalEmail, KnownBrowsers.Known browser, String key) {
         SignInCompletion.PasswordAccepted accepted = new SignInCompletion.PasswordAccepted(account.organization(),
                 account.id(), attempt, canonicalName, canonicalEmail, browser);
         if (account.organization() == null) {
             return storage.inPlatform(Access.READ_WRITE, s -> {
                 SignInResult result = completion.complete(s, accepted);
                 close(s, attemptId, "success");
-                return result;
+                return pending(s, result, accepted, key);
             });
         }
         return storage.inOrganization(account.organization(), Access.READ_WRITE, s -> {
             SignInResult result = completion.complete(s, accepted);
             s.changeToPlatform();
             close(s, attemptId, "success");
-            return result;
+            return pending(s, result, accepted, key);
         });
+    }
+
+    /** D-181 Q3: the pending second step is stored in the same transaction (platform context). */
+    private SignInResult pending(StorageSession platform, SignInResult result,
+            SignInCompletion.PasswordAccepted accepted, String key) {
+        if (result instanceof SignInResult.FactorNeeded f) {
+            return new SignInResult.FactorNeeded(f.step(),
+                    SignInChallenges.create(platform, accepted, f.step(), key, now()));
+        }
+        return result;
+    }
+
+    // ---------------------------------------------------------------- shared with the second step (D-181)
+
+    KnownBrowsers knownBrowsers() {
+        return knownBrowsers;
+    }
+
+    SignInSettings settings() {
+        return settings;
+    }
+
+    StorageState storageState() {
+        return storageState;
+    }
+
+    Instant currentTime() {
+        return now();
+    }
+
+    /** Closes a failed attempt row and starts a waiting time when a limit is reached (FR-IAM-003/1, /2). */
+    void closeFailed(StorageSession platform, UUID attemptId, String key, String network,
+            Optional<String> startedLimit) {
+        closeFailure(platform, attemptId, key, network, startedLimit.map(Limit::valueOf));
+    }
+
+    /** The limit that this failure reaches, by its enum name, for {@link #closeFailed}. */
+    Optional<String> reachedLimitName(StorageSession platform, String key, String network,
+            KnownBrowsers.Known browser) {
+        if (browser != null) {
+            return knownBrowsers.ownLimitReached(platform, browser, now()) ? Optional.of(Limit.KNOWN_BROWSER.name())
+                    : Optional.empty();
+        }
+        return reachedLimit(platform, key, network).map(Limit::name);
     }
 
     private static void close(StorageSession s, UUID attemptId, String state) {

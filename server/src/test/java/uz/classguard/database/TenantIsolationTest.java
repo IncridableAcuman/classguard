@@ -127,6 +127,20 @@ class TenantIsolationTest {
                     + ", r.id, de.id FROM de, app.room r WHERE r.organization_id = " + id + ")"
                     + " INSERT INTO app.department_member (organization_id, user_id, department_id) SELECT " + id
                     + ", u.id, de.id FROM de, app.user_account u WHERE u.organization_id = " + id + ";"
+                    // Custom roles and scopes (0028, map section 2): a role, the seed user limited to the seed room,
+                    // and a limited invitation for the same room.
+                    + " INSERT INTO app.custom_role (organization_id, id, name, permissions, created_at, revision)"
+                    + " VALUES (" + id + ", gen_random_uuid(), 'Seed role', '{device.read}', now(), 1);"
+                    + " INSERT INTO app.user_scope (organization_id, id, user_id, room_id) SELECT " + id
+                    + ", gen_random_uuid(), u.id, r.id FROM app.user_account u, app.room r WHERE u.organization_id = "
+                    + id + " AND r.organization_id = " + id + " AND u.email = 'u@example.org';"
+                    + " WITH i AS (INSERT INTO app.invitation (organization_id, id, email, role, scope, first_owner,"
+                    + " token_hash, created_at, expires_at, state, revision) VALUES (" + id + ", gen_random_uuid(),"
+                    + " 'scoped@example.org', 'read_only', 'limited', false,"
+                    + " encode(sha256(gen_random_uuid()::text::bytea), 'hex'), now(), now() + interval '72 hours',"
+                    + " 'open', 1) RETURNING id)"
+                    + " INSERT INTO app.invitation_scope (organization_id, id, invitation_id, room_id) SELECT " + id
+                    + ", gen_random_uuid(), i.id, r.id FROM i, app.room r WHERE r.organization_id = " + id + ";"
                     // Website rules (0022, classroom track C-2): a published set used by the seed room.
                     + " WITH s AS (INSERT INTO app.site_rule_set (organization_id, id, name, draft_mode, draft_domains,"
                     + " draft_pages, draft_changed_at, draft_changed_by_name, current_version, created_at, revision)"

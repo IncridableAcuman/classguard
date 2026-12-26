@@ -114,8 +114,11 @@ class OperatorSignInTest {
     void theNormalProgramOpensNoOperatorSession() {
         Operator operator = operator("active");
         SignInService.OperatorAttempt attempt = attempt(operator.email(), PASSWORD, "192.0.2.31");
-        assertThat(service(new SignInCompletion.SecondFactorRequired()).signInOperator(attempt))
-                .isEqualTo(new SignInResult.FactorNeeded());
+        SignInResult result = service(new SignInCompletion.SecondFactorRequired(new SecondFactors(
+                FactorCipher.derivedFrom(new byte[32]), new uz.classguard.identity.internal.password.PasswordHashing())))
+                .signInOperator(attempt);
+        assertThat(result).isInstanceOf(SignInResult.FactorNeeded.class);
+        assertThat(((SignInResult.FactorNeeded) result).step()).isEqualTo(SignInResult.FactorNeeded.REGISTER);
         assertThat(sql("SELECT count(*) FROM app.operator_session WHERE operator_id = '" + operator.id() + "';"))
                 .isEqualTo("0");
         assertThat(sql("SELECT count(*) FROM audit.platform_record WHERE request_id = '" + attempt.requestId()

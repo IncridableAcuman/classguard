@@ -15,6 +15,11 @@ import type {
   EnrollmentTokenState,
   Group,
   Branch,
+  Building,
+  Department,
+  DepartmentDetails,
+  Floor,
+  MembershipChange,
   Room,
   RoomDeviceChange,
   ListedSiteRules,
@@ -78,6 +83,30 @@ export const api = {
   renameRoom: (id: string, name: string, revision: number) =>
     request<Room>(`/api/v1/rooms/${encodeURIComponent(id)}`, { method: 'PATCH', body: { name, revision } }),
   deleteRoom: (id: string) => request<void>(`/api/v1/rooms/${encodeURIComponent(id)}`, { method: 'DELETE' }),
+  createBuilding: (branchId: string, name: string) =>
+    request<Building>(`/api/v1/branches/${encodeURIComponent(branchId)}/buildings`, { method: 'POST', body: { name } }),
+  renameBuilding: (id: string, name: string, revision: number) =>
+    request<Building>(`/api/v1/buildings/${encodeURIComponent(id)}`, { method: 'PATCH', body: { name, revision } }),
+  deleteBuilding: (id: string) => request<void>(`/api/v1/buildings/${encodeURIComponent(id)}`, { method: 'DELETE' }),
+  createFloor: (buildingId: string, name: string, level: number) =>
+    request<Floor>(`/api/v1/buildings/${encodeURIComponent(buildingId)}/floors`, { method: 'POST', body: { name, level } }),
+  changeFloor: (id: string, name: string, level: number, revision: number) =>
+    request<Floor>(`/api/v1/floors/${encodeURIComponent(id)}`, { method: 'PATCH', body: { name, level, revision } }),
+  deleteFloor: (id: string) => request<void>(`/api/v1/floors/${encodeURIComponent(id)}`, { method: 'DELETE' }),
+  placeRoom: (id: string, buildingId: string | null, floorId: string | null, revision: number) =>
+    request<Room>(`/api/v1/rooms/${encodeURIComponent(id)}/place`, { method: 'PUT', body: { buildingId, floorId, revision } }),
+  departments: (signal?: AbortSignal) => request<{ items: Department[] }>('/api/v1/departments', { signal }),
+  department: (id: string, signal?: AbortSignal) =>
+    request<DepartmentDetails>(`/api/v1/departments/${encodeURIComponent(id)}`, { signal }),
+  createDepartment: (name: string, description: string) =>
+    request<Department>('/api/v1/departments', { method: 'POST', body: { name, description } }),
+  changeDepartment: (id: string, name: string, description: string, revision: number) =>
+    request<Department>(`/api/v1/departments/${encodeURIComponent(id)}`, { method: 'PATCH', body: { name, description, revision } }),
+  deleteDepartment: (id: string) => request<void>(`/api/v1/departments/${encodeURIComponent(id)}`, { method: 'DELETE' }),
+  changeDepartmentRooms: (id: string, change: { add?: string[]; remove?: string[] }) =>
+    request<MembershipChange>(`/api/v1/departments/${encodeURIComponent(id)}/rooms`, { method: 'POST', body: change }),
+  changeDepartmentMembers: (id: string, change: { add?: string[]; remove?: string[] }) =>
+    request<MembershipChange>(`/api/v1/departments/${encodeURIComponent(id)}/members`, { method: 'POST', body: change }),
   changeRoomDevices: (id: string, change: { add?: string[]; remove?: string[] }) =>
     request<RoomDeviceChange>(`/api/v1/rooms/${encodeURIComponent(id)}/devices`, { method: 'POST', body: change }),
 
