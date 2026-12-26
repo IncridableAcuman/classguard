@@ -180,6 +180,8 @@ class SiteRuleController {
                 case "unchanged" -> conflict("state_conflict", "The draft equals the current version.", null);
                 case "not_published" -> conflict("state_conflict", "Publish a version before assigning rooms.",
                         "roomIds");
+                case "in_lessons" -> conflict("state_conflict", "Lessons use this rule set. Change the timetables first.",
+                        "lessons");
                 default -> conflict("state_conflict", "Rooms use this rule set. Take them off first.", "rooms");
             };
         };

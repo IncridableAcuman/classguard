@@ -12,6 +12,7 @@ import { Pager } from '../components/Pager';
 import { useToast } from '../components/Toasts';
 import { osLabel } from '../format';
 import { RenameDialog } from './RoomsPage';
+import { TimetableSection } from './TimetableSection';
 
 type Open = null | 'rename' | 'delete' | 'add';
 
@@ -31,7 +32,6 @@ export function RoomDetailsPage() {
   const branches = useLoad((signal) => api.branches(signal), []);
   const devices = useLoad((signal) => api.devices({ roomId: id, cursor, limit: 50 }, signal), [id, cursor]);
   const readRules = can('policy.read');
-  const siteRules = useLoad((signal) => (readRules ? api.siteRules(signal) : Promise.resolve(null)), [readRules]);
 
   function refresh() {
     room.reload();
@@ -54,7 +54,6 @@ export function RoomDetailsPage() {
   if (!r) return <ErrorState title="Room not found" message="This room does not exist or was deleted." />;
   const branchName = branches.data?.items.find((b) => b.id === r.branchId)?.name;
   const items = devices.data?.items ?? [];
-  const ruleSet = siteRules.data?.items.find((x) => x.rooms.some((room) => room.id === r.id));
 
   return (
     <section aria-labelledby="room-title">
@@ -76,12 +75,7 @@ export function RoomDetailsPage() {
         )}
       </div>
 
-      {readRules && siteRules.data && (
-        <p className="muted" data-testid="room-site-rules">
-          Website rules:{' '}
-          {ruleSet ? <Link to={`/site-rules/${ruleSet.id}`}>{ruleSet.name}</Link> : 'none'}
-        </p>
-      )}
+      {readRules && <TimetableSection roomId={r.id} manage={can('policy.manage')} />}
 
       <section className="card section" aria-labelledby="room-devices-title">
         <div className="card-head">

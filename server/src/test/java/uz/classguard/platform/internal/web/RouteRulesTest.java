@@ -103,6 +103,11 @@ class RouteRulesTest {
             Map.entry("DELETE /api/v1/site-rules/{id}", "policy.manage"),
             Map.entry("POST /api/v1/site-rules/{id}/versions", "policy.manage+V"),
             Map.entry("PUT /api/v1/site-rules/{id}/rooms", "policy.manage"),
+            // Classroom track C-3 (D-168): lesson timetables.
+            Map.entry("GET /api/v1/rooms/{id}/timetable", "policy.read"),
+            Map.entry("PUT /api/v1/rooms/{id}/timetable", "policy.manage"),
+            Map.entry("GET /api/v1/timetable-settings", "policy.read"),
+            Map.entry("PUT /api/v1/timetable-settings", "policy.manage"),
             Map.entry("GET /api/v1/policies", "policy.read"),
             Map.entry("GET /api/v1/policies/{id}", "policy.read"),
             Map.entry("POST /api/v1/policies", "policy.manage"),

@@ -111,6 +111,38 @@ export interface SiteRules {
   revision: number;
 }
 
+/** Lesson timetables (classroom track C-3). Weekday 1 is Monday; times are HH:MM of the organization's time zone. */
+export interface Lesson {
+  id: string;
+  weekday: number;
+  start: string;
+  end: string;
+  ruleSet: RoomRef;
+}
+
+export interface NewLesson {
+  weekday: number;
+  start: string;
+  end: string;
+  ruleSetId: string;
+}
+
+export interface Timetable {
+  roomId: string;
+  roomName: string;
+  timeZone: string;
+  /** The rule set of the room (website rules), which applies outside lessons. */
+  outsideLessons: RoomRef | null;
+  lessons: Lesson[];
+  revision: number;
+  now: { ruleSet: RoomRef | null; lesson: string | null; until: string | null };
+}
+
+export interface TimetableSettings {
+  timeZone: string;
+  revision: number;
+}
+
 export interface RoomDeviceChange {
   affectedDevices: number;
   changed: boolean;

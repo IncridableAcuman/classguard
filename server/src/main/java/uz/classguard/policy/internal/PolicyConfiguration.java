@@ -16,6 +16,13 @@ class PolicyConfiguration {
         return new Policies(storage, audit, storageState, groups, Clock.systemUTC());
     }
 
+    /** Lesson timetables (classroom track C-3, D-168). */
+    @Bean
+    Timetables timetables(Storage storage, AuditLog audit, AuditStorageState storageState,
+            uz.classguard.device.api.RoomReach rooms) {
+        return new Timetables(storage, audit, storageState, rooms, Clock.systemUTC());
+    }
+
     /** Website rules (classroom track C-2, D-165). */
     @Bean
     SiteRules siteRules(Storage storage, AuditLog audit, AuditStorageState storageState,

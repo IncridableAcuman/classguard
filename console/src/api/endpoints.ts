@@ -18,6 +18,9 @@ import type {
   Room,
   RoomDeviceChange,
   ListedSiteRules,
+  NewLesson,
+  Timetable,
+  TimetableSettings,
   SiteRules,
   SiteRuleMode,
   RoomRef,
@@ -96,6 +99,17 @@ export const api = {
     }),
   archiveSiteRules: (id: string) =>
     request<void>(`/api/v1/site-rules/${encodeURIComponent(id)}`, { method: 'DELETE' }),
+
+  timetable: (roomId: string, signal?: AbortSignal) =>
+    request<Timetable>(`/api/v1/rooms/${encodeURIComponent(roomId)}/timetable`, { signal }),
+  replaceTimetable: (roomId: string, lessons: NewLesson[], revision: number) =>
+    request<Timetable>(`/api/v1/rooms/${encodeURIComponent(roomId)}/timetable`, {
+      method: 'PUT',
+      body: { lessons, revision },
+    }),
+  timetableSettings: (signal?: AbortSignal) => request<TimetableSettings>('/api/v1/timetable-settings', { signal }),
+  changeTimetableSettings: (timeZone: string, revision: number) =>
+    request<TimetableSettings>('/api/v1/timetable-settings', { method: 'PUT', body: { timeZone, revision } }),
 
   policies: (cursor?: string, signal?: AbortSignal) =>
     request<Page<ListedPolicy>>('/api/v1/policies', { query: { cursor, limit: 200 }, signal }),

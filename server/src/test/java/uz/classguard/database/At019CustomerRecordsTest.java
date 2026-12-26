@@ -86,6 +86,13 @@ class At019CustomerRecordsTest {
                     + " '{a.example}', '{}', " + NOW + ", gen_random_uuid(), 'X')",
             "INSERT INTO app.room_site_rules (organization_id, room_id, rule_set_id, assigned_at)"
                     + " VALUES (?, gen_random_uuid(), gen_random_uuid(), " + NOW + ")",
+            // Lesson timetables (0026, classroom track C-3).
+            "INSERT INTO app.timetable_setting (organization_id, time_zone, changed_at, changed_by_name, revision)"
+                    + " VALUES (?, 'Asia/Tashkent', " + NOW + ", 'X', 1)",
+            "INSERT INTO app.room_timetable (organization_id, room_id, changed_at, changed_by_name, revision)"
+                    + " VALUES (?, gen_random_uuid(), " + NOW + ", 'X', 1)",
+            "INSERT INTO app.room_lesson (organization_id, id, room_id, weekday, starts_at, ends_at, rule_set_id)"
+                    + " VALUES (?, gen_random_uuid(), gen_random_uuid(), 1, '08:30', '09:15', gen_random_uuid())",
             "INSERT INTO app.policy_version (organization_id, policy_id, version, published_at, published_by,"
                     + " published_by_name, firewall) VALUES (?, gen_random_uuid(), 1, " + NOW
                     + ", gen_random_uuid(), 'X', true)",
@@ -152,7 +159,8 @@ class At019CustomerRecordsTest {
                 + " + (SELECT count(*) FROM app.password_reset) + (SELECT count(*) FROM app.branch)"
                 + " + (SELECT count(*) FROM app.room) + (SELECT count(*) FROM app.room_device)"
                 + " + (SELECT count(*) FROM app.site_rule_set) + (SELECT count(*) FROM app.site_rule_version)"
-                + " + (SELECT count(*) FROM app.room_site_rules);"))
+                + " + (SELECT count(*) FROM app.room_site_rules) + (SELECT count(*) FROM app.timetable_setting)"
+                + " + (SELECT count(*) FROM app.room_timetable) + (SELECT count(*) FROM app.room_lesson);"))
                 .isEqualTo("0");
     }
 

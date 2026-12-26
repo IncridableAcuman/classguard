@@ -35,4 +35,5 @@
     <include file="0023-agent-heartbeat.sql" relativeToChangelogFile="true"/>
     <include file="0024-site-rule-bounds.sql" relativeToChangelogFile="true"/>
     <include file="0025-site-rule-line-breaks.sql" relativeToChangelogFile="true"/>
+    <include file="0026-lesson-timetables.sql" relativeToChangelogFile="true"/>
 </databaseChangeLog>

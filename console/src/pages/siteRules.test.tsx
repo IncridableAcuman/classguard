@@ -24,6 +24,8 @@ function listed(overrides: Partial<ListedSiteRules> = {}): ListedSiteRules {
   return { id: 's-1', name: 'Lessons only', mode: 'block', entries: 1, currentVersion: 1, rooms: [], ...overrides };
 }
 
+const ZONE = { status: 200, body: { timeZone: 'Asia/Tashkent', revision: 0 } };
+
 const branch: Branch = {
   id: 'b-1', name: 'Yangiariq', revision: 1,
   rooms: [{ id: 'r-1', branchId: 'b-1', name: 'Room 3', deviceCount: 2, revision: 1 }, { id: 'r-2', branchId: 'b-1', name: 'Room 5', deviceCount: 0, revision: 1 }],
@@ -33,6 +35,7 @@ describe('website rules list', () => {
   it('lists rule sets with mode, version and rooms, and has a nav link', async () => {
     fakeServer({
       'GET /api/v1/me': { status: 200, body: me() },
+      'GET /api/v1/timetable-settings': ZONE,
       'GET /api/v1/site-rules': { status: 200, body: { items: [listed({ rooms: [{ id: 'r-1', name: 'Room 3' }] }), listed({ id: 's-2', name: 'Exams', mode: 'allow_only', currentVersion: null, entries: 0 })] } },
     });
     renderAt('/site-rules');
@@ -48,6 +51,7 @@ describe('website rules list', () => {
   it('creates a rule set and reports a used name', async () => {
     const server = fakeServer({
       'GET /api/v1/me': { status: 200, body: me(IT_ADMIN) },
+      'GET /api/v1/timetable-settings': ZONE,
       'GET /api/v1/site-rules': { status: 200, body: { items: [] } },
       'POST /api/v1/site-rules': error(409, 'already_exists', 'name'),
     });
@@ -61,7 +65,7 @@ describe('website rules list', () => {
   });
 
   it('shows no create form to a Read-only Operator', async () => {
-    fakeServer({ 'GET /api/v1/me': { status: 200, body: me(READ_ONLY) }, 'GET /api/v1/site-rules': { status: 200, body: { items: [] } } });
+    fakeServer({ 'GET /api/v1/me': { status: 200, body: me(READ_ONLY) }, 'GET /api/v1/timetable-settings': ZONE, 'GET /api/v1/site-rules': { status: 200, body: { items: [] } } });
     renderAt('/site-rules');
     expect(await screen.findByText('No website rules yet')).toBeInTheDocument();
     expect(screen.queryByRole('form', { name: 'New rule set' })).not.toBeInTheDocument();
@@ -160,5 +164,24 @@ describe('website rule set', () => {
     renderAt('/site-rules/s-1');
     expect(await screen.findByLabelText(/Domains, one per line/)).toBeDisabled();
     expect(screen.queryByRole('button', { name: 'Save draft' })).not.toBeInTheDocument();
+  });
+});
+
+describe('time zone of timetables', () => {
+  it('changes the time zone with its revision; a reader only sees it', async () => {
+    const server = fakeServer({
+      'GET /api/v1/me': { status: 200, body: me() },
+      'GET /api/v1/timetable-settings': ZONE,
+      'GET /api/v1/site-rules': { status: 200, body: { items: [] } },
+      'PUT /api/v1/timetable-settings': { status: 200, body: { timeZone: 'Asia/Samarkand', revision: 1 } },
+    });
+    renderAt('/site-rules');
+    const user = userEvent.setup();
+    const zone = await screen.findByLabelText('Time zone of lesson timetables');
+    expect(zone).toHaveValue('Asia/Tashkent');
+    await user.selectOptions(zone, 'Asia/Samarkand');
+    await user.click(screen.getByRole('button', { name: 'Save time zone' }));
+    expect(await screen.findByText('Time zone set to Asia/Samarkand.')).toBeInTheDocument();
+    expect(server.callsTo('PUT /api/v1/timetable-settings')[0]?.body).toEqual({ timeZone: 'Asia/Samarkand', revision: 0 });
   });
 });

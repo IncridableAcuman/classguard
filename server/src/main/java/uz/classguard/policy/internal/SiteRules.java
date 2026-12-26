@@ -100,7 +100,7 @@ public class SiteRules implements RoomRules {
         record OldRevision() implements Result {
         }
 
-        /** {@code archived}, {@code unchanged}, {@code not_published} or {@code assigned}. */
+        /** {@code archived}, {@code unchanged}, {@code not_published}, {@code assigned} or {@code in_lessons}. */
         record StateConflict(String reason) implements Result {
         }
     }
@@ -362,6 +362,10 @@ public class SiteRules implements RoomRules {
             }
             if (!before.rooms().isEmpty()) {
                 return new Result.StateConflict("assigned");
+            }
+            // Lessons (C-3) that use the set keep it too; the set row is locked, so no lesson can be added meanwhile.
+            if (!s.query("SELECT 1 FROM app.room_lesson WHERE rule_set_id = ? LIMIT 1", id).isEmpty()) {
+                return new Result.StateConflict("in_lessons");
             }
             s.update("UPDATE app.site_rule_set SET archived_at = ?, revision = revision + 1 WHERE id = ?", now, id);
             record(s, admin, requestId, address, "siterules.archived", id, before.name(), new TreeMap<>());

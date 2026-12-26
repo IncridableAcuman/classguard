@@ -1748,6 +1748,107 @@ paths:
         '409': {$ref: '#/components/responses/Error'}
         '422': {$ref: '#/components/responses/Error'}
         '503': {$ref: '#/components/responses/Error'}
+  /api/v1/rooms/{id}/timetable:
+    get:
+      tags: [policies]
+      operationId: getRoomTimetable
+      summary: The weekly lesson timetable of a room and the rule set that applies now (classroom track C-3)
+      security:
+        - userSession: []
+      parameters:
+        - {name: id, in: path, required: true, schema: {type: string, format: uuid}}
+      responses:
+        '200':
+          description: The timetable; revision 0 for a room without one.
+          content:
+            application/json:
+              schema: {$ref: '#/components/schemas/Timetable'}
+        '401': {$ref: '#/components/responses/Error'}
+        '403': {$ref: '#/components/responses/Error'}
+        '404': {$ref: '#/components/responses/Error'}
+        '503': {$ref: '#/components/responses/Error'}
+    put:
+      tags: [policies]
+      operationId: replaceRoomTimetable
+      summary: Replace all lessons of a room; lessons of one day may touch but not overlap (422 lessons[n])
+      security:
+        - userSession: []
+      parameters:
+        - {name: id, in: path, required: true, schema: {type: string, format: uuid}}
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              type: object
+              additionalProperties: false
+              required: [lessons, revision]
+              properties:
+                lessons:
+                  type: array
+                  maxItems: 200
+                  items:
+                    type: object
+                    additionalProperties: false
+                    required: [weekday, start, end, ruleSetId]
+                    properties:
+                      weekday: {type: integer, minimum: 1, maximum: 7, description: ISO weekday, 1 is Monday.}
+                      start: {type: string, pattern: '^([01][0-9]|2[0-3]):[0-5][0-9]$'}
+                      end: {type: string, pattern: '^([01][0-9]|2[0-3]):[0-5][0-9]$'}
+                      ruleSetId: {type: string, format: uuid, description: A website rule set with a published version.}
+                revision: {type: integer, minimum: 0}
+      responses:
+        '200':
+          description: The timetable as stored.
+          content:
+            application/json:
+              schema: {$ref: '#/components/schemas/Timetable'}
+        '400': {$ref: '#/components/responses/Error'}
+        '401': {$ref: '#/components/responses/Error'}
+        '403': {$ref: '#/components/responses/Error'}
+        '404': {$ref: '#/components/responses/Error'}
+        '409': {$ref: '#/components/responses/Error'}
+        '422': {$ref: '#/components/responses/Error'}
+        '503': {$ref: '#/components/responses/Error'}
+  /api/v1/timetable-settings:
+    get:
+      tags: [policies]
+      operationId: getTimetableSettings
+      summary: The organization's time zone of all timetables (Asia/Tashkent until set)
+      security:
+        - userSession: []
+      responses:
+        '200':
+          description: The time zone; revision 0 while not set.
+          content:
+            application/json:
+              schema: {$ref: '#/components/schemas/TimetableSettings'}
+        '401': {$ref: '#/components/responses/Error'}
+        '403': {$ref: '#/components/responses/Error'}
+        '503': {$ref: '#/components/responses/Error'}
+    put:
+      tags: [policies]
+      operationId: changeTimetableSettings
+      summary: Change the organization's time zone (an IANA name such as Asia/Samarkand)
+      security:
+        - userSession: []
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema: {$ref: '#/components/schemas/TimetableSettings'}
+      responses:
+        '200':
+          description: The time zone as stored.
+          content:
+            application/json:
+              schema: {$ref: '#/components/schemas/TimetableSettings'}
+        '400': {$ref: '#/components/responses/Error'}
+        '401': {$ref: '#/components/responses/Error'}
+        '403': {$ref: '#/components/responses/Error'}
+        '409': {$ref: '#/components/responses/Error'}
+        '422': {$ref: '#/components/responses/Error'}
+        '503': {$ref: '#/components/responses/Error'}
   /api/v1/enrollment-tokens:
     get:
       tags: [enrollment]
@@ -2214,6 +2315,43 @@ components:
         createdAt: {type: string, format: date-time}
         archivedAt: {type: [string, 'null'], format: date-time}
         revision: {type: integer}
+    TimetableSettings:
+      type: object
+      additionalProperties: false
+      required: [timeZone, revision]
+      properties:
+        timeZone: {type: string, maxLength: 64}
+        revision: {type: integer, minimum: 0}
+    Timetable:
+      type: object
+      additionalProperties: false
+      required: [roomId, roomName, timeZone, outsideLessons, lessons, revision, now]
+      properties:
+        roomId: {type: string, format: uuid}
+        roomName: {type: string}
+        timeZone: {type: string}
+        outsideLessons: {oneOf: [{$ref: '#/components/schemas/RoomRef'}, {type: 'null'}]}
+        lessons:
+          type: array
+          items:
+            type: object
+            additionalProperties: false
+            required: [id, weekday, start, end, ruleSet]
+            properties:
+              id: {type: string, format: uuid}
+              weekday: {type: integer, minimum: 1, maximum: 7}
+              start: {type: string, pattern: '^([01][0-9]|2[0-3]):[0-5][0-9]$'}
+              end: {type: string, pattern: '^([01][0-9]|2[0-3]):[0-5][0-9]$'}
+              ruleSet: {$ref: '#/components/schemas/RoomRef'}
+        revision: {type: integer, minimum: 0}
+        now:
+          type: object
+          additionalProperties: false
+          required: [ruleSet, lesson, until]
+          properties:
+            ruleSet: {oneOf: [{$ref: '#/components/schemas/RoomRef'}, {type: 'null'}]}
+            lesson: {type: [string, 'null'], format: uuid}
+            until: {type: [string, 'null'], description: 'HH:MM today when this changes, or null'}
     PolicySettings:
       description: >-
         Defined settings (FR-POL-001): firewall on (only true), screen-lock time 1 to 60 minutes.

@@ -31,6 +31,7 @@ export function SiteRulesPage() {
           <p className="muted">Block distracting sites in a classroom, or allow only the sites of the lesson.</p>
         </div>
       </div>
+      <TimeZoneCard manage={manage} />
       {manage && <CreateForm />}
       {list.loading && !list.data ? (
         <Loading label="Loading website rules" />
@@ -67,6 +68,57 @@ export function SiteRulesPage() {
         </div>
       )}
     </section>
+  );
+}
+
+/** All IANA time zones the browser knows, else the ones of Uzbekistan. */
+function zones(): string[] {
+  const intl = Intl as unknown as { supportedValuesOf?: (key: string) => string[] };
+  return intl.supportedValuesOf ? intl.supportedValuesOf('timeZone') : ['Asia/Tashkent', 'Asia/Samarkand', 'UTC'];
+}
+
+/** The organization's time zone of every lesson timetable (classroom track C-3). */
+function TimeZoneCard({ manage }: { manage: boolean }) {
+  const toast = useToast();
+  const settings = useLoad((signal) => api.timetableSettings(signal), []);
+  const [zone, setZone] = useState<string | null>(null);
+  const [busy, setBusy] = useState(false);
+  const [error, setError] = useState<string | null>(null);
+  const s = settings.data;
+  if (!s) return null;
+  const shown = zone ?? s.timeZone;
+  const options = zones().includes(s.timeZone) ? zones() : [s.timeZone, ...zones()];
+
+  async function onSave(event: FormEvent) {
+    event.preventDefault();
+    setBusy(true);
+    setError(null);
+    try {
+      settings.replace(await api.changeTimetableSettings(shown, s!.revision));
+      setZone(null);
+      toast('success', `Time zone set to ${shown}.`);
+    } catch (failure) {
+      setError(failure instanceof ApiError && failure.code === 'old_revision'
+        ? 'Someone else changed the time zone. Reload the page.'
+        : describeError(failure));
+    } finally {
+      setBusy(false);
+    }
+  }
+
+  return (
+    <form className="card section form-inline" onSubmit={onSave} aria-label="Time zone">
+      <label>
+        Time zone of lesson timetables
+        <select value={shown} onChange={(e) => setZone(e.target.value)} disabled={!manage || busy}>
+          {options.map((z) => <option key={z} value={z}>{z}</option>)}
+        </select>
+      </label>
+      {manage && (
+        <button type="submit" className="button" disabled={busy || shown === s.timeZone}>Save time zone</button>
+      )}
+      {error && <p className="form-error" role="alert">{error}</p>}
+    </form>
   );
 }
 

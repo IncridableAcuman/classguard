@@ -110,6 +110,15 @@ class TenantIsolationTest {
                     + " '{games.example}', '{}', now(), gen_random_uuid(), 'X' FROM s)"
                     + " INSERT INTO app.room_site_rules (organization_id, room_id, rule_set_id, assigned_at)"
                     + " SELECT " + id + ", r.id, s.id, now() FROM s, app.room r WHERE r.organization_id = " + id + ";"
+                    // Lesson timetables (0026, classroom track C-3): the time zone and one lesson in the seed room.
+                    + " INSERT INTO app.timetable_setting (organization_id, time_zone, changed_at, changed_by_name,"
+                    + " revision) VALUES (" + id + ", 'Asia/Tashkent', now(), 'X', 1);"
+                    + " INSERT INTO app.room_timetable (organization_id, room_id, changed_at, changed_by_name, revision)"
+                    + " SELECT " + id + ", r.id, now(), 'X', 1 FROM app.room r WHERE r.organization_id = " + id + ";"
+                    + " INSERT INTO app.room_lesson (organization_id, id, room_id, weekday, starts_at, ends_at,"
+                    + " rule_set_id) SELECT " + id + ", gen_random_uuid(), t.room_id, 1, '08:30', '09:15', s.id"
+                    + " FROM app.room_timetable t, app.site_rule_set s WHERE t.organization_id = " + id
+                    + " AND s.organization_id = " + id + ";"
                     + " INSERT INTO app.enrollment_token (organization_id, id, token_hash, state, created_at,"
                     + " created_by, created_by_name, expires_at) SELECT " + id + ", gen_random_uuid(),"
                     + " encode(sha256(gen_random_uuid()::text::bytea), 'hex'), 'open', now(), u.id, 'U',"
