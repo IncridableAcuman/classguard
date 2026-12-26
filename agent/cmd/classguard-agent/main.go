@@ -361,7 +361,8 @@ func prepare(dir string, log *slog.Logger) (*agent, error) {
 	// Remote actions of map section 11 (D-200, D-201): typed tasks only, never a free command.
 	a.tasks = &tasks.Loop{Source: c, Runner: &tasks.System{Server: s.Server, Address: s.Address, Version: Version},
 		Dir: dir, Log: log.With("part", "tasks")}
-	a.beat = &beat.Loop{Sender: c, Log: log, Answered: func(answer client.BeatAnswer) {
+	a.beat = &beat.Loop{Sender: c, Log: log, Refused: a.renew.Refused, Answered: func(answer client.BeatAnswer) {
+		a.renew.Accepted()
 		if answer.PolicyChanged && a.rules != nil {
 			a.rules.Refresh()
 		}

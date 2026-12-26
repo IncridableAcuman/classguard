@@ -33,7 +33,10 @@ type Loop struct {
 	Report func() client.Beat
 	// Answered, when set, gets every accepted answer (C-6: policyChanged makes the rules be fetched at once).
 	Answered func(client.BeatAnswer)
-	Log      *slog.Logger
+	// Refused, when set, is called after a 401 (FR-AGENT-004: try the earlier key); a positive result is the wait
+	// before the next heartbeat.
+	Refused func() time.Duration
+	Log     *slog.Logger
 	// Wait sleeps; replaced in tests. It returns false when the context ended.
 	Wait func(ctx context.Context, d time.Duration) bool
 	// Jitter returns a number in [0, 1); replaced in tests.
@@ -69,6 +72,11 @@ func (l *Loop) Run(ctx context.Context) {
 			if errors.As(err, &e) {
 				if e.RetryAfter > next {
 					next = min(e.RetryAfter, 30*time.Minute)
+				}
+				if e.Status == 401 && l.Refused != nil {
+					if d := l.Refused(); d > 0 {
+						next = d
+					}
 				}
 				l.Log.Warn("heartbeat refused", "status", e.Status, "code", e.Code, "retryIn", next)
 			} else if ctx.Err() == nil {

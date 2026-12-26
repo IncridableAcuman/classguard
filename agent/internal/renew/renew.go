@@ -14,6 +14,7 @@ import (
 	"errors"
 	"os"
 	"path/filepath"
+	"sync"
 	"time"
 
 	"uz.classguard/agent/internal/client"
@@ -49,6 +50,11 @@ type Renewer struct {
 	Generate   func() (*devicekey.Key, error)
 	Log        func(msg string, args ...any)
 	Protection string
+
+	mu       sync.Mutex
+	fallback fallback
+	force    bool          // renew at the next step even before 30 days (the server accepted the earlier key)
+	wake     chan struct{} // makes Run step at once
 }
 
 // ProofText is the text the new key signs (the same as the server's DeviceCredentialRenewal.proofText).
@@ -58,6 +64,11 @@ func ProofText(device, oldFingerprint, newFingerprint string) string {
 
 // Step does what is due now; it returns true when the device key changed.
 func (r *Renewer) Step(ctx context.Context) (bool, error) {
+	r.mu.Lock()
+	defer r.mu.Unlock()
+	if r.fallback.using != nil {
+		return false, nil // the earlier key is being tried after a 401: no renewal with the refused key
+	}
 	r.dropOldPrevious()
 	next, err := devicekey.LoadAs(r.Dir, "next", r.Protector)
 	switch {
@@ -66,9 +77,10 @@ func (r *Renewer) Step(ctx context.Context) (bool, error) {
 	case !errors.Is(err, devicekey.ErrNoKey):
 		_ = devicekey.RemoveAs(r.Dir, "next")
 	}
-	if r.now().Sub(r.Current.Certificate.NotBefore.Add(keyAge)) < Due {
+	if !r.force && r.now().Sub(r.Current.Certificate.NotBefore.Add(keyAge)) < Due {
 		return false, nil
 	}
+	r.force = false
 	fresh, err := r.generate()
 	if err != nil {
 		return false, err
@@ -137,12 +149,22 @@ func (r *Renewer) Run(ctx context.Context) {
 		case <-ctx.Done():
 			return
 		case <-timer.C:
+		case <-r.wakeup():
 		}
 		if _, err := r.Step(ctx); err != nil {
 			r.log("credential renewal failed", "error", err)
 		}
 		timer.Reset(Every)
 	}
+}
+
+func (r *Renewer) wakeup() chan struct{} {
+	r.mu.Lock()
+	defer r.mu.Unlock()
+	if r.wake == nil {
+		r.wake = make(chan struct{}, 1)
+	}
+	return r.wake
 }
 
 func (r *Renewer) now() time.Time {

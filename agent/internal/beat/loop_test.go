@@ -134,3 +134,43 @@ func TestAnsweredGetsEveryAcceptedAnswer(t *testing.T) {
 type answerFunc func() (client.BeatAnswer, error)
 
 func (f answerFunc) Heartbeat(context.Context, client.Beat) (client.BeatAnswer, error) { return f() }
+
+// FR-AGENT-004: a 401 asks Refused; its positive answer (once per hour) replaces the backoff.
+func TestA401AsksRefusedForTheNextWait(t *testing.T) {
+	refused := &client.Error{Status: 401, Code: "credential_refused"}
+	s := &script{answers: []error{refused, refused, &client.Error{Status: 403, Code: "x"}, nil}}
+	calls := 0
+	var waits []time.Duration
+	ctx, cancel := context.WithCancel(context.Background())
+	l := &Loop{
+		Sender: s,
+		Report: func() client.Beat { return client.Beat{} },
+		Log:    slog.New(slog.NewTextHandler(io.Discard, nil)),
+		Jitter: func() float64 { return 0.5 },
+		Refused: func() time.Duration {
+			calls++
+			if calls == 1 {
+				return 0
+			}
+			return time.Hour
+		},
+		Wait: func(_ context.Context, d time.Duration) bool {
+			waits = append(waits, d)
+			if len(waits) == len(s.answers) {
+				cancel()
+				return false
+			}
+			return true
+		},
+	}
+	l.Run(ctx)
+	want := []time.Duration{5 * time.Second, time.Hour, 20 * time.Second, 30 * time.Second}
+	if calls != 2 {
+		t.Fatalf("Refused called %d times", calls)
+	}
+	for i := range want {
+		if waits[i] != want[i] {
+			t.Fatalf("wait %d: got %v, want %v (all %v)", i, waits[i], want[i], waits)
+		}
+	}
+}
