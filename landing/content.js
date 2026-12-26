@@ -8,7 +8,7 @@ const SITE = {
   email: 'abdusharipovizzat03@gmail.com',
   phone: '+998 50 702 21 71',
   telegram: 'abdusharipovizzatbek',   // without @
-  address: '',        // for example 'Toshkent sh., ...'
+  address: { uz: 'Urganch, Xorazm', ru: 'Ургенч, Хорезм', en: 'Urgench, Khorezm' },   // text, or one per language
 };
 
 // Photo per founder, same order as founders.people (file name without extension; .webp and .jpg both exist).

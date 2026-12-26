@@ -120,7 +120,7 @@
       ['phone', C.phone, SITE.phone, SITE.phone && `tel:${SITE.phone.replace(/[^\d+]/g, '')}`],
       ['email', C.email, SITE.email, SITE.email && `mailto:${SITE.email}`],
       ['telegram', C.telegram, SITE.telegram && `@${SITE.telegram}`, SITE.telegram && `https://t.me/${encodeURIComponent(SITE.telegram)}`],
-      ['address', C.address, SITE.address, ''],
+      ['address', C.address, typeof SITE.address === 'object' && SITE.address ? SITE.address[lang] : SITE.address, ''],
     ];
     $('#channels').innerHTML = ch.map(([k, label, value, href]) => `
       <li class="channel channel--${k}">
