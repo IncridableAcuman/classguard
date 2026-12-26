@@ -713,6 +713,152 @@ paths:
         '403': {$ref: '#/components/responses/Error'}
         '422': {$ref: '#/components/responses/Error'}
         '503': {$ref: '#/components/responses/Error'}
+  /api/v1/me/sessions:
+    get:
+      tags: [session]
+      operationId: listOwnSessions
+      summary: Open sessions of the signed-in account (D-184)
+      security:
+        - userSession: []
+        - operatorSession: []
+      responses:
+        '200':
+          description: Open sessions, most recently active first; the current one is marked.
+          content:
+            application/json:
+              schema:
+                type: object
+                additionalProperties: false
+                required: [items]
+                properties:
+                  items:
+                    type: array
+                    items:
+                      type: object
+                      additionalProperties: false
+                      required: [id, startedAt, lastActivityAt, networkAddress, browser, current]
+                      properties:
+                        id: {type: string, format: uuid}
+                        startedAt: {type: string, format: date-time}
+                        lastActivityAt: {type: string, format: date-time}
+                        networkAddress: {type: [string, 'null']}
+                        browser: {type: [string, 'null']}
+                        current: {type: boolean}
+        '401': {$ref: '#/components/responses/Error'}
+        '503': {$ref: '#/components/responses/Error'}
+    delete:
+      tags: [session]
+      operationId: endOtherOwnSessions
+      summary: End every own session but the current one (D-184)
+      security:
+        - userSession: []
+        - operatorSession: []
+      parameters:
+        - $ref: '#/components/parameters/Origin'
+      responses:
+        '200':
+          description: The other sessions are ended and recorded.
+          content:
+            application/json:
+              schema:
+                type: object
+                additionalProperties: false
+                required: [ended]
+                properties:
+                  ended: {type: integer, minimum: 0}
+        '401': {$ref: '#/components/responses/Error'}
+        '403': {$ref: '#/components/responses/Error'}
+        '503': {$ref: '#/components/responses/Error'}
+  /api/v1/me/sessions/{id}:
+    delete:
+      tags: [session]
+      operationId: endOwnSession
+      summary: End one own session (D-184)
+      description: >-
+        Ending the current session also clears the cookie. An unknown, ended or foreign id gives 404.
+      security:
+        - userSession: []
+        - operatorSession: []
+      parameters:
+        - $ref: '#/components/parameters/Origin'
+        - name: id
+          in: path
+          required: true
+          schema: {type: string}
+      responses:
+        '204':
+          description: The session is ended and recorded.
+        '401': {$ref: '#/components/responses/Error'}
+        '403': {$ref: '#/components/responses/Error'}
+        '404': {$ref: '#/components/responses/Error'}
+        '503': {$ref: '#/components/responses/Error'}
+  /api/v1/me/sign-ins:
+    get:
+      tags: [session]
+      operationId: ownSignInHistory
+      summary: Access records about the signed-in user of the last 90 days (D-184)
+      description: >-
+        Newest first, at most 100. Shows action, result, time, network address and the stored reason of a
+        refusal; never a typed value. Empty for a Platform Operator.
+      security:
+        - userSession: []
+        - operatorSession: []
+      responses:
+        '200':
+          description: The history.
+          content:
+            application/json:
+              schema:
+                type: object
+                additionalProperties: false
+                required: [items]
+                properties:
+                  items:
+                    type: array
+                    items:
+                      type: object
+                      additionalProperties: false
+                      required: [id, time, action, result, networkAddress, reason]
+                      properties:
+                        id: {type: string, format: uuid}
+                        time: {type: string, format: date-time}
+                        action: {type: string}
+                        result: {type: string, enum: [success, refused, failed]}
+                        networkAddress: {type: [string, 'null']}
+                        reason: {type: [string, 'null']}
+        '401': {$ref: '#/components/responses/Error'}
+        '503': {$ref: '#/components/responses/Error'}
+  /api/v1/users/{id}/sessions:
+    delete:
+      tags: [user]
+      operationId: endSessionsOfUser
+      summary: End every session of a user of the organization (D-184)
+      description: >-
+        user.manage. The account stays active. For the own account the current session stays. An
+        unknown user, a user of another organization or one outside the actor's reach gives 404.
+      security:
+        - userSession: []
+      parameters:
+        - $ref: '#/components/parameters/Origin'
+        - name: id
+          in: path
+          required: true
+          schema: {type: string}
+      responses:
+        '200':
+          description: The sessions are ended; one audit record.
+          content:
+            application/json:
+              schema:
+                type: object
+                additionalProperties: false
+                required: [ended]
+                properties:
+                  ended: {type: integer, minimum: 0}
+        '401': {$ref: '#/components/responses/Error'}
+        '403': {$ref: '#/components/responses/Error'}
+        '404': {$ref: '#/components/responses/Error'}
+        '503': {$ref: '#/components/responses/Error'}
   /api/v1/users/{id}/password-reset:
     post:
       tags: [users]

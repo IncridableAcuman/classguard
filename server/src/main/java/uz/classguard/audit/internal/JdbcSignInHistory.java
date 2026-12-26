@@ -5,6 +5,7 @@ import java.time.Instant;
 import java.time.temporal.ChronoUnit;
 import java.util.List;
 import java.util.UUID;
+import org.springframework.beans.factory.annotation.Autowired;
 import org.springframework.stereotype.Service;
 import uz.classguard.audit.api.SignInHistory;
 import uz.classguard.platform.api.Access;
@@ -28,6 +29,7 @@ class JdbcSignInHistory implements SignInHistory {
     private final Storage storage;
     private final Clock clock;
 
+    @Autowired
     JdbcSignInHistory(Storage storage) {
         this(storage, Clock.systemUTC());
     }

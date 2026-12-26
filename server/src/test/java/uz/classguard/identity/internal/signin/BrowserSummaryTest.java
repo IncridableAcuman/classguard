@@ -33,6 +33,6 @@ class BrowserSummaryTest {
     void sessionDetailsDropValuesThatDoNotFit() {
         assertThat(SessionDetails.address("192.0.2.10")).isEqualTo("192.0.2.10");
         assertThat(SessionDetails.address("x".repeat(46))).isNull();
-        assertThat(SessionDetails.address(null)).isNull();
+        assertThat(SessionDetails.address((String) null)).isNull();
     }
 }
