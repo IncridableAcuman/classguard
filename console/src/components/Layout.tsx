@@ -4,6 +4,7 @@ import { AnimatePresence, motion } from 'framer-motion';
 import {
   Briefcase,
   CircleUser,
+  ShieldCheck,
   UserCog,
   Building2,
   Network,
@@ -66,7 +67,10 @@ const SECTIONS: { title: string; items: Item[] }[] = [
   },
   {
     title: 'Administration',
-    items: [{ to: '/users', label: 'Users', icon: UserCog, permission: 'user.manage' }],
+    items: [
+      { to: '/users', label: 'Users', icon: UserCog, permission: 'user.manage' },
+      { to: '/roles', label: 'Roles', icon: ShieldCheck, permission: 'user.manage' },
+    ],
   },
   {
     title: 'Account',
