@@ -3733,8 +3733,8 @@ components:
           type: array
           items:
             type: string
-            enum: [org.manage, service.view, release.manage, user.manage, audit.read, device.read,
-                   device.enroll, device.manage, group.manage, policy.read, policy.manage, data.export]
+            enum: [org.manage, service.view, release.manage, organization.manage, user.manage, audit.read,
+                   device.read, device.enroll, device.manage, group.manage, policy.read, policy.manage, data.export]
         scope:
           description: The part of the organization the user reaches (D-186); whole for an operator.
           type: object
