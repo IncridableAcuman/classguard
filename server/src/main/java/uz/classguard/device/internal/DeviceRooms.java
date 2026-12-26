@@ -25,6 +25,7 @@ import uz.classguard.platform.api.ConsoleAuthentication.ConsolePrincipal;
 import uz.classguard.platform.api.OrganizationId;
 import uz.classguard.platform.api.Row;
 import uz.classguard.platform.api.Storage;
+import uz.classguard.platform.api.StorageException;
 import uz.classguard.platform.api.StorageSession;
 
 /**
@@ -37,7 +38,10 @@ import uz.classguard.platform.api.StorageSession;
  * {@code state_conflict}, field {@code rooms}). Deleting a room takes its devices out of every room.</li>
  * <li>Devices: {@code add} moves devices into the room (also out of another room), {@code remove} takes them out;
  * each list at most 500, none in both. A device that does not exist in the organization gives 404; adding a revoked
- * or retired device gives 409. Moving a device that is already there changes nothing.</li>
+ * or retired device gives 409. Moving a device that is already there changes nothing. A device moved out of another
+ * room changes that room too (its revision, and its own {@code room.changed} record). Parallel changes of the same
+ * devices wait for each other; a parallel create or rename to the same name gives 409 {@code already_exists}.
+ * Revoked and retired devices stay in their room but are not in {@code deviceCount}.</li>
  * <li>Every change locks the changed row and is stored with its audit record ({@code branch.created},
  * {@code branch.changed}, {@code branch.deleted}, {@code room.created}, {@code room.changed}, {@code room.deleted});
  * changes are ordinary (503 in the storage state).</li>
@@ -48,6 +52,13 @@ public class DeviceRooms {
     static final int MAX_DEVICE_CHANGE = 500;
     /** Branches and rooms of one organization are few; the list answers all of them, at most this many rooms. */
     static final int MAX_ROOMS = 2000;
+    /**
+     * The devices of room {@code r} that can still take part: revoked and retired devices stay in their room (the
+     * history keeps it) but are not counted.
+     */
+    static final String DEVICE_COUNT = "(SELECT count(*) FROM app.room_device d JOIN app.device v"
+            + " ON v.organization_id = d.organization_id AND v.id = d.device_id WHERE d.organization_id = r.organization_id"
+            + " AND d.room_id = r.id AND v.state NOT IN ('revoked', 'retired')) AS device_count";
 
     public record Room(UUID id, UUID branchId, String name, long deviceCount, long revision) {
     }
@@ -103,8 +114,7 @@ public class DeviceRooms {
         OrganizationId organization = organization(reader, "device.read");
         return storage.inOrganization(organization, Access.READ_ONLY, s -> {
             Map<UUID, List<Room>> rooms = new HashMap<>();
-            for (Row r : s.query("SELECT r.id, r.branch_id, r.name, r.revision, (SELECT count(*) FROM app.room_device d"
-                    + " WHERE d.organization_id = r.organization_id AND d.room_id = r.id) AS device_count"
+            for (Row r : s.query("SELECT r.id, r.branch_id, r.name, r.revision, " + DEVICE_COUNT
                     + " FROM app.room r ORDER BY lower(r.name), r.id LIMIT ?", MAX_ROOMS)) {
                 rooms.computeIfAbsent(r.getUuid("branch_id"), k -> new ArrayList<>()).add(room(r));
             }
@@ -128,7 +138,7 @@ public class DeviceRooms {
         storageState.refuseOrdinaryChange();
         Instant now = now();
         UUID id = UUID.randomUUID();
-        return storage.inOrganization(organization, Access.READ_WRITE, s -> {
+        return namesUnique(() -> storage.inOrganization(organization, Access.READ_WRITE, s -> {
             if (branchNameUsed(s, checked, null)) {
                 return new Result.NameUsed();
             }
@@ -136,7 +146,7 @@ public class DeviceRooms {
                     organization, id, checked, now);
             record(s, admin, requestId, address, "branch.created", "branch", id, checked, new TreeMap<>());
             return new Result.BranchDone(new Branch(id, checked, List.of(), 1));
-        });
+        }));
     }
 
     public Result renameBranch(ConsolePrincipal admin, UUID id, String name, Long revision, String requestId,
@@ -145,7 +155,7 @@ public class DeviceRooms {
         String checked = DeviceGroups.name(name);
         revision(revision);
         storageState.refuseOrdinaryChange();
-        return storage.inOrganization(organization, Access.READ_WRITE, s -> {
+        return namesUnique(() -> storage.inOrganization(organization, Access.READ_WRITE, s -> {
             Optional<Row> found = s.queryOne("SELECT name, revision FROM app.branch WHERE id = ? FOR UPDATE", id);
             if (found.isEmpty()) {
                 return new Result.NotFound();
@@ -164,13 +174,12 @@ public class DeviceRooms {
                 record(s, admin, requestId, address, "branch.changed", "branch", id, checked, renamed(before, checked));
             }
             List<Room> rooms = new ArrayList<>();
-            for (Row r : s.query("SELECT r.id, r.branch_id, r.name, r.revision, (SELECT count(*) FROM app.room_device d"
-                    + " WHERE d.organization_id = r.organization_id AND d.room_id = r.id) AS device_count"
+            for (Row r : s.query("SELECT r.id, r.branch_id, r.name, r.revision, " + DEVICE_COUNT
                     + " FROM app.room r WHERE r.branch_id = ? ORDER BY lower(r.name), r.id", id)) {
                 rooms.add(room(r));
             }
             return new Result.BranchDone(new Branch(id, checked, List.copyOf(rooms), after));
-        });
+        }));
     }
 
     public Result deleteBranch(ConsolePrincipal admin, UUID id, String requestId, String address) {
@@ -201,7 +210,7 @@ public class DeviceRooms {
         storageState.refuseOrdinaryChange();
         Instant now = now();
         UUID id = UUID.randomUUID();
-        return storage.inOrganization(organization, Access.READ_WRITE, s -> {
+        return namesUnique(() -> storage.inOrganization(organization, Access.READ_WRITE, s -> {
             // The branch row is locked FOR SHARE: a parallel delete of the branch waits, or this finds no branch.
             Optional<Row> found = s.queryOne("SELECT name FROM app.branch WHERE id = ? FOR SHARE", branch);
             if (found.isEmpty()) {
@@ -216,7 +225,7 @@ public class DeviceRooms {
             details.put("branch", found.get().getString("name"));
             record(s, admin, requestId, address, "room.created", "room", id, checked, details);
             return new Result.RoomDone(new Room(id, branch, checked, 0, 1));
-        });
+        }));
     }
 
     public Result renameRoom(ConsolePrincipal admin, UUID id, String name, Long revision, String requestId,
@@ -225,7 +234,7 @@ public class DeviceRooms {
         String checked = DeviceGroups.name(name);
         revision(revision);
         storageState.refuseOrdinaryChange();
-        return storage.inOrganization(organization, Access.READ_WRITE, s -> {
+        return namesUnique(() -> storage.inOrganization(organization, Access.READ_WRITE, s -> {
             Optional<Room> found = findRoom(s, id, true);
             if (found.isEmpty()) {
                 return new Result.NotFound();
@@ -244,7 +253,7 @@ public class DeviceRooms {
             s.update("UPDATE app.room SET name = ?, revision = ? WHERE id = ?", checked, after, id);
             record(s, admin, requestId, address, "room.changed", "room", id, checked, renamed(room.name(), checked));
             return new Result.RoomDone(new Room(id, room.branchId(), checked, room.deviceCount(), after));
-        });
+        }));
     }
 
     public Result deleteRoom(ConsolePrincipal admin, UUID id, String requestId, String address) {
@@ -279,74 +288,121 @@ public class DeviceRooms {
         }
         storageState.refuseOrdinaryChange();
         Instant now = now();
-        return storage.inOrganization(organization, Access.READ_WRITE, s -> {
-            Optional<Room> found = findRoom(s, id, true);
-            if (found.isEmpty()) {
+        return storage.inOrganization(organization, Access.READ_WRITE,
+                s -> changeDevices(s, admin, organization, id, adding, removing, now, requestId, address));
+    }
+
+    /**
+     * The change of {@link #devices} in one transaction. Lock order: the devices in the order of their identity, then
+     * the rooms (the target and every room a device leaves) in theirs, then the devices' room rows. A parallel change
+     * of the same devices waits for the device locks and then sees the rooms as they are; changes of other devices
+     * lock shared rooms in one order; a room is deleted only under its own lock. No deadlock and no retry.
+     */
+    private Result changeDevices(StorageSession s, ConsolePrincipal admin, OrganizationId organization, UUID id,
+            Set<UUID> adding, Set<UUID> removing, Instant now, String requestId, String address) {
+        Set<UUID> all = new LinkedHashSet<>(adding);
+        all.addAll(removing);
+        Map<UUID, String> states = new HashMap<>();
+        for (Row r : s.query("SELECT id, state FROM app.device WHERE id IN (" + placeholders(all.size())
+                + ") ORDER BY id FOR UPDATE", all.toArray())) {
+            states.put(r.getUuid("id"), r.getString("state"));
+        }
+        Set<UUID> involved = new LinkedHashSet<>();
+        involved.add(id);
+        for (Row r : s.query("SELECT room_id FROM app.room_device WHERE device_id IN (" + placeholders(all.size())
+                + ")", all.toArray())) {
+            involved.add(r.getUuid("room_id"));
+        }
+        Map<UUID, String> locked = new LinkedHashMap<>();
+        for (Row r : s.query("SELECT id, name FROM app.room WHERE id IN (" + placeholders(involved.size())
+                + ") ORDER BY id FOR UPDATE", involved.toArray())) {
+            locked.put(r.getUuid("id"), r.getString("name"));
+        }
+        if (!locked.containsKey(id)) {
+            return new Result.NotFound();
+        }
+        for (UUID device : all) {
+            if (!states.containsKey(device)) {
                 return new Result.NotFound();
             }
-            Set<UUID> all = new LinkedHashSet<>(adding);
-            all.addAll(removing);
-            Map<UUID, String> states = new HashMap<>();
-            for (Row r : s.query("SELECT id, state FROM app.device WHERE id IN (" + placeholders(all.size())
-                    + ") FOR SHARE", all.toArray())) {
-                states.put(r.getUuid("id"), r.getString("state"));
+        }
+        for (UUID device : adding) {
+            String state = states.get(device);
+            if (state.equals("revoked") || state.equals("retired")) {
+                return new Result.DeviceEnded(device);
             }
-            for (UUID device : all) {
-                if (!states.containsKey(device)) {
-                    return new Result.NotFound();
-                }
+        }
+        Map<UUID, UUID> current = new LinkedHashMap<>();
+        for (Row r : s.query("SELECT device_id, room_id FROM app.room_device WHERE device_id IN ("
+                + placeholders(all.size()) + ") FOR UPDATE", all.toArray())) {
+            UUID room = r.getUuid("room_id");
+            if (!locked.containsKey(room)) {
+                // Only a change holding these device locks can put a device into another room.
+                throw new IllegalStateException("rooms: a locked device entered a room that is not locked");
             }
-            for (UUID device : adding) {
-                String state = states.get(device);
-                if (state.equals("revoked") || state.equals("retired")) {
-                    return new Result.DeviceEnded(device);
-                }
+            current.put(r.getUuid("device_id"), room);
+        }
+        int moved = 0;
+        int added = 0;
+        int removed = 0;
+        Map<UUID, Integer> left = new TreeMap<>();
+        for (UUID device : adding) {
+            UUID before = current.get(device);
+            if (before == null) {
+                s.update("INSERT INTO app.room_device (organization_id, device_id, room_id, added_at)"
+                        + " VALUES (?, ?, ?, ?)", organization, device, id, now);
+                added++;
+            } else if (!before.equals(id)) {
+                s.update("UPDATE app.room_device SET room_id = ?, added_at = ? WHERE device_id = ?", id, now,
+                        device);
+                left.merge(before, 1, Integer::sum);
+                moved++;
             }
-            Map<UUID, UUID> current = new LinkedHashMap<>();
-            for (Row r : s.query("SELECT device_id, room_id FROM app.room_device WHERE device_id IN ("
-                    + placeholders(all.size()) + ") FOR UPDATE", all.toArray())) {
-                current.put(r.getUuid("device_id"), r.getUuid("room_id"));
+        }
+        for (UUID device : removing) {
+            if (id.equals(current.get(device))) {
+                s.update("DELETE FROM app.room_device WHERE device_id = ?", device);
+                removed++;
             }
-            int moved = 0;
-            int added = 0;
-            int removed = 0;
-            for (UUID device : adding) {
-                UUID before = current.get(device);
-                if (before == null) {
-                    s.update("INSERT INTO app.room_device (organization_id, device_id, room_id, added_at)"
-                            + " VALUES (?, ?, ?, ?)", organization, device, id, now);
-                    added++;
-                } else if (!before.equals(id)) {
-                    s.update("UPDATE app.room_device SET room_id = ?, added_at = ? WHERE device_id = ?", id, now,
-                            device);
-                    moved++;
-                }
+        }
+        int affected = added + moved + removed;
+        if (affected == 0) {
+            return new Result.Devices(0, false);
+        }
+        s.update("UPDATE app.room SET revision = revision + 1 WHERE id = ?", id);
+        TreeMap<String, String> details = new TreeMap<>();
+        details.put("added", Integer.toString(added));
+        details.put("moved_from_other_room", Integer.toString(moved));
+        details.put("removed", Integer.toString(removed));
+        record(s, admin, requestId, address, "room.changed", "room", id, locked.get(id), details);
+        // A room that devices left has changed as well: its revision and its own record name the move.
+        for (Map.Entry<UUID, Integer> source : left.entrySet()) {
+            s.update("UPDATE app.room SET revision = revision + 1 WHERE id = ?", source.getKey());
+            TreeMap<String, String> out = new TreeMap<>();
+            out.put("moved_to_other_room", Integer.toString(source.getValue()));
+            out.put("to_room_id", id.toString());
+            record(s, admin, requestId, address, "room.changed", "room", source.getKey(), locked.get(source.getKey()),
+                    out);
+        }
+        return new Result.Devices(affected, true);
+    }
+
+    /** A parallel change took the same name first: the unique index answers 23505, the change is "already exists". */
+    private static Result namesUnique(java.util.function.Supplier<Result> change) {
+        try {
+            return change.get();
+        } catch (StorageException.Conflict e) {
+            if ("23505".equals(e.sqlState())) {
+                return new Result.NameUsed();
             }
-            for (UUID device : removing) {
-                if (id.equals(current.get(device))) {
-                    s.update("DELETE FROM app.room_device WHERE device_id = ?", device);
-                    removed++;
-                }
-            }
-            int affected = added + moved + removed;
-            if (affected == 0) {
-                return new Result.Devices(0, false);
-            }
-            s.update("UPDATE app.room SET revision = revision + 1 WHERE id = ?", id);
-            TreeMap<String, String> details = new TreeMap<>();
-            details.put("added", Integer.toString(added));
-            details.put("moved_from_other_room", Integer.toString(moved));
-            details.put("removed", Integer.toString(removed));
-            record(s, admin, requestId, address, "room.changed", "room", id, found.get().name(), details);
-            return new Result.Devices(affected, true);
-        });
+            throw e;
+        }
     }
 
     // ---------------------------------------------------------------- helpers
 
     private static Optional<Room> findRoom(StorageSession s, UUID id, boolean lock) {
-        return s.queryOne("SELECT r.id, r.branch_id, r.name, r.revision, (SELECT count(*) FROM app.room_device d"
-                + " WHERE d.organization_id = r.organization_id AND d.room_id = r.id) AS device_count"
+        return s.queryOne("SELECT r.id, r.branch_id, r.name, r.revision, " + DEVICE_COUNT
                 + " FROM app.room r WHERE r.id = ?" + (lock ? " FOR UPDATE OF r" : ""), id).map(DeviceRooms::room);
     }
 

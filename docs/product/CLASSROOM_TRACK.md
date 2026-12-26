@@ -48,9 +48,10 @@ content). Earlier reading: `COMPETITOR_ANALYSIS.md` §3.
 **C-1 built** (2026-12-26, not accepted): change file 0021 (`app.branch`, `app.room`, `app.room_device`, row rules),
 `DeviceRooms` and `RoomController` (`/api/v1/branches`, `/api/v1/rooms/{id}`, `/devices?roomId=`, the room on the device
 page), console pages Rooms and room details. Checks without Docker: server 742 tests, 0 failed, 3 skipped (container);
-console Vitest 99/99; Playwright 37/37 (5 new in `e2e/rooms.spec.ts`). Known LOW points: a parallel add of one device
-to two rooms or a parallel create of one name gives the generic 409; a move counts in the target room's revision and
-record only; revoked and retired devices stay counted in their room.
+console Vitest 99/99; Playwright 37/37 (5 new in `e2e/rooms.spec.ts`). The three LOW points of the audit are fixed
+(2026-12-26): a parallel create or rename to one name gives 409 `already_exists`, parallel device changes wait for each
+other (devices, then rooms locked in one order; no deadlock, no retry); a room that a device leaves gets a new revision
+and its own `room.changed` record; revoked and retired devices stay in their room but are not in `deviceCount`.
 
 C-1 to C-4 need no open decision and can be built now. Windows agent answers: register §1.27 and §1.28; C-5a is decided and can be built; its end-to-end check runs on the Product Owner's own Windows computer after DK-A (D-175); C-7 is decided (room code D-176, MSI and signing D-177); no agent self-update in C-5 (D-178).
 

@@ -212,4 +212,101 @@ class DeviceRoomsDatabaseTest {
         assertThat(rooms.deleteBranch(user(b, ADMIN), branch.id(), "r", "192.0.2.1"))
                 .isInstanceOf(DeviceRooms.Result.NotFound.class);
     }
+
+    /** Audit LOW 2: a room that a device leaves changes too (revision and its own record). */
+    @Test
+    void aRoomThatADeviceLeavesGetsANewRevisionAndItsOwnRecord() {
+        DeviceRooms.Branch branch = branch(a, "Leaves");
+        DeviceRooms.Room one = room(a, branch.id(), "From");
+        DeviceRooms.Room two = room(a, branch.id(), "To");
+        UUID pc = device(a, "PC-L", "active");
+        rooms.devices(user(a, ADMIN), one.id(), List.of(pc), null, "r", "192.0.2.1");
+        long fromBefore = rooms.room(user(a, READER), one.id()).orElseThrow().revision();
+
+        assertThat(rooms.devices(user(a, ADMIN), two.id(), List.of(pc), null, "r", "192.0.2.1"))
+                .isEqualTo(new DeviceRooms.Result.Devices(1, true));
+        DeviceRooms.Room from = rooms.room(user(a, READER), one.id()).orElseThrow();
+        assertThat(from.revision()).isEqualTo(fromBefore + 1);
+        assertThat(from.deviceCount()).isZero();
+        assertThat(sql("SELECT details->>'moved_to_other_room' || '|' || (details->>'to_room_id')"
+                + " FROM audit.organization_record WHERE organization_id = '" + a.value() + "' AND action ="
+                + " 'room.changed' AND target_id = '" + one.id() + "' AND details ? 'moved_to_other_room';"))
+                .isEqualTo("1|" + two.id());
+    }
+
+    /** Audit LOW 3: revoked and retired devices stay in their room but are not counted. */
+    @Test
+    void revokedAndRetiredDevicesAreNotCounted() {
+        DeviceRooms.Branch branch = branch(a, "Counts");
+        DeviceRooms.Room room = room(a, branch.id(), "Lab");
+        UUID first = device(a, "PC-C1", "active");
+        UUID second = device(a, "PC-C2", "active");
+        rooms.devices(user(a, ADMIN), room.id(), List.of(first, second), null, "r", "192.0.2.1");
+        assertThat(rooms.room(user(a, READER), room.id()).orElseThrow().deviceCount()).isEqualTo(2);
+
+        sql("UPDATE app.device SET state = 'revoked', revoked_at = now() WHERE id = '" + first + "';");
+        assertThat(rooms.room(user(a, READER), room.id()).orElseThrow().deviceCount()).isEqualTo(1);
+        assertThat(rooms.list(user(a, READER)).stream().flatMap(x -> x.rooms().stream())
+                .filter(r -> r.id().equals(room.id())).findFirst().orElseThrow().deviceCount()).isEqualTo(1);
+        assertThat(sql("SELECT count(*) FROM app.room_device WHERE room_id = '" + room.id() + "';")).isEqualTo("2");
+    }
+
+    /** Audit LOW 1: parallel creates of one name give one branch and "already exists", never a bare conflict. */
+    @Test
+    void parallelCreatesOfOneNameGiveOneBranchAndAlreadyExists() throws Exception {
+        List<DeviceRooms.Result> results = parallel(8, i -> rooms.createBranch(user(a, ADMIN), "Race", "r",
+                "192.0.2.1"));
+        assertThat(results).filteredOn(DeviceRooms.Result.BranchDone.class::isInstance).hasSize(1);
+        assertThat(results).filteredOn(DeviceRooms.Result.NameUsed.class::isInstance).hasSize(7);
+    }
+
+    /**
+     * Audit LOW 1: parallel adds of one device to different rooms wait for each other (no bare conflict), and moves of
+     * the same devices in opposite directions never deadlock; the device is in exactly one room.
+     */
+    @Test
+    void parallelDeviceChangesWaitForEachOtherAndNeverDeadlock() throws Exception {
+        DeviceRooms.Branch branch = branch(a, "Parallel");
+        List<DeviceRooms.Room> targets = new java.util.ArrayList<>();
+        for (int i = 0; i < 6; i++) {
+            targets.add(room(a, branch.id(), "P" + i));
+        }
+        UUID pc = device(a, "PC-P", "active");
+        List<DeviceRooms.Result> adds = parallel(6, i -> rooms.devices(user(a, ADMIN), targets.get(i).id(),
+                List.of(pc), null, "r", "192.0.2.1"));
+        assertThat(adds).allMatch(DeviceRooms.Result.Devices.class::isInstance);
+        assertThat(sql("SELECT count(*) FROM app.room_device WHERE device_id = '" + pc + "';")).isEqualTo("1");
+
+        UUID p = device(a, "PC-X", "active");
+        UUID q = device(a, "PC-Y", "active");
+        List<DeviceRooms.Result> moves = parallel(12, i -> rooms.devices(user(a, ADMIN),
+                targets.get(i % 2).id(), i % 2 == 0 ? List.of(p, q) : List.of(q, p), null, "r", "192.0.2.1"));
+        assertThat(moves).allMatch(DeviceRooms.Result.Devices.class::isInstance);
+        assertThat(sql("SELECT count(*) || '|' || count(DISTINCT room_id) FROM app.room_device WHERE device_id IN ('"
+                + p + "', '" + q + "');")).isEqualTo("2|1");
+    }
+
+    /** Runs the work n times at once (all start together); any exception fails the test. */
+    private static List<DeviceRooms.Result> parallel(int n,
+            java.util.function.IntFunction<DeviceRooms.Result> work) throws Exception {
+        java.util.concurrent.ExecutorService pool = java.util.concurrent.Executors.newFixedThreadPool(n);
+        try {
+            java.util.concurrent.CyclicBarrier start = new java.util.concurrent.CyclicBarrier(n);
+            List<java.util.concurrent.Future<DeviceRooms.Result>> futures = new java.util.ArrayList<>();
+            for (int i = 0; i < n; i++) {
+                int index = i;
+                futures.add(pool.submit(() -> {
+                    start.await();
+                    return work.apply(index);
+                }));
+            }
+            List<DeviceRooms.Result> results = new java.util.ArrayList<>();
+            for (java.util.concurrent.Future<DeviceRooms.Result> f : futures) {
+                results.add(f.get(60, java.util.concurrent.TimeUnit.SECONDS));
+            }
+            return results;
+        } finally {
+            pool.shutdownNow();
+        }
+    }
 }

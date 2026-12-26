@@ -493,3 +493,13 @@ recorded, cancellable; an exception to D-155 for this kind of code only; SRS FR-
 security), D-177 (signed MSI with silent mode; code-signing certificate before the pilot, test signature until then),
 D-178 (no agent self-update in C-5; signed rule sets from the first agent version; self-update before the pilot ends).
 Every question of `WINDOWS_AGENT_DECISION_REQUESTS.md` is answered. Nothing of the agent is built yet.
+
+### Rooms: the three LOW points of the C-1 audit fixed (2026-12-26)
+
+`DeviceRooms`: a parallel create or rename to one name gives 409 `already_exists` (23505 of the name index), not the
+generic conflict; a device change locks the devices, then the rooms (target and every room a device leaves) in the
+order of their identity, so parallel changes of the same device wait instead of failing and moves in opposite
+directions cannot deadlock (no retry); a room that a device leaves gets a new revision and its own `room.changed`
+record (`moved_to_other_room`, `to_room_id`); `deviceCount` leaves out revoked and retired devices (they stay in the
+room). Four new database tests in `DeviceRoomsDatabaseTest`; all four fail on the old code. Checks without Docker on a
+clean export of `4c6c7a7` with the change: server 762 tests, 0 failed, 3 skipped (need the container). Not accepted.
