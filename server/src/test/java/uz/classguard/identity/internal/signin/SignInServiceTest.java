@@ -152,7 +152,7 @@ class SignInServiceTest {
         // D-181 Q3: the pending second step is stored, by hash only.
         assertThat(sql("SELECT step || ' ' || (token_hash = '" + ((SignInResult.FactorNeeded) result).challenge()
                 .hash() + "') FROM app.sign_in_challenge WHERE organization_id = '" + org.id().value() + "';"))
-                .isEqualTo("register t");
+                .isEqualTo("register true");
         assertThat(sql("SELECT count(*) FROM app.user_session WHERE organization_id = '" + org.id().value() + "';"))
                 .isEqualTo("0");
         assertThat(sql("SELECT count(*) FROM audit.organization_record WHERE request_id = '" + attempt.requestId()
@@ -189,12 +189,19 @@ class SignInServiceTest {
     }
 
     @Test
-    void suspendedOrganizationRefusesAlsoTheCorrectPassword() {
+    void suspendedOrganizationIsNamedOnlyAfterTheCorrectPassword() {
         Org org = organization("active");
         storage.inOrganization(org.id(), Access.READ_WRITE,
                 s -> s.update("UPDATE app.organization SET state = 'suspended'"));
+        // D-192: the correct password learns of the suspension, a wrong one gets the neutral refusal.
         assertThat(service().signIn(attempt(org.name(), "user@example.org", PASSWORD, "192.0.2.7")))
+                .isEqualTo(new SignInResult.OrganizationSuspended());
+        assertThat(service().signIn(attempt(org.name(), "user@example.org", "wrong password", "192.0.2.7")))
                 .isEqualTo(new SignInResult.Refused());
+        assertThat(sql("SELECT count(*) FROM app.user_session;")).isEqualTo("0");
+        assertThat(sql("SELECT count(*) FROM audit.organization_record WHERE organization_id = '" + org.id().value()
+                + "' AND action = 'signin.failed' AND details->>'reason' = 'suspended_organization';"))
+                .isEqualTo("1");
     }
 
     /** FR-IAM-003/1 (a), /2, /5: the 5th failure starts a waiting time; then even the correct password is refused. */

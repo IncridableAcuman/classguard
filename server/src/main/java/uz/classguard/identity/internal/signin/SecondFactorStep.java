@@ -219,7 +219,7 @@ public final class SecondFactorStep {
                 signIn.knownBrowsers().endAtOwnLimit(s, browser, request.requestId(), request.networkAddress());
             }
             AuditRecord record = new AuditRecord(request.requestId(), account.operator() ? ActorKind.OPERATOR
-                    : ActorKind.USER, null, null, request.networkAddress(), "factor.verification_failed",
+                    : ActorKind.USER, null, null, request.networkAddress(), "signin.factor_failed",
                     AuditResult.REFUSED, account.operator() ? "operator" : "user", account.id(), null, details);
             if (audit.recordFailureWithinLimit(s, record, signIn.settings().recordsPerHour(),
                     signIn.settings().recordsPerDay()).isEmpty()) {
@@ -283,7 +283,7 @@ public final class SecondFactorStep {
         details.put("kind", "verification");
         inAccount(account, s -> {
             AuditRecord record = new AuditRecord(requestId, account.operator() ? ActorKind.OPERATOR : ActorKind.USER,
-                    principal.actor(), principal.actorName(), networkAddress, "factor.verification_failed",
+                    principal.actor(), principal.actorName(), networkAddress, "signin.verification_failed",
                     AuditResult.REFUSED, account.operator() ? "operator" : "user", principal.actor(), null, details);
             if (audit.recordFailureWithinLimit(s, record, signIn.settings().recordsPerHour(),
                     signIn.settings().recordsPerDay()).isEmpty()) {

@@ -33,6 +33,13 @@ public sealed interface SignInResult {
         }
     }
 
+    /**
+     * D-192: the password of an active account was correct, but its organization is suspended. Only this case gets an
+     * own answer (403 {@code organization_suspended}), never a wrong password or an unknown account; no session.
+     */
+    record OrganizationSuspended() implements SignInResult {
+    }
+
     /** The same 401 for every reason; carries no reason on purpose. */
     record Refused() implements SignInResult {
     }

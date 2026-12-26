@@ -174,6 +174,8 @@ export const api = {
 
   auditForTarget: (target: string, signal?: AbortSignal) =>
     request<Page<AuditEvent>>('/api/v1/audit-events', { query: { target, limit: 50 }, signal }),
+  auditEvents: (filter: { from?: string; to?: string; action?: string; cursor?: string }, signal?: AbortSignal) =>
+    request<Page<AuditEvent>>('/api/v1/audit-events', { query: { ...filter, limit: 50 }, signal }),
 
   enrollmentTokens: (state: EnrollmentTokenState | undefined, cursor?: string, signal?: AbortSignal) =>
     request<Page<EnrollmentToken>>('/api/v1/enrollment-tokens', { query: { state, cursor, limit: 50 }, signal }),

@@ -239,6 +239,11 @@ public final class SignInService {
                     : "not_completed".equals(account.get().state()) ? "incomplete_account"
                     : !"active".equals(account.get().state()) ? "disabled_account" : "wrong_password";
             fail(account, attemptId, key, network, attempt, reason, operator, browser);
+            // D-192: a correct password of an active account in a suspended organization is told so; the record above
+            // keeps the reason, the answer names only the suspension.
+            if (passwordMatches && "suspended_organization".equals(reason) && "active".equals(account.get().state())) {
+                return new SignInResult.OrganizationSuspended();
+            }
             return new SignInResult.Refused();
         } catch (PasswordGate.Overloaded e) {
             refused.count(RefusedRequests.Kind.OVERLOADED);

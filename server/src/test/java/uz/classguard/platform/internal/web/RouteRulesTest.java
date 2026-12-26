@@ -78,6 +78,13 @@ class RouteRulesTest {
             Map.entry("POST /api/v1/users/{id}/password-reset", "user.manage+V"),
             Map.entry("POST /api/v1/password-resets/complete", "OPEN"),
             Map.entry("PUT /api/v1/me/password", "SESSION+V"),
+            // D-181: the second factor.
+            Map.entry("POST /api/v1/session/factor/registration", "OPEN"),
+            Map.entry("POST /api/v1/session/factor", "OPEN"),
+            Map.entry("POST /api/v1/session/verify", "SESSION"),
+            Map.entry("GET /api/v1/me/factor", "SESSION"),
+            Map.entry("POST /api/v1/me/factor/recovery-codes", "SESSION+V"),
+            Map.entry("POST /api/v1/users/{id}/factor-reset", "user.manage+V"),
             // D-184: own sessions, own sign-in history, forced sign-out.
             Map.entry("GET /api/v1/me/sessions", "SESSION"),
             Map.entry("DELETE /api/v1/me/sessions", "SESSION"),

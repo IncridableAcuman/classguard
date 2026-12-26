@@ -100,7 +100,9 @@ class SessionRouteTest {
         HttpResponse<String> response = signIn("Route-Org", "User@Example.org", PASSWORD);
         assertThat(response.statusCode()).isEqualTo(200);
         assertThat(response.body()).isEqualTo("{\"nextStep\":\"register_factor\"}");
-        assertThat(response.headers().allValues("Set-Cookie")).isEmpty();
+        // D-181: only the cookie of the pending second step, never a session cookie.
+        assertThat(response.headers().allValues("Set-Cookie")).singleElement().asString()
+                .startsWith("__Host-cg_signin_step=").contains("HttpOnly").contains("Max-Age=300");
         assertThat(database.admin("classguard", "SELECT count(*) FROM app.user_session;")).isEqualTo("0");
     }
 

@@ -111,6 +111,8 @@ class SessionController {
             case SignInResult.FactorNeeded f -> ResponseEntity.ok().header(HttpHeaders.SET_COOKIE,
                     SessionCookies.set(SignedInAnswer.STEP_COOKIE, f.challenge().reveal(),
                             java.time.Duration.ofMinutes(5))).body(Map.of("nextStep", f.step()));
+            case SignInResult.OrganizationSuspended o -> ResponseEntity.status(HttpStatus.FORBIDDEN)
+                    .body(ApiError.of("organization_suspended", "The organization is suspended."));
             case SignInResult.Refused r -> ResponseEntity.status(HttpStatus.UNAUTHORIZED)
                     .body(ApiError.of("sign_in_refused", "Sign-in refused."));
             case SignInResult.Unavailable u -> unavailable();
