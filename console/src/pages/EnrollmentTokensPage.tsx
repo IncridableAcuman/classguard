@@ -87,7 +87,7 @@ export function EnrollmentTokensPage() {
       {manage && created === null && <CreateForm onCreated={(tokens) => { setCreated(tokens); list.reload(); }} />}
       {created !== null && <Reveal tokens={created} onDone={() => setCreated(null)} />}
 
-      <div className="mb-4 flex flex-wrap items-center gap-2 rounded-xl border bg-card/60 p-2 shadow-xs">
+      <div className="mb-4 flex flex-wrap items-center gap-2 rounded-xl border bg-card/60 p-2 shadow-xs [&>label]:mb-0">
         <Field>
           <span>State</span>
           <NativeSelect value={state} onChange={(e) => onFilter(e.target.value)}>

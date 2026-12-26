@@ -66,12 +66,13 @@ export function DevicesPage() {
         </div>
       </PageHeader>
 
-      <div className="mb-4 flex flex-wrap items-center gap-2 rounded-xl border bg-card/60 p-2 shadow-xs" role="search">
+      <div className="mb-4 flex flex-wrap items-center gap-2 rounded-xl border bg-card/60 p-2 shadow-xs [&>label]:mb-0" role="search">
         <form onSubmit={onSearch} className="flex gap-1.5">
           <label className="sr-only" htmlFor="device-search">
             Search devices by name
           </label>
           <Input
+            className="w-60"
             id="device-search"
             type="search"
             placeholder="Search by name"

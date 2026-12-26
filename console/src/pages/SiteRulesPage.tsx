@@ -113,16 +113,16 @@ function TimeZoneCard({ manage }: { manage: boolean }) {
 
   return (
     <Card as="form" className="mt-5 flex flex-wrap items-end gap-2" onSubmit={onSave} aria-label="Time zone">
-      <label>
+      <label className="flex flex-col gap-1.5 text-sm font-medium">
         Time zone of lesson timetables
-        <NativeSelect value={shown} onChange={(e) => setZone(e.target.value)} disabled={!manage || busy}>
+        <NativeSelect wrapClassName="min-w-64" value={shown} onChange={(e) => setZone(e.target.value)} disabled={!manage || busy}>
           {options.map((z) => <option key={z} value={z}>{z}</option>)}
         </NativeSelect>
       </label>
       {manage && (
         <Button variant="outline" type="submit" disabled={busy || shown === s.timeZone}>Save time zone</Button>
       )}
-      {error && <FormError>{error}</FormError>}
+      {error && <FormError className="basis-full">{error}</FormError>}
     </Card>
   );
 }
@@ -158,11 +158,11 @@ function CreateForm() {
 
   return (
     <Card as="form" className="mt-5 flex flex-wrap items-end gap-2" onSubmit={onSubmit} aria-label="New rule set" noValidate>
-      <label>
+      <label className="flex flex-col gap-1.5 text-sm font-medium">
         Name
-        <Input value={name} onChange={(e) => setName(e.target.value)} maxLength={100} disabled={busy} />
+        <Input className="w-64" value={name} onChange={(e) => setName(e.target.value)} maxLength={100} disabled={busy} />
       </label>
-      <label>
+      <label className="flex flex-col gap-1.5 text-sm font-medium">
         Mode
         <NativeSelect value={mode} onChange={(e) => setMode(e.target.value as SiteRuleMode)} disabled={busy}>
           <option value="block">{MODE_LABEL.block}</option>
@@ -172,7 +172,7 @@ function CreateForm() {
       <Button type="submit" disabled={busy}>
         {busy ? 'Creating…' : 'Create rule set'}
       </Button>
-      {error && <FormError>{error}</FormError>}
+      {error && <FormError className="basis-full">{error}</FormError>}
     </Card>
   );
 }

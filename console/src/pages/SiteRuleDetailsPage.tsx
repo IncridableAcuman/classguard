@@ -169,12 +169,12 @@ export function SiteRuleDetailsPage() {
             ? 'Every site opens except the ones listed.'
             : 'Only the listed sites open; everything else is closed. The list cannot be published empty.'}
         </p>
-        <label>
+        <label className="my-3 flex flex-col gap-1.5 text-sm font-medium">
           Domains, one per line (a domain also covers its subdomains)
           <Textarea rows={8} value={domains} onChange={(e) => setDomains(e.target.value)} disabled={!editable || busy}
             placeholder="youtube.com" spellCheck={false} />
         </label>
-        <label>
+        <label className="my-3 flex flex-col gap-1.5 text-sm font-medium">
           Pages, one address per line
           <Textarea rows={4} value={pages} onChange={(e) => setPages(e.target.value)} disabled={!editable || busy}
             placeholder="youtube.com/watch?v=…" spellCheck={false} />
