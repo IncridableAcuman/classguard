@@ -93,6 +93,11 @@ func (k *Key) TLSCertificate() tls.Certificate {
 // Save writes the sealed private key and the certificate into dir, readable only by the owner (the directory itself
 // is made private by package state).
 func (k *Key) Save(dir string, p Protector) error {
+	return k.SaveAs(dir, "device", p)
+}
+
+// SaveAs stores the key under another name ("next" during a renewal, "previous" for 7 days after it; FR-AGENT-004).
+func (k *Key) SaveAs(dir, name string, p Protector) error {
 	pkcs8, err := x509.MarshalPKCS8PrivateKey(k.Private)
 	if err != nil {
 		return err
@@ -102,10 +107,10 @@ func (k *Key) Save(dir string, p Protector) error {
 	if err != nil {
 		return fmt.Errorf("seal device key: %w", err)
 	}
-	if err := writePrivate(filepath.Join(dir, keyFile), sealed); err != nil {
+	if err := writePrivate(filepath.Join(dir, name+".key"), sealed); err != nil {
 		return err
 	}
-	return writePrivate(filepath.Join(dir, certFile), pem.EncodeToMemory(&pem.Block{Type: "CERTIFICATE", Bytes: k.der}))
+	return writePrivate(filepath.Join(dir, name+".crt"), pem.EncodeToMemory(&pem.Block{Type: "CERTIFICATE", Bytes: k.der}))
 }
 
 // ErrNoKey means that no key was saved in the directory yet.
@@ -113,7 +118,12 @@ var ErrNoKey = errors.New("no device key")
 
 // Load reads the key saved by Save and checks that the certificate belongs to it.
 func Load(dir string, p Protector) (*Key, error) {
-	sealed, err := os.ReadFile(filepath.Join(dir, keyFile))
+	return LoadAs(dir, "device", p)
+}
+
+// LoadAs reads the key stored under the name; ErrNoKey when there is none.
+func LoadAs(dir, name string, p Protector) (*Key, error) {
+	sealed, err := os.ReadFile(filepath.Join(dir, name+".key"))
 	if errors.Is(err, os.ErrNotExist) {
 		return nil, ErrNoKey
 	}
@@ -133,7 +143,7 @@ func Load(dir string, p Protector) (*Key, error) {
 	if !ok || priv.Curve != elliptic.P256() {
 		return nil, errors.New("device key is not P-256")
 	}
-	certPEM, err := os.ReadFile(filepath.Join(dir, certFile))
+	certPEM, err := os.ReadFile(filepath.Join(dir, name+".crt"))
 	if err != nil {
 		return nil, err
 	}
@@ -150,6 +160,23 @@ func Load(dir string, p Protector) (*Key, error) {
 		return nil, errors.New("device certificate does not match the key")
 	}
 	return &Key{Private: priv, Certificate: cert, der: block.Bytes}, nil
+}
+
+// RemoveAs deletes the key stored under the name; no key is no error.
+func RemoveAs(dir, name string) error {
+	for _, f := range []string{name + ".key", name + ".crt"} {
+		if err := os.Remove(filepath.Join(dir, f)); err != nil && !errors.Is(err, os.ErrNotExist) {
+			return err
+		}
+	}
+	return nil
+}
+
+// Sign returns the ECDSA (SHA-256, ASN.1 DER) signature of the message with this key: the proof of possession of a
+// new key in a renewal.
+func (k *Key) Sign(message []byte) ([]byte, error) {
+	sum := sha256.Sum256(message)
+	return ecdsa.SignASN1(rand.Reader, k.Private, sum[:])
 }
 
 func writePrivate(path string, data []byte) error {

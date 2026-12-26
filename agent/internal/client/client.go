@@ -15,13 +15,33 @@ import (
 	"net"
 	"net/http"
 	"strconv"
+	"sync"
 	"time"
 )
 
 // Client talks to one server.
 type Client struct {
-	base string
-	http *http.Client
+	base      string
+	http      *http.Client
+	transport *http.Transport
+	mu        sync.RWMutex
+	device    tls.Certificate
+}
+
+// SetCertificate makes the client present another device key (FR-AGENT-004 renewal); open connections are closed so
+// that the next request makes a new TLS handshake with it.
+func (c *Client) SetCertificate(device tls.Certificate) {
+	c.mu.Lock()
+	c.device = device
+	c.mu.Unlock()
+	c.transport.CloseIdleConnections()
+}
+
+func (c *Client) certificate() *tls.Certificate {
+	c.mu.RLock()
+	defer c.mu.RUnlock()
+	d := c.device
+	return &d
 }
 
 // New builds a client for server ("name" or "name:port") that trusts only the given authorities and presents
@@ -37,12 +57,13 @@ func New(server, address string, authorities []byte, device tls.Certificate) (*C
 	if h, _, err := net.SplitHostPort(server); err == nil {
 		host = h
 	}
+	c := &Client{base: "https://" + server, device: device}
 	config := &tls.Config{
 		RootCAs:    pool,
 		ServerName: host,
 		MinVersion: tls.VersionTLS12,
 		GetClientCertificate: func(*tls.CertificateRequestInfo) (*tls.Certificate, error) {
-			return &device, nil
+			return c.certificate(), nil
 		},
 	}
 	transport := &http.Transport{
@@ -59,7 +80,9 @@ func New(server, address string, authorities []byte, device tls.Certificate) (*C
 			return dialer.DialContext(ctx, network, address)
 		}
 	}
-	return &Client{base: "https://" + server, http: &http.Client{Transport: transport, Timeout: 30 * time.Second}}, nil
+	c.transport = transport
+	c.http = &http.Client{Transport: transport, Timeout: 30 * time.Second}
+	return c, nil
 }
 
 // Error is an answer other than success.
@@ -130,6 +153,34 @@ type BeatAnswer struct {
 	IntervalSeconds int               `json:"intervalSeconds"`
 	Tasks           []json.RawMessage `json:"tasks"`
 	PolicyChanged   bool              `json:"policyChanged"`
+}
+
+// Renewal is the body of POST /agent/v1/credential (FR-AGENT-004).
+type Renewal struct {
+	PublicKey     string `json:"publicKey"`
+	Proof         string `json:"proof"`
+	KeyProtection string `json:"keyProtection,omitempty"`
+}
+
+// Renewed is the answer of an accepted renewal.
+type Renewed struct {
+	Fingerprint string    `json:"fingerprint"`
+	ExpiresAt   time.Time `json:"expiresAt"`
+}
+
+// RenewCredential asks for a new credential with the present key; the proof is the new key's signature.
+func (c *Client) RenewCredential(ctx context.Context, r Renewal) (Renewed, error) {
+	var out Renewed
+	err := c.post(ctx, "/agent/v1/credential", r, &out)
+	return out, err
+}
+
+// ConfirmCredential uses the new key for the first time; the server ends the old credential.
+func (c *Client) ConfirmCredential(ctx context.Context) error {
+	var out struct {
+		ExpiresAt time.Time `json:"expiresAt"`
+	}
+	return c.post(ctx, "/agent/v1/credential/confirm", struct{}{}, &out)
 }
 
 // Heartbeat sends one heartbeat.

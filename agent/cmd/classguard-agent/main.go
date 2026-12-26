@@ -38,6 +38,7 @@ import (
 	"uz.classguard/agent/internal/enforce"
 	"uz.classguard/agent/internal/inventory"
 	"uz.classguard/agent/internal/metrics"
+	"uz.classguard/agent/internal/renew"
 	"uz.classguard/agent/internal/rules"
 	"uz.classguard/agent/internal/state"
 	"uz.classguard/agent/internal/sysinfo"
@@ -288,6 +289,7 @@ type agent struct {
 	inventory *inventory.Loop
 	metrics   *metrics.Loop
 	tasks     *tasks.Loop
+	renew     *renew.Renewer
 }
 
 func (a *agent) Run(ctx context.Context) {
@@ -304,6 +306,9 @@ func (a *agent) Run(ctx context.Context) {
 	if a.tasks != nil {
 		wg.Go(func() { a.tasks.Run(ctx) })
 	}
+	if a.renew != nil {
+		wg.Go(func() { a.renew.Run(ctx) })
+	}
 	a.beat.Run(ctx)
 	wg.Wait()
 }
@@ -316,7 +321,13 @@ func prepare(dir string, log *slog.Logger) (*agent, error) {
 	protector := devicekey.Default()
 	key, err := devicekey.Load(dir, protector)
 	if err != nil {
-		return nil, err
+		// FR-AGENT-004: a renewal stopped while the confirmed new key was written; the "next" key is that key.
+		next, nextErr := devicekey.LoadAs(dir, "next", protector)
+		if nextErr != nil || next.Save(dir, protector) != nil {
+			return nil, err
+		}
+		key = next
+		_ = devicekey.RemoveAs(dir, "next")
 	}
 	authority, err := state.Authority(dir)
 	if err != nil {
@@ -339,6 +350,9 @@ func prepare(dir string, log *slog.Logger) (*agent, error) {
 		// Without a counter the heartbeat goes without copy detection rather than with a value that could repeat.
 		log.Warn("heartbeat counter unavailable", "error", err)
 	}
+	// FR-AGENT-004: renew the device credential when it is older than 30 days.
+	a.renew = &renew.Renewer{Dir: dir, Protector: protector, Server: c, Device: s.DeviceID, Current: key,
+		Protection: protector.Kind(), Log: log.With("part", "renew").Info}
 	a.inventory = &inventory.Loop{Sender: c, Collect: sysinfo.CollectInventory, Log: log.With("part", "inventory")}
 	a.metrics = &metrics.Loop{Sender: c, Read: sysinfo.ReadCounters, Log: log.With("part", "metrics")}
 	if a.rules != nil {
