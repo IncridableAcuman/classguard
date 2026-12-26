@@ -72,6 +72,43 @@ export interface Branch {
   revision: number;
 }
 
+/** Website rules (classroom track C-2). `block`: the listed sites are closed; `allow_only`: only they open. */
+export type SiteRuleMode = 'block' | 'allow_only';
+
+export interface SiteRuleContent {
+  mode: SiteRuleMode;
+  /** Each domain also covers its subdomains. */
+  domains: string[];
+  /** Host and path, with the query, without scheme. */
+  pages: string[];
+}
+
+export interface RoomRef {
+  id: string;
+  name: string | null;
+}
+
+export interface ListedSiteRules {
+  id: string;
+  name: string;
+  mode: SiteRuleMode;
+  entries: number;
+  currentVersion: number | null;
+  rooms: RoomRef[];
+}
+
+export interface SiteRules {
+  id: string;
+  name: string;
+  draft: SiteRuleContent & { published: boolean; changedAt: string; changedBy: string };
+  currentVersion: number | null;
+  versions: (SiteRuleContent & { version: number; publishedAt: string; publishedBy: { id: string; name: string } })[];
+  rooms: RoomRef[];
+  createdAt: string;
+  archivedAt: string | null;
+  revision: number;
+}
+
 export interface RoomDeviceChange {
   affectedDevices: number;
   changed: boolean;

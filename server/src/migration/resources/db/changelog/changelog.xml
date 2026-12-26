@@ -31,4 +31,5 @@
     <include file="0019-time-zone-independent-lifetimes.sql" relativeToChangelogFile="true"/>
     <include file="0020-enrollment-fresh-inserts.sql" relativeToChangelogFile="true"/>
     <include file="0021-rooms.sql" relativeToChangelogFile="true"/>
+    <include file="0022-site-rules.sql" relativeToChangelogFile="true"/>
 </databaseChangeLog>

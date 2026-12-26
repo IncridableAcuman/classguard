@@ -23,6 +23,14 @@ class PolicyRoutes implements RouteRules {
                 RouteRule.permission("PATCH", "/api/v1/policies/{id}", "policy.manage"),
                 RouteRule.permission("DELETE", "/api/v1/policies/{id}", "policy.manage"),
                 RouteRule.verified("POST", "/api/v1/policies/{id}/versions", "policy.manage"),
-                RouteRule.permission("PUT", "/api/v1/policies/{id}/assignments", "policy.manage"));
+                RouteRule.permission("PUT", "/api/v1/policies/{id}/assignments", "policy.manage"),
+                // Classroom track C-2 (D-165): website rules; publishing needs a recent verification like policies.
+                RouteRule.permission("GET", "/api/v1/site-rules", "policy.read"),
+                RouteRule.permission("GET", "/api/v1/site-rules/{id}", "policy.read"),
+                RouteRule.permission("POST", "/api/v1/site-rules", "policy.manage"),
+                RouteRule.permission("PATCH", "/api/v1/site-rules/{id}", "policy.manage"),
+                RouteRule.permission("DELETE", "/api/v1/site-rules/{id}", "policy.manage"),
+                RouteRule.verified("POST", "/api/v1/site-rules/{id}/versions", "policy.manage"),
+                RouteRule.permission("PUT", "/api/v1/site-rules/{id}/rooms", "policy.manage"));
     }
 }

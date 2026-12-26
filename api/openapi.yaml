@@ -1493,6 +1493,202 @@ paths:
         '409': {$ref: '#/components/responses/Error'}
         '422': {$ref: '#/components/responses/Error'}
         '503': {$ref: '#/components/responses/Error'}
+  /api/v1/site-rules:
+    get:
+      tags: [policies]
+      operationId: listSiteRules
+      summary: Website rule sets that are not archived, with their rooms (classroom track C-2)
+      security:
+        - userSession: []
+      responses:
+        '200':
+          description: All rule sets by name.
+          content:
+            application/json:
+              schema:
+                type: object
+                additionalProperties: false
+                required: [items]
+                properties:
+                  items: {type: array, items: {$ref: '#/components/schemas/ListedSiteRules'}}
+        '401': {$ref: '#/components/responses/Error'}
+        '403': {$ref: '#/components/responses/Error'}
+        '503': {$ref: '#/components/responses/Error'}
+    post:
+      tags: [policies]
+      operationId: createSiteRules
+      summary: Create a website rule set with an empty draft
+      security:
+        - userSession: []
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              type: object
+              additionalProperties: false
+              required: [name]
+              properties:
+                name: {type: string, minLength: 1, maxLength: 100}
+                mode: {type: string, enum: [block, allow_only]}
+      responses:
+        '201':
+          description: Created.
+          content:
+            application/json:
+              schema: {$ref: '#/components/schemas/SiteRules'}
+        '400': {$ref: '#/components/responses/Error'}
+        '401': {$ref: '#/components/responses/Error'}
+        '403': {$ref: '#/components/responses/Error'}
+        '409': {$ref: '#/components/responses/Error'}
+        '422': {$ref: '#/components/responses/Error'}
+        '503': {$ref: '#/components/responses/Error'}
+  /api/v1/site-rules/{id}:
+    get:
+      tags: [policies]
+      operationId: getSiteRules
+      summary: One rule set with its draft, versions and rooms
+      security:
+        - userSession: []
+      parameters:
+        - {name: id, in: path, required: true, schema: {type: string, format: uuid}}
+      responses:
+        '200':
+          description: The rule set.
+          content:
+            application/json:
+              schema: {$ref: '#/components/schemas/SiteRules'}
+        '401': {$ref: '#/components/responses/Error'}
+        '403': {$ref: '#/components/responses/Error'}
+        '404': {$ref: '#/components/responses/Error'}
+        '503': {$ref: '#/components/responses/Error'}
+    patch:
+      tags: [policies]
+      operationId: changeSiteRules
+      summary: Change name, mode or entries of the draft; a refused entry is named as domains[n] or pages[n]
+      security:
+        - userSession: []
+      parameters:
+        - {name: id, in: path, required: true, schema: {type: string, format: uuid}}
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              type: object
+              additionalProperties: false
+              required: [revision]
+              properties:
+                name: {type: string, minLength: 1, maxLength: 100}
+                mode: {type: string, enum: [block, allow_only]}
+                domains: {type: array, maxItems: 1000, items: {type: string, maxLength: 2008}}
+                pages: {type: array, maxItems: 1000, items: {type: string, maxLength: 2008}}
+                revision: {type: integer, minimum: 1}
+      responses:
+        '200':
+          description: The rule set.
+          content:
+            application/json:
+              schema: {$ref: '#/components/schemas/SiteRules'}
+        '400': {$ref: '#/components/responses/Error'}
+        '401': {$ref: '#/components/responses/Error'}
+        '403': {$ref: '#/components/responses/Error'}
+        '404': {$ref: '#/components/responses/Error'}
+        '409': {$ref: '#/components/responses/Error'}
+        '422': {$ref: '#/components/responses/Error'}
+        '503': {$ref: '#/components/responses/Error'}
+    delete:
+      tags: [policies]
+      operationId: archiveSiteRules
+      summary: Archive a rule set without rooms (409 state_conflict, field rooms, while rooms use it)
+      security:
+        - userSession: []
+      parameters:
+        - {name: id, in: path, required: true, schema: {type: string, format: uuid}}
+      responses:
+        '204': {description: Archived.}
+        '400': {$ref: '#/components/responses/Error'}
+        '401': {$ref: '#/components/responses/Error'}
+        '403': {$ref: '#/components/responses/Error'}
+        '404': {$ref: '#/components/responses/Error'}
+        '409': {$ref: '#/components/responses/Error'}
+        '503': {$ref: '#/components/responses/Error'}
+  /api/v1/site-rules/{id}/versions:
+    post:
+      tags: [policies]
+      operationId: publishSiteRules
+      summary: Publish the draft as the next version (recent verification; 422 entries for an empty draft)
+      security:
+        - userSession: []
+      parameters:
+        - {name: id, in: path, required: true, schema: {type: string, format: uuid}}
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              type: object
+              additionalProperties: false
+              required: [revision]
+              properties:
+                revision: {type: integer, minimum: 1}
+      responses:
+        '201':
+          description: Published.
+          content:
+            application/json:
+              schema:
+                type: object
+                additionalProperties: false
+                required: [version, revision]
+                properties:
+                  version: {type: integer}
+                  revision: {type: integer}
+        '400': {$ref: '#/components/responses/Error'}
+        '401': {$ref: '#/components/responses/Error'}
+        '403': {$ref: '#/components/responses/Error'}
+        '404': {$ref: '#/components/responses/Error'}
+        '409': {$ref: '#/components/responses/Error'}
+        '422': {$ref: '#/components/responses/Error'}
+        '503': {$ref: '#/components/responses/Error'}
+  /api/v1/site-rules/{id}/rooms:
+    put:
+      tags: [policies]
+      operationId: assignSiteRules
+      summary: Replace the rooms of a published rule set; a room of another set moves here (one set per room)
+      security:
+        - userSession: []
+      parameters:
+        - {name: id, in: path, required: true, schema: {type: string, format: uuid}}
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              type: object
+              additionalProperties: false
+              required: [roomIds]
+              properties:
+                roomIds: {type: array, maxItems: 200, items: {type: string, format: uuid}}
+      responses:
+        '200':
+          description: The rooms now using the set.
+          content:
+            application/json:
+              schema:
+                type: object
+                additionalProperties: false
+                required: [rooms, movedFromOtherSets]
+                properties:
+                  rooms: {type: array, items: {$ref: '#/components/schemas/RoomRef'}}
+                  movedFromOtherSets: {type: array, items: {$ref: '#/components/schemas/RoomRef'}}
+        '400': {$ref: '#/components/responses/Error'}
+        '401': {$ref: '#/components/responses/Error'}
+        '403': {$ref: '#/components/responses/Error'}
+        '404': {$ref: '#/components/responses/Error'}
+        '409': {$ref: '#/components/responses/Error'}
+        '422': {$ref: '#/components/responses/Error'}
+        '503': {$ref: '#/components/responses/Error'}
   /api/v1/enrollment-tokens:
     get:
       tags: [enrollment]
@@ -1886,6 +2082,68 @@ components:
         branchId: {type: string, format: uuid}
         name: {type: string}
         deviceCount: {type: integer}
+        revision: {type: integer}
+    RoomRef:
+      type: object
+      additionalProperties: false
+      required: [id, name]
+      properties:
+        id: {type: string, format: uuid}
+        name: {type: [string, 'null']}
+    SiteRuleContent:
+      type: object
+      required: [mode, domains, pages]
+      properties:
+        mode: {type: string, enum: [block, allow_only]}
+        domains: {type: array, items: {type: string}, description: Each also covers its subdomains; lower case, ASCII form.}
+        pages: {type: array, items: {type: string}, description: Host and path (with query), without scheme and fragment.}
+    ListedSiteRules:
+      type: object
+      additionalProperties: false
+      required: [id, name, mode, entries, currentVersion, rooms]
+      properties:
+        id: {type: string, format: uuid}
+        name: {type: string}
+        mode: {type: string, enum: [block, allow_only]}
+        entries: {type: integer, description: Domains and pages of the draft.}
+        currentVersion: {type: [integer, 'null']}
+        rooms: {type: array, items: {$ref: '#/components/schemas/RoomRef'}}
+    SiteRules:
+      type: object
+      additionalProperties: false
+      required: [id, name, draft, currentVersion, versions, rooms, createdAt, archivedAt, revision]
+      properties:
+        id: {type: string, format: uuid}
+        name: {type: string}
+        draft:
+          allOf:
+            - $ref: '#/components/schemas/SiteRuleContent'
+            - type: object
+              required: [published, changedAt, changedBy]
+              properties:
+                published: {type: boolean, description: The draft equals the current version.}
+                changedAt: {type: string, format: date-time}
+                changedBy: {type: string}
+        currentVersion: {type: [integer, 'null']}
+        versions:
+          type: array
+          items:
+            allOf:
+              - $ref: '#/components/schemas/SiteRuleContent'
+              - type: object
+                required: [version, publishedAt, publishedBy]
+                properties:
+                  version: {type: integer}
+                  publishedAt: {type: string, format: date-time}
+                  publishedBy:
+                    type: object
+                    required: [id, name]
+                    properties:
+                      id: {type: string, format: uuid}
+                      name: {type: string}
+        rooms: {type: array, items: {$ref: '#/components/schemas/RoomRef'}}
+        createdAt: {type: string, format: date-time}
+        archivedAt: {type: [string, 'null'], format: date-time}
         revision: {type: integer}
     PolicySettings:
       description: >-

@@ -74,6 +74,7 @@ describe('room details', () => {
       'GET /api/v1/me': { status: 200, body: me(permissions) },
       'GET /api/v1/rooms/r-1': { status: 200, body: room() },
       'GET /api/v1/branches': branches([branch()]),
+      'GET /api/v1/site-rules': { status: 200, body: { items: [] } },
       'GET /api/v1/devices': (call) =>
         call.query.get('roomId') === 'r-1'
           ? page([device(), device({ id: 'd-2', name: 'Lab-PC-02' })])

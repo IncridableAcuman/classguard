@@ -39,6 +39,12 @@ class DeviceConfiguration {
         return new DeviceEnrollment(audit);
     }
 
+    /** Read access of policy to rooms (classroom track C-2). */
+    @Bean
+    uz.classguard.device.api.RoomReach roomReach() {
+        return new DeviceRoomReach();
+    }
+
     /** Read access of policy to static groups (approved arrow policy → device, FR-POL-002). */
     @Bean
     uz.classguard.device.api.GroupReach groupReach() {

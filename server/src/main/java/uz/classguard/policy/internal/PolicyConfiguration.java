@@ -16,6 +16,13 @@ class PolicyConfiguration {
         return new Policies(storage, audit, storageState, groups, Clock.systemUTC());
     }
 
+    /** Website rules (classroom track C-2, D-165). */
+    @Bean
+    SiteRules siteRules(Storage storage, AuditLog audit, AuditStorageState storageState,
+            uz.classguard.device.api.RoomReach rooms) {
+        return new SiteRules(storage, audit, storageState, rooms, Clock.systemUTC());
+    }
+
     /** The policy side of the group routes (FR-DEV-007): device defines the interface, policy implements it. */
     @Bean
     uz.classguard.device.api.GroupPolicies groupPolicies(AuditLog audit) {

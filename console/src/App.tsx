@@ -10,6 +10,8 @@ import { GroupsPage } from './pages/GroupsPage';
 import { GroupDetailsPage } from './pages/GroupDetailsPage';
 import { RoomsPage } from './pages/RoomsPage';
 import { RoomDetailsPage } from './pages/RoomDetailsPage';
+import { SiteRulesPage } from './pages/SiteRulesPage';
+import { SiteRuleDetailsPage } from './pages/SiteRuleDetailsPage';
 import { ErrorState } from './components/States';
 import { EnrollmentTokensPage } from './pages/EnrollmentTokensPage';
 import { PoliciesPage } from './pages/PoliciesPage';
@@ -33,6 +35,8 @@ export function AppRoutes() {
         <Route path="/groups/:id" element={<RequireAuth permission="device.read"><GroupDetailsPage /></RequireAuth>} />
         <Route path="/rooms" element={<RequireAuth permission="device.read"><RoomsPage /></RequireAuth>} />
         <Route path="/rooms/:id" element={<RequireAuth permission="device.read"><RoomDetailsPage /></RequireAuth>} />
+        <Route path="/site-rules" element={<RequireAuth permission="policy.read"><SiteRulesPage /></RequireAuth>} />
+        <Route path="/site-rules/:id" element={<RequireAuth permission="policy.read"><SiteRuleDetailsPage /></RequireAuth>} />
         <Route path="/policies" element={<RequireAuth permission="policy.read"><PoliciesPage /></RequireAuth>} />
         <Route path="/policies/:id" element={<RequireAuth permission="policy.read"><PolicyDetailsPage /></RequireAuth>} />
         <Route path="/enrollment-tokens" element={<RequireAuth permission="device.enroll"><EnrollmentTokensPage /></RequireAuth>} />

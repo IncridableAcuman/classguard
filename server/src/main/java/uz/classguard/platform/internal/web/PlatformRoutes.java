@@ -24,6 +24,8 @@ class PlatformRoutes implements RouteRules {
                 RouteRule.open("GET", "/groups/{id}"),
                 RouteRule.open("GET", "/rooms"),
                 RouteRule.open("GET", "/rooms/{id}"),
+                RouteRule.open("GET", "/site-rules"),
+                RouteRule.open("GET", "/site-rules/{id}"),
                 RouteRule.open("GET", "/policies"),
                 RouteRule.open("GET", "/policies/{id}"),
                 RouteRule.open("GET", "/enrollment-tokens"),

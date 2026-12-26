@@ -104,6 +104,16 @@ class ConsoleFiles {
         return page();
     }
 
+    @GetMapping("/site-rules")
+    ResponseEntity<?> siteRules() {
+        return page();
+    }
+
+    @GetMapping("/site-rules/{id}")
+    ResponseEntity<?> siteRule() {
+        return page();
+    }
+
     @GetMapping("/policies")
     ResponseEntity<?> policies() {
         return page();

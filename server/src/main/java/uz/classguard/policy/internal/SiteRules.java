@@ -1,0 +1,437 @@
+package uz.classguard.policy.internal;
+
+import java.time.Clock;
+import java.time.Instant;
+import java.time.temporal.ChronoUnit;
+import java.util.ArrayList;
+import java.util.Arrays;
+import java.util.HashMap;
+import java.util.LinkedHashSet;
+import java.util.List;
+import java.util.Map;
+import java.util.Optional;
+import java.util.Set;
+import java.util.TreeMap;
+import java.util.UUID;
+import uz.classguard.audit.api.ActorKind;
+import uz.classguard.audit.api.AuditLog;
+import uz.classguard.audit.api.AuditRecord;
+import uz.classguard.audit.api.AuditResult;
+import uz.classguard.device.api.RoomReach;
+import uz.classguard.platform.api.Access;
+import uz.classguard.platform.api.AuditStorageState;
+import uz.classguard.platform.api.ConsoleAuthentication.ConsolePrincipal;
+import uz.classguard.platform.api.OrganizationId;
+import uz.classguard.platform.api.Row;
+import uz.classguard.platform.api.Storage;
+import uz.classguard.platform.api.StorageSession;
+
+/**
+ * Website rules (classroom track C-2, D-165; {@code docs/product/CLASSROOM_TRACK.md}). Reading needs
+ * {@code policy.read}, every change {@code policy.manage}; publishing also a recent verification (route "V").
+ * <ul>
+ * <li>A rule set has one draft: a mode ({@code block}: the listed sites are blocked, everything else is open;
+ * {@code allow_only}: only the listed sites open), domains and pages ({@link SiteEntries}). Changing the draft needs
+ * the revision (409 {@code old_revision}); a name is unique among rule sets that are not archived.</li>
+ * <li>Publishing turns the draft into the next version, which can never be changed. A draft without any entry
+ * cannot be published (422 {@code entries}): an empty "allow only" set would close the whole internet by mistake. A
+ * draft equal to the current version is not published again (409 {@code state_conflict}).</li>
+ * <li>Rooms: a room has at most one rule set. Assigning replaces the rooms of the set; a room of another set moves
+ * to this one. Only a set with a published version can be assigned (409). Assigning says that the computers of these
+ * rooms are meant to follow the current version; delivery needs the agent (C-4, C-5).</li>
+ * <li>Archiving needs a set without rooms (409); its history stays readable.</li>
+ * </ul>
+ * Every change locks the rule set row and writes one audit record in the same transaction; changes are refused in
+ * the storage state.
+ */
+public class SiteRules {
+
+    public static final int MAX_ROOMS = 200;
+    static final String MODE_BLOCK = "block";
+    static final String MODE_ALLOW_ONLY = "allow_only";
+
+    public record RoomRef(UUID id, String name) {
+    }
+
+    public record Content(String mode, List<String> domains, List<String> pages) {
+
+        boolean isEmpty() {
+            return domains.isEmpty() && pages.isEmpty();
+        }
+
+        String describe() {
+            return mode + ", " + domains.size() + " domain(s), " + pages.size() + " page(s)";
+        }
+    }
+
+    public record Version(int version, Content content, Instant publishedAt, UUID publishedBy,
+            String publishedByName) {
+    }
+
+    public record Listed(UUID id, String name, String mode, int entries, Integer currentVersion, List<RoomRef> rooms) {
+    }
+
+    public record Details(UUID id, String name, Content draft, boolean draftPublished, Instant draftChangedAt,
+            String draftChangedByName, Integer currentVersion, List<Version> versions, List<RoomRef> rooms,
+            Instant createdAt, Instant archivedAt, long revision) {
+    }
+
+    public sealed interface Result {
+        record Done(Details rules) implements Result {
+        }
+
+        record Published(int version, long revision) implements Result {
+        }
+
+        record Rooms(List<RoomRef> rooms, List<RoomRef> movedFromOtherSets) implements Result {
+        }
+
+        record NotFound() implements Result {
+        }
+
+        /** A value refused inside the transaction (422 {@code invalid_value} with the field). */
+        record Invalid(String field) implements Result {
+        }
+
+        record NameUsed() implements Result {
+        }
+
+        record OldRevision() implements Result {
+        }
+
+        /** {@code archived}, {@code unchanged}, {@code not_published} or {@code assigned}. */
+        record StateConflict(String reason) implements Result {
+        }
+    }
+
+    private final Storage storage;
+    private final AuditLog audit;
+    private final AuditStorageState storageState;
+    private final RoomReach rooms;
+    private final Clock clock;
+
+    public SiteRules(Storage storage, AuditLog audit, AuditStorageState storageState, RoomReach rooms, Clock clock) {
+        this.storage = storage;
+        this.audit = audit;
+        this.storageState = storageState;
+        this.rooms = rooms;
+        this.clock = clock;
+    }
+
+    /** The rule sets that are not archived, by name, with their rooms. */
+    public List<Listed> list(ConsolePrincipal reader) {
+        OrganizationId organization = organization(reader, "policy.read");
+        return storage.inOrganization(organization, Access.READ_ONLY, s -> {
+            Map<UUID, List<RoomRef>> assigned = new HashMap<>();
+            for (Row r : s.query("SELECT a.rule_set_id, r.id, r.name FROM app.room_site_rules a JOIN app.room r"
+                    + " ON r.organization_id = a.organization_id AND r.id = a.room_id ORDER BY lower(r.name), r.id")) {
+                assigned.computeIfAbsent(r.getUuid("rule_set_id"), k -> new ArrayList<>())
+                        .add(new RoomRef(r.getUuid("id"), r.getString("name")));
+            }
+            List<Listed> items = new ArrayList<>();
+            for (Row r : s.query("SELECT id, name, draft_mode, current_version, cardinality(draft_domains)"
+                    + " + cardinality(draft_pages) AS entries FROM app.site_rule_set WHERE archived_at IS NULL"
+                    + " ORDER BY lower(name), id")) {
+                items.add(new Listed(r.getUuid("id"), r.getString("name"), r.getString("draft_mode"),
+                        r.getInteger("entries"), r.getInteger("current_version"),
+                        List.copyOf(assigned.getOrDefault(r.getUuid("id"), List.of()))));
+            }
+            return List.copyOf(items);
+        });
+    }
+
+    public Optional<Details> details(ConsolePrincipal reader, UUID id) {
+        OrganizationId organization = organization(reader, "policy.read");
+        return storage.inOrganization(organization, Access.READ_ONLY, s -> Optional.ofNullable(load(s, id, false)));
+    }
+
+    public Result create(ConsolePrincipal admin, String name, String mode, String requestId, String address) {
+        OrganizationId organization = organization(admin, "policy.manage");
+        String checked = name(name);
+        String checkedMode = mode(mode == null ? MODE_BLOCK : mode);
+        storageState.refuseOrdinaryChange();
+        Instant now = now();
+        UUID id = UUID.randomUUID();
+        return storage.inOrganization(organization, Access.READ_WRITE, s -> {
+            if (nameUsed(s, checked, null)) {
+                return new Result.NameUsed();
+            }
+            s.update("INSERT INTO app.site_rule_set (organization_id, id, name, draft_mode, draft_domains, draft_pages,"
+                    + " draft_changed_at, draft_changed_by_name, created_at, revision)"
+                    + " VALUES (?, ?, ?, ?, '{}', '{}', ?, ?, ?, 1)", organization, id, checked, checkedMode, now,
+                    actorName(admin), now);
+            TreeMap<String, String> details = new TreeMap<>();
+            details.put("mode", checkedMode);
+            record(s, admin, requestId, address, "siterules.created", id, checked, details);
+            return new Result.Done(load(s, id, false));
+        });
+    }
+
+    /** Replaces name, mode and entries of the draft. */
+    public Result change(ConsolePrincipal admin, UUID id, String name, String mode, List<String> domains,
+            List<String> pages, Long revision, String requestId, String address) {
+        OrganizationId organization = organization(admin, "policy.manage");
+        if (revision == null || revision < 1) {
+            throw new PolicyInvalid("revision");
+        }
+        String checkedName = name == null ? null : name(name);
+        String checkedMode = mode == null ? null : mode(mode);
+        List<String> checkedDomains = domains == null ? null : SiteEntries.domains(domains);
+        List<String> checkedPages = pages == null ? null : SiteEntries.pages(pages);
+        storageState.refuseOrdinaryChange();
+        Instant now = now();
+        return storage.inOrganization(organization, Access.READ_WRITE, s -> {
+            Details before = load(s, id, true);
+            if (before == null) {
+                return new Result.NotFound();
+            }
+            if (before.archivedAt() != null) {
+                return new Result.StateConflict("archived");
+            }
+            if (before.revision() != revision) {
+                return new Result.OldRevision();
+            }
+            String newName = checkedName == null ? before.name() : checkedName;
+            Content draft = new Content(checkedMode == null ? before.draft().mode() : checkedMode,
+                    checkedDomains == null ? before.draft().domains() : checkedDomains,
+                    checkedPages == null ? before.draft().pages() : checkedPages);
+            if (draft.domains().size() + draft.pages().size() > SiteEntries.MAX_ENTRIES) {
+                return new Result.Invalid(draft.domains().size() > SiteEntries.MAX_ENTRIES ? "domains" : "pages");
+            }
+            if (!newName.equals(before.name()) && nameUsed(s, newName, id)) {
+                return new Result.NameUsed();
+            }
+            if (newName.equals(before.name()) && draft.equals(before.draft())) {
+                return new Result.Done(before);
+            }
+            s.update("UPDATE app.site_rule_set SET name = ?, draft_mode = ?, draft_domains = string_to_array(?, E'\\n'),"
+                    + " draft_pages = string_to_array(?, E'\\n'), draft_changed_at = ?, draft_changed_by_name = ?,"
+                    + " revision = ? WHERE id = ?", newName, draft.mode(), String.join("\n", draft.domains()),
+                    String.join("\n", draft.pages()), now, actorName(admin), revision + 1, id);
+            TreeMap<String, String> details = new TreeMap<>();
+            if (!newName.equals(before.name())) {
+                details.put("name_before", before.name());
+                details.put("name_after", newName);
+            }
+            if (!draft.equals(before.draft())) {
+                details.put("draft_before", before.draft().describe());
+                details.put("draft_after", draft.describe());
+            }
+            record(s, admin, requestId, address, "siterules.changed", id, newName, details);
+            return new Result.Done(load(s, id, false));
+        });
+    }
+
+    public Result publish(ConsolePrincipal admin, UUID id, Long revision, String requestId, String address) {
+        OrganizationId organization = organization(admin, "policy.manage");
+        if (revision == null || revision < 1) {
+            throw new PolicyInvalid("revision");
+        }
+        storageState.refuseOrdinaryChange();
+        Instant now = now();
+        return storage.inOrganization(organization, Access.READ_WRITE, s -> {
+            Details before = load(s, id, true);
+            if (before == null) {
+                return new Result.NotFound();
+            }
+            if (before.archivedAt() != null) {
+                return new Result.StateConflict("archived");
+            }
+            if (before.revision() != revision) {
+                return new Result.OldRevision();
+            }
+            if (before.draft().isEmpty()) {
+                return new Result.Invalid("entries");
+            }
+            if (before.draftPublished()) {
+                return new Result.StateConflict("unchanged");
+            }
+            int version = before.currentVersion() == null ? 1 : before.currentVersion() + 1;
+            long next = revision + 1;
+            Content content = before.draft();
+            s.update("INSERT INTO app.site_rule_version (organization_id, rule_set_id, version, mode, domains, pages,"
+                    + " published_at, published_by, published_by_name) VALUES (?, ?, ?, ?, string_to_array(?, E'\\n'),"
+                    + " string_to_array(?, E'\\n'), ?, ?, ?)", organization, id, version, content.mode(),
+                    String.join("\n", content.domains()), String.join("\n", content.pages()), now, admin.actor(),
+                    actorName(admin));
+            s.update("UPDATE app.site_rule_set SET current_version = ?, revision = ? WHERE id = ?", version, next, id);
+            TreeMap<String, String> details = new TreeMap<>();
+            details.put("version", Integer.toString(version));
+            details.put("content", content.describe());
+            details.put("rooms", Integer.toString(before.rooms().size()));
+            record(s, admin, requestId, address, "siterules.version_published", id, before.name(), details);
+            return new Result.Published(version, next);
+        });
+    }
+
+    /** Replaces the rooms of the rule set; a room of another set moves here. */
+    public Result assign(ConsolePrincipal admin, UUID id, List<UUID> roomIds, String requestId, String address) {
+        OrganizationId organization = organization(admin, "policy.manage");
+        if (roomIds == null || roomIds.size() > MAX_ROOMS || roomIds.stream().anyMatch(java.util.Objects::isNull)) {
+            throw new PolicyInvalid("roomIds");
+        }
+        Set<UUID> wanted = new LinkedHashSet<>(roomIds);
+        storageState.refuseOrdinaryChange();
+        Instant now = now();
+        return storage.inOrganization(organization, Access.READ_WRITE, s -> {
+            Details before = load(s, id, true);
+            if (before == null) {
+                return new Result.NotFound();
+            }
+            if (before.archivedAt() != null) {
+                return new Result.StateConflict("archived");
+            }
+            if (before.currentVersion() == null && !wanted.isEmpty()) {
+                return new Result.StateConflict("not_published");
+            }
+            Map<UUID, String> found = rooms.lockExisting(s, wanted);
+            if (found.size() != wanted.size()) {
+                return new Result.NotFound();
+            }
+            Map<UUID, UUID> current = new HashMap<>();
+            if (!wanted.isEmpty()) {
+                List<UUID> ids = new ArrayList<>(wanted);
+                for (Row r : s.query("SELECT room_id, rule_set_id FROM app.room_site_rules WHERE room_id IN ("
+                        + String.join(", ", java.util.Collections.nCopies(ids.size(), "?")) + ") FOR UPDATE",
+                        ids.toArray())) {
+                    current.put(r.getUuid("room_id"), r.getUuid("rule_set_id"));
+                }
+            }
+            Set<UUID> had = new LinkedHashSet<>(before.rooms().stream().map(RoomRef::id).toList());
+            List<RoomRef> moved = new ArrayList<>();
+            int added = 0;
+            for (UUID room : wanted) {
+                UUID set = current.get(room);
+                if (set == null) {
+                    s.update("INSERT INTO app.room_site_rules (organization_id, room_id, rule_set_id, assigned_at)"
+                            + " VALUES (?, ?, ?, ?)", organization, room, id, now);
+                    added++;
+                } else if (!set.equals(id)) {
+                    s.update("UPDATE app.room_site_rules SET rule_set_id = ?, assigned_at = ? WHERE room_id = ?", id,
+                            now, room);
+                    moved.add(new RoomRef(room, found.get(room)));
+                }
+            }
+            int removed = 0;
+            for (UUID room : had) {
+                if (!wanted.contains(room)) {
+                    s.update("DELETE FROM app.room_site_rules WHERE room_id = ? AND rule_set_id = ?", room, id);
+                    removed++;
+                }
+            }
+            if (added + moved.size() + removed > 0) {
+                s.update("UPDATE app.site_rule_set SET revision = revision + 1 WHERE id = ?", id);
+                TreeMap<String, String> details = new TreeMap<>();
+                details.put("rooms_added", Integer.toString(added));
+                details.put("rooms_moved_from_other_sets", Integer.toString(moved.size()));
+                details.put("rooms_removed", Integer.toString(removed));
+                details.put("rooms", String.join(", ", wanted.stream().map(found::get).toList()));
+                record(s, admin, requestId, address, "siterules.assignment_changed", id, before.name(), details);
+            }
+            return new Result.Rooms(load(s, id, false).rooms(), List.copyOf(moved));
+        });
+    }
+
+    public Result archive(ConsolePrincipal admin, UUID id, String requestId, String address) {
+        OrganizationId organization = organization(admin, "policy.manage");
+        storageState.refuseOrdinaryChange();
+        Instant now = now();
+        return storage.inOrganization(organization, Access.READ_WRITE, s -> {
+            Details before = load(s, id, true);
+            if (before == null) {
+                return new Result.NotFound();
+            }
+            if (before.archivedAt() != null) {
+                return new Result.Done(before);
+            }
+            if (!before.rooms().isEmpty()) {
+                return new Result.StateConflict("assigned");
+            }
+            s.update("UPDATE app.site_rule_set SET archived_at = ?, revision = revision + 1 WHERE id = ?", now, id);
+            record(s, admin, requestId, address, "siterules.archived", id, before.name(), new TreeMap<>());
+            return new Result.Done(load(s, id, false));
+        });
+    }
+
+    // ---------------------------------------------------------------- helpers
+
+    private Details load(StorageSession s, UUID id, boolean lock) {
+        Optional<Row> found = s.queryOne("SELECT id, name, draft_mode, array_to_string(draft_domains, E'\\n') AS domains,"
+                + " array_to_string(draft_pages, E'\\n') AS pages, draft_changed_at, draft_changed_by_name,"
+                + " current_version, created_at, archived_at, revision FROM app.site_rule_set WHERE id = ?"
+                + (lock ? " FOR UPDATE" : ""), id);
+        if (found.isEmpty()) {
+            return null;
+        }
+        Row r = found.get();
+        Content draft = new Content(r.getString("draft_mode"), lines(r.getString("domains")),
+                lines(r.getString("pages")));
+        List<Version> versions = new ArrayList<>();
+        for (Row v : s.query("SELECT version, mode, array_to_string(domains, E'\\n') AS domains,"
+                + " array_to_string(pages, E'\\n') AS pages, published_at, published_by, published_by_name"
+                + " FROM app.site_rule_version WHERE rule_set_id = ? ORDER BY version DESC", id)) {
+            versions.add(new Version(v.getInteger("version"), new Content(v.getString("mode"),
+                    lines(v.getString("domains")), lines(v.getString("pages"))), v.getInstant("published_at"),
+                    v.getUuid("published_by"), v.getString("published_by_name")));
+        }
+        List<RoomRef> assigned = new ArrayList<>();
+        for (Row a : s.query("SELECT room_id FROM app.room_site_rules WHERE rule_set_id = ?", id)) {
+            assigned.add(new RoomRef(a.getUuid("room_id"), null));
+        }
+        Map<UUID, String> names = rooms.names(s, assigned.stream().map(RoomRef::id).toList());
+        List<RoomRef> named = assigned.stream().map(x -> new RoomRef(x.id(), names.get(x.id())))
+                .sorted(java.util.Comparator.comparing((RoomRef x) -> x.name() == null ? "" : x.name().toLowerCase())
+                        .thenComparing(RoomRef::id))
+                .toList();
+        boolean published = !versions.isEmpty() && versions.get(0).content().equals(draft);
+        return new Details(r.getUuid("id"), r.getString("name"), draft, published, r.getInstant("draft_changed_at"),
+                r.getString("draft_changed_by_name"), r.getInteger("current_version"), List.copyOf(versions), named,
+                r.getInstant("created_at"), r.getInstant("archived_at"), r.getLong("revision"));
+    }
+
+    private static List<String> lines(String joined) {
+        return joined == null || joined.isEmpty() ? List.of() : List.copyOf(Arrays.asList(joined.split("\n")));
+    }
+
+    static String name(String value) {
+        if (value == null || value.isEmpty() || value.length() > 100 || !value.equals(value.strip())
+                || value.chars().anyMatch(Character::isISOControl)) {
+            throw new PolicyInvalid("name");
+        }
+        return value;
+    }
+
+    static String mode(String value) {
+        if (!MODE_BLOCK.equals(value) && !MODE_ALLOW_ONLY.equals(value)) {
+            throw new PolicyInvalid("mode");
+        }
+        return value;
+    }
+
+    private static boolean nameUsed(StorageSession s, String name, UUID except) {
+        return s.query("SELECT id FROM app.site_rule_set WHERE lower(name) = lower(?) AND archived_at IS NULL", name)
+                .stream().anyMatch(r -> !r.getUuid("id").equals(except));
+    }
+
+    private void record(StorageSession s, ConsolePrincipal admin, String requestId, String address, String action,
+            UUID id, String name, TreeMap<String, String> details) {
+        audit.recordInOrganization(s, new AuditRecord(requestId, ActorKind.USER, admin.actor(), admin.actorName(),
+                address, action, AuditResult.SUCCESS, "site_rules", id, name, details));
+    }
+
+    private static String actorName(ConsolePrincipal admin) {
+        String name = admin.actorName() == null || admin.actorName().isBlank() ? "unknown" : admin.actorName();
+        return name.length() > 200 ? name.substring(0, 200) : name;
+    }
+
+    private static OrganizationId organization(ConsolePrincipal p, String permission) {
+        if (p == null || p.organization() == null || !p.permissions().contains(permission)) {
+            throw new IllegalStateException("site rules: not a user with " + permission);
+        }
+        return p.organization();
+    }
+
+    private Instant now() {
+        return clock.instant().truncatedTo(ChronoUnit.MICROS);
+    }
+}

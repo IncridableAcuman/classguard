@@ -100,6 +100,16 @@ class TenantIsolationTest {
                     + " SELECT " + id + ", gen_random_uuid(), br.id, 'Seed room', now(), 1 FROM br RETURNING id)"
                     + " INSERT INTO app.room_device (organization_id, device_id, room_id, added_at) SELECT " + id
                     + ", d.id, r.id, now() FROM r, app.device d WHERE d.organization_id = " + id + ";"
+                    // Website rules (0022, classroom track C-2): a published set used by the seed room.
+                    + " WITH s AS (INSERT INTO app.site_rule_set (organization_id, id, name, draft_mode, draft_domains,"
+                    + " draft_pages, draft_changed_at, draft_changed_by_name, current_version, created_at, revision)"
+                    + " VALUES (" + id + ", gen_random_uuid(), 'Seed rules', 'block', '{games.example}', '{}', now(),"
+                    + " 'X', 1, now(), 1) RETURNING id),"
+                    + " v AS (INSERT INTO app.site_rule_version (organization_id, rule_set_id, version, mode, domains,"
+                    + " pages, published_at, published_by, published_by_name) SELECT " + id + ", s.id, 1, 'block',"
+                    + " '{games.example}', '{}', now(), gen_random_uuid(), 'X' FROM s)"
+                    + " INSERT INTO app.room_site_rules (organization_id, room_id, rule_set_id, assigned_at)"
+                    + " SELECT " + id + ", r.id, s.id, now() FROM s, app.room r WHERE r.organization_id = " + id + ";"
                     + " INSERT INTO app.enrollment_token (organization_id, id, token_hash, state, created_at,"
                     + " created_by, created_by_name, expires_at) SELECT " + id + ", gen_random_uuid(),"
                     + " encode(sha256(gen_random_uuid()::text::bytea), 'hex'), 'open', now(), u.id, 'U',"

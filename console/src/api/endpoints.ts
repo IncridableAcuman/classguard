@@ -17,6 +17,10 @@ import type {
   Branch,
   Room,
   RoomDeviceChange,
+  ListedSiteRules,
+  SiteRules,
+  SiteRuleMode,
+  RoomRef,
   Me,
   MemberChange,
   Page,
@@ -72,6 +76,26 @@ export const api = {
   deleteRoom: (id: string) => request<void>(`/api/v1/rooms/${encodeURIComponent(id)}`, { method: 'DELETE' }),
   changeRoomDevices: (id: string, change: { add?: string[]; remove?: string[] }) =>
     request<RoomDeviceChange>(`/api/v1/rooms/${encodeURIComponent(id)}/devices`, { method: 'POST', body: change }),
+
+  siteRules: (signal?: AbortSignal) => request<{ items: ListedSiteRules[] }>('/api/v1/site-rules', { signal }),
+  siteRuleSet: (id: string, signal?: AbortSignal) =>
+    request<SiteRules>(`/api/v1/site-rules/${encodeURIComponent(id)}`, { signal }),
+  createSiteRules: (name: string, mode: SiteRuleMode) =>
+    request<SiteRules>('/api/v1/site-rules', { method: 'POST', body: { name, mode } }),
+  changeSiteRules: (id: string, change: { name?: string; mode?: SiteRuleMode; domains?: string[]; pages?: string[]; revision: number }) =>
+    request<SiteRules>(`/api/v1/site-rules/${encodeURIComponent(id)}`, { method: 'PATCH', body: change }),
+  publishSiteRules: (id: string, revision: number) =>
+    request<{ version: number; revision: number }>(`/api/v1/site-rules/${encodeURIComponent(id)}/versions`, {
+      method: 'POST',
+      body: { revision },
+    }),
+  assignSiteRules: (id: string, roomIds: string[]) =>
+    request<{ rooms: RoomRef[]; movedFromOtherSets: RoomRef[] }>(`/api/v1/site-rules/${encodeURIComponent(id)}/rooms`, {
+      method: 'PUT',
+      body: { roomIds },
+    }),
+  archiveSiteRules: (id: string) =>
+    request<void>(`/api/v1/site-rules/${encodeURIComponent(id)}`, { method: 'DELETE' }),
 
   policies: (cursor?: string, signal?: AbortSignal) =>
     request<Page<ListedPolicy>>('/api/v1/policies', { query: { cursor, limit: 200 }, signal }),

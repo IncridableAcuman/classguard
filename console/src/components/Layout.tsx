@@ -58,6 +58,7 @@ export function Layout() {
               <NavLink to="/groups">Groups</NavLink>
             </>
           )}
+          {can('policy.read') && <NavLink to="/site-rules">Website rules</NavLink>}
           {can('policy.read') && <NavLink to="/policies">Policies</NavLink>}
           {can('device.enroll') && <NavLink to="/enrollment-tokens">Enrollment tokens</NavLink>}
         </nav>
