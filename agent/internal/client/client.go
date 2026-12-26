@@ -104,12 +104,20 @@ func (c *Client) Enroll(ctx context.Context, r EnrollRequest) (Enrolled, error) 
 
 // Beat is the body of POST /agent/v1/heartbeat; the device itself is known only from the TLS key.
 type Beat struct {
-	AgentVersion        string `json:"agentVersion"`
-	OSVersion           string `json:"osVersion,omitempty"`
-	KeyProtection       string `json:"keyProtection,omitempty"`
-	PolicyChecksum      string `json:"policyChecksum,omitempty"` // checksum of the rules applied now (C-5b)
-	SessionAccount      string `json:"sessionAccount,omitempty"`
-	SessionAccountAdmin *bool  `json:"sessionAccountAdmin,omitempty"`
+	AgentVersion        string  `json:"agentVersion"`
+	OSVersion           string  `json:"osVersion,omitempty"`
+	KeyProtection       string  `json:"keyProtection,omitempty"`
+	PolicyChecksum      string  `json:"policyChecksum,omitempty"` // checksum of the rules applied now (C-5b)
+	SessionAccount      string  `json:"sessionAccount,omitempty"`
+	SessionAccountAdmin *bool   `json:"sessionAccountAdmin,omitempty"`
+	Events              []Event `json:"events,omitempty"` // C-6: at most 10
+}
+
+// Event is something the agent did or refused (C-6); the server writes the history line itself.
+type Event struct {
+	Type      string   `json:"type"` // browsers_stopped, rules_refused, policies_failed
+	Processes []string `json:"processes,omitempty"`
+	Reason    string   `json:"reason,omitempty"` // signature, device, older, format, other
 }
 
 // BeatAnswer is the answer of an accepted heartbeat.

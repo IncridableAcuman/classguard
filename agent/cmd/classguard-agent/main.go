@@ -278,10 +278,15 @@ func prepare(dir string, log *slog.Logger) (*agent, error) {
 	} else {
 		log.Warn("website rules are not applied", "error", err)
 	}
-	a.beat = &beat.Loop{Sender: c, Log: log, Report: func() client.Beat {
+	a.beat = &beat.Loop{Sender: c, Log: log, Answered: func(answer client.BeatAnswer) {
+		if answer.PolicyChanged && a.rules != nil {
+			a.rules.Refresh()
+		}
+	}, Report: func() client.Beat {
 		b := client.Beat{AgentVersion: Version, OSVersion: sysinfo.OSVersion(), KeyProtection: protector.Kind()}
 		if a.rules != nil {
 			b.PolicyChecksum = a.rules.Checksum()
+			b.Events = a.rules.TakeEvents()
 		}
 		session, err := sysinfo.CurrentSession()
 		if err != nil {

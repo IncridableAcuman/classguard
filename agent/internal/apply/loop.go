@@ -14,6 +14,7 @@ import (
 	"os"
 	"slices"
 	"strings"
+	"sync"
 	"sync/atomic"
 	"time"
 
@@ -29,6 +30,10 @@ const (
 	Tick = 5 * time.Second
 	// Recheck is how often the policies are compared with the registry while nothing changes.
 	Recheck = time.Minute
+	// MinRefetch is the shortest time between two fetches asked for by the heartbeat (policyChanged).
+	MinRefetch = 20 * time.Second
+	// MaxEvents waiting for the next heartbeat; older ones are dropped.
+	MaxEvents = 10
 )
 
 // Fetcher asks the server for the rules (client.Client).
@@ -55,6 +60,35 @@ type Loop struct {
 	appliedAt  time.Time
 	refusedLog time.Time
 	checksum   atomic.Value // string: the checksum of the rules written to the browsers
+	refresh    atomic.Bool  // the heartbeat said policyChanged
+	lastFetch  time.Time
+	failing    bool // the last policy write failed (one event per failure, not per try)
+
+	mu     sync.Mutex
+	events []client.Event
+}
+
+// Refresh asks for the rules at the next step (the heartbeat answered policyChanged), at most every MinRefetch.
+func (l *Loop) Refresh() {
+	l.refresh.Store(true)
+}
+
+// TakeEvents returns the events since the last call, for the next heartbeat.
+func (l *Loop) TakeEvents() []client.Event {
+	l.mu.Lock()
+	defer l.mu.Unlock()
+	out := l.events
+	l.events = nil
+	return out
+}
+
+func (l *Loop) event(e client.Event) {
+	l.mu.Lock()
+	defer l.mu.Unlock()
+	l.events = append(l.events, e)
+	if len(l.events) > MaxEvents {
+		l.events = l.events[len(l.events)-MaxEvents:]
+	}
 }
 
 // Checksum is the checksum of the rules applied now, or "" before any (reported in the heartbeat).
@@ -88,7 +122,10 @@ func (l *Loop) Run(ctx context.Context) {
 // Step is one turn of the loop.
 func (l *Loop) Step(ctx context.Context) {
 	now := l.Now()
-	if !now.Before(l.nextFetch) {
+	asked := l.refresh.Load() && now.Sub(l.lastFetch) >= MinRefetch
+	if !now.Before(l.nextFetch) || asked {
+		l.refresh.Store(false)
+		l.lastFetch = now
 		l.fetch(ctx)
 		l.nextFetch = now.Add(time.Duration(float64(FetchInterval) * (0.9 + 0.2*rand.Float64())))
 	}
@@ -106,7 +143,12 @@ func (l *Loop) Step(ctx context.Context) {
 		changed, err := l.System.Apply(enforce.Build(plan))
 		if err != nil {
 			l.Log.Error("browser policies not applied", "error", err)
+			if !l.failing && !errors.Is(err, enforce.ErrUnsupported) {
+				l.event(client.Event{Type: "policies_failed"})
+			}
+			l.failing = true
 		} else {
+			l.failing = false
 			if key != l.applied {
 				l.Log.Info("rules applied", "ruleSet", key, "until", active.Until)
 			}
@@ -118,11 +160,19 @@ func (l *Loop) Step(ctx context.Context) {
 		}
 	}
 	if plan != nil {
-		l.stop("other browser while rules are active", enforce.IsOtherBrowser)
+		if stopped := l.stop("other browser while rules are active", enforce.IsOtherBrowser); len(stopped) > 0 {
+			names := []string{}
+			for _, s := range stopped {
+				if !slices.Contains(names, s) && len(names) < 10 {
+					names = append(names, s)
+				}
+			}
+			l.event(client.Event{Type: "browsers_stopped", Processes: names})
+		}
 	}
 }
 
-func (l *Loop) stop(reason string, selected func(name, path string) bool) {
+func (l *Loop) stop(reason string, selected func(name, path string) bool) []string {
 	stopped, err := l.System.Stop(selected)
 	if len(stopped) > 0 {
 		l.Log.Info("browser stopped", "reason", reason, "processes", stopped)
@@ -130,6 +180,7 @@ func (l *Loop) stop(reason string, selected func(name, path string) bool) {
 	if err != nil {
 		l.Log.Warn("browser not stopped", "reason", reason, "error", err)
 	}
+	return stopped
 }
 
 func (l *Loop) fetch(ctx context.Context) {
@@ -155,10 +206,12 @@ func (l *Loop) fetch(ctx context.Context) {
 	d, err := rules.Verify(s, l.Key, l.Device)
 	if err != nil {
 		l.Log.Error("rules refused", "error", err, "keyId", s.KeyID)
+		l.event(client.Event{Type: "rules_refused", Reason: rules.Reason(err)})
 		return
 	}
 	if l.doc != nil && d.IssuedAt.Before(l.doc.IssuedAt) {
 		l.Log.Error("rules refused: older than the rules applied", "issuedAt", d.IssuedAt, "applied", l.doc.IssuedAt)
+		l.event(client.Event{Type: "rules_refused", Reason: "older"})
 		return
 	}
 	if err := rules.Save(l.Dir, s); err != nil {

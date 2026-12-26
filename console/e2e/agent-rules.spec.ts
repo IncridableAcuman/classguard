@@ -8,8 +8,10 @@ import { join } from 'node:path';
 
 // Classroom track C-4 and C-5b against the running insecure-test server with a rules signing key: the server signs a
 // device's effective rules, the signature verifies with the public key, 304 while unchanged; the real Go agent (Linux
-// build) enrolls, installs the public key, fetches and verifies the rules and keeps them. Applying them in browsers
-// needs Windows (D-169) and is not checked here. Nothing is mocked.
+// build) enrolls, installs the public key, fetches and verifies the rules and keeps them. C-6: the heartbeat stores the
+// applied checksum, answers policyChanged, turns agent events into history, the room page shows the live status, and
+// the Go agent gets a new rule version within one heartbeat. Applying rules in browsers needs Windows (D-169) and is
+// not checked here. Nothing is mocked.
 const accounts = process.env.CLASSGUARD_E2E_ACCOUNTS;
 const agentName = process.env.CLASSGUARD_E2E_AGENT_NAME;
 const publicKeyFile = process.env.CLASSGUARD_E2E_RULES_PUBLIC_KEY;
@@ -24,7 +26,7 @@ const tag = randomUUID().slice(0, 6);
 const roomName = `Rules room ${tag}`;
 type Key = { key: string; cert: string; publicKey: string };
 type Answer = { status: number; headers: Record<string, string | string[] | undefined>; text: string };
-const run: { roomId?: string; device?: string; key?: Key; checksum?: string } = {};
+const run: { roomId?: string; device?: string; key?: Key; checksum?: string; breaks?: string } = {};
 
 function deviceKey(): Key {
   const dir = mkdtempSync(join(tmpdir(), 'cg-device-'));
@@ -109,6 +111,7 @@ test('the server signs the rules of an enrolled device in a room; they verify wi
   const branch = await api<{ id: string }>(page, 'POST', '/api/v1/branches', { name: `Rules branch ${tag}` }, 201);
   const room = await api<{ id: string }>(page, 'POST', `/api/v1/branches/${branch.id}/rooms`, { name: roomName }, 201);
   run.roomId = room.id;
+  run.breaks = breaks;
   await api(page, 'POST', `/api/v1/rooms/${room.id}/devices`, { add: [run.device] });
   await api(page, 'PUT', `/api/v1/site-rules/${breaks}/rooms`, { roomIds: [room.id] });
   const weekday = weekdayInTashkent();
@@ -154,7 +157,51 @@ test('the device page shows what the computer gets, signed', async ({ page }) =>
   await expect(section.getByTestId('rules-signature')).toContainText('Signed with key');
 });
 
+async function publishNewVersion(page: Page, id: string, domains: string[]) {
+  const set = await api<{ revision: number }>(page, 'GET', `/api/v1/site-rules/${id}`);
+  const changed = await api<{ revision: number }>(page, 'PATCH', `/api/v1/site-rules/${id}`, { domains, revision: set.revision });
+  await api(page, 'POST', `/api/v1/site-rules/${id}/versions`, { revision: changed.revision }, 201);
+}
+
+const beat = (body: Record<string, unknown>) => agent('POST', '/agent/v1/heartbeat', run.key,
+  { agentVersion: '0.0.0-e2e', ...body });
+
+test('C-6: the heartbeat stores the applied rules, says policyChanged, and agent events become history', async ({ page }) => {
+  await signIn(page);
+  const stale = await beat({ policyChecksum: 'f'.repeat(64) });
+  expect(stale.status, stale.text).toBe(200);
+  expect(JSON.parse(stale.text).policyChanged).toBe(true);
+  let live = await api<{ items: { id: string; rules: string; online: boolean }[] }>(page, 'GET', `/api/v1/rooms/${run.roomId}/live`);
+  expect(live.items.find((d) => d.id === run.device)).toMatchObject({ rules: 'outdated', online: true });
+
+  const current = await beat({ policyChecksum: run.checksum, sessionAccount: 'LAB\\student', sessionAccountAdmin: false,
+    events: [{ type: 'browsers_stopped', processes: ['opera.exe'] }, { type: 'rules_refused', reason: 'older' }] });
+  expect(JSON.parse(current.text).policyChanged).toBe(false);
+  live = await api(page, 'GET', `/api/v1/rooms/${run.roomId}/live`);
+  expect(live.items.find((d) => d.id === run.device)).toMatchObject({ rules: 'current', online: true,
+    session: { account: 'LAB\\student', administrator: false } });
+  const bad = await beat({ events: [{ type: 'browsers_stopped', processes: ['a\nb'] }] });
+  expect(bad.status).toBe(422);
+
+  // The room page shows it, the device page says the rules are applied, the history has the events.
+  await page.goto(`/rooms/${run.roomId}`);
+  const row = page.getByRole('row').filter({ has: page.getByRole('link', { name: `Rules-PC-${tag}` }) });
+  await expect(row).toContainText('LAB\\student');
+  await expect(row).toContainText('Applied');
+  await page.goto(`/devices/${run.device}`);
+  await expect(page.getByTestId('rules-applied')).toContainText('On the computer: applied since');
+  await expect(page.getByText('Other browsers stopped while website rules are active: opera.exe.')).toBeVisible();
+  await expect(page.getByText('The computer refused new website rules: they are older than the rules applied.')).toBeVisible();
+
+  // A new version: the applied rules are older now, and the next heartbeat says policyChanged.
+  await publishNewVersion(page, run.breaks!, ['games.example', 'cards.example']);
+  await page.goto(`/rooms/${run.roomId}`);
+  await expect(row).toContainText('Older rules');
+  expect(JSON.parse((await beat({ policyChecksum: run.checksum })).text).policyChanged).toBe(true);
+});
+
 test('the Go agent enrolls with the public key, fetches and verifies the rules and keeps them', async ({ page }) => {
+  test.setTimeout(120_000);
   test.skip(!agentBinary || !agentCa, 'CLASSGUARD_E2E_AGENT_BIN or CLASSGUARD_E2E_AGENT_CA is not set');
   await signIn(page);
   const dir = join(mkdtempSync(join(tmpdir(), 'cg-agent-')), 'data');
@@ -172,6 +219,13 @@ test('the Go agent enrolls with the public key, fetches and verifies the rules a
   let log = '';
   child.stderr.on('data', (c) => (log += c));
   await expect.poll(() => log, { timeout: 20_000 }).toContain('msg="new rules"');
+  // C-6 (CT-3): a new version reaches the agent with the next heartbeat (about 30 s), not with its 2-minute poll.
+  const before = (log.match(/msg="new rules"/g) ?? []).length;
+  const changedAt = Date.now();
+  await publishNewVersion(page, run.breaks!, ['games.example', 'cards.example', 'dice.example']);
+  await expect.poll(() => (log.match(/msg="new rules"/g) ?? []).length, { timeout: 60_000, intervals: [1000] })
+    .toBe(before + 1);
+  expect(Date.now() - changedAt).toBeLessThan(60_000);
   child.kill('SIGTERM');
   expect(log).toContain(`room="${roomName}"`);
   expect(log).not.toContain('rules refused');

@@ -6,6 +6,7 @@
 package enforce
 
 import (
+	"errors"
 	"slices"
 	"strings"
 )
@@ -135,6 +136,9 @@ func IsOtherBrowser(name, path string) bool {
 	}
 	return slices.Contains(OtherBrowsers, name)
 }
+
+// ErrUnsupported: browser policies are written only on Windows in this version (C-5b, D-169).
+var ErrUnsupported = errors.New("browser policies are applied only on Windows")
 
 // System applies a policy and stops processes; the Windows implementation writes the registry.
 type System interface {

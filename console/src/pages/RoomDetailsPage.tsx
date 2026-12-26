@@ -5,6 +5,8 @@ import { ApiError, describeError } from '../api/client';
 import type { Device, Room } from '../api/types';
 import { useAuth } from '../auth/AuthContext';
 import { useLoad } from '../components/useLoad';
+import { useEvery } from '../components/useEvery';
+import { LiveRulesBadge, SignedIn } from './RoomLive';
 import { EmptyState, ErrorState, Loading } from '../components/States';
 import { ConnectionBadge, StateBadge } from '../components/Badges';
 import { Dialog } from '../components/Dialog';
@@ -42,6 +44,13 @@ export function RoomDetailsPage() {
   const departments = useLoad((signal) => api.departments(signal), []);
   const devices = useLoad((signal) => api.devices({ roomId: id, cursor, limit: 50 }, signal), [id, cursor]);
   const readRules = can('policy.read');
+  // C-6: account signed in and rules applied, refreshed with the list every 15 s while the page is visible.
+  const live = useLoad((signal) => api.roomLive(id, signal).catch(() => null), [id]);
+  useEvery(15_000, () => {
+    devices.reload();
+    live.reload();
+  });
+  const liveById = new Map((live.data?.items ?? []).map((d) => [d.id, d]));
 
   function refresh() {
     room.reload();
@@ -115,6 +124,8 @@ export function RoomDetailsPage() {
                   <TableHead scope="col">Name</TableHead>
                   <TableHead scope="col">State</TableHead>
                   <TableHead scope="col">Connection</TableHead>
+                  <TableHead scope="col">Signed in</TableHead>
+                  <TableHead scope="col">Website rules</TableHead>
                   <TableHead scope="col">Operating system</TableHead>
                   {manage && <TableHead scope="col"><span className="sr-only">Actions</span></TableHead>}
                 </TableRow>
@@ -125,6 +136,8 @@ export function RoomDetailsPage() {
                     <TableCell><Link to={`/devices/${d.id}`}>{d.name}</Link></TableCell>
                     <TableCell><StateBadge state={d.state} /></TableCell>
                     <TableCell><ConnectionBadge connection={d.connection} stale={d.stale} /></TableCell>
+                    <TableCell><SignedIn device={liveById.get(d.id)} /></TableCell>
+                    <TableCell><LiveRulesBadge device={liveById.get(d.id)} /></TableCell>
                     <TableCell>{osLabel(d.os)}</TableCell>
                     {manage && (
                       <TableCell>

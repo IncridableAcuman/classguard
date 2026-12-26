@@ -31,7 +31,9 @@ type Loop struct {
 	Sender Sender
 	// Report gathers the values of the next heartbeat (versions, account signed in now).
 	Report func() client.Beat
-	Log    *slog.Logger
+	// Answered, when set, gets every accepted answer (C-6: policyChanged makes the rules be fetched at once).
+	Answered func(client.BeatAnswer)
+	Log      *slog.Logger
 	// Wait sleeps; replaced in tests. It returns false when the context ended.
 	Wait func(ctx context.Context, d time.Duration) bool
 	// Jitter returns a number in [0, 1); replaced in tests.
@@ -54,6 +56,9 @@ func (l *Loop) Run(ctx context.Context) {
 		var next time.Duration
 		if err == nil {
 			backoff = firstBackoff
+			if l.Answered != nil {
+				l.Answered(answer)
+			}
 			if answer.IntervalSeconds > 0 {
 				interval = clamp(time.Duration(answer.IntervalSeconds)*time.Second, minInterval, maxInterval)
 			}

@@ -98,6 +98,20 @@ agent's policy values replace other policies of the same names (a school GPO wit
 the stopped browsers are only logged on the computer (D-172 "reported as an event" needs an agent event route); a
 revoked device keeps its last rules; how the public key reaches the computer (installer, C-7).
 
+**C-6 built** (2026-12-26, not accepted, not yet run on Windows): change file 0030 (`app.device.applied_rules_checksum`,
+`applied_rules_at`). The heartbeat stores the checksum of the rules the agent applies, answers `policyChanged` when the
+device would get other rules now (never without a signing key), and takes up to 10 agent events (other browsers stopped,
+rules refused with a reason, browser policies not written) as device history written by the server, at most 120 per
+device and hour. The agent fetches the rules at once on `policyChanged` (at most every 20 s), so a change arrives within
+about one heartbeat (CT-3, D-157) instead of the 2-minute poll. `GET /api/v1/rooms/{id}/live` (`device.read`, limited
+readers only for their rooms, D-186): online, account signed in, rules current / outdated / waiting / unsigned. Console:
+the room's computer table has "Signed in" and "Website rules" and refreshes every 15 s while visible; the device page
+says whether the computer applies the current rules. Checks: server tests (heartbeat 6, effective rules 6, routes,
+OpenAPI contract, migration), Go tests with the race detector, Vitest; Playwright 48/49 on a fresh database, the only
+failure `console.spec` device filters (not C-6); in `agent-rules.spec.ts` the real agent got a new rule version within
+60 s. Defaults chosen: a computer is online up to 90 s after its last heartbeat (as the device list); the live view is
+polled, not pushed.
+
 **C-5a built** (2026-12-26, not accepted, not yet run on Windows): server `POST /agent/v1/heartbeat` (change file
 0023, `lookup.device_credential`, activation with `device.activated`, account signed in now as latest value, console
 "Signed in now" with an administrator warning); Go module `agent/` (DPAPI key file, enroll, heartbeat 30 s ±10 %,

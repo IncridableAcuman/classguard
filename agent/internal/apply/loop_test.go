@@ -199,3 +199,76 @@ func TestNothingIsWrittenBeforeTheFirstVerifiedRules(t *testing.T) {
 		t.Fatal("policies written without rules")
 	}
 }
+
+func TestEventsAreKeptForTheHeartbeat(t *testing.T) {
+	l, f, s, private, now := setup(t)
+	s.running = []string{"opera.exe", "opera.exe", "brave.exe"}
+	*now = now.Add(35 * time.Minute) // in the lesson
+	l.Step(context.Background())
+	events := l.TakeEvents()
+	if len(events) != 1 || events[0].Type != "browsers_stopped" || !slices.Equal(events[0].Processes, []string{"opera.exe", "brave.exe"}) {
+		t.Fatalf("events %+v", events)
+	}
+	if len(l.TakeEvents()) != 0 {
+		t.Fatal("events not cleared")
+	}
+	_, other, _ := ed25519.GenerateKey(rand.Reader)
+	f.answer = signed(t, other, "c2", "2026-12-28T03:00:00Z", nil)
+	l.Refresh()
+	*now = now.Add(MinRefetch)
+	l.Step(context.Background())
+	f.answer = signed(t, private, "c3", "2026-12-28T01:00:00Z", nil)
+	l.Refresh()
+	*now = now.Add(MinRefetch)
+	l.Step(context.Background())
+	got := l.TakeEvents()
+	if len(got) != 2 || got[0].Reason != "signature" || got[1].Reason != "older" {
+		t.Fatalf("refusals %+v", got)
+	}
+	for i := 0; i < MaxEvents+5; i++ {
+		l.event(client.Event{Type: "policies_failed"})
+	}
+	if n := len(l.TakeEvents()); n != MaxEvents {
+		t.Fatalf("kept %d events", n)
+	}
+}
+
+func TestRefreshFetchesAtOnceButNotTooOften(t *testing.T) {
+	l, f, _, _, now := setup(t)
+	l.Step(context.Background())
+	calls := f.calls
+	l.Refresh()
+	*now = now.Add(5 * time.Second)
+	l.Step(context.Background())
+	if f.calls != calls {
+		t.Fatal("refetched within MinRefetch")
+	}
+	*now = now.Add(MinRefetch)
+	l.Step(context.Background())
+	if f.calls != calls+1 {
+		t.Fatalf("refresh did not fetch: %d", f.calls)
+	}
+	*now = now.Add(MinRefetch)
+	l.Step(context.Background())
+	if f.calls != calls+1 {
+		t.Fatal("fetched again without a new refresh")
+	}
+}
+
+type failing struct{ system }
+
+func (f *failing) Apply(enforce.Policy) ([]enforce.Browser, error) {
+	return nil, errors.New("access denied")
+}
+
+func TestAFailedPolicyWriteIsOneEventUntilItWorksAgain(t *testing.T) {
+	l, _, _, _, now := setup(t)
+	l.System = &failing{}
+	for i := 0; i < 3; i++ {
+		l.Step(context.Background())
+		*now = now.Add(Recheck)
+	}
+	if got := l.TakeEvents(); len(got) != 1 || got[0].Type != "policies_failed" {
+		t.Fatalf("events %+v", got)
+	}
+}

@@ -1,6 +1,7 @@
 import { api } from '../api/endpoints';
 import { describeError } from '../api/client';
 import { useLoad } from '../components/useLoad';
+import { useEvery } from '../components/useEvery';
 import { ErrorState, Loading } from '../components/States';
 import { MODE_LABEL } from './SiteRulesPage';
 import { WEEKDAYS } from './TimetableSection';
@@ -8,10 +9,12 @@ import { Card } from '../components/ui/card';
 
 /**
  * The website rules this computer gets (classroom track C-4): the same content the agent receives signed from
- * GET /agent/v1/rules, its checksum and the signing key. The computer applies them once the Windows agent can (C-5b).
+ * GET /agent/v1/rules, its checksum and the signing key, and whether the computer reports them as applied (C-6).
  */
 export function EffectiveRulesSection({ deviceId }: { deviceId: string }) {
   const rules = useLoad((signal) => api.effectiveRules(deviceId, signal), [deviceId]);
+  // C-6: whether the computer applies these rules, refreshed every 15 s while the page is visible.
+  useEvery(15_000, rules.reload);
   const r = rules.data;
 
   return (
@@ -46,6 +49,13 @@ export function EffectiveRulesSection({ deviceId }: { deviceId: string }) {
               <dd>{r.content.timeZone}</dd>
             </dl>
           )}
+          <p data-testid="rules-applied">
+            {!r.signed ? null : !r.applied
+              ? 'On the computer: not applied yet (the computer has not reported its rules).'
+              : r.applied.current
+                ? `On the computer: applied since ${new Date(r.applied.at).toLocaleString()}.`
+                : `On the computer: older rules (checksum ${r.applied.checksum.slice(0, 12)}); the new ones arrive with its next heartbeat.`}
+          </p>
           <p className="text-muted-foreground" data-testid="rules-signature">
             {r.signed
               ? `Signed with key ${r.keyId} · checksum ${r.checksum.slice(0, 12)}`

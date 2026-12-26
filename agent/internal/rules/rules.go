@@ -75,6 +75,26 @@ type Document struct {
 // ErrSignature means that the document is not signed by the key of this installation.
 var ErrSignature = errors.New("rules: signature does not verify")
 
+// ErrOtherDevice means that the document is signed for another device.
+var ErrOtherDevice = errors.New("rules: the document is for another device")
+
+// ErrFormat means that the document is in a format this agent does not understand.
+var ErrFormat = errors.New("rules: format not understood")
+
+// Reason names a refusal for the heartbeat event rules_refused: signature, device, format or other.
+func Reason(err error) string {
+	switch {
+	case errors.Is(err, ErrSignature):
+		return "signature"
+	case errors.Is(err, ErrOtherDevice):
+		return "device"
+	case errors.Is(err, ErrFormat):
+		return "format"
+	default:
+		return "other"
+	}
+}
+
 // ParsePublicKey reads the rules public key: a PEM "PUBLIC KEY" (as openssl pkey -pubout writes it) or the 32 raw
 // bytes in base64.
 func ParsePublicKey(data []byte) (ed25519.PublicKey, error) {
@@ -116,10 +136,10 @@ func Verify(s Signed, key ed25519.PublicKey, device string) (*Document, error) {
 		return nil, fmt.Errorf("rules: %w", err)
 	}
 	if d.Format != Format {
-		return nil, fmt.Errorf("rules: format %d not understood", d.Format)
+		return nil, fmt.Errorf("%w: %d", ErrFormat, d.Format)
 	}
 	if !strings.EqualFold(d.DeviceID, device) {
-		return nil, errors.New("rules: the document is for another device")
+		return nil, ErrOtherDevice
 	}
 	if d.Checksum == "" || d.Checksum != s.Checksum {
 		return nil, errors.New("rules: checksum differs from the signed document")

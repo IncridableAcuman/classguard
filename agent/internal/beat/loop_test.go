@@ -100,3 +100,37 @@ func (f senderFunc) Heartbeat(context.Context, client.Beat) (client.BeatAnswer, 
 	f()
 	return client.BeatAnswer{IntervalSeconds: 30}, nil
 }
+
+func TestAnsweredGetsEveryAcceptedAnswer(t *testing.T) {
+	var got []client.BeatAnswer
+	ctx, cancel := context.WithCancel(context.Background())
+	sends := 0
+	l := &Loop{
+		Sender: answerFunc(func() (client.BeatAnswer, error) {
+			sends++
+			if sends == 2 {
+				return client.BeatAnswer{}, errors.New("down")
+			}
+			return client.BeatAnswer{PolicyChanged: sends == 3}, nil
+		}),
+		Report:   func() client.Beat { return client.Beat{} },
+		Answered: func(a client.BeatAnswer) { got = append(got, a) },
+		Log:      slog.New(slog.NewTextHandler(io.Discard, nil)),
+		Wait: func(context.Context, time.Duration) bool {
+			if sends >= 3 {
+				cancel()
+				return false
+			}
+			return true
+		},
+		Jitter: func() float64 { return 0.5 },
+	}
+	l.Run(ctx)
+	if len(got) != 2 || got[0].PolicyChanged || !got[1].PolicyChanged {
+		t.Fatalf("answers %+v", got)
+	}
+}
+
+type answerFunc func() (client.BeatAnswer, error)
+
+func (f answerFunc) Heartbeat(context.Context, client.Beat) (client.BeatAnswer, error) { return f() }

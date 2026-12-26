@@ -215,6 +215,8 @@ export interface EffectiveRules {
   checksum: string;
   keyId: string | null;
   signed: boolean;
+  /** What the agent last reported as applied (C-6), or null before it did. */
+  applied?: { checksum: string; at: string; current: boolean } | null;
   content: {
     room: { id: string; name: string } | null;
     timeZone: string;
@@ -222,6 +224,26 @@ export interface EffectiveRules {
     lessons: { weekday: number; start: string; end: string; ruleSet: string }[];
     ruleSets: Record<string, { name: string; mode: SiteRuleMode; domains: string[]; pages: string[] }>;
   };
+}
+
+/** How far a computer's applied rules are (C-6). */
+export type RulesState = 'current' | 'outdated' | 'waiting' | 'unsigned';
+
+/** One computer of a room now (C-6, GET /api/v1/rooms/{id}/live). */
+export interface LiveDevice {
+  id: string;
+  name: string;
+  state: DeviceState;
+  online: boolean;
+  lastSeen: string | null;
+  session: { account: string; administrator: boolean } | null;
+  rules: RulesState;
+  appliedAt: string | null;
+}
+
+export interface RoomLive {
+  serverTime: string;
+  items: LiveDevice[];
 }
 
 export interface TimetableSettings {

@@ -100,7 +100,7 @@ paths:
         device.activated; no other heartbeat writes an audit record. sessionAccount is the account signed in now
         (for example PC12\student) and sessionAccountAdmin whether it is an administrator (D-173, D-174); only the
         latest value is kept, no history. counter, startId, policyChecksum and keyProtection are accepted and not
-        used yet (FR-DEV-003, FR-POL-005). tasks stays empty and policyChanged false until C-4 and C-5b. Bodies
+        used yet (FR-DEV-003, FR-POL-005). tasks stays empty. C-6: policyChecksum is the checksum of the rules the agent applies now (a new value is stored with the database time, none changes nothing); policyChanged is true when the device would get rules with another checksum now (never while the server has no signing key), and the agent then fetches GET /agent/v1/rules at once. events (at most 10) become history entries whose text the server writes; beyond 120 such entries per device and hour they are dropped. Bodies
         above 64 KiB or without a length: 413.
       requestBody:
         required: true
@@ -115,7 +115,18 @@ paths:
                 startId: {type: [string, 'null']}
                 agentVersion: {type: string, pattern: '^[0-9A-Za-z][0-9A-Za-z.+_~-]{0,39}$'}
                 osVersion: {type: [string, 'null'], maxLength: 100}
-                policyChecksum: {type: [string, 'null']}
+                policyChecksum: {type: [string, 'null'], pattern: '^[0-9a-f]{64}$'}
+                events:
+                  type: [array, 'null']
+                  maxItems: 10
+                  items:
+                    type: object
+                    additionalProperties: false
+                    required: [type]
+                    properties:
+                      type: {type: string, enum: [browsers_stopped, rules_refused, policies_failed]}
+                      processes: {type: array, minItems: 1, maxItems: 10, items: {type: string, pattern: '^[A-Za-z0-9._ ()-]{1,64}$'}, description: Required for browsers_stopped.}
+                      reason: {type: string, enum: [signature, device, older, format, other], description: Required for rules_refused.}
                 keyProtection: {type: [string, 'null']}
                 sessionAccount: {type: [string, 'null'], maxLength: 256, description: 'Account signed in now; no control characters; empty or null when nobody is signed in.'}
                 sessionAccountAdmin: {type: [boolean, 'null'], description: Required with sessionAccount.}
@@ -2912,6 +2923,58 @@ paths:
         '409': {$ref: '#/components/responses/Error'}
         '422': {$ref: '#/components/responses/Error'}
         '503': {$ref: '#/components/responses/Error'}
+  /api/v1/rooms/{id}/live:
+    get:
+      tags: [devices]
+      operationId: getRoomLive
+      summary: The computers of a room now (classroom track C-6)
+      description: >-
+        For each computer of the room: online (a heartbeat within 90 s by database time), the account signed in
+        now, and whether the rules it reports as applied are the current ones (current, outdated, waiting before it
+        reported any, unsigned while the server has no signing key). The console asks every 15 s. A limited reader
+        (D-186) gets 404 for a room outside its scope.
+      security:
+        - userSession: []
+      parameters:
+        - {name: id, in: path, required: true, schema: {type: string, format: uuid}}
+      responses:
+        '200':
+          description: The computers by name.
+          headers:
+            Cache-Control: {schema: {type: string, const: no-store}}
+          content:
+            application/json:
+              schema:
+                type: object
+                additionalProperties: false
+                required: [serverTime, items]
+                properties:
+                  serverTime: {type: string, format: date-time}
+                  items:
+                    type: array
+                    items:
+                      type: object
+                      additionalProperties: false
+                      required: [id, name, state, online, lastSeen, session, rules, appliedAt]
+                      properties:
+                        id: {type: string, format: uuid}
+                        name: {type: string}
+                        state: {type: string, enum: [pending, active, revoked, retired]}
+                        online: {type: boolean}
+                        lastSeen: {type: [string, 'null'], format: date-time}
+                        session:
+                          type: [object, 'null']
+                          additionalProperties: false
+                          required: [account, administrator]
+                          properties:
+                            account: {type: string}
+                            administrator: {type: boolean}
+                        rules: {type: string, enum: [current, outdated, waiting, unsigned]}
+                        appliedAt: {type: [string, 'null'], format: date-time}
+        '401': {$ref: '#/components/responses/Error'}
+        '403': {$ref: '#/components/responses/Error'}
+        '404': {$ref: '#/components/responses/Error'}
+        '503': {$ref: '#/components/responses/Error'}
   /api/v1/devices/{id}/effective-rules:
     get:
       tags: [policies]
@@ -2929,12 +2992,21 @@ paths:
               schema:
                 type: object
                 additionalProperties: false
-                required: [checksum, keyId, signed, content]
+                required: [checksum, keyId, signed, content, applied]
                 properties:
                   checksum: {type: string, pattern: '^[0-9a-f]{64}$'}
                   keyId: {type: [string, 'null']}
                   signed: {type: boolean}
                   content: {type: object, description: The document of GET /agent/v1/rules without checksum and issuedAt.}
+                  applied:
+                    description: What the agent last reported as applied (C-6); null before it did.
+                    type: [object, 'null']
+                    additionalProperties: false
+                    required: [checksum, at, current]
+                    properties:
+                      checksum: {type: string, pattern: '^[0-9a-f]{64}$'}
+                      at: {type: string, format: date-time}
+                      current: {type: boolean}
         '401': {$ref: '#/components/responses/Error'}
         '403': {$ref: '#/components/responses/Error'}
         '404': {$ref: '#/components/responses/Error'}
