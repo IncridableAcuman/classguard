@@ -70,12 +70,14 @@ class UserControllerTest {
     @Test
     void changeAnswers() throws Exception {
         UUID id = UUID.randomUUID();
-        when(users.change(eq(owner), eq(id), eq(null), eq("disabled"), eq(2L), any(), any()))
+        when(users.change(eq(owner), eq(id), eq(new UserAdministration.ChangeRequest(null, "disabled", 2L)), any(),
+                any()))
                 .thenReturn(new UserAdministration.Change.LastOwner());
         mvc.perform(patch("/api/v1/users/" + id).contentType(MediaType.APPLICATION_JSON)
                 .content("{\"state\":\"disabled\",\"revision\":2}"))
                 .andExpect(status().isConflict()).andExpect(jsonPath("$.code").value("state_conflict"));
-        when(users.change(eq(owner), eq(id), eq(null), eq("disabled"), eq(1L), any(), any()))
+        when(users.change(eq(owner), eq(id), eq(new UserAdministration.ChangeRequest(null, "disabled", 1L)), any(),
+                any()))
                 .thenReturn(new UserAdministration.Change.OldRevision());
         mvc.perform(patch("/api/v1/users/" + id).contentType(MediaType.APPLICATION_JSON)
                 .content("{\"state\":\"disabled\",\"revision\":1}"))
@@ -83,12 +85,40 @@ class UserControllerTest {
         mvc.perform(patch("/api/v1/users/xyz").contentType(MediaType.APPLICATION_JSON)
                 .content("{\"state\":\"disabled\",\"revision\":1}"))
                 .andExpect(status().isNotFound()).andExpect(jsonPath("$.code").value("not_found"));
+        // D-187: a change beyond the actor's own permissions or scope.
+        when(users.change(eq(owner), eq(id), eq(new UserAdministration.ChangeRequest("owner", null, 3L)), any(),
+                any())).thenReturn(new UserAdministration.Change.NotPermitted());
+        mvc.perform(patch("/api/v1/users/" + id).contentType(MediaType.APPLICATION_JSON)
+                .content("{\"role\":\"owner\",\"revision\":3}"))
+                .andExpect(status().isForbidden()).andExpect(jsonPath("$.code").value("permission_missing"));
+        // D-186: a scope with a malformed identity is a wrong value.
+        mvc.perform(patch("/api/v1/users/" + id).contentType(MediaType.APPLICATION_JSON)
+                .content("{\"scope\":{\"organizationWide\":false,\"rooms\":[\"x\"]},\"revision\":3}"))
+                .andExpect(status().isUnprocessableContent()).andExpect(jsonPath("$.field").value("scope"));
+    }
+
+    @Test
+    void aLimitedScopeIsPassedOn() throws Exception {
+        UUID id = UUID.randomUUID();
+        UUID room = UUID.randomUUID();
+        UserAdministration.ScopeRequest scope = new UserAdministration.ScopeRequest(false, java.util.Set.of(),
+                java.util.Set.of(room));
+        when(users.change(eq(owner), eq(id), eq(new UserAdministration.ChangeRequest(null, null, null, scope, 4L)),
+                any(), any())).thenReturn(new UserAdministration.Change.Changed(new UserAdministration.UserView(id,
+                        "N", "n@x.org", "read_only_operator", null, null, new UserAdministration.ScopeView(false,
+                                List.of(), List.of(new UserAdministration.ScopeEntry(room, "Room 1", room))),
+                        "active", 5, true)));
+        mvc.perform(patch("/api/v1/users/" + id).contentType(MediaType.APPLICATION_JSON)
+                .content("{\"scope\":{\"organizationWide\":false,\"rooms\":[\"" + room + "\"]},\"revision\":4}"))
+                .andExpect(status().isOk()).andExpect(jsonPath("$.scope.organizationWide").value(false))
+                .andExpect(jsonPath("$.scope.rooms[0].name").value("Room 1"))
+                .andExpect(jsonPath("$.manageable").value(true));
     }
 
     @Test
     void invitationShowsTheLinkOnceAndRefusesAnActiveAddress() throws Exception {
         UUID id = UUID.randomUUID();
-        when(users.invite(eq(owner), eq("p@x.org"), eq("owner"), any(), any())).thenReturn(
+        when(users.invite(eq(owner), eq("p@x.org"), eq("owner"), eq(null), eq(null), any(), any())).thenReturn(
                 new UserAdministration.Invitation.Invited(new Invitations.Issued(id, new InvitationToken("tok-1"),
                         Instant.parse("2026-12-28T10:00:00Z"))));
         String body = mvc.perform(post("/api/v1/invitations").contentType(MediaType.APPLICATION_JSON)
@@ -97,7 +127,7 @@ class UserControllerTest {
                 .andExpect(jsonPath("$.expiresAt").value("2026-12-28T10:00:00Z"))
                 .andReturn().getResponse().getContentAsString();
         assertThat(body).contains("/invitation#tok-1");
-        when(users.invite(eq(owner), eq("q@x.org"), eq("owner"), any(), any()))
+        when(users.invite(eq(owner), eq("q@x.org"), eq("owner"), eq(null), eq(null), any(), any()))
                 .thenReturn(new UserAdministration.Invitation.AlreadyActive());
         mvc.perform(post("/api/v1/invitations").contentType(MediaType.APPLICATION_JSON)
                 .content("{\"email\":\"q@x.org\",\"role\":\"owner\"}"))

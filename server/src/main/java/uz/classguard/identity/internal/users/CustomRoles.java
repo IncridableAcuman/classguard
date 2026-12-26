@@ -140,11 +140,9 @@ public final class CustomRoles {
                         checkedName, details));
                 return new Result.Done(new View(id, checkedName, codes, 0, 1, true));
             });
-        } catch (StorageException e) {
-            if (e.kind() == StorageException.Kind.CONFLICT) {
-                return new Result.AlreadyExists();
-            }
-            throw e;
+        } catch (StorageException.Conflict e) {
+            // The unique name index: a parallel create or rename to the same name.
+            return new Result.AlreadyExists();
         }
     }
 
@@ -199,15 +197,13 @@ public final class CustomRoles {
                 audit.recordInOrganization(s, new AuditRecord(requestId, ActorKind.USER, actor.actor(),
                         actor.actorName(), networkAddress, "role.changed", AuditResult.SUCCESS, "role", id,
                         nameAfter, details));
-                int users = (int) s.queryOne("SELECT count(*) AS n FROM app.user_account WHERE custom_role_id = ?",
-                        id).orElseThrow().getLong("n");
+                int users = s.queryOne("SELECT count(*) AS n FROM app.user_account WHERE custom_role_id = ?",
+                        id).orElseThrow().getLong("n").intValue();
                 return new Result.Done(new View(id, nameAfter, after, users, revision + 1, true));
             });
-        } catch (StorageException e) {
-            if (e.kind() == StorageException.Kind.CONFLICT) {
-                return new Result.AlreadyExists();
-            }
-            throw e;
+        } catch (StorageException.Conflict e) {
+            // The unique name index: a parallel create or rename to the same name.
+            return new Result.AlreadyExists();
         }
     }
 
@@ -242,7 +238,7 @@ public final class CustomRoles {
 
     private static View view(ConsolePrincipal actor, Row r) {
         Set<String> permissions = new TreeSet<>(Permissions.of("custom", r.getString("p")));
-        return new View(r.getUuid("id"), r.getString("name"), permissions, (int) r.getLong("users"),
+        return new View(r.getUuid("id"), r.getString("name"), permissions, r.getLong("users").intValue(),
                 r.getLong("revision"), actor.permissions().containsAll(permissions));
     }
 

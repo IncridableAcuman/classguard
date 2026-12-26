@@ -80,11 +80,26 @@ class UserAdministrationTest {
         values.put("role", role);
         values.put("state", state);
         values.put("revision", revision);
+        values.put("custom_role_id", null);
+        values.put("custom_role_name", null);
+        values.put("custom_permissions", null);
+        values.put("scope", "organization");
         return new Row(values);
     }
 
+    /** The locked rows, also as the grants the change reads, and the actor as an owner. */
     private void locked(Row... rows) {
         when(session.query(contains("FOR UPDATE"), any())).thenReturn(List.of(rows));
+        when(session.queryOne(contains("LEFT JOIN app.custom_role"), any())).thenAnswer(i -> {
+            for (Row r : rows) {
+                if (r.getUuid("id").equals(i.getArgument(1))) {
+                    return Optional.of(r);
+                }
+            }
+            return Optional.empty();
+        });
+        when(session.queryOne(contains("SELECT role FROM app.user_account"), any()))
+                .thenReturn(Optional.of(new Row(Map.of("role", "owner"))));
     }
 
     @Test
@@ -111,8 +126,8 @@ class UserAdministrationTest {
         UserAdministration.UserView view = ((UserAdministration.Change.Changed) result).user();
         assertThat(view.state()).isEqualTo("disabled");
         assertThat(view.revision()).isEqualTo(4);
-        verify(session).update(contains("UPDATE app.user_account"), eq("owner"), eq("disabled"), eq(NOW), eq(target),
-                eq(3L));
+        verify(session).update(contains("UPDATE app.user_account"), eq("owner"), eq(null), eq("organization"),
+                eq("disabled"), eq(NOW), eq(target), eq(3L));
         verify(session).update(contains("UPDATE app.user_session"), eq(NOW), eq("account_changed"), eq(target));
         ArgumentCaptor<AuditRecord> record = ArgumentCaptor.forClass(AuditRecord.class);
         verify(audit).recordInOrganization(eq(session), record.capture());
@@ -129,8 +144,8 @@ class UserAdministrationTest {
         when(session.update(anyString(), any(Object[].class))).thenReturn(1);
         UserAdministration.Change result = users.change(owner, target, "read_only_operator", null, 1L, "r", null);
         assertThat(((UserAdministration.Change.Changed) result).user().role()).isEqualTo("read_only_operator");
-        verify(session).update(contains("UPDATE app.user_account"), eq("read_only"), eq("active"), eq(null),
-                eq(target), eq(1L));
+        verify(session).update(contains("UPDATE app.user_account"), eq("read_only"), eq(null), eq("organization"),
+                eq("active"), eq(null), eq(target), eq(1L));
         ArgumentCaptor<AuditRecord> record = ArgumentCaptor.forClass(AuditRecord.class);
         verify(audit).recordInOrganization(eq(session), record.capture());
         assertThat(record.getValue().action()).isEqualTo("user.changed");
@@ -187,7 +202,8 @@ class UserAdministrationTest {
     void anInvitationIsIssuedAndRecordedWithoutTheLink() {
         when(session.queryOne(anyString(), any())).thenReturn(Optional.empty());
         UUID id = UUID.randomUUID();
-        when(invitations.issue(eq(session), eq(new EmailAddress("p@x.org")), eq(Role.READ_ONLY), eq(NOW)))
+        when(invitations.issue(eq(session), eq(new EmailAddress("p@x.org")), eq(Invitations.Grant.of(Role.READ_ONLY)),
+                eq(NOW)))
                 .thenReturn(new Invitations.Issued(id, new InvitationToken("secret-of-the-link"),
                         NOW.plus(Duration.ofHours(72))));
         UserAdministration.Invitation result = users.invite(owner, "p@x.org", "read_only_operator", "r", null);
@@ -211,6 +227,7 @@ class UserAdministrationTest {
     @Test
     void onlyACancelledInvitationIsRecorded() {
         UUID id = UUID.randomUUID();
+        when(invitations.grant(session, id)).thenReturn(Optional.of(Invitations.Grant.of(Role.READ_ONLY)));
         when(invitations.cancel(session, id)).thenReturn(Invitations.Cancellation.NOT_OPEN);
         assertThat(users.cancelInvitation(owner, id, "r", null)).isEqualTo(Invitations.Cancellation.NOT_OPEN);
         verifyNoInteractions(audit);
@@ -291,13 +308,16 @@ class UserAdministrationTest {
         assertThat(result).isInstanceOf(UserAdministration.Acceptance.Accepted.class);
         ArgumentCaptor<Object> values = ArgumentCaptor.forClass(Object.class);
         verify(session).update(contains("INSERT INTO app.user_account"), values.capture(), values.capture(),
-                values.capture(), values.capture(), values.capture(), values.capture(), values.capture());
+                values.capture(), values.capture(), values.capture(), values.capture(), values.capture(),
+                values.capture(), values.capture());
         List<Object> inserted = values.getAllValues();
         assertThat(inserted.get(0)).isEqualTo(organization);
         assertThat(inserted.get(2)).isEqualTo("p@x.org");
         assertThat(inserted.get(3)).isEqualTo("New Person");
         assertThat(inserted.get(4)).isEqualTo("it_administrator");
-        assertThat((String) inserted.get(5)).startsWith("$argon2id$").doesNotContain("Tashkent-river-42");
+        assertThat(inserted.get(5)).isNull();
+        assertThat(inserted.get(6)).isEqualTo("organization");
+        assertThat((String) inserted.get(7)).startsWith("$argon2id$").doesNotContain("Tashkent-river-42");
         ArgumentCaptor<AuditRecord> record = ArgumentCaptor.forClass(AuditRecord.class);
         verify(audit).recordInOrganization(eq(session), record.capture());
         assertThat(record.getValue().action()).isEqualTo("user.accepted");

@@ -308,7 +308,7 @@ public final class UserAdministration {
                 throw new InvalidInput("scope");
             }
             Set<String> permissionsAfter;
-            String customNameAfter = null;
+            String customNameAfter = before.customRoleName();
             if ("custom".equals(roleAfter)) {
                 Optional<Row> custom = s.queryOne("SELECT name, array_to_string(permissions, ',') AS p"
                         + " FROM app.custom_role WHERE id = ?", customAfter);
@@ -373,7 +373,11 @@ public final class UserAdministration {
             audit.recordInOrganization(s, new AuditRecord(requestId, ActorKind.USER, owner.actor(),
                     owner.actorName(), networkAddress, action, AuditResult.SUCCESS, "user", userId,
                     current.getString("email"), details));
-            return new Change.Changed(view(s, owner, actorRole, userId));
+            UserGrants.Grant after = new UserGrants.Grant(roleAfter, customAfter, customNameAfter, permissionsAfter,
+                    scopeAfter.organizationWide(), scopeAfter.branches(), scopeAfter.rooms());
+            return new Change.Changed(new UserView(userId, current.getString("name"), current.getString("email"),
+                    Permissions.apiRole(roleAfter), customAfter, customNameAfter, scopeView(s, after), stateAfter,
+                    revision + 1, UserReach.covers(owner, actorRole, after)));
         });
     }
 
