@@ -61,4 +61,19 @@ public interface AuditLog {
      * {@code overflow}. {@code existingAccount} (or {@code null}) is counted once per window.
      */
     void count(StorageSession session, CountedKind kind, java.util.UUID existingAccount);
+
+    /**
+     * As {@link #count(StorageSession, CountedKind, java.util.UUID)} for {@code number} events at once, in one
+     * statement: counts gathered in memory are written without one write per event.
+     *
+     * @throws IllegalArgumentException if {@code number} is less than 1
+     */
+    default void count(StorageSession session, CountedKind kind, java.util.UUID existingAccount, int number) {
+        if (number < 1) {
+            throw new IllegalArgumentException("number must be at least 1");
+        }
+        for (int i = 0; i < number; i++) {
+            count(session, kind, existingAccount);
+        }
+    }
 }

@@ -106,15 +106,24 @@ public class EnrollmentRedemption {
     private final DeviceRegistration devices;
     private final SlidingWindowLimit failures;
     private final Clock clock;
+    private final LimitedAttempts limited;
 
+    /** Every address-limited attempt counted at once in the request (tests). */
     public EnrollmentRedemption(Storage storage, AuditLog audit, AuditStorageState storageState,
             DeviceRegistration devices, SlidingWindowLimit failures, Clock clock) {
+        this(storage, audit, storageState, devices, failures, clock, LimitedAttempts.atOnce(storage, audit));
+    }
+
+    /** @param limited where address-limited attempts are counted (in memory, written once a second by the server) */
+    EnrollmentRedemption(Storage storage, AuditLog audit, AuditStorageState storageState,
+            DeviceRegistration devices, SlidingWindowLimit failures, Clock clock, LimitedAttempts limited) {
         this.storage = storage;
         this.audit = audit;
         this.storageState = storageState;
         this.devices = devices;
         this.failures = failures;
         this.clock = clock;
+        this.limited = limited;
     }
 
     /**
@@ -129,7 +138,7 @@ public class EnrollmentRedemption {
             if (refusal.get().full()) {
                 return new Outcome.Overloaded(refusal.get().waitingTime());
             }
-            countLimited();
+            limited.count();
             return new Outcome.Limited(refusal.get().waitingTime());
         }
         boolean counts = true;
@@ -298,20 +307,5 @@ public class EnrollmentRedemption {
         String actor = deviceName.length() > 200 ? deviceName.substring(0, 200) : deviceName;
         audit.recordInOrganization(s, new AuditRecord(requestId, ActorKind.DEVICE, device, actor, address, action,
                 result, "enrollment_token", token, label == null ? "Enrollment token" : label, details));
-    }
-
-    /**
-     * D-160 Q7 (plan §7 item 2): an attempt refused by the address limit gets no single record, only a count in the
-     * platform window. A failing count never changes the answer (429 stays 429).
-     */
-    private void countLimited() {
-        try {
-            storage.inPlatform(Access.READ_WRITE, s -> {
-                audit.count(s, CountedKind.ENROLLMENT_REFUSED, null);
-                return null;
-            });
-        } catch (RuntimeException e) {
-            LOG.warn("enrollment: an address-limited attempt could not be counted ({})", e.getClass().getSimpleName());
-        }
     }
 }

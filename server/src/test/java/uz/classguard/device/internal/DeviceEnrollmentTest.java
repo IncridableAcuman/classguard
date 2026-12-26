@@ -12,6 +12,7 @@ import java.time.Duration;
 import java.time.Instant;
 import java.util.ArrayList;
 import java.util.List;
+import java.util.Map;
 import java.util.Optional;
 import java.util.UUID;
 import org.junit.jupiter.api.BeforeEach;
@@ -23,12 +24,15 @@ import uz.classguard.audit.api.StoredAuditRecord;
 import uz.classguard.device.api.DeviceRegistration;
 import uz.classguard.device.api.DeviceRegistration.NewDevice;
 import uz.classguard.platform.api.OrganizationId;
+import uz.classguard.platform.api.Row;
 import uz.classguard.platform.api.StorageSession;
 
 /** Device creation by enrollment (FR-DEV-002/3, FR-DEV-006, AC-05.2) with storage and audit replaced. */
 class DeviceEnrollmentTest {
 
     private static final Instant NOW = Instant.parse("2026-12-26T10:00:00Z");
+    /** The database clock, 7 minutes ahead of the server: beyond the 5 minutes of the insert policies (0020). */
+    private static final Instant DATABASE_NOW = NOW.plus(Duration.ofMinutes(7));
     private static final OrganizationId ORG = new OrganizationId(UUID.randomUUID());
     private static final String FINGERPRINT = "0123456789abcdef".repeat(4);
     private final AuditLog audit = mock(AuditLog.class);
@@ -40,6 +44,7 @@ class DeviceEnrollmentTest {
     @BeforeEach
     void setUp() {
         when(session.organization()).thenReturn(Optional.of(ORG));
+        when(session.queryOne("SELECT now() AS now")).thenReturn(Optional.of(new Row(Map.of("now", DATABASE_NOW))));
         doAnswer(i -> {
             Object[] all = new Object[] {i.getArgument(0), i.getRawArguments()[1]};
             statements.add(all);
@@ -61,7 +66,8 @@ class DeviceEnrollmentTest {
                 facts("  PC-101 ", "linux", "24.04", "0.1.0", "file"), NOW, UUID.randomUUID(), "r-1", "192.0.2.1");
 
         assertThat(registered.fingerprint()).isEqualTo(FINGERPRINT);
-        assertThat(registered.credentialExpiresAt()).isEqualTo(NOW.plus(Duration.ofDays(90)));
+        // The stored times and the answer follow the database clock, never the server's (0020).
+        assertThat(registered.credentialExpiresAt()).isEqualTo(DATABASE_NOW.plus(Duration.ofDays(90)));
         assertThat(statements).hasSize(3);
         assertThat((String) statements.get(0)[0]).startsWith("INSERT INTO app.device (")
                 .contains("'pending', 'corporate'");
@@ -70,7 +76,9 @@ class DeviceEnrollmentTest {
         assertThat(device[1]).isEqualTo(registered.deviceId());
         assertThat(device[2]).isEqualTo("PC-101");
         assertThat((String) statements.get(1)[0]).startsWith("INSERT INTO app.device_credential");
-        assertThat((Object[]) statements.get(1)[1]).contains(FINGERPRINT, "file");
+        assertThat(device).contains(DATABASE_NOW).doesNotContain(NOW);
+        assertThat((Object[]) statements.get(1)[1]).contains(FINGERPRINT, "file", DATABASE_NOW).doesNotContain(NOW);
+        assertThat((Object[]) statements.get(2)[1]).contains(DATABASE_NOW).doesNotContain(NOW);
         assertThat((String) statements.get(2)[0]).startsWith("INSERT INTO app.device_event");
         assertThat(records).hasSize(1);
         AuditRecord r = records.get(0);

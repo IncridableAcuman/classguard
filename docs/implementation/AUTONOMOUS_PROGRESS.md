@@ -434,3 +434,14 @@ BACKEND_ARCHITECTURE (B-ENROLL), the M4-1 records. Two tests added as evidence:
 `EnrollmentRedemptionDatabaseTest.aRevokedDeviceOrAnEndedCredentialNeedsANewTokenAndANewKey` and
 `EnrollmentRedemptionTest.aRepeatFromALimitedNetworkIsLimitedBeforeAnyWork`; full suite: 739 tests in 96 classes, 0 failed, 3 skipped (At193Experiments nv10, At193Nv6 nv6a and nv6b: need the container). No
 production code changed. M4-2 not started; questions Q1 to Q11 in `M4_2_DECISION_REQUESTS.md`.
+
+### Enrollment: limited attempts in memory, device times from the database clock (2026-12-26)
+
+Two risks from the audit of `f6cf92a`. (1) Every attempt refused by the address limit was one database write on the
+single platform window row, so a flood of 429s queued on that row and on the connection pool; now `LimitedAttempts`
+gathers them in memory and writes one count per second (`AuditLog.count(…, number)`, one statement; kept in memory when
+a write fails; the rest written on shutdown). (2) The insert policies of 0020 compare the start with the database
+`now()`, but the server wrote its own clock, so a clock difference over 5 minutes refused every enrollment (shown: the
+new test fails with SQLSTATE 42501 on the old code); `DeviceEnrollment` now stores the database time of the
+transaction and logs a difference over one minute. Checks without Docker: server 745
+tests on native PostgreSQL, 0 failed, 3 skipped (need the container). Not accepted.

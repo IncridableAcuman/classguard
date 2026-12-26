@@ -64,6 +64,8 @@ public interface DeviceRegistration {
      * Creates the device as pending, ownership corporate (FR-DEV-002/3, FR-DEV-006), with its credential, a history
      * entry and the record {@code device.enrolled}. The facts must have passed {@link #check}.
      *
+     * @param now the server's time of the request; the stored times are the database time of the transaction (the
+     *     insert policies of 0020 check them against it), a difference to {@code now} is only logged
      * @param enrolledWith the token used, named in the record (never its value)
      */
     Registered registerPending(StorageSession session, NewDevice facts, Instant now, UUID enrolledWith,

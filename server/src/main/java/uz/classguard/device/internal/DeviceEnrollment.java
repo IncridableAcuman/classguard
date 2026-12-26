@@ -1,11 +1,14 @@
 package uz.classguard.device.internal;
 
+import java.time.Duration;
 import java.time.Instant;
 import java.util.Optional;
 import java.util.Set;
 import java.util.TreeMap;
 import java.util.UUID;
 import java.util.regex.Pattern;
+import org.slf4j.Logger;
+import org.slf4j.LoggerFactory;
 import uz.classguard.audit.api.ActorKind;
 import uz.classguard.audit.api.AuditLog;
 import uz.classguard.audit.api.AuditRecord;
@@ -20,7 +23,8 @@ import uz.classguard.platform.api.StorageSession;
  * D-110 option A). A new device is {@code pending}, {@code corporate} (FR-DEV-006: only organization-owned devices),
  * not a suspected copy, with revision 1; its credential is the device key's fingerprint (the key itself never leaves
  * the device, AC-05.2) and ends 90 days after its start. The record {@code device.enrolled} names the device as actor
- * and the token by its identity; it never contains the token, its hash or the key.
+ * and the token by its identity; it never contains the token, its hash or the key. The device's creation and the
+ * credential's start are the database time of the transaction, as the insert policies of 0020 check it.
  */
 class DeviceEnrollment implements DeviceRegistration {
 
@@ -28,6 +32,9 @@ class DeviceEnrollment implements DeviceRegistration {
     private static final Pattern FINGERPRINT = Pattern.compile("[0-9a-f]{64}");
     private static final Pattern PROTECTION = Pattern.compile("[a-z][a-z0-9_]{0,39}");
     private static final Pattern VERSION = Pattern.compile("[0-9A-Za-z][0-9A-Za-z.+_~-]{0,39}");
+    /** A larger difference between the server and the database clock is logged (the database time is stored). */
+    static final Duration CLOCK_SKEW_WARNING = Duration.ofMinutes(1);
+    private static final Logger LOG = LoggerFactory.getLogger(DeviceEnrollment.class);
 
     private final AuditLog audit;
 
@@ -66,16 +73,25 @@ class DeviceEnrollment implements DeviceRegistration {
         NewDevice f = check(facts);
         OrganizationId organization = s.organization()
                 .orElseThrow(() -> new IllegalStateException("device registration: not in an organization context"));
+        // The stored times come from the database clock, the one the insert policies of 0020 check (a start within
+        // 5 minutes of now()): a server clock that differs from the database clock can never refuse an enrollment.
+        Instant started = s.queryOne("SELECT now() AS now").map(r -> r.getInstant("now"))
+                .orElseThrow(() -> new IllegalStateException("device registration: no database time"));
+        Duration skew = Duration.between(now, started).abs();
+        if (skew.compareTo(CLOCK_SKEW_WARNING) > 0) {
+            LOG.warn("device registration: the server clock differs from the database clock by {} s;"
+                    + " the database time is stored", skew.toSeconds());
+        }
         UUID device = UUID.randomUUID();
         s.update("INSERT INTO app.device (organization_id, id, name, os, os_version, agent_version, state, ownership,"
                 + " created_at, suspected_copy, revision) VALUES (?, ?, ?, ?, ?, ?, 'pending', 'corporate', ?, false, 1)",
-                organization, device, f.name(), f.os(), f.osVersion(), f.agentVersion(), now);
+                organization, device, f.name(), f.os(), f.osVersion(), f.agentVersion(), started);
         s.update("INSERT INTO app.device_credential (organization_id, id, device_id, fingerprint, key_protection,"
                 + " started_at) VALUES (?, ?, ?, ?, ?, ?)",
-                organization, UUID.randomUUID(), device, f.fingerprint(), f.keyProtection(), now);
+                organization, UUID.randomUUID(), device, f.fingerprint(), f.keyProtection(), started);
         s.update("INSERT INTO app.device_event (organization_id, id, device_id, occurred_at, type, summary)"
                 + " VALUES (?, ?, ?, ?, 'enrolled', ?)",
-                organization, UUID.randomUUID(), device, now,
+                organization, UUID.randomUUID(), device, started,
                 "Enrolled with an enrollment token; waiting for the first contact.");
         TreeMap<String, String> details = new TreeMap<>();
         details.put("token_id", enrolledWith.toString());
@@ -85,7 +101,7 @@ class DeviceEnrollment implements DeviceRegistration {
         details.put("key_protection", f.keyProtection() == null ? "not_reported" : f.keyProtection());
         audit.recordInOrganization(s, new AuditRecord(requestId, ActorKind.DEVICE, device, shortName(f.name()),
                 address, "device.enrolled", AuditResult.SUCCESS, "device", device, shortName(f.name()), details));
-        return new Registered(device, f.fingerprint(), now.plus(CREDENTIAL_LIFETIME));
+        return new Registered(device, f.fingerprint(), started.plus(CREDENTIAL_LIFETIME));
     }
 
     @Override

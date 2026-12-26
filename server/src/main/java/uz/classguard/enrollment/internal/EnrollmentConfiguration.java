@@ -20,11 +20,17 @@ class EnrollmentConfiguration {
         return new EnrollmentTokens(storage, audit, storageState, Clock.systemUTC());
     }
 
+    /** Address-limited attempts, written once a second; closed (and the rest written) when the server stops. */
+    @Bean(destroyMethod = "close")
+    LimitedAttempts limitedEnrollmentAttempts(Storage storage, AuditLog audit) {
+        return LimitedAttempts.started(storage, audit);
+    }
+
     @Bean
     EnrollmentRedemption enrollmentRedemption(Storage storage, AuditLog audit, AuditStorageState storageState,
-            DeviceRegistration devices) {
+            DeviceRegistration devices, LimitedAttempts limitedEnrollmentAttempts) {
         return new EnrollmentRedemption(storage, audit, storageState, devices, new SlidingWindowLimit(
                 EnrollmentRedemption.FAILURES, EnrollmentRedemption.FAILURE_WINDOW, MAX_NETWORKS, Clock.systemUTC()),
-                Clock.systemUTC());
+                Clock.systemUTC(), limitedEnrollmentAttempts);
     }
 }

@@ -155,16 +155,27 @@ class JdbcAuditLog implements AuditLog {
     @Override
     public void count(StorageSession session, uz.classguard.audit.api.CountedKind kind,
             java.util.UUID existingAccount) {
+        count(session, kind, existingAccount, 1);
+    }
+
+    @Override
+    public void count(StorageSession session, uz.classguard.audit.api.CountedKind kind,
+            java.util.UUID existingAccount, int number) {
+        if (number < 1) {
+            throw new IllegalArgumentException("number must be at least 1");
+        }
         Instant now = ChainValue.storedTime(clock.instant());
         Instant window = Instant.ofEpochSecond(now.getEpochSecond() / 900 * 900);
         String column = kind.name().toLowerCase(java.util.Locale.ROOT);
-        String add = " DO UPDATE SET " + column + " = LEAST(w." + column + "::bigint + 1, 2147483647)::integer,"
-                + " overflow = w.overflow OR w." + column + " = 2147483647, last_at = GREATEST(w.last_at, EXCLUDED.last_at)";
+        // Events beyond the highest value are lost and mark the window overflow (FR-AUD-004/3).
+        String add = " DO UPDATE SET " + column + " = LEAST(w." + column + "::bigint + " + number
+                + ", 2147483647)::integer, overflow = w.overflow OR w." + column + "::bigint + " + number
+                + " > 2147483647, last_at = GREATEST(w.last_at, EXCLUDED.last_at)";
         if (session.organization().isPresent()) {
             OrganizationId organization = session.organization().get();
             session.update("INSERT INTO app.organization_audit_window AS w (organization_id, window_start, " + column
-                    + ", first_at, last_at) VALUES (?, ?, 1, ?, ?) ON CONFLICT (organization_id, window_start)" + add,
-                    organization, window, now, now);
+                    + ", first_at, last_at) VALUES (?, ?, ?, ?, ?) ON CONFLICT (organization_id, window_start)" + add,
+                    organization, window, number, now, now);
             if (existingAccount != null) {
                 session.update("INSERT INTO app.organization_audit_window_account (organization_id, window_start,"
                         + " account_id) VALUES (?, ?, ?) ON CONFLICT DO NOTHING", organization, window,
@@ -172,7 +183,8 @@ class JdbcAuditLog implements AuditLog {
             }
         } else {
             session.update("INSERT INTO app.platform_audit_window AS w (window_start, " + column
-                    + ", first_at, last_at) VALUES (?, 1, ?, ?) ON CONFLICT (window_start)" + add, window, now, now);
+                    + ", first_at, last_at) VALUES (?, ?, ?, ?) ON CONFLICT (window_start)" + add, window, number, now,
+                    now);
         }
     }
 }
