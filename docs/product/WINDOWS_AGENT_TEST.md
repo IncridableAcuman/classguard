@@ -16,7 +16,7 @@ LAN address answers, and only agent routes; the console stays on `https://localh
 | Step | Who | Command |
 |---|---|---|
 | 1 | developer (done 2026-12-26) | `database/lan-test/prepare-certificates.sh agent.classguard.lan 192.168.88.241` — test authority, certificates for the database, the console and the agent name, secrets in `~/.config/classguard/lan-test` |
-| 2 | **Product Owner, sudo** | `sudo database/lan-test/install.sh ~/.config/classguard/lan-test <WINDOWS-IP>` — user `classguard-server` (not in docker, sudo, adm), program in `/opt/classguard/server`, secrets in `/etc/classguard/server`, the cluster's TLS certificate (valid for 127.0.0.1 and localhost) and two `hostssl` lines for the ClassGuard accounts only (a copy `pg_hba.conf.before-classguard` is kept), ufw rule for the Windows computer if ufw is active, the systemd unit enabled but not started |
+| 2 | **Product Owner, sudo** | `sudo database/lan-test/install.sh ~/.config/classguard/lan-test 192.168.88.0/24` (PO's choice 2026-12-26: the whole local network, because the Windows address was not at hand; a single address such as `192.168.88.37` is also accepted) — user `classguard-server` (not in docker, sudo, adm), program in `/opt/classguard/server`, secrets in `/etc/classguard/server`, the cluster's TLS certificate (valid for 127.0.0.1 and localhost) and two `hostssl` lines for the ClassGuard accounts only (a copy `pg_hba.conf.before-classguard` is kept), ufw rule for that network if ufw is active, the systemd unit enabled but not started |
 | 3 | developer | `database/lan-test/prepare-database.sh` — database, roles, test mark, migration, the test school `sinov` with `owner@sinov.test` (password in `~/.config/classguard/lan-test/owner-password`) |
 | 4 | **Product Owner, sudo** | `sudo systemctl start classguard-server`; check with `systemctl status classguard-server` |
 | 5 | Product Owner | Console `https://localhost:8443` (trust `ca.crt` in the browser or accept the warning): organization `sinov`, then Devices → Enrollment tokens → one token, saved as `token.txt`; copy `ca.crt` and `classguard-agent.exe` (built with `GOOS=windows go build ./cmd/classguard-agent` in `agent/`) to the Windows computer |
@@ -75,7 +75,7 @@ sudo rm /etc/systemd/system/classguard-server.service && sudo systemctl daemon-r
 sudo -u postgres psql -p 5432 -c "ALTER SYSTEM RESET ssl_cert_file" -c "ALTER SYSTEM RESET ssl_key_file"
 sudo cp -p /etc/postgresql/18/main/pg_hba.conf.before-classguard /etc/postgresql/18/main/pg_hba.conf
 sudo -u postgres psql -p 5432 -c "SELECT pg_reload_conf()"
-sudo ufw delete allow from <WINDOWS-IP> to 192.168.88.241 port 8444 proto tcp   # only if ufw was active
+sudo ufw delete allow from 192.168.88.0/24 to 192.168.88.241 port 8444 proto tcp   # only if ufw was active
 ```
 
 The database `classguard_lan` and the user `classguard-server` may stay for the next test.

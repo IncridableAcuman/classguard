@@ -1,19 +1,22 @@
 #!/usr/bin/env bash
 # LAN test of the Windows agent (D-175, D-179, D-180), step 2, as root:
-#   sudo database/lan-test/install.sh /home/DEVELOPER/.config/classguard/lan-test WINDOWS_IP
+#   sudo database/lan-test/install.sh /home/DEVELOPER/.config/classguard/lan-test WINDOWS_IP_OR_NETWORK
+# WINDOWS_IP_OR_NETWORK is the Windows test computer (192.168.88.37) or, when its address is not known, the local
+# network (192.168.88.0/24, prefix 16 to 32): the agent port is then open to every computer of that network.
 # - system user classguard-server: own group, no home, no login shell, not in docker, sudo or adm (DK-A);
 # - /opt/classguard/server: the insecure-test server and the console (root:classguard-server, 750/640);
 # - /etc/classguard/server: its certificates and secrets (classguard-server, 700/600);
 # - PostgreSQL 18 cluster on 5432 (D-180): the database certificate for 127.0.0.1 and localhost, hostssl lines only
 #   for the ClassGuard accounts and the database classguard_lan (a copy of pg_hba.conf is kept), then a reload;
-# - firewall: if ufw is active, the agent port 8444 only from WINDOWS_IP;
+# - firewall: if ufw is active, the agent port 8444 only from WINDOWS_IP_OR_NETWORK;
 # - the systemd unit classguard-server.service, enabled but NOT started (run step 3 first).
 # Can run again. Shows no secret.
 set -euo pipefail
 [ "$(id -u)" = 0 ] || { echo "run as root (sudo)" >&2; exit 1; }
 SRC="${1:?directory made by prepare-certificates.sh}"
-WINDOWS_IP="${2:?IPv4 address of the Windows test computer}"
-[[ "$WINDOWS_IP" =~ ^[0-9]{1,3}(\.[0-9]{1,3}){3}$ ]] || { echo "bad Windows address" >&2; exit 1; }
+WINDOWS_IP="${2:?IPv4 address of the Windows test computer, or the local network as 192.168.88.0/24}"
+[[ "$WINDOWS_IP" =~ ^[0-9]{1,3}(\.[0-9]{1,3}){3}(/(1[6-9]|2[0-9]|3[0-2]))?$ ]] \
+    || { echo "bad Windows address or network (IPv4, optionally /16 to /32)" >&2; exit 1; }
 HERE="$(cd "$(dirname "${BASH_SOURCE[0]}")" && pwd)"
 ROOT="$HERE/../.."
 DIST="$ROOT/server/build/insecure-test-dist"
