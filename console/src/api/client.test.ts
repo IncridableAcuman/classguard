@@ -43,7 +43,8 @@ describe('api client', () => {
     expect(describeError(new ApiError(429, { code: 'limit_reached' }))).toBe('Too many requests. Try again later.');
   });
 
-  it('explains verification_required as a refusal', () => {
-    expect(describeError(new ApiError(403, { code: 'verification_required' }))).toMatch(/refuses the action/);
+  it('explains verification_required and a refused code', () => {
+    expect(describeError(new ApiError(403, { code: 'verification_required' }))).toMatch(/authenticator app/);
+    expect(describeError(new ApiError(401, { code: 'code_refused' }))).toMatch(/not accepted/);
   });
 });

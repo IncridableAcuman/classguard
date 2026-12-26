@@ -1,5 +1,5 @@
 import { useState, type FormEvent } from 'react';
-import { Navigate, useLocation, useNavigate } from 'react-router';
+import { Link, Navigate, useLocation, useNavigate } from 'react-router';
 import { useAuth } from '../auth/AuthContext';
 import { ApiError, describeError } from '../api/client';
 import { motion } from 'framer-motion';
@@ -9,10 +9,12 @@ import { Alert, FormError } from '../components/ui/alert';
 import { Button } from '../components/ui/button';
 import { Field } from '../components/ui/field';
 import { Input } from '../components/ui/input';
+import { SecondStepForm } from './SecondStepForm';
 
 /**
- * Sign-in with the organization's sign-in name, e-mail and password (FR-IAM-001, D-05). The password stays only in
- * this form's memory and is sent once in the request body.
+ * Sign-in with the organization's sign-in name, e-mail and password (FR-IAM-001, D-05), then the second factor
+ * (D-181). With ?operator a Platform Operator signs in with e-mail and password only. The password stays only in this
+ * form's memory and is sent once in the request body.
  */
 export function SignInPage() {
   const { me, signIn, sessionEnded } = useAuth();
@@ -24,24 +26,25 @@ export function SignInPage() {
   const [password, setPassword] = useState('');
   const [busy, setBusy] = useState(false);
   const [message, setMessage] = useState<string | null>(null);
-  const [factor, setFactor] = useState(false);
+  const [step, setStep] = useState<'password' | 'register_factor' | 'verify_factor'>('password');
+  const operator = new URLSearchParams(location.search).has('operator');
 
   if (me) return <Navigate to={from} replace />;
 
   async function onSubmit(event: FormEvent) {
     event.preventDefault();
     setMessage(null);
-    setFactor(false);
-    if (!signInName.trim() || !email.trim() || !password) {
-      setMessage('Enter the organization sign-in name, your e-mail address and your password.');
+    if ((!operator && !signInName.trim()) || !email.trim() || !password) {
+      setMessage(operator ? 'Enter your e-mail address and your password.'
+        : 'Enter the organization sign-in name, your e-mail address and your password.');
       return;
     }
     setBusy(true);
     try {
-      const outcome = await signIn(signInName.trim(), email.trim(), password);
-      if (outcome === 'factor_required') {
-        setFactor(true);
-        setPassword('');
+      const outcome = await signIn(operator ? null : signInName.trim(), email.trim(), password);
+      setPassword('');
+      if (outcome !== 'signed_in') {
+        setStep(outcome);
       } else {
         navigate(from, { replace: true });
       }
@@ -49,7 +52,8 @@ export function SignInPage() {
       setPassword('');
       setMessage(
         error instanceof ApiError && error.code === 'sign_in_refused'
-          ? 'Sign-in refused. Check the sign-in name, e-mail address and password.'
+          ? operator ? 'Sign-in refused. Check the e-mail address and password.'
+            : 'Sign-in refused. Check the sign-in name, e-mail address and password.'
           : describeError(error),
       );
     } finally {
@@ -102,6 +106,15 @@ export function SignInPage() {
       </aside>
 
       <div className="flex items-center justify-center p-6 sm:p-12">
+        {step !== 'password' ? (
+          <SecondStepForm
+            step={step}
+            onRestart={(text) => {
+              setStep('password');
+              setMessage(text);
+            }}
+          />
+        ) : (
         <motion.form
           className="flex w-full max-w-sm flex-col"
           onSubmit={onSubmit}
@@ -113,14 +126,17 @@ export function SignInPage() {
         >
           <Logo className="lg:hidden" />
           <h1 id="signin-title" className="mt-8 text-3xl lg:mt-0">
-            Sign in
+            {operator ? 'Operator sign-in' : 'Sign in'}
           </h1>
-          <p className="text-muted-foreground mb-8 text-sm">Welcome back. Sign in to your organization&apos;s console.</p>
+          <p className="text-muted-foreground mb-8 text-sm">
+            {operator ? 'Sign in to manage the ClassGuard platform.' : 'Welcome back. Sign in to your organization\'s console.'}
+          </p>
           {sessionEnded && (
             <Alert as="p" role="status">
               Your session has ended. Sign in again to continue.
             </Alert>
           )}
+          {!operator && (
           <Field>
             <span>Organization sign-in name</span>
             <span className="relative">
@@ -136,6 +152,7 @@ export function SignInPage() {
               />
             </span>
           </Field>
+          )}
           <Field>
             <span>E-mail address</span>
             <span className="relative">
@@ -172,13 +189,6 @@ export function SignInPage() {
               {message}
             </FormError>
           )}
-          {factor && (
-            <Alert variant="warning" role="alert">
-              <strong>Second factor required.</strong> The password was correct, but this server requires a second
-              factor, and second-factor registration is not available in the console yet (decision B-8 is open). You
-              are not signed in.
-            </Alert>
-          )}
           <Button className="mt-2 h-10 w-full" type="submit" disabled={busy}>
             {busy ? (
               <LoaderCircle className="animate-spin" aria-hidden="true" />
@@ -189,7 +199,13 @@ export function SignInPage() {
           <p className="text-muted-foreground mt-6 text-center text-xs">
             Protected connection. Your password is sent only once and never stored in the browser.
           </p>
+          <p className="mt-2 text-center text-xs">
+            <Link className="text-muted-foreground underline-offset-4 hover:underline" to={operator ? '/sign-in' : '/sign-in?operator'}>
+              {operator ? 'Sign in to an organization instead' : 'Platform operator sign-in'}
+            </Link>
+          </p>
         </motion.form>
+        )}
       </div>
     </div>
   );

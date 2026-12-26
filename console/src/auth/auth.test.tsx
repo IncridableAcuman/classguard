@@ -47,10 +47,10 @@ describe('authentication and protected routes', () => {
     expect(screen.getByLabelText('Password')).toHaveValue('');
   });
 
-  it('reports a required second factor without pretending to sign in (B-8)', async () => {
+  it('asks for the second factor without pretending to sign in (D-181)', async () => {
     const server = fakeServer({
       'GET /api/v1/me': error(401, 'session_ended'),
-      'POST /api/v1/session': { status: 200, body: { nextStep: 'register_factor' } },
+      'POST /api/v1/session': { status: 200, body: { nextStep: 'verify_factor' } },
     });
     renderAt('/sign-in');
     const user = userEvent.setup();
@@ -58,8 +58,7 @@ describe('authentication and protected routes', () => {
     await user.type(screen.getByLabelText('E-mail address'), 'a@example.org');
     await user.type(screen.getByLabelText('Password'), 'right-password');
     await user.click(screen.getByRole('button', { name: 'Sign in' }));
-    expect(await screen.findByText(/Second factor required/)).toBeInTheDocument();
-    expect(screen.getByText(/You are not signed in/)).toBeInTheDocument();
+    expect(await screen.findByRole('heading', { name: 'Second factor' })).toBeInTheDocument();
     expect(screen.getByTestId('location')).toHaveTextContent('/sign-in');
     expect(server.callsTo('GET /api/v1/me')).toHaveLength(1);
   });
