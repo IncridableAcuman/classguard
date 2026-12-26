@@ -53,6 +53,13 @@ console Vitest 99/99; Playwright 37/37 (5 new in `e2e/rooms.spec.ts`). The three
 other (devices, then rooms locked in one order; no deadlock, no retry); a room that a device leaves gets a new revision
 and its own `room.changed` record; revoked and retired devices stay in their room but are not in `deviceCount`.
 
+**C-5a built** (2026-12-26, not accepted, not yet run on Windows): server `POST /agent/v1/heartbeat` (change file
+0023, `lookup.device_credential`, activation with `device.activated`, account signed in now as latest value, console
+"Signed in now" with an administrator warning); Go module `agent/` (DPAPI key file, enroll, heartbeat 30 s ±10 %,
+backoff, Windows service, `-address` when the name is not in DNS). Run on Linux against the insecure-test server:
+enroll → pending, first heartbeat → active, revoked → 401; no token in logs. Windows test steps:
+`WINDOWS_AGENT_TEST.md` (needs DK-A first, D-175).
+
 C-1 to C-4 need no open decision and can be built now. Windows agent answers: register §1.27 and §1.28; C-5a is decided and can be built; its end-to-end check runs on the Product Owner's own Windows computer after DK-A (D-175); C-7 is decided (room code D-176, MSI and signing D-177); no agent self-update in C-5 (D-178).
 
 ## 4. Open points (not decided by §1.26)

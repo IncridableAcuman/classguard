@@ -528,3 +528,14 @@ UTS-46 map differently (ß, ς, zero width joiner and non-joiner), so `faß.de` 
 The other C-2 points are taken by the session that built C-2: the moved-out set (`405aad9`), the draft audit details,
 the record of a room deletion and the database bounds (change file 0024). Checks without Docker on a clean export of
 `becc209`: server 767 tests, 0 failed, 3 skipped (need the container). Not accepted.
+
+### C-5a agent: Go module and real run on Linux (2026-12-26)
+
+`agent/` (D-170): devicekey (P-256, self-signed certificate, DPAPI machine scope on Windows, 0600 elsewhere), state
+(`C:\ProgramData\ClassGuard` with SDDL SYSTEM only), client (TLS 1.2+, server name and authority checked, `-address`
+for networks without DNS), beat (30 s ±10 %, backoff 5 s to 2 min, Retry-After), sysinfo (RtlGetVersion; console
+session account by WTSQueryUserToken, Administrators also as deny-only group), winsvc (service, install, uninstall).
+go vet Linux and Windows, go test green, Windows amd64 build. Real run: Linux agent against the insecure-test server
+on native PostgreSQL (structure version 25): enroll → pending, heartbeats → active, `device.enrolled` and
+`device.activated`, revoked → 401 with backoff, 0 token occurrences in the server log and agent files, 0 ERROR lines.
+Windows test steps in `docs/product/WINDOWS_AGENT_TEST.md`; needs DK-A (own server user) first.
