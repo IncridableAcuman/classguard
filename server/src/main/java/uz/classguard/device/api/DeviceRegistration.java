@@ -60,9 +60,6 @@ public interface DeviceRegistration {
      */
     NewDevice check(NewDevice facts);
 
-    /** True when the key is already the credential of any device in any organization (AC-05.3). */
-    boolean keyTaken(StorageSession session, String fingerprint);
-
     /**
      * Creates the device as pending, ownership corporate (FR-DEV-002/3, FR-DEV-006), with its credential, a history
      * entry and the record {@code device.enrolled}. The facts must have passed {@link #check}.

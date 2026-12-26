@@ -307,6 +307,13 @@ tasks.test {
     jvmArgumentProviders.add(CommandLineArgumentProvider {
         listOf("-Dclassguard.test.migration-dist=" + distribution.get().asFile.absolutePath)
     })
+    // Without Docker: -Pclassguard.test.native-postgres=/usr/lib/postgresql/18/bin makes every test database a
+    // throwaway native PostgreSQL cluster (support/NativeCluster); tests that need the container are skipped.
+    val nativePostgres = providers.gradleProperty("classguard.test.native-postgres").orElse("")
+    inputs.property("nativePostgres", nativePostgres)
+    jvmArgumentProviders.add(CommandLineArgumentProvider {
+        listOf("-Dclassguard.test.native-postgres=" + nativePostgres.get())
+    })
 }
 
 // K-13, K-23: no migration tool, no test container library and no Docker client in the server program.

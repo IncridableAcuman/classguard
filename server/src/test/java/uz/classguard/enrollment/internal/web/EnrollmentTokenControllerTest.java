@@ -40,9 +40,6 @@ class EnrollmentTokenControllerTest {
     private static final Instant NOW = Instant.parse("2026-12-25T10:00:00Z");
     private static final String VALUE = "q2H1y9bW0cXnU4mJ7sPzA6kLrT3vE8dFgYhNiOoQwKs";
     private final EnrollmentTokens tokens = mock(EnrollmentTokens.class);
-    /** The general console limit (D-159), switchable per test. */
-    private java.time.Duration waiting;
-    private final uz.classguard.platform.api.ConsoleRequestLimit limit = user -> java.util.Optional.ofNullable(waiting);
     private MockMvc mvc;
     private ConsolePrincipal admin;
     private final UUID id = UUID.randomUUID();
@@ -50,7 +47,7 @@ class EnrollmentTokenControllerTest {
     @BeforeEach
     void setUp() {
         // Same reading rule as the server (application.properties: fail-on-unknown-properties, AT-084).
-        mvc = MockMvcBuilders.standaloneSetup(new EnrollmentTokenController(tokens, limit))
+        mvc = MockMvcBuilders.standaloneSetup(new EnrollmentTokenController(tokens))
                 .setMessageConverters(new JacksonJsonHttpMessageConverter(JsonMapper.builder()
                         .enable(DeserializationFeature.FAIL_ON_UNKNOWN_PROPERTIES).build()))
                 .setCustomArgumentResolvers(new AuthenticationPrincipalArgumentResolver()).build();
@@ -160,17 +157,5 @@ class EnrollmentTokenControllerTest {
                 .andExpect(jsonPath("$.items[0].state").value("used"))
                 .andExpect(jsonPath("$.items[0].usedAt").value("2026-12-25T10:01:00Z"))
                 .andExpect(jsonPath("$.items[0].deviceId").value(device.toString()));
-    }
-
-    /** D-159: above the general console limit every token route answers 429 with the waiting time, before any work. */
-    @Test
-    void aboveTheConsoleLimitEveryRouteAnswers429() throws Exception {
-        waiting = java.time.Duration.ofSeconds(17);
-        mvc.perform(get("/api/v1/enrollment-tokens")).andExpect(status().isTooManyRequests())
-                .andExpect(header().string("Retry-After", "17")).andExpect(jsonPath("$.code").value("limit_reached"));
-        mvc.perform(post("/api/v1/enrollment-tokens").contentType(MediaType.APPLICATION_JSON).content("{\"count\":1}"))
-                .andExpect(status().isTooManyRequests());
-        mvc.perform(delete("/api/v1/enrollment-tokens/" + id)).andExpect(status().isTooManyRequests());
-        verifyNoInteractions(tokens);
     }
 }

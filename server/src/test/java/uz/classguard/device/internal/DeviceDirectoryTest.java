@@ -126,10 +126,14 @@ class DeviceDirectoryTest {
                 DeviceTestSupport.device(id, "PC", "active", null)));
         when(session.query(contains("FROM app.device_group_member m JOIN"), eq(id))).thenReturn(List.of(
                 DeviceTestSupport.row("id", group, "name", "Lab")));
+        // The present credential (its key protection) and the newest credential (its metadata, M4-1).
         when(session.queryOne(contains("FROM app.device_credential"), eq(id))).thenReturn(Optional.of(
-                DeviceTestSupport.row("key_protection", "tpm")));
+                DeviceTestSupport.row("key_protection", "tpm", "fingerprint", "a".repeat(64), "started_at",
+                        NOW.minusSeconds(3_600), "first_used_at", null, "ended_at", null, "end_reason", null)));
         DeviceDirectory.Details d = directory.details(DeviceTestSupport.principal(DeviceTestSupport.READ_ONLY), id)
                 .orElseThrow();
+        assertThat(d.credential().state()).isEqualTo("valid");
+        assertThat(d.credential().expiresAt()).isEqualTo(NOW.minusSeconds(3_600).plus(java.time.Duration.ofDays(90)));
         assertThat(d.groups()).containsExactly(new DeviceDirectory.GroupRef(group, "Lab"));
         assertThat(d.keyProtection()).isEqualTo("tpm");
         assertThat(d.ownership()).isEqualTo("corporate");

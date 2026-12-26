@@ -8,8 +8,11 @@ info:
     console address (otherwise 403 origin_refused) and only JSON is accepted (otherwise 415). The
     organization always comes from the session, never from the request (SRS §6.1). Permission checks
     are written by hand in the server; this file does not express them. /health is not described here
-    (its answer is fixed by AT-099). The agent API (/agent/v1, M4-1) answers only on the agent TLS name (D-158):
-    no session, no Origin; its proof is described per route.
+    (its answer is fixed by AT-099). Every request with a session counts against the general console limit
+    (NFR-SEC-005, D-159): above 300 requests per user (or operator) in a sliding minute, 429 limit_reached with
+    Retry-After, on every route. The agent API (/agent/v1, M4-1) answers only on the agent TLS name (D-158):
+    no session, no Origin; it needs a device key in the TLS connection (otherwise 401 credential_refused); the rest
+    of its proof is described per route.
 servers:
   - url: https://localhost:8443
     description: Console TLS name. Agent routes answer only on the configured agent TLS name (same port).
@@ -35,10 +38,12 @@ paths:
         is created as pending, ownership corporate, with its credential (fingerprint = SHA-256 of the key, 90 days),
         and the token becomes used, all in one transaction with the audit records device.enrolled and
         enrollment.token_used (201). The same token and key again within 24 hours of the use, while the device is
-        neither revoked nor retired, answers the same device (200, enrollment.repeated). Every bad token (unknown,
+        neither revoked nor retired, answers the same device (200; no audit record, D-160). Every bad token (unknown,
         used, expired, cancelled), another key, a key without proof, a key already used by a device, a revoked
         device or a suspended organization gets the same 401 credential_refused; each refusal is recorded as
-        enrollment.refused with its reason (D-160), never with the token or key. 10 failed attempts per network
+        enrollment.refused with its reason (D-160), never with the token or key; refusals above 200 per hour or 2,000
+        per day and log are counted instead (own counter, apart from sign-in). A connection without a device key is
+        refused by the route before any work (401 credential_refused, no record). 10 failed attempts per network
         address (IPv6 /64) in 15 minutes give 429 limit_reached with Retry-After (D-159). 503 in the storage state.
         Bodies above 64 KiB or without a length: 413.
       requestBody:
@@ -1293,8 +1298,8 @@ paths:
         characters), is returned only in this answer (Cache-Control no-store) and is stored only as its SHA-256 hash.
         Each token ends exactly 24 hours after creation and permits one enrollment. 409 state_conflict with field
         count when the open tokens would exceed 200. agentAddress of SRS §6.3 is not returned (D-161 open).
-        Refused with 503 in the storage state. Like every token route: 429 limit_reached with Retry-After above
-        300 requests per user and minute (D-159).
+        Refused with 503 in the storage state. Like every route with a session: 429 limit_reached with
+        Retry-After above 300 requests per user and minute (D-159).
       security:
         - userSession: []
       requestBody:

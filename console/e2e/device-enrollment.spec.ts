@@ -175,7 +175,8 @@ test('refusals: the same neutral 401 for a used token with another key, an unkno
   await refused(facts(cancelled.token, other), other);
   // A key that already belongs to a device, with a fresh token.
   await refused(facts(run.tokens[2]!.token, run.key!), run.key);
-  // A key in the body that the connection did not prove: no client certificate, then another certificate.
+  // A key in the body that the connection did not prove: no client certificate (refused by the route itself,
+  // ADR-009, before any work), then another certificate (refused and recorded as key_not_proven).
   await refused(facts(run.tokens[2]!.token, other));
   await refused(facts(run.tokens[2]!.token, other), run.key);
   // None of these used the fresh token.
@@ -264,11 +265,14 @@ test('audit: enrollment and every refusal are recorded with a reason, never with
     (await (await page.request.get(`/api/v1/audit-events?${query}&limit=200`)).json()).items as Event[];
   const ofDevice = await events(`target=${run.tokens[0]!.id}`);
   expect(ofDevice.map((e) => e.action)).toEqual(expect.arrayContaining(['enrollment.token_created',
-    'enrollment.token_used', 'enrollment.repeated', 'enrollment.refused']));
+    'enrollment.token_used', 'enrollment.refused']));
+  // D-160 proposal (plan §7 item 4): the repeat of the second test created no audit record.
+  expect(ofDevice.map((e) => e.action)).not.toContain('enrollment.repeated');
   const enrolled = await events('action=device.enrolled');
   expect(enrolled.some((e) => e.actor.kind === 'device' && e.actor.id === run.device)).toBe(true);
   const refused = await events('action=enrollment.refused');
-  expect(refused.length).toBeGreaterThanOrEqual(7);
+  // used (other key), cancelled, key in use, key not proven, revoked, the lost race; expired when psql is given.
+  expect(refused.length).toBeGreaterThanOrEqual(6);
   expect(refused.every((e) => e.result === 'refused' && e.actor.kind === 'device')).toBe(true);
   // The reason is a detail of the record, not part of the console API: read it from the database when possible.
   if (psqlArgs) {

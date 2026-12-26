@@ -241,14 +241,8 @@ class EnrollmentRedemptionTest {
     }
 
     @Test
-    void aKeyThatIsAlreadyACredentialIsRefused() {
-        when(devices.keyTaken(organization, fingerprint(key))).thenReturn(true);
-        assertThat(redeem(TOKEN, key, key)).isInstanceOf(EnrollmentRedemption.Outcome.Refused.class);
-        assertThat(onlyRefusalReason()).isEqualTo("key_in_use");
-    }
-
-    @Test
-    void aParallelUseOfTheSameKeyEndsAsARefusal() {
+    void aKeyThatIsAlreadyACredentialEndsAsARefusalOnlyOnTheUniqueKey() {
+        // No lookup across organizations (plan §5): the UNIQUE fingerprint (23505) is the only guard, also in parallel.
         org.mockito.Mockito.doThrow(new StorageException.Conflict("23505")).when(devices)
                 .registerPending(any(), any(), any(), any(), any(), any());
         assertThat(redeem(TOKEN, key, key)).isInstanceOf(EnrollmentRedemption.Outcome.Refused.class);
@@ -269,7 +263,8 @@ class EnrollmentRedemptionTest {
 
         assertThat(outcome).isEqualTo(new EnrollmentRedemption.Outcome.Enrolled(deviceId, fingerprint(key),
                 NOW.plus(Duration.ofDays(89)), true));
-        assertThat(records).extracting(AuditRecord::action).containsExactly("enrollment.repeated");
+        // D-160 proposal (plan §7 item 4): a repeat creates no audit record.
+        assertThat(records).isEmpty();
         verify(devices, never()).registerPending(any(), any(), any(), any(), any(), any());
         assertThat(updates).isEmpty();
     }
@@ -361,9 +356,9 @@ class EnrollmentRedemptionTest {
         overLimit = true;
         tokenRow = token("cancelled", null, null);
         assertThat(redeem(TOKEN, key, key)).isInstanceOf(EnrollmentRedemption.Outcome.Refused.class);
-        verify(audit).count(organization, CountedKind.OVER_LIMIT, null);
+        verify(audit).count(organization, CountedKind.ENROLLMENT_REFUSED, null);
         assertThat(redeem("z".repeat(43), key, key)).isInstanceOf(EnrollmentRedemption.Outcome.Refused.class);
-        verify(audit).count(platform, CountedKind.OVER_LIMIT, null);
+        verify(audit).count(platform, CountedKind.ENROLLMENT_REFUSED, null);
     }
 
     @Test

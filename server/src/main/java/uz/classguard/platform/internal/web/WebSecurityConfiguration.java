@@ -14,6 +14,7 @@ import org.springframework.security.authorization.AuthorizationManager;
 import org.springframework.security.web.access.intercept.RequestAuthorizationContext;
 import uz.classguard.platform.api.ConsoleAuthentication;
 import uz.classguard.platform.api.ConsoleAuthentication.ConsolePrincipal;
+import uz.classguard.platform.api.ConsoleRequestLimit;
 import uz.classguard.platform.api.RecentVerification;
 import uz.classguard.platform.api.RouteRule;
 import uz.classguard.platform.api.RouteRules;
@@ -43,7 +44,7 @@ class WebSecurityConfiguration {
 
     @Bean
     SecurityFilterChain securityFilterChain(HttpSecurity http, ConsoleAuthentication authentication,
-            List<RouteRules> modules, RecentVerification verification,
+            List<RouteRules> modules, RecentVerification verification, ConsoleRequestLimit consoleLimit,
             org.springframework.beans.factory.ObjectProvider<uz.classguard.platform.internal.config.ClassGuardConfiguration>
                     configuration) throws Exception {
         List<RouteRule> rules = RouteAccess.collect(modules);
@@ -59,6 +60,8 @@ class WebSecurityConfiguration {
                 .addFilterBefore(new AgentNameFilter(agentName), AnonymousAuthenticationFilter.class)
                 .addFilterBefore(new ConsoleRequestFilter(), AnonymousAuthenticationFilter.class)
                 .addFilterBefore(new SessionCookieFilter(authentication), AnonymousAuthenticationFilter.class)
+                // D-159, Q5: the general console limit for every signed-in /api request.
+                .addFilterAfter(new ConsoleLimitFilter(consoleLimit), SessionCookieFilter.class)
                 .authorizeHttpRequests(a -> {
                     for (RouteRule rule : rules) {
                         a.requestMatchers(HttpMethod.valueOf(rule.method()), rule.pattern())
@@ -67,8 +70,13 @@ class WebSecurityConfiguration {
                     a.anyRequest().denyAll();
                 })
                 .exceptionHandling(e -> e
-                        .authenticationEntryPoint((request, response, failure) ->
-                                ApiErrorWriter.write(response, 401, "session_ended", "No valid session."))
+                        .authenticationEntryPoint((request, response, failure) -> {
+                            if (Boolean.TRUE.equals(request.getAttribute(CREDENTIAL_MISSING))) {
+                                ApiErrorWriter.write(response, 401, "credential_refused", "Enrollment refused.");
+                            } else {
+                                ApiErrorWriter.write(response, 401, "session_ended", "No valid session.");
+                            }
+                        })
                         .accessDeniedHandler((request, response, failure) -> {
                             if (Boolean.TRUE.equals(request.getAttribute(VERIFICATION_MISSING))) {
                                 ApiErrorWriter.write(response, 403, "verification_required",
@@ -88,6 +96,9 @@ class WebSecurityConfiguration {
         return http.build();
     }
 
+    /** Request attribute set when an agent route has no device key in the connection (ADR-009). */
+    static final String CREDENTIAL_MISSING = "uz.classguard.credentialMissing";
+
     /** Request attribute set when only the recent verification is missing (SRS §6.1 "V"). */
     static final String VERIFICATION_MISSING = "uz.classguard.verificationMissing";
 
@@ -100,7 +111,13 @@ class WebSecurityConfiguration {
         return (authentication, context) -> {
             Object principal = authentication.get() == null ? null : authentication.get().getPrincipal();
             ConsolePrincipal console = principal instanceof ConsolePrincipal p ? p : null;
-            RouteAccess.Decision decision = RouteAccess.decide(rule, console, verification);
+            boolean deviceKey = uz.classguard.platform.api.DeviceKeys.fromConnection(
+                    context.getRequest().getAttribute(uz.classguard.platform.api.DeviceKeys.CERTIFICATE_ATTRIBUTE))
+                    .isPresent();
+            RouteAccess.Decision decision = RouteAccess.decide(rule, console, deviceKey, verification);
+            if (decision == RouteAccess.Decision.CREDENTIAL_REFUSED) {
+                context.getRequest().setAttribute(CREDENTIAL_MISSING, Boolean.TRUE);
+            }
             if (decision == RouteAccess.Decision.VERIFICATION_REQUIRED) {
                 context.getRequest().setAttribute(VERIFICATION_MISSING, Boolean.TRUE);
             }

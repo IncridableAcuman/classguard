@@ -42,11 +42,12 @@ import uz.classguard.platform.api.StorageSession;
  * <li><b>Proof of the key</b> (PA-11, AC-05.2): the key in the request must be the key of the TLS connection, which
  * the device proved in the handshake (D-156 condition 7). Otherwise refused.</li>
  * <li><b>Decision</b> in the token's organization under a row lock on the token (parallel use is serialized):
- * cancelled, expired, suspended organization, or a key already used by any device: refused. Open: the pending device
+ * cancelled, expired, suspended organization: refused; a key already used by any device fails on the unique
+ * fingerprint (23505) and is refused after the rollback. Open: the pending device
  * and its credential are created, the token becomes used, and {@code device.enrolled} and
  * {@code enrollment.token_used} are stored in the same transaction, before the answer (FR-AUD-004/4). Used: the same
  * key within 24 hours of the use, while the device is neither revoked nor retired and the credential has not ended,
- * gets the same device again ({@code enrollment.repeated}, FR-DEV-002/4); anything else is refused (FR-DEV-002/5,
+ * gets the same device again (FR-DEV-002/4; no audit record, D-160 proposal); anything else is refused (FR-DEV-002/5,
  * PA-11).</li>
  * </ol>
  * Every refusal gets the same answer and is recorded as {@code enrollment.refused} with its reason (D-160): in the
@@ -55,6 +56,8 @@ import uz.classguard.platform.api.StorageSession;
  * hash or the key.
  */
 public class EnrollmentRedemption {
+
+    private static final org.slf4j.Logger LOG = org.slf4j.LoggerFactory.getLogger(EnrollmentRedemption.class);
 
     public static final int FAILURES = 10;
     public static final Duration FAILURE_WINDOW = Duration.ofMinutes(15);
@@ -211,9 +214,9 @@ public class EnrollmentRedemption {
                 if (!t.getInstant("expires_at").isAfter(now)) {
                     return refused(s, token, label, "expired", address, requestId);
                 }
-                if (devices.keyTaken(s, facts.fingerprint())) {
-                    return refused(s, token, label, "key_in_use", address, requestId);
-                }
+                // A key that is already any device's credential fails on the UNIQUE fingerprint (23505); the whole
+                // transaction is rolled back and the refusal recorded in a new one (AC-05.3, plan §5: no lookup of
+                // credentials across organizations).
                 DeviceRegistration.Registered device = devices.registerPending(s, facts, now, token, requestId,
                         address);
                 int changed = s.update("UPDATE app.enrollment_token SET state = 'used', used_at = ?, device_id = ?"
@@ -245,9 +248,9 @@ public class EnrollmentRedemption {
         if (!inWindow || !p.keyIsPresentCredential()) {
             return refused(s, token, label, "used", address, requestId);
         }
-        String name = s.queryOne("SELECT name FROM app.device WHERE id = ?", deviceId).map(r -> r.getString("name"))
-                .orElse("Device");
-        record(s, "enrollment.repeated", AuditResult.SUCCESS, deviceId, name, token, label, address, requestId);
+        // D-160 proposal (plan §7 item 4): a repeat is no new fact and gets no audit record; it is counted in the
+        // operational log only (no token, key or address).
+        LOG.info("enrollment repeated: device {}", deviceId);
         return new Outcome.Enrolled(deviceId, fingerprint, p.credentialExpiresAt(), true);
     }
 
@@ -276,7 +279,7 @@ public class EnrollmentRedemption {
                 token == null ? null : label == null ? "Enrollment token" : label, details);
         if (audit.recordFailureWithinLimit(s, record, FailureFamily.ENROLLMENT, RECORDS_PER_HOUR, RECORDS_PER_DAY)
                 .isEmpty()) {
-            audit.count(s, CountedKind.OVER_LIMIT, null);
+            audit.count(s, CountedKind.ENROLLMENT_REFUSED, null);
         }
     }
 

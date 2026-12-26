@@ -10,8 +10,10 @@ import uz.classguard.platform.api.RouteRule;
 import uz.classguard.platform.api.RouteRules;
 
 /**
- * The decision for one request on a route with a permission entry (FR-IAM-007, SRS §6.1). Order of the checks: no
- * session gives 401 {@code session_ended}; a missing permission 403 {@code permission_missing}; a missing recent
+ * The decision for one request on a route with a permission entry (FR-IAM-007, SRS §6.1). The kind of sign-in comes
+ * first (ADR-009, D-158): an agent route needs a device key in the TLS connection (else 401 {@code credential_refused})
+ * and a console route never accepts a request that carries one (401 {@code session_ended}), even if a resumed TLS
+ * session got past the name check. Then for console routes: no session gives 401 {@code session_ended}; a missing permission 403 {@code permission_missing}; a missing recent
  * verification on a "V" route 403 {@code verification_required}. The organization of a record is checked later by the
  * module, with 404 for a foreign identifier (FR-ORG-004/2).
  */
@@ -19,13 +21,25 @@ final class RouteAccess {
 
     /** Result of the check. */
     enum Decision {
-        ALLOW, SESSION_ENDED, PERMISSION_MISSING, VERIFICATION_REQUIRED
+        ALLOW, SESSION_ENDED, CREDENTIAL_REFUSED, PERMISSION_MISSING, VERIFICATION_REQUIRED
     }
 
     private RouteAccess() {
     }
 
     static Decision decide(RouteRule rule, ConsolePrincipal principal, RecentVerification verification) {
+        return decide(rule, principal, false, verification);
+    }
+
+    /** @param deviceKey whether the TLS connection carries a device key as the agent name's trust manager accepts it */
+    static Decision decide(RouteRule rule, ConsolePrincipal principal, boolean deviceKey,
+            RecentVerification verification) {
+        if (rule.access() == RouteRule.Access.ENROLLMENT) {
+            return deviceKey ? Decision.ALLOW : Decision.CREDENTIAL_REFUSED;
+        }
+        if (deviceKey) {
+            return Decision.SESSION_ENDED;
+        }
         if (rule.access() == RouteRule.Access.OPEN) {
             return Decision.ALLOW;
         }

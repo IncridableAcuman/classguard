@@ -6,8 +6,8 @@ import java.util.UUID;
 
 /**
  * The general console limit of NFR-SEC-005 (D-159): 300 requests per signed-in user per minute, in memory (ADR-014).
- * A route that falls under it asks before its work and answers 429 {@code limit_reached} with {@code Retry-After} when
- * the limit is reached. Applied to the enrollment-token routes (D-159); other console routes do not use it yet.
+ * Every signed-in {@code /api/} request counts (platform's console limit filter, plan §6, Q5); above it 429
+ * {@code limit_reached} with {@code Retry-After}.
  */
 public interface ConsoleRequestLimit {
 

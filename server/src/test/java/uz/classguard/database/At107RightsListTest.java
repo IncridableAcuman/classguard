@@ -167,9 +167,9 @@ class At107RightsListTest {
                                 + "last_verified_at",
                         "app.operator_setup_link classguard_app UPDATE state",
                         "app.organization classguard_app UPDATE display_name,recovery_contact,revision,state",
-                        "app.organization_audit_window classguard_app UPDATE blocked,combined_start,last_at,no_wait,over_limit,overflow,summarized",
+                        "app.organization_audit_window classguard_app UPDATE blocked,combined_start,enrollment_refused,last_at,no_wait,over_limit,overflow,summarized",
                         "app.organization_chain classguard_app UPDATE last_position,last_value",
-                        "app.platform_audit_window classguard_app UPDATE blocked,combined_start,last_at,no_wait,over_limit,overflow,summarized",
+                        "app.platform_audit_window classguard_app UPDATE blocked,combined_start,enrollment_refused,last_at,no_wait,over_limit,overflow,summarized",
                         "app.platform_chain classguard_app UPDATE last_position,last_value",
                         "app.platform_chain classguard_retention UPDATE last_position,last_value",
                         "app.organization_chain classguard_retention UPDATE last_position,last_value",
@@ -235,13 +235,11 @@ class At107RightsListTest {
                         "lookup column invitation.organization_id", "lookup column invitation.id",
                         "lookup column invitation.token_hash", "lookup column invitation.state",
                         "lookup column invitation.expires_at",
-                        // M4-1 (change file 0018): token by hash, and whether a key is any device's credential.
+                        // M4-1 (change file 0018): token by hash; no lookup of credentials across organizations.
                         "function lookup.enrollment_token(text) owner=classguard_lookup_owner definer=true"
                                 + " execute=classguard_app public=false",
-                        "function lookup.device_fingerprint_taken(text) owner=classguard_lookup_owner definer=true"
-                                + " execute=classguard_app public=false",
                         "lookup column enrollment_token.organization_id", "lookup column enrollment_token.id",
-                        "lookup column enrollment_token.token_hash", "lookup column device_credential.fingerprint",
+                        "lookup column enrollment_token.token_hash",
                         "function lookup.password_reset(text) owner=classguard_lookup_owner definer=true"
                                 + " execute=classguard_app public=false",
                         "lookup column password_reset.organization_id", "lookup column password_reset.id",

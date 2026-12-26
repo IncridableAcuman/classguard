@@ -61,12 +61,6 @@ class DeviceEnrollment implements DeviceRegistration {
     }
 
     @Override
-    public boolean keyTaken(StorageSession session, String fingerprint) {
-        return session.queryOne("SELECT lookup.device_fingerprint_taken(?) AS taken", fingerprint)
-                .map(r -> Boolean.TRUE.equals(r.getBoolean("taken"))).orElse(false);
-    }
-
-    @Override
     public Registered registerPending(StorageSession s, NewDevice facts, Instant now, UUID enrolledWith,
             String requestId, String address) {
         NewDevice f = check(facts);

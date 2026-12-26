@@ -27,7 +27,12 @@ public record RouteRule(String method, String pattern, Access access, String per
         /** Any open session, no permission of SRS §5 ({@code /api/v1/me}, sign-out). */
         SESSION,
         /** An open session whose role has the permission. */
-        PERMISSION
+        PERMISSION,
+        /**
+         * An agent route (ADR-009, D-158): only with a device key proven in the TLS connection of the agent name, never
+         * with a session. Only for {@code /agent/} patterns.
+         */
+        ENROLLMENT
     }
 
     public RouteRule {
@@ -44,13 +49,21 @@ public record RouteRule(String method, String pattern, Access access, String per
         if (permission != null && !PERMISSION.matcher(permission).matches()) {
             throw new IllegalArgumentException("route rule: permission code");
         }
-        if (verification && access == Access.OPEN) {
+        if (verification && (access == Access.OPEN || access == Access.ENROLLMENT)) {
             throw new IllegalArgumentException("route rule: verification needs a session");
+        }
+        if ((access == Access.ENROLLMENT) != pattern.startsWith("/agent/")) {
+            throw new IllegalArgumentException("route rule: agent routes, and only they, need a device key");
         }
     }
 
     public static RouteRule open(String method, String pattern) {
         return new RouteRule(method, pattern, Access.OPEN, null, false);
+    }
+
+    /** An agent route that needs a device key in the TLS connection (ADR-009 "each route checks the kind"). */
+    public static RouteRule enrollment(String method, String pattern) {
+        return new RouteRule(method, pattern, Access.ENROLLMENT, null, false);
     }
 
     public static RouteRule session(String method, String pattern) {
