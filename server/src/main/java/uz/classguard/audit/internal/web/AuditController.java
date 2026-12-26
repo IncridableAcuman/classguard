@@ -4,6 +4,7 @@ import jakarta.servlet.http.HttpServletRequest;
 import java.time.Instant;
 import java.time.format.DateTimeParseException;
 import java.util.LinkedHashMap;
+import java.util.List;
 import java.util.Map;
 import java.util.UUID;
 import org.springframework.http.MediaType;
@@ -51,6 +52,70 @@ class AuditController {
         answer.put("nextCursor", page.nextCursor() == null ? null : page.nextCursor().toString());
         answer.put("serverTime", Instant.now().toString());
         return ResponseEntity.ok(answer);
+    }
+
+    /**
+     * Device map 13.9: the filtered audit log as a CSV file (UTF-8 with a byte order mark, so spreadsheet programs
+     * read it correctly). {@code data.export} by the route, {@code audit.read} checked here (403 like the route).
+     * Values that start like a formula are written as text (AC-14.3). 422 {@code export_too_large} above
+     * {@value AuditReading#MAX_EXPORT} records.
+     */
+    @GetMapping(path = "/api/v1/audit-export", produces = "text/csv")
+    ResponseEntity<?> export(@AuthenticationPrincipal ConsolePrincipal principal,
+            @RequestParam(name = "from", required = false) String from,
+            @RequestParam(name = "to", required = false) String to,
+            @RequestParam(name = "actor", required = false) String actor,
+            @RequestParam(name = "action", required = false) String action,
+            @RequestParam(name = "target", required = false) String target,
+            HttpServletRequest request) {
+        if (!principal.permissions().contains("audit.read")) {
+            return ResponseEntity.status(403).contentType(MediaType.APPLICATION_JSON)
+                    .body(ApiError.of("permission_missing", "Not permitted."));
+        }
+        AuditReading.Filter filter = new AuditReading.Filter(time(from, "from"), time(to, "to"), uuid(actor, "actor"),
+                action, uuid(target, "target"), null, null);
+        List<AuditReading.Entry> entries;
+        try {
+            entries = reading.export(principal, filter, RequestNumber.current(), request.getRemoteAddr());
+        } catch (AuditReading.ExportTooLarge e) {
+            return ResponseEntity.unprocessableContent().contentType(MediaType.APPLICATION_JSON)
+                    .body(new ApiError("export_too_large", "More than " + AuditReading.MAX_EXPORT
+                            + " records match; narrow the filter.", "from", RequestNumber.current()));
+        }
+        StringBuilder csv = new StringBuilder("\uFEFF");
+        csv.append("time,actor_kind,actor_name,actor_id,action,result,target_kind,target_name,target_id,address,"
+                + "position,chain_value\r\n");
+        for (AuditReading.Entry e : entries) {
+            csv.append(Csv.row(e.time().toString(), e.actorKind(), e.actorName(), text(e.actorId()), e.action(),
+                    e.result(), e.targetKind(), e.targetName(), text(e.targetId()), e.address(),
+                    Long.toString(e.position()), e.chainValue()));
+        }
+        String name = "audit-" + java.time.LocalDate.now(java.time.ZoneOffset.UTC) + ".csv";
+        return ResponseEntity.ok()
+                .contentType(new MediaType("text", "csv", java.nio.charset.StandardCharsets.UTF_8))
+                .header("Content-Disposition", "attachment; filename=\"" + name + "\"")
+                .cacheControl(org.springframework.http.CacheControl.noStore())
+                .body(csv.toString());
+    }
+
+    /** Device map 13.7: security events of the last {@code days} (default 7, at most 90). */
+    @GetMapping(path = "/api/v1/security-events", produces = MediaType.APPLICATION_JSON_VALUE)
+    ResponseEntity<?> security(@AuthenticationPrincipal ConsolePrincipal principal,
+            @RequestParam(name = "days", required = false) String days, HttpServletRequest request) {
+        int n = days == null ? 7 : Math.toIntExact(Math.max(Integer.MIN_VALUE, Math.min(Integer.MAX_VALUE,
+                number(days, "days"))));
+        AuditReading.SecuritySummary summary = reading.security(principal, n, RequestNumber.current(),
+                request.getRemoteAddr());
+        Map<String, Object> answer = new LinkedHashMap<>();
+        answer.put("days", summary.days());
+        answer.put("since", summary.since().toString());
+        answer.put("counts", summary.counts());
+        answer.put("recent", summary.recent().stream().map(AuditController::item).toList());
+        return ResponseEntity.ok(answer);
+    }
+
+    private static String text(UUID id) {
+        return id == null ? null : id.toString();
     }
 
     private static Map<String, Object> item(AuditReading.Entry e) {

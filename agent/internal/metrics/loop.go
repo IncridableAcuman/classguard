@@ -1,4 +1,4 @@
-// Package metrics sends the technical metrics of the device every 5 minutes (map section 10, D-200): processor use
+// Package metrics sends the technical metrics of the device every 5 minutes (map section 10, D-205): processor use
 // (average and highest of 30-second readings), memory, system disk, network bytes of the period, system uptime, agent
 // uptime and whether applying the website rules fails. Nothing about processes, sites, files or accounts. A sample
 // that is not stored is dropped; the next period starts where it ended.

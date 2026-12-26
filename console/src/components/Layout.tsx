@@ -2,11 +2,14 @@ import { useEffect, useState, type ComponentType } from 'react';
 import { NavLink, Outlet, useLocation, useNavigate } from 'react-router';
 import { AnimatePresence, motion } from 'framer-motion';
 import { NoticeBell } from './NoticeBell';
+import { AlertIndicator } from './AlertIndicator';
 import {
   Briefcase,
   CircleUser,
   Contact,
   ShieldCheck,
+  ShieldAlert,
+  FileClock,
   UserCog,
   Building2,
   Network,
@@ -18,11 +21,13 @@ import {
   LogOut,
   Menu,
   Monitor,
+  TriangleAlert,
   PackageSearch,
   Moon,
   ScrollText,
   Sun,
   Users,
+  Activity,
   X,
 } from 'lucide-react';
 import { useAuth } from '../auth/AuthContext';
@@ -56,7 +61,9 @@ const SECTIONS: { title: string; items: Item[] }[] = [
     title: 'Fleet',
     items: [
       { to: '/devices', label: 'Devices', icon: Monitor, permission: 'device.read' },
+      { to: '/alerts', label: 'Alerts', icon: TriangleAlert, permission: 'device.read' },
       { to: '/structure', label: 'Structure', icon: Network, permission: 'device.read' },
+      { to: '/monitoring', label: 'Monitoring', icon: Activity, permission: 'device.read' },
       { to: '/rooms', label: 'Rooms', icon: Building2, permission: 'device.read' },
       { to: '/departments', label: 'Departments', icon: Briefcase, permission: 'device.read' },
       { to: '/groups', label: 'Groups', icon: Users, permission: 'device.read' },
@@ -81,6 +88,8 @@ const SECTIONS: { title: string; items: Item[] }[] = [
     items: [
       { to: '/users', label: 'Users', icon: UserCog, permission: 'user.manage' },
       { to: '/roles', label: 'Roles', icon: ShieldCheck, permission: 'user.manage' },
+      { to: '/audit', label: 'Audit log', icon: FileClock, permission: 'audit.read' },
+      { to: '/security', label: 'Security events', icon: ShieldAlert, permission: 'audit.read' },
     ],
   },
   {
@@ -280,7 +289,8 @@ export function Layout() {
             )}
           </div>
           {me?.organization && (
-            <div className="ml-auto">
+            <div className="ml-auto flex items-center gap-2">
+              {can('device.read') && <AlertIndicator />}
               <NoticeBell />
             </div>
           )}

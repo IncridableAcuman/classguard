@@ -527,6 +527,21 @@ Answer of 2026-12-26 to four questions asked when the Product Owner asked to bui
 | D-203 | Remote file transfer (map 11.10)? | **Release 2**, as MVP_DEFINITION says | — | `APPROVED` |
 | D-204 | Remote configuration (map 11.5)? | Policies and rule sets already reach devices; the first slice adds no separate configuration task | Recorded as a consequence of D-200 (the Product Owner chose the option without it) | `APPROVED` |
 
+### 1.38 Thirty-seventh answer: monitoring and telemetry (map section 10)
+
+Answer of 2026-12-26 to four questions asked when the Product Owner asked to continue with map section 10 (monitoring
+and telemetry, 10.1 to 10.13): "Har 5 daqiqada, umumiy (Tavsiya)", "7 kun aniq + 90 kun soatlik (Tavsiya)",
+"Qoidaviy chegaralar (Tavsiya)", "Tashkilot + qurilma sahifasi (Tavsiya)". First entered as D-200 to D-203, renumbered
+because §1.37 took those numbers; the comment of change file 0036 (already applied, not changed) still says D-200 to
+D-203.
+
+| ID | Question | Decision | Conditions | Status |
+|---|---|---|---|---|
+| D-205 | What does the agent send and how often (map 10.2 to 10.5, 10.8, 10.10)? | **Every 5 minutes, general values only**: processor use (average and highest of the period), memory used and total, system disk used and total, network bytes sent and received in the period, system uptime, agent uptime, whether applying the website rules fails | No process names, site addresses, file names or accounts; only an active device that is not a suspected copy; a sample less than 4 minutes after the last is refused (429) | `APPROVED` |
+| D-206 | How long are metrics kept (map 10.11, 10.12)? | **5-minute samples 7 days, hourly averages and highs 90 days**, older removed automatically | Removed when the device reports, in the same transaction; no separate job | `APPROVED` |
+| D-207 | What is a problem (map 10.6, 10.9)? | **Fixed rules computed by the server**: system disk free below 10 % (warning) or 5 % (critical); memory or processor above 90 % for 15 minutes; website rules cannot be applied (critical); agent started 3 or more times in 24 hours; online without metrics for 15 minutes; offline more than 24 hours | No disk SMART or battery now | `APPROVED` |
+| D-208 | Where is it shown (map 10.1, 10.7, 10.13)? | **A Monitoring page for the organization** (online/offline counts, computers with problems, branch and room filter) **and charts on the device page** (processor, memory, disk, network for 24 hours, 7 or 90 days) | Problems in the console only, no e-mail; a limited user sees only computers in its rooms (D-186) | `APPROVED` |
+
 ## 2. Not decided
 
 | ID | Question | Recommendation or answer | Latest point | Status |

@@ -113,6 +113,38 @@ async function send<T>(path: string, options: RequestOptions): Promise<T> {
   return body as T;
 }
 
+/**
+ * Downloads a file of a GET route (exports): the browser saves it under the server's file name. An error answer is
+ * thrown as ApiError like any request.
+ */
+export async function download(path: string, query?: Query): Promise<void> {
+  let response: Response;
+  try {
+    response = await fetch(withQuery(path, query), { credentials: 'same-origin', cache: 'no-store' });
+  } catch {
+    throw new ApiError(0, { code: 'network', message: 'The server cannot be reached.' });
+  }
+  if (!response.ok) {
+    let body: unknown = null;
+    try {
+      body = await response.json();
+    } catch {
+      body = null;
+    }
+    throw new ApiError(response.status, body as Partial<ErrorBody> | null, null);
+  }
+  const blob = await response.blob();
+  const name = /filename="([^"]+)"/.exec(response.headers.get('Content-Disposition') ?? '')?.[1] ?? 'export.csv';
+  const url = URL.createObjectURL(blob);
+  const link = document.createElement('a');
+  link.href = url;
+  link.download = name;
+  document.body.appendChild(link);
+  link.click();
+  link.remove();
+  URL.revokeObjectURL(url);
+}
+
 /** A user-facing sentence for an error code of SRS §6.1. */
 export function describeError(error: unknown): string {
   if (!(error instanceof ApiError)) return 'Something went wrong. Try again.';
@@ -123,6 +155,8 @@ export function describeError(error: unknown): string {
       return 'Your session has ended. Sign in again.';
     case 'permission_missing':
       return 'Your role does not permit this action.';
+    case 'export_too_large':
+      return 'Too many records for one file. Choose a shorter time range or an action.';
     case 'verification_required':
       return 'This action needs a recent second-factor verification. Enter a code from your authenticator app and try again.';
     case 'code_refused':

@@ -46,7 +46,11 @@ class WebSecurityConfiguration {
     SecurityFilterChain securityFilterChain(HttpSecurity http, ConsoleAuthentication authentication,
             List<RouteRules> modules, RecentVerification verification, ConsoleRequestLimit consoleLimit,
             org.springframework.beans.factory.ObjectProvider<uz.classguard.platform.internal.config.ClassGuardConfiguration>
-                    configuration) throws Exception {
+                    configuration,
+            org.springframework.beans.factory.ObjectProvider<uz.classguard.platform.api.AccessRefusals> refusalLog)
+            throws Exception {
+        uz.classguard.platform.api.AccessRefusals refusals =
+                refusalLog.getIfAvailable(() -> uz.classguard.platform.api.AccessRefusals.NONE);
         List<RouteRule> rules = RouteAccess.collect(modules);
         uz.classguard.platform.internal.config.ClassGuardConfiguration checked = configuration.getIfAvailable();
         String agentName = checked == null ? null : checked.agentServerName().orElse(null);
@@ -83,9 +87,11 @@ class WebSecurityConfiguration {
                                 ApiErrorWriter.write(response, 403, "verification_required",
                                         "Verification required.");
                             } else if (Boolean.TRUE.equals(request.getAttribute(SCOPE_MISSING))) {
+                                record(refusals, request, "scope_insufficient");
                                 ApiErrorWriter.write(response, 403, "scope_insufficient",
                                         "Needs the whole organization.");
                             } else {
+                                record(refusals, request, "permission_missing");
                                 ApiErrorWriter.write(response, 403, "permission_missing", "Not permitted.");
                             }
                         }))
@@ -98,6 +104,27 @@ class WebSecurityConfiguration {
                         .contentSecurityPolicy(c -> c.policyDirectives(
                                 "default-src 'self'; frame-ancestors 'none'; base-uri 'none'; form-action 'self'")));
         return http.build();
+    }
+
+    /** Request attribute with the route rule of the request ({@code METHOD pattern}), for the refusal record. */
+    static final String ROUTE = "uz.classguard.route";
+
+    /** Device map 13.7: a refusal of a signed-in user is recorded; recording never changes the answer. */
+    private static void record(uz.classguard.platform.api.AccessRefusals refusals,
+            jakarta.servlet.http.HttpServletRequest request, String reason) {
+        Object principal = org.springframework.security.core.context.SecurityContextHolder.getContext()
+                .getAuthentication() == null ? null : org.springframework.security.core.context.SecurityContextHolder
+                .getContext().getAuthentication().getPrincipal();
+        Object route = request.getAttribute(ROUTE);
+        if (principal instanceof ConsolePrincipal user && user.organization() != null && route instanceof String r) {
+            try {
+                refusals.refused(user, r, reason, request.getRemoteAddr(),
+                        uz.classguard.platform.api.RequestNumber.current());
+            } catch (RuntimeException e) {
+                org.slf4j.LoggerFactory.getLogger(WebSecurityConfiguration.class)
+                        .warn("refusal not recorded: {}", e.getClass().getSimpleName());
+            }
+        }
     }
 
     /** Request attribute set when an agent route has no device key in the connection (ADR-009). */
@@ -124,6 +151,7 @@ class WebSecurityConfiguration {
             String host = context.getRequest().getServerName();
             boolean onAgentName = agentName != null && host != null && agentName.equalsIgnoreCase(host);
             RouteAccess.Decision decision = RouteAccess.decide(rule, console, deviceKey, onAgentName, verification);
+            context.getRequest().setAttribute(ROUTE, rule.method() + " " + rule.pattern());
             if (decision == RouteAccess.Decision.CREDENTIAL_REFUSED) {
                 context.getRequest().setAttribute(CREDENTIAL_MISSING, Boolean.TRUE);
             }

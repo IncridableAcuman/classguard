@@ -1,6 +1,9 @@
 import { request } from './client';
 import type {
   Compliance,
+  DeviceMetricSeries,
+  MetricRange,
+  Monitoring,
   RuleLevelAssignment,
   RuleLevels,
   AssignmentAnswer,
@@ -48,6 +51,7 @@ import type {
   SecondStepAnswer,
   OwnFactor,
   SecurityNotice,
+  SecurityEvents,
 } from './types';
 
 /** Every route the console uses, once (api/openapi.yaml). */
@@ -80,6 +84,10 @@ export const api = {
     request<Page<DeviceEvent>>(`/api/v1/devices/${encodeURIComponent(id)}/events`, { query, signal }),
   deviceInventory: (id: string, signal?: AbortSignal) =>
     request<{ inventory: DeviceInventory | null }>(`/api/v1/devices/${encodeURIComponent(id)}/inventory`, { signal }),
+  deviceMetrics: (id: string, range: MetricRange, signal?: AbortSignal) =>
+    request<DeviceMetricSeries>(`/api/v1/devices/${encodeURIComponent(id)}/metrics`, { query: { range }, signal }),
+  monitoring: (filter: { branchId?: string; roomId?: string }, signal?: AbortSignal) =>
+    request<Monitoring>('/api/v1/monitoring', { query: filter, signal }),
   deviceSoftware: (id: string, signal?: AbortSignal) =>
     request<{ software: DeviceSoftware | null }>(`/api/v1/devices/${encodeURIComponent(id)}/software`, { signal }),
   changeOwnership: (id: string, ownership: 'corporate', revision: number) =>
@@ -148,6 +156,17 @@ export const api = {
     request<SiteRules>(`/api/v1/site-rules/${encodeURIComponent(id)}`, { signal }),
   createSiteRules: (name: string, mode: SiteRuleMode, template?: string) =>
     request<SiteRules>('/api/v1/site-rules', { method: 'POST', body: template ? { name, mode, template } : { name, mode } }),
+  alerts: (state: 'open' | 'closed', signal?: AbortSignal) =>
+    request<{ items: DeviceAlert[]; fresh: number }>(`/api/v1/alerts?state=${state}`, { signal }),
+  acknowledgeAlert: (id: string) =>
+    request<void>(`/api/v1/alerts/${encodeURIComponent(id)}/acknowledge`, { method: 'POST' }),
+  alertSettings: (signal?: AbortSignal) => request<AlertSettings>('/api/v1/alert-settings', { signal }),
+  changeAlertSettings: (disabledKinds: AlertKind[], revision: number) =>
+    request<AlertSettings>('/api/v1/alert-settings', { method: 'PUT', body: { disabledKinds, revision } }),
+  alertPreferences: (signal?: AbortSignal) =>
+    request<{ mutedKinds: AlertKind[] }>('/api/v1/me/alert-preferences', { signal }),
+  changeAlertPreferences: (mutedKinds: AlertKind[]) =>
+    request<{ mutedKinds: AlertKind[] }>('/api/v1/me/alert-preferences', { method: 'PUT', body: { mutedKinds } }),
   unwantedSoftware: (signal?: AbortSignal) =>
     request<{ items: UnwantedPattern[] }>('/api/v1/unwanted-software', { signal }),
   unwantedFindings: (signal?: AbortSignal) =>
@@ -240,6 +259,8 @@ export const api = {
     request<{ id: string; invitationLink: string }>('/api/v1/organizations', { method: 'POST', body }),
   changeOrganizationState: (id: string, state: 'active' | 'suspended', reason: string) =>
     request<{ id: string; state: string }>(`/api/v1/organizations/${encodeURIComponent(id)}`, { method: 'PATCH', body: { state, reason } }),
+  securityEvents: (days: number, signal?: AbortSignal) =>
+    request<SecurityEvents>('/api/v1/security-events', { query: { days }, signal }),
   auditEvents: (filter: { from?: string; to?: string; action?: string; cursor?: string }, signal?: AbortSignal) =>
     request<Page<AuditEvent>>('/api/v1/audit-events', { query: { ...filter, limit: 50 }, signal }),
 
@@ -291,4 +312,29 @@ export interface UnwantedFinding {
   version: string | null;
   patternId: string;
   pattern: string;
+}
+
+/** Kinds of device alerts (map section 12). */
+export type AlertKind = 'offline_long' | 'metrics_missing' | 'agent_restarts' | 'rules_failing' | 'disk_low'
+  | 'cpu_high' | 'memory_high' | 'suspected_copy';
+
+/** An alert on a device (GET /api/v1/alerts). */
+export interface DeviceAlert {
+  id: string;
+  deviceId: string;
+  deviceName: string;
+  kind: AlertKind;
+  level: 'warning' | 'critical';
+  openedAt: string;
+  seenAt: string;
+  closedAt: string | null;
+  acknowledgedAt: string | null;
+  acknowledgedByName: string | null;
+}
+
+/** The kinds an organization does not raise (GET /api/v1/alert-settings). */
+export interface AlertSettings {
+  disabledKinds: AlertKind[];
+  revision: number;
+  kinds: AlertKind[];
 }

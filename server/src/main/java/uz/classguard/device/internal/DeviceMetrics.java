@@ -17,17 +17,17 @@ import uz.classguard.platform.api.Storage;
 import uz.classguard.platform.api.StorageSession;
 
 /**
- * Technical metrics and health of devices (map section 10, D-200 to D-203).
+ * Technical metrics and health of devices (map section 10, D-205 to D-208).
  * <ul>
  * <li>{@code PUT /agent/v1/metrics}: every 5 minutes the agent sends processor use (average and highest of the
  * period), memory, system disk, network bytes of the period, system and agent uptime, and whether applying the
- * website rules fails (D-200; nothing about processes, sites, files or accounts). The device comes only from the key
+ * website rules fails (D-205; nothing about processes, sites, files or accounts). The device comes only from the key
  * of the TLS connection; only an active device that is not a suspected copy may send. A sample less than
  * {@link #MIN_GAP} after the last one is refused (429 with a waiting time), so a device stores at most 2,016 samples
  * in 7 days. The server time of receipt is the time of a sample.</li>
- * <li>Retention (D-201): a sample also adds to its hour; when the device reports, its samples older than
+ * <li>Retention (D-206): a sample also adds to its hour; when the device reports, its samples older than
  * {@link #KEEP_SAMPLES} and hours older than {@link #KEEP_HOURS} are removed in the same transaction.</li>
- * <li>Health (D-202): rules on the latest data, computed when read: system disk free below 10 % (warning) or 5 %
+ * <li>Health (D-207): rules on the latest data, computed when read: system disk free below 10 % (warning) or 5 %
  * (critical); memory or processor above 90 % in the last three samples (15 minutes); applying the rules fails; the
  * agent started three times or more in 24 hours; an online device without a sample for 15 minutes; offline for more
  * than 24 hours.</li>
@@ -76,7 +76,7 @@ public class DeviceMetrics {
             Long diskUsedBytes, Long diskTotalBytes, Long netSentBytes, Long netReceivedBytes) {
     }
 
-    /** One health finding: a kind of D-202 and its level ({@code warning} or {@code critical}). */
+    /** One health finding: a kind of D-207 and its level ({@code warning} or {@code critical}). */
     public record Issue(String kind, String level) {
     }
 
@@ -192,8 +192,8 @@ public class DeviceMetrics {
         s.update("INSERT INTO app.device_metric (organization_id, device_id, received_at, period_seconds, cpu_avg,"
                 + " cpu_max, memory_used_bytes, memory_total_bytes, disk_used_bytes, disk_total_bytes, net_sent_bytes,"
                 + " net_received_bytes, uptime_seconds, agent_uptime_seconds, rules_failing)"
-                + " VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?)", organization, device.device(), now,
-                m.periodSeconds(), m.cpuAvg(), m.cpuMax(), m.memoryUsedBytes(), m.memoryTotalBytes(),
+                + " VALUES (?, ?, ?, ?, ?::float8, ?::float8, ?, ?, ?, ?, ?, ?, ?, ?, ?)", organization, device.device(),
+                now, m.periodSeconds(), text(m.cpuAvg()), text(m.cpuMax()), m.memoryUsedBytes(), m.memoryTotalBytes(),
                 m.diskUsedBytes(), m.diskTotalBytes(), m.netSentBytes(), m.netReceivedBytes(), m.uptimeSeconds(),
                 m.agentUptimeSeconds(), m.rulesFailing());
         s.update("INSERT INTO app.device_metric_hour AS h (organization_id, device_id, hour_start, samples, cpu_sum,"
@@ -213,8 +213,8 @@ public class DeviceMetrics {
                 + " disk_total_bytes = coalesce(excluded.disk_total_bytes, h.disk_total_bytes),"
                 + " net_sent_bytes = least(h.net_sent_bytes + excluded.net_sent_bytes, " + MAX_BYTES + "),"
                 + " net_received_bytes = least(h.net_received_bytes + excluded.net_received_bytes, " + MAX_BYTES + ")",
-                organization, device.device(), now, m.cpuAvg(), m.cpuAvg() == null ? 0 : 1, m.cpuMax() != null
-                        ? m.cpuMax() : m.cpuAvg(), m.memoryUsedBytes(), m.memoryUsedBytes() == null ? 0 : 1,
+                organization, device.device(), now, text(m.cpuAvg()), m.cpuAvg() == null ? 0 : 1,
+                text(m.cpuMax() != null ? m.cpuMax() : m.cpuAvg()), m.memoryUsedBytes(), m.memoryUsedBytes() == null ? 0 : 1,
                 m.memoryUsedBytes(), m.memoryTotalBytes(), m.diskUsedBytes(), m.diskTotalBytes(), m.netSentBytes(),
                 m.netReceivedBytes());
         s.update("DELETE FROM app.device_metric WHERE device_id = ? AND received_at < ?", device.device(),
@@ -300,6 +300,24 @@ public class DeviceMetrics {
         });
     }
 
+    /**
+     * The D-207 findings of every active device of the organization, in the caller's transaction (organization
+     * context); a device without findings is left out. Used by the alert job (map section 12).
+     */
+    static Map<UUID, List<Issue>> healthOfAll(StorageSession s, Instant now) {
+        List<Row> rows = s.query("SELECT id, state, last_seen_at FROM app.device WHERE state = 'active'");
+        Map<UUID, Recent> recent = recent(s, rows.stream().map(r -> r.getUuid("id")).toList(), now);
+        Map<UUID, List<Issue>> found = new LinkedHashMap<>();
+        for (Row r : rows) {
+            List<Issue> issues = issues(r.getString("state"), r.getInstant("last_seen_at"),
+                    recent.getOrDefault(r.getUuid("id"), Recent.NONE), now);
+            if (!issues.isEmpty()) {
+                found.put(r.getUuid("id"), issues);
+            }
+        }
+        return found;
+    }
+
     // ---------------------------------------------------------------- health
 
     /** The last three samples of a device (newest first) and how often its agent started in 24 hours. */
@@ -346,7 +364,7 @@ public class DeviceMetrics {
         return found;
     }
 
-    /** D-202 on the latest data. */
+    /** D-207 on the latest data. */
     static List<Issue> issues(String state, Instant lastSeen, Recent recent, Instant now) {
         List<Issue> issues = new ArrayList<>();
         String connection = connection(lastSeen, now);
@@ -405,6 +423,11 @@ public class DeviceMetrics {
     }
 
     // ---------------------------------------------------------------- helpers
+
+    /** The storage takes no floating-point parameter: a checked finite number goes as text and is cast in SQL. */
+    private static String text(Double v) {
+        return v == null ? null : Double.toString(v);
+    }
 
     private static Double number(Row r, String column) {
         Object v = r.values().get(column);

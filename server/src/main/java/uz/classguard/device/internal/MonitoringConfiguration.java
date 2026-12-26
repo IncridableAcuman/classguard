@@ -4,7 +4,7 @@ import org.springframework.context.annotation.Bean;
 import org.springframework.context.annotation.Configuration;
 import uz.classguard.platform.api.Storage;
 
-/** Technical metrics and health of devices (map section 10, D-200 to D-203). */
+/** Technical metrics and health of devices (map section 10, D-205 to D-208). */
 @Configuration(proxyBeanMethods = false)
 class MonitoringConfiguration {
 

@@ -8,7 +8,7 @@ import (
 	"strings"
 )
 
-// Counters are the technical readings of the moment (map section 10, D-200): cumulative processor time and network
+// Counters are the technical readings of the moment (map section 10, D-205): cumulative processor time and network
 // bytes, current memory and system disk, system uptime. A reading that could not be taken is false in its Has flag.
 // Nothing about processes, sites, files or accounts.
 type Counters struct {

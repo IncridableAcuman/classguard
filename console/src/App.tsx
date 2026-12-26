@@ -19,11 +19,14 @@ import { DepartmentDetailsPage } from './pages/DepartmentDetailsPage';
 import { OrganizationSettingsPage } from './pages/OrganizationSettingsPage';
 import { OrganizationsPage } from './pages/OrganizationsPage';
 import { AuditPage } from './pages/AuditPage';
+import { SecurityPage } from './pages/SecurityPage';
 import { SiteRulesPage } from './pages/SiteRulesPage';
 import { UnwantedSoftwarePage } from './pages/UnwantedSoftwarePage';
+import { AlertsPage } from './pages/AlertsPage';
 import { SiteRuleDetailsPage } from './pages/SiteRuleDetailsPage';
 import { RuleLevelsPage } from './pages/RuleLevelsPage';
 import { CompliancePage } from './pages/CompliancePage';
+import { MonitoringPage } from './pages/MonitoringPage';
 import { ErrorState } from './components/States';
 import { EnrollmentTokensPage } from './pages/EnrollmentTokensPage';
 import { PoliciesPage } from './pages/PoliciesPage';
@@ -59,8 +62,10 @@ export function AppRoutes() {
         <Route path="/departments/:id" element={<RequireAuth permission="device.read"><DepartmentDetailsPage /></RequireAuth>} />
         <Route path="/site-rules" element={<RequireAuth permission="policy.read"><SiteRulesPage /></RequireAuth>} />
         <Route path="/unwanted-software" element={<RequireAuth permission="device.read"><UnwantedSoftwarePage /></RequireAuth>} />
+        <Route path="/alerts" element={<RequireAuth permission="device.read"><AlertsPage /></RequireAuth>} />
         <Route path="/site-rules/:id" element={<RequireAuth permission="policy.read"><SiteRuleDetailsPage /></RequireAuth>} />
         <Route path="/site-rule-levels" element={<RequireAuth permission="policy.read"><RuleLevelsPage /></RequireAuth>} />
+        <Route path="/monitoring" element={<RequireAuth permission="device.read"><MonitoringPage /></RequireAuth>} />
         <Route path="/site-rule-compliance" element={<RequireAuth permission="policy.read"><CompliancePage /></RequireAuth>} />
         <Route path="/policies" element={<RequireAuth permission="policy.read"><PoliciesPage /></RequireAuth>} />
         <Route path="/policies/:id" element={<RequireAuth permission="policy.read"><PolicyDetailsPage /></RequireAuth>} />
@@ -69,6 +74,7 @@ export function AppRoutes() {
         <Route path="/roles" element={<RequireAuth permission="user.manage"><RolesPage /></RequireAuth>} />
         <Route path="/organization" element={<RequireAuth permission="device.read"><OrganizationSettingsPage /></RequireAuth>} />
         <Route path="/audit" element={<RequireAuth permission="audit.read"><AuditPage /></RequireAuth>} />
+        <Route path="/security" element={<RequireAuth permission="audit.read"><SecurityPage /></RequireAuth>} />
         <Route path="/organizations" element={<RequireAuth permission="org.manage"><OrganizationsPage /></RequireAuth>} />
         <Route path="/directory" element={<DirectoryPage />} />
         <Route path="/profile" element={<ProfilePage />} />

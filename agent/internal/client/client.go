@@ -255,7 +255,7 @@ func (c *Client) do(req *http.Request, out any) (int, error) {
 	return resp.StatusCode, json.Unmarshal(answer, out)
 }
 
-// Metrics is a sample of map section 10 (D-200); a value that could not be read is nil.
+// Metrics is a sample of map section 10 (D-205); a value that could not be read is nil.
 type Metrics struct {
 	PeriodSeconds      int      `json:"periodSeconds"`
 	CPUAvg             *float64 `json:"cpuAvg,omitempty"`

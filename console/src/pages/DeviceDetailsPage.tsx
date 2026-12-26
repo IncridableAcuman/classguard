@@ -19,6 +19,7 @@ type Open = null | 'revoke' | 'retire' | 'ownership' | 'group';
 /** Device details (FR-ADM-002, GET /api/v1/devices/{id}). Buttons appear only with the permission (criterion 3). */
 import { EffectiveRulesSection } from './EffectiveRulesSection';
 import { InventorySection } from './InventorySection';
+import { MetricsSection } from './MetricsSection';
 import { SoftwareSection } from './SoftwareSection';
 import { Alert } from '../components/ui/alert';
 import { Badge } from '../components/ui/badge';
@@ -212,6 +213,7 @@ export function DeviceDetailsPage() {
         <InventorySection deviceId={d.id} />
       </div>
 
+      {d.state === 'active' && <MetricsSection deviceId={d.id} />}
       <SoftwareSection deviceId={d.id} />
       <DeviceHistory deviceId={d.id} version={historyVersion} />
       {can('policy.read') && <EffectiveRulesSection deviceId={d.id} />}

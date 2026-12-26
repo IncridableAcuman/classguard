@@ -58,6 +58,38 @@ public class AuditReading {
     public record Page(List<Entry> items, Long nextCursor) {
     }
 
+    /** Device map 13.9: more records match than one export may hold (422 {@code export_too_large}). */
+    public static final class ExportTooLarge extends RuntimeException {
+        private static final long serialVersionUID = 1L;
+        private final long matching;
+
+        public ExportTooLarge(long matching) {
+            super("export too large: " + matching);
+            this.matching = matching;
+        }
+
+        public long matching() {
+            return matching;
+        }
+    }
+
+    /** Device map 13.7: security events of the last days: count per action and the newest records. */
+    public record SecuritySummary(int days, Instant since, java.util.Map<String, Long> counts, List<Entry> recent) {
+    }
+
+    public static final String EXPORT_ACTION = "audit.exported";
+    /** Most records of one export. */
+    public static final int MAX_EXPORT = 100_000;
+    static final int RECENT_SECURITY = 25;
+    /**
+     * The actions that count as security events (SRS §7.4 Access, and the device and user events an attacker would
+     * cause or an administrator uses after one), in the order the console shows them.
+     */
+    public static final List<String> SECURITY_ACTIONS = List.of("signin.failed", "signin.factor_failed",
+            "signin.wait_started", "signin.verification_failed", "access.unusual_sign_in", "access.known_browser_ended",
+            "access.refused", "enrollment.refused", "device.suspected_copy", "device.revoked", "user.factor_reset",
+            "user.password_reset_started", "user.password_reset_completed", "user.sessions_ended", "user.disabled");
+
     /** A value of a filter has the wrong form (422 with the field). */
     public static final class InvalidFilter extends IllegalArgumentException {
         private static final long serialVersionUID = 1L;
@@ -111,6 +143,92 @@ public class AuditReading {
             }
             Long next = rows.size() > size ? items.get(items.size() - 1).position() : null;
             return new Page(List.copyOf(items), next);
+        });
+    }
+
+    /**
+     * Device map 13.9: every record matching the filter (cursor and page size are not used), newest first, at most
+     * {@link #MAX_EXPORT}. Needs {@code audit.read} and {@code data.export}. The export is recorded
+     * ({@code audit.exported} with the filter and the number of records, SRS §7.4 Administration "export") in the same
+     * transaction, before any content is returned.
+     *
+     * @throws ExportTooLarge when more records match
+     */
+    public List<Entry> export(ConsolePrincipal reader, Filter filter, String requestId, String networkAddress) {
+        if (reader == null || reader.organization() == null || !reader.permissions().contains("audit.read")
+                || !reader.permissions().contains("data.export")) {
+            throw new IllegalStateException("audit export: needs audit.read and data.export");
+        }
+        Filter f = new Filter(filter.from(), filter.to(), filter.actor(), filter.action(), filter.target(), null, null);
+        check(f);
+        OrganizationId organization = reader.organization();
+        return storage.inOrganization(organization, Access.READ_WRITE, s -> {
+            List<Row> rows = s.query(query(f), parameters(f, MAX_EXPORT + 1));
+            if (rows.size() > MAX_EXPORT) {
+                long matching = s.queryOne(query(f).replaceFirst("SELECT .* FROM", "SELECT count(*) AS n FROM")
+                        .replace(" ORDER BY position DESC LIMIT ?", ""), java.util.Arrays.copyOf(
+                        parameters(f, 0), parameters(f, 0).length - 1)).map(x -> x.getLong("n")).orElse(0L);
+                throw new ExportTooLarge(matching);
+            }
+            TreeMap<String, String> details = new TreeMap<>();
+            details.put("records", Integer.toString(rows.size()));
+            if (f.from() != null) {
+                details.put("from", f.from().toString());
+            }
+            if (f.to() != null) {
+                details.put("to", f.to().toString());
+            }
+            if (f.actor() != null) {
+                details.put("actor", f.actor().toString());
+            }
+            if (f.action() != null) {
+                details.put("action", f.action());
+            }
+            if (f.target() != null) {
+                details.put("target", f.target().toString());
+            }
+            audit.recordInOrganization(s, new AuditRecord(requestId, ActorKind.USER, reader.actor(),
+                    reader.actorName(), networkAddress, EXPORT_ACTION, AuditResult.SUCCESS, "audit_log",
+                    organization.value(), null, details));
+            return rows.stream().map(AuditReading::entry).toList();
+        });
+    }
+
+    /**
+     * Device map 13.7: the security events of the last {@code days} (1 to 90): how many of each action of
+     * {@link #SECURITY_ACTIONS}, and the newest {@value #RECENT_SECURITY}. Reading it is an audit read (criterion 4).
+     */
+    public SecuritySummary security(ConsolePrincipal reader, int days, String requestId, String networkAddress) {
+        if (reader == null || reader.organization() == null || !reader.permissions().contains("audit.read")) {
+            throw new IllegalStateException("security events: not a user with audit.read");
+        }
+        if (days < 1 || days > 90) {
+            throw new InvalidFilter("days");
+        }
+        Instant now = clock.instant().truncatedTo(ChronoUnit.MICROS);
+        Instant hourStart = now.truncatedTo(ChronoUnit.HOURS);
+        Instant since = now.minus(days, ChronoUnit.DAYS);
+        OrganizationId organization = reader.organization();
+        String in = String.join(", ", java.util.Collections.nCopies(SECURITY_ACTIONS.size(), "?"));
+        return storage.inOrganization(organization, Access.READ_WRITE, s -> {
+            recordOncePerHour(s, reader, organization, hourStart, hourStart.plus(1, ChronoUnit.HOURS), requestId,
+                    networkAddress);
+            List<Object> parameters = new ArrayList<>();
+            parameters.add(since);
+            parameters.addAll(SECURITY_ACTIONS);
+            java.util.Map<String, Long> counts = new java.util.LinkedHashMap<>();
+            SECURITY_ACTIONS.forEach(a -> counts.put(a, 0L));
+            for (Row r : s.query("SELECT action, count(*) AS n FROM audit.organization_record WHERE stored_at >= ?"
+                    + " AND action IN (" + in + ") GROUP BY action", parameters.toArray())) {
+                counts.put(r.getString("action"), r.getLong("n"));
+            }
+            parameters.add(RECENT_SECURITY);
+            List<Entry> recent = s.query("SELECT id, position, stored_at, actor_kind, actor_id, actor_name, action,"
+                    + " target_kind, target_id, target_name, result, network_address, chain_value"
+                    + " FROM audit.organization_record WHERE stored_at >= ? AND action IN (" + in + ")"
+                    + " ORDER BY position DESC LIMIT ?", parameters.toArray()).stream().map(AuditReading::entry)
+                    .toList();
+            return new SecuritySummary(days, since, java.util.Collections.unmodifiableMap(counts), recent);
         });
     }
 

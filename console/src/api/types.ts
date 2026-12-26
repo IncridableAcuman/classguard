@@ -538,3 +538,79 @@ export interface ListedOrganization {
   state: 'active' | 'suspended';
   deviceCount: number;
 }
+
+/** Map section 10 (D-205 to D-208): technical metrics and health of devices. */
+export type MetricRange = '24h' | '7d' | '90d';
+export type HealthKind =
+  | 'disk_low'
+  | 'memory_high'
+  | 'cpu_high'
+  | 'rules_failing'
+  | 'agent_restarts'
+  | 'metrics_missing'
+  | 'offline_long';
+export interface HealthIssue {
+  kind: HealthKind;
+  level: 'warning' | 'critical';
+}
+export interface MetricLatest {
+  receivedAt: string;
+  uptimeSeconds: number | null;
+  agentUptimeSeconds: number | null;
+  rulesFailing: boolean | null;
+  cpuAvg: number | null;
+  memoryUsedBytes: number | null;
+  memoryTotalBytes: number | null;
+  diskUsedBytes: number | null;
+  diskTotalBytes: number | null;
+}
+export interface MetricPoint {
+  at: string;
+  cpuAvg: number | null;
+  cpuMax: number | null;
+  memoryUsedBytes: number | null;
+  memoryTotalBytes: number | null;
+  diskUsedBytes: number | null;
+  diskTotalBytes: number | null;
+  netSentBytes: number | null;
+  netReceivedBytes: number | null;
+}
+export interface DeviceMetricSeries {
+  range: MetricRange;
+  latest: MetricLatest | null;
+  issues: HealthIssue[];
+  points: MetricPoint[];
+}
+export type WatchedConnection = Exclude<Connection, 'checking'>;
+export interface WatchedDevice {
+  id: string;
+  name: string;
+  os: string;
+  state: 'pending' | 'active';
+  connection: WatchedConnection;
+  lastSeen: string | null;
+  agentVersion: string | null;
+  room: RoomRef | null;
+  branch: RoomRef | null;
+  latest: MetricLatest | null;
+  issues: HealthIssue[];
+}
+export interface Monitoring {
+  serverTime: string;
+  summary: {
+    total: number;
+    connections: Record<WatchedConnection, number>;
+    withIssues: number;
+    critical: number;
+    issues: Partial<Record<HealthKind, number>>;
+  };
+  items: WatchedDevice[];
+}
+
+/** GET /api/v1/security-events (device map 13.7): counts per security action and the newest records. */
+export interface SecurityEvents {
+  days: number;
+  since: string;
+  counts: Record<string, number>;
+  recent: AuditEvent[];
+}

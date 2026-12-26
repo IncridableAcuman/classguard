@@ -76,7 +76,19 @@ class At019CustomerRecordsTest {
             // Installed software (0035, FR-INV-001 AC-07.2).
             "INSERT INTO app.device_software (organization_id, device_id, name, version)"
                     + " VALUES (?, gen_random_uuid(), 'P', '1')",
+            // Typed device tasks (0039, map section 11).
+            "INSERT INTO app.device_task (organization_id, id, device_id, kind, state, created_at, created_by,"
+                    + " created_by_name, expires_at) VALUES (?, gen_random_uuid(), gen_random_uuid(), 'lock', 'waiting', "
+                    + NOW + ", gen_random_uuid(), 'U', " + NOW + " + interval '15 minutes')",
             // Unwanted software list (0037, APP-01).
+            // Alerts (0040, map section 12).
+            "INSERT INTO app.device_alert (organization_id, id, device_id, kind, level, opened_at, seen_at)"
+                    + " VALUES (?, gen_random_uuid(), gen_random_uuid(), 'disk_low', 'warning', " + NOW + ", " + NOW
+                    + ")",
+            "INSERT INTO app.alert_setting (organization_id, disabled_kinds, changed_at, revision)"
+                    + " VALUES (?, '{}', " + NOW + ", 1)",
+            "INSERT INTO app.user_alert_preference (organization_id, user_id, muted_kinds)"
+                    + " VALUES (?, gen_random_uuid(), '{}')",
             "INSERT INTO app.unwanted_software (organization_id, id, pattern, created_at, created_by_name)"
                     + " VALUES (?, gen_random_uuid(), 'PP', " + NOW + ", 'S')",
             // Metrics (0036, map section 10).
@@ -186,7 +198,9 @@ class At019CustomerRecordsTest {
                 + " + (SELECT count(*) FROM app.device) + (SELECT count(*) FROM app.device_credential)"
                 + " + (SELECT count(*) FROM app.device_event) + (SELECT count(*) FROM app.device_group_member)"
                 + " + (SELECT count(*) FROM app.device_inventory) + (SELECT count(*) FROM app.device_software)"
-                + " + (SELECT count(*) FROM app.unwanted_software)"
+                + " + (SELECT count(*) FROM app.unwanted_software) + (SELECT count(*) FROM app.device_task)"
+                + " + (SELECT count(*) FROM app.device_alert) + (SELECT count(*) FROM app.alert_setting)"
+                + " + (SELECT count(*) FROM app.user_alert_preference)"
                 + " + (SELECT count(*) FROM app.device_metric) + (SELECT count(*) FROM app.device_metric_hour)"
                 + " + (SELECT count(*) FROM app.policy_version) + (SELECT count(*) FROM app.policy_assignment)"
                 + " + (SELECT count(*) FROM app.password_reset) + (SELECT count(*) FROM app.branch)"

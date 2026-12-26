@@ -1,0 +1,233 @@
+// Package tasks runs typed device tasks (map section 11, D-200, D-201; FR-AGENT-006): every 20 seconds it fetches the
+// device's open tasks, runs each identity once and reports one result. Kinds are lock, restart, shutdown, sign_out,
+// diagnose and command with one name of the fixed catalog; anything else is refused and reported as failed. There is
+// no way to run a free command or script: the runner knows only fixed programs with fixed arguments.
+//
+// A journal in the state directory keeps the identities already started with their result until the server has
+// accepted it, so a task is never run twice, also across a restart of the agent or of the computer: an entry written
+// before a task starts and never finished is reported as "interrupted".
+package tasks
+
+import (
+	"context"
+	"encoding/json"
+	"errors"
+	"log/slog"
+	"math/rand/v2"
+	"net/http"
+	"os"
+	"path/filepath"
+	"slices"
+	"time"
+
+	"uz.classguard/agent/internal/client"
+)
+
+const (
+	// Every is the rhythm of the fetch, varied by ±10 %.
+	Every = 20 * time.Second
+	// NotActiveWait is the wait while the server says the device is not active.
+	NotActiveWait = 5 * time.Minute
+	// Timeout bounds one task.
+	Timeout    = 2 * time.Minute
+	maxBackoff = 5 * time.Minute
+	keep       = 24 * time.Hour
+	journal    = "tasks.json"
+	maxOutput  = 16000
+)
+
+// Kinds are the task kinds the agent knows.
+var Kinds = []string{"lock", "restart", "shutdown", "sign_out", "diagnose", "command"}
+
+// Catalog is the fixed list of read-only commands (D-201).
+var Catalog = []string{"network_config", "route_table", "server_connection", "disk_space", "running_services",
+	"flush_dns"}
+
+// Source fetches tasks and takes results (client.Client).
+type Source interface {
+	Tasks(ctx context.Context) ([]client.Task, error)
+	SendTaskResult(ctx context.Context, id string, r client.TaskResult) error
+}
+
+// Runner carries out one valid task; output is kept only for diagnose and command.
+type Runner interface {
+	Run(ctx context.Context, kind, command string) (output string, err error)
+}
+
+// Loop runs tasks until its context ends.
+type Loop struct {
+	Source Source
+	Runner Runner
+	Dir    string
+	Log    *slog.Logger
+	// Now and Wait are replaced in tests.
+	Now  func() time.Time
+	Wait func(ctx context.Context, d time.Duration) bool
+}
+
+type entry struct {
+	Result   client.TaskResult `json:"result"`
+	Reported bool              `json:"reported"`
+	At       time.Time         `json:"at"`
+}
+
+// Run fetches and runs until ctx ends.
+func (l *Loop) Run(ctx context.Context) {
+	if l.Now == nil {
+		l.Now = time.Now
+	}
+	if l.Wait == nil {
+		l.Wait = wait
+	}
+	backoff := Every
+	next := Every
+	for l.Wait(ctx, next) {
+		err := l.Once(ctx)
+		var e *client.Error
+		switch {
+		case err == nil:
+			backoff = Every
+			next = vary(Every)
+		case errors.As(err, &e) && e.Status == http.StatusConflict && e.Code == "device_not_active":
+			next = NotActiveWait
+		case errors.As(err, &e) && e.RetryAfter > 0:
+			next = e.RetryAfter
+		default:
+			l.Log.Warn("tasks not fetched", "error", err, "retry", backoff)
+			next = backoff
+			backoff = min(backoff*2, maxBackoff)
+		}
+	}
+}
+
+// Once reports what is still unreported, fetches the open tasks and runs the new ones.
+func (l *Loop) Once(ctx context.Context) error {
+	j := l.load()
+	l.flush(ctx, j)
+	list, err := l.Source.Tasks(ctx)
+	if err != nil {
+		return err
+	}
+	for _, t := range list {
+		if _, seen := j[t.ID]; seen || t.ID == "" {
+			continue
+		}
+		// Written before the task starts: a crash in between is reported as interrupted, never run again.
+		j[t.ID] = &entry{Result: client.TaskResult{Result: "failed", Message: "interrupted before a result"},
+			At: l.Now()}
+		if err := l.save(j); err != nil {
+			l.Log.Warn("task journal not written; task not run", "error", err)
+			delete(j, t.ID)
+			continue
+		}
+		j[t.ID].Result = l.run(ctx, t)
+		l.Log.Info("task done", "task", t.ID, "kind", t.Kind, "command", t.Command, "result", j[t.ID].Result.Result)
+		if err := l.save(j); err != nil {
+			l.Log.Warn("task journal not written", "error", err)
+		}
+		l.report(ctx, j, t.ID)
+	}
+	return nil
+}
+
+func (l *Loop) run(ctx context.Context, t client.Task) client.TaskResult {
+	if !slices.Contains(Kinds, t.Kind) {
+		return client.TaskResult{Result: "failed", Message: "refused: unknown task kind"}
+	}
+	if (t.Kind == "command") != (t.Command != "") || (t.Command != "" && !slices.Contains(Catalog, t.Command)) {
+		return client.TaskResult{Result: "failed", Message: "refused: not a command of the catalog"}
+	}
+	if t.ExpiresInSeconds <= 0 {
+		return client.TaskResult{Result: "failed", Message: "refused: expired"}
+	}
+	runCtx, cancel := context.WithTimeout(ctx, Timeout)
+	defer cancel()
+	out, err := l.Runner.Run(runCtx, t.Kind, t.Command)
+	if t.Kind != "diagnose" && t.Kind != "command" {
+		out = ""
+	}
+	out = cut(out, maxOutput)
+	if err != nil {
+		return client.TaskResult{Result: "failed", Message: cut(err.Error(), 500), Output: out}
+	}
+	return client.TaskResult{Result: "succeeded", Output: out}
+}
+
+// flush reports every result the server has not accepted yet and forgets old entries.
+func (l *Loop) flush(ctx context.Context, j map[string]*entry) {
+	changed := false
+	for id, e := range j {
+		if !e.Reported {
+			l.report(ctx, j, id)
+		}
+		if l.Now().Sub(e.At) > keep {
+			delete(j, id)
+			changed = true
+		}
+	}
+	if changed {
+		_ = l.save(j)
+	}
+}
+
+func (l *Loop) report(ctx context.Context, j map[string]*entry, id string) {
+	err := l.Source.SendTaskResult(ctx, id, j[id].Result)
+	var e *client.Error
+	// 404: the server no longer has it open (cancelled, expired): nothing more to say.
+	if err != nil && !(errors.As(err, &e) && e.Status == http.StatusNotFound) {
+		l.Log.Warn("task result not sent", "task", id, "error", err)
+		return
+	}
+	j[id].Reported = true
+	_ = l.save(j)
+}
+
+func (l *Loop) load() map[string]*entry {
+	j := map[string]*entry{}
+	data, err := os.ReadFile(filepath.Join(l.Dir, journal))
+	if err == nil {
+		if json.Unmarshal(data, &j) != nil {
+			l.Log.Warn("task journal unreadable; started again")
+			j = map[string]*entry{}
+		}
+	}
+	return j
+}
+
+func (l *Loop) save(j map[string]*entry) error {
+	data, err := json.Marshal(j)
+	if err != nil {
+		return err
+	}
+	path := filepath.Join(l.Dir, journal)
+	if err := os.WriteFile(path+".new", data, 0o600); err != nil {
+		return err
+	}
+	return os.Rename(path+".new", path)
+}
+
+// cut keeps at most n bytes without splitting a character.
+func cut(s string, n int) string {
+	if len(s) <= n {
+		return s
+	}
+	for n > 0 && s[n]&0xC0 == 0x80 {
+		n--
+	}
+	return s[:n]
+}
+
+func vary(d time.Duration) time.Duration {
+	return time.Duration(float64(d) * (0.9 + 0.2*rand.Float64()))
+}
+
+func wait(ctx context.Context, d time.Duration) bool {
+	t := time.NewTimer(d)
+	defer t.Stop()
+	select {
+	case <-ctx.Done():
+		return false
+	case <-t.C:
+		return true
+	}
+}

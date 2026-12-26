@@ -98,7 +98,7 @@ func (l *Loop) Checksum() string {
 	return s
 }
 
-// Failing says whether the last write of the browser policies failed (sent with the metrics, D-202).
+// Failing says whether the last write of the browser policies failed (sent with the metrics, D-207).
 func (l *Loop) Failing() bool {
 	return l.failingNow.Load()
 }

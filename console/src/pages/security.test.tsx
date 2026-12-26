@@ -1,0 +1,75 @@
+import { screen, within } from '@testing-library/react';
+import userEvent from '@testing-library/user-event';
+import { describe, expect, it } from 'vitest';
+import type { AuditEvent } from '../api/types';
+import { renderAt } from '../test/render';
+import { fakeServer, IT_ADMIN, me, page } from '../test/server';
+
+function event(overrides: Partial<AuditEvent> = {}): AuditEvent {
+  return { id: 'e-1', time: '2026-12-26T09:00:00Z', actor: { kind: 'device', id: 'd-1', name: 'PC-12' },
+    action: 'device.suspected_copy', target: { kind: 'device', id: 'd-1', name: 'PC-12' }, result: 'success',
+    address: '192.0.2.10', chainValue: 'x', ...overrides };
+}
+
+const counts = {
+  'signin.failed': 4, 'signin.factor_failed': 0, 'signin.wait_started': 1, 'signin.verification_failed': 0,
+  'access.unusual_sign_in': 0, 'access.known_browser_ended': 0, 'access.refused': 2, 'enrollment.refused': 0,
+  'device.suspected_copy': 1, 'device.revoked': 0, 'user.factor_reset': 0, 'user.password_reset_started': 0,
+  'user.password_reset_completed': 0, 'user.sessions_ended': 0, 'user.disabled': 0,
+};
+
+describe('security events page (map 13.7)', () => {
+  it('shows the count of each security event and the newest records, and changes the period', async () => {
+    const server = fakeServer({
+      'GET /api/v1/me': { status: 200, body: me(IT_ADMIN) },
+      'GET /api/v1/security-events': (call) => ({
+        status: 200,
+        body: { days: Number(call.query.get('days')), since: '2026-12-19T09:00:00Z', counts, recent: [event()] },
+      }),
+    });
+    renderAt('/security');
+    const tiles = await screen.findByTestId('security-counts');
+    expect(within(tiles).getByLabelText('Failed sign-ins: 4')).toBeInTheDocument();
+    expect(within(tiles).getByLabelText('Refused access: 2')).toBeInTheDocument();
+    const row = screen.getByRole('link', { name: 'PC-12' }).closest('tr')!;
+    expect(within(row).getByText('Suspected copies')).toBeInTheDocument();
+    expect(screen.getByRole('link', { name: 'PC-12' })).toHaveAttribute('href', '/devices/d-1');
+    expect(server.callsTo('GET /api/v1/security-events')[0].query.get('days')).toBe('7');
+
+    await userEvent.setup().click(screen.getByRole('button', { name: '30 days' }));
+    await screen.findByRole('button', { name: '30 days', pressed: true });
+    expect(server.callsTo('GET /api/v1/security-events').at(-1)!.query.get('days')).toBe('30');
+  });
+
+  it('says so when nothing happened', async () => {
+    fakeServer({
+      'GET /api/v1/me': { status: 200, body: me(IT_ADMIN) },
+      'GET /api/v1/security-events': { status: 200, body: { days: 7, since: '2026-12-19T09:00:00Z', counts, recent: [] } },
+    });
+    renderAt('/security');
+    expect(await screen.findByText('No security events')).toBeInTheDocument();
+  });
+});
+
+describe('audit export (map 13.9)', () => {
+  it('offers the export only with data.export and explains a refused export', async () => {
+    fakeServer({
+      'GET /api/v1/me': { status: 200, body: me([...IT_ADMIN, 'data.export']) },
+      'GET /api/v1/audit-events': page([]),
+      'GET /api/v1/audit-export': { status: 422, body: { code: 'export_too_large', message: 'x', field: 'from' } },
+    });
+    renderAt('/audit');
+    await userEvent.setup().click(await screen.findByRole('button', { name: 'Export CSV' }));
+    expect(await screen.findByRole('alert')).toHaveTextContent(/Too many records for one file/);
+  });
+
+  it('has no export button without data.export', async () => {
+    fakeServer({
+      'GET /api/v1/me': { status: 200, body: me(IT_ADMIN) },
+      'GET /api/v1/audit-events': page([]),
+    });
+    renderAt('/audit');
+    expect(await screen.findByText('No audit records')).toBeInTheDocument();
+    expect(screen.queryByRole('button', { name: 'Export CSV' })).not.toBeInTheDocument();
+  });
+});

@@ -1,6 +1,8 @@
 import { useState, type FormEvent } from 'react';
 import { api } from '../api/endpoints';
-import { describeError } from '../api/client';
+import { describeError, download } from '../api/client';
+import { useAuth } from '../auth/AuthContext';
+import { Link } from 'react-router';
 import type { AuditEvent } from '../api/types';
 import { useLoad } from '../components/useLoad';
 import { EmptyState, ErrorState, Loading } from '../components/States';
@@ -33,6 +35,10 @@ const ACTIONS: [string, string][] = [
   ['policy.version_published', 'Policy published'],
   ['organization.suspended', 'Organization suspended'],
   ['organization.reactivated', 'Organization reactivated'],
+  ['access.refused', 'Access refused'],
+  ['access.unusual_sign_in', 'Unusual sign-in'],
+  ['device.suspected_copy', 'Suspected copy'],
+  ['audit.exported', 'Audit log exported'],
 ];
 
 interface Filter { from?: string; to?: string; action?: string }
@@ -47,6 +53,21 @@ export function AuditPage() {
   const cursor = cursors[cursors.length - 1];
   const events = useLoad((signal) => api.auditEvents({ ...filter, cursor }, signal), [filter, cursor]);
   const items = events.data?.items ?? [];
+  const { can } = useAuth();
+  const [exporting, setExporting] = useState(false);
+  const [exportProblem, setExportProblem] = useState<string | null>(null);
+
+  async function exportCsv() {
+    setExporting(true);
+    setExportProblem(null);
+    try {
+      await download('/api/v1/audit-export', { ...filter });
+    } catch (failure) {
+      setExportProblem(describeError(failure));
+    } finally {
+      setExporting(false);
+    }
+  }
 
   return (
     <section aria-labelledby="audit-page-title">
@@ -57,7 +78,16 @@ export function AuditPage() {
             Every change and sign-in in the organization, newest first. Records are kept unchanged and cannot be deleted.
           </p>
         </div>
+        <div className="flex gap-2">
+          <Button variant="outline" asChild><Link to="/security">Security events</Link></Button>
+          {can('data.export') && (
+            <Button variant="outline" onClick={exportCsv} disabled={exporting}>
+              {exporting ? 'Exporting…' : 'Export CSV'}
+            </Button>
+          )}
+        </div>
       </PageHeader>
+      {exportProblem && <p role="alert" className="mb-4 text-sm text-destructive">{exportProblem}</p>}
       <FilterForm onApply={(f) => { setFilter(f); setCursors([undefined]); }} />
       {events.loading && !events.data ? (
         <Loading label="Loading audit records" />

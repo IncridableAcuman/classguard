@@ -26,7 +26,7 @@ import uz.classguard.support.TestStorage;
 
 /**
  * Metrics, retention, health and the monitoring view against PostgreSQL as the application account, with real device
- * keys (map section 10, D-200 to D-203). Nothing is mocked.
+ * keys (map section 10, D-205 to D-208). Nothing is mocked.
  */
 class DeviceMetricsDatabaseTest {
 

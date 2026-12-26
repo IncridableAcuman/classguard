@@ -11,6 +11,10 @@ class AuditRoutes implements RouteRules {
 
     @Override
     public List<RouteRule> rules() {
-        return List.of(RouteRule.permission("GET", "/api/v1/audit-events", "audit.read").wholeOrganization());
+        return List.of(RouteRule.permission("GET", "/api/v1/audit-events", "audit.read").wholeOrganization(),
+                // Device map 13.9: export needs data.export here and audit.read in the controller.
+                RouteRule.permission("GET", "/api/v1/audit-export", "data.export").wholeOrganization(),
+                // Device map 13.7: security events.
+                RouteRule.permission("GET", "/api/v1/security-events", "audit.read").wholeOrganization());
     }
 }

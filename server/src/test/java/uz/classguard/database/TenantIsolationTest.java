@@ -104,6 +104,15 @@ class TenantIsolationTest {
                     + " INSERT INTO app.device_metric_hour (organization_id, device_id, hour_start, samples)"
                     + " SELECT " + id + ", d.id, date_trunc('hour', now()), 1 FROM app.device d"
                     + " WHERE d.organization_id = " + id + ";");
+            // Alerts (0040, map section 12): an open alert of the seed device, the kinds and a user's muted kinds.
+            sql("INSERT INTO app.device_alert (organization_id, id, device_id, kind, level, opened_at, seen_at)"
+                    + " SELECT " + id + ", gen_random_uuid(), d.id, 'disk_low', 'warning', now(), now()"
+                    + " FROM app.device d WHERE d.organization_id = " + id + ";"
+                    + " INSERT INTO app.alert_setting (organization_id, disabled_kinds, changed_at, revision)"
+                    + " VALUES (" + id + ", '{}', now(), 1);"
+                    + " INSERT INTO app.user_alert_preference (organization_id, user_id, muted_kinds)"
+                    + " SELECT " + id + ", u.id, '{}' FROM app.user_account u WHERE u.organization_id = " + id
+                    + " LIMIT 1;");
             // Unwanted software list (0037, APP-01).
             sql("INSERT INTO app.unwanted_software (organization_id, id, pattern, created_at, created_by_name)"
                     + " VALUES (" + id + ", gen_random_uuid(), 'Seed', now(), 'Seed');");
@@ -203,6 +212,12 @@ class TenantIsolationTest {
                     + " INSERT INTO app.room_enrollment_code_use (organization_id, device_id, code_id, used_at)"
                     + " SELECT " + id + ", d.id, c.id, now() FROM c, app.device d WHERE d.organization_id = " + id
                     + " LIMIT 1;"
+                    // Typed device tasks (0039, map section 11): a lock task of the seed device.
+                    + " INSERT INTO app.device_task (organization_id, id, device_id, kind, state, created_at,"
+                    + " created_by, created_by_name, expires_at) SELECT " + id + ", gen_random_uuid(), d.id, 'lock',"
+                    + " 'waiting', now(), u.id, 'U', now() + interval '15 minutes' FROM app.device d, app.user_account u"
+                    + " WHERE d.organization_id = " + id + " AND u.organization_id = " + id
+                    + " AND u.email = 'u@example.org' LIMIT 1;"
                     + " WITH r AS (INSERT INTO app.user_account (organization_id, id, email, name, role, state,"
                     + " password_hash, created_at, revision) VALUES (" + id + ", gen_random_uuid(), 'r@example.org',"
                     + " 'R', 'read_only', 'active', chr(36) || 'argon2id' || chr(36) || 'v=19', now(), 1) RETURNING id)"

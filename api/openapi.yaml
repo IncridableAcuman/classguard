@@ -167,14 +167,14 @@ paths:
     put:
       tags: [agent]
       operationId: agentMetrics
-      summary: Technical metrics of the device every 5 minutes (map section 10, D-200)
+      summary: Technical metrics of the device every 5 minutes (map section 10, D-205)
       description: >-
         Only on the agent TLS name, with the device key in TLS, checked like the heartbeat (401 credential_refused,
         403 organization_suspended). Only an active device that is not a suspected copy: otherwise 409
         device_not_active. A sample less than 4 minutes after the last one gives 429 too_soon with Retry-After.
         Processor use is the average and highest of the period; network bytes are those of the period. A value that
         could not be read is left out. Nothing about processes, sites, files or accounts; any other field is refused.
-        Samples are kept 7 days, hourly sums 90 days (D-201).
+        Samples are kept 7 days, hourly sums 90 days (D-206).
       requestBody:
         required: true
         content:
@@ -214,6 +214,96 @@ paths:
         '422': {$ref: '#/components/responses/Error'}
         '429': {$ref: '#/components/responses/Error'}
         '503': {$ref: '#/components/responses/Error'}
+  /agent/v1/tasks:
+    get:
+      tags: [agent]
+      operationId: agentTasks
+      summary: Open typed tasks of the device (map section 11, D-200, FR-AGENT-006)
+      description: >-
+        Only on the agent TLS name with the device key in TLS (401 credential_refused, 403 organization_suspended;
+        409 device_not_active for a device that is not active or a suspected copy). The waiting and delivered tasks
+        that have not expired, at most 20, oldest first; waiting ones become delivered. Delivering a task again is
+        harmless: the agent runs each identity once. Kinds lock, restart, shutdown, sign_out, diagnose, command (with
+        one name of the fixed catalog, D-201); there is no free command or script (FR-AGENT-006/3).
+      responses:
+        '200':
+          description: The open tasks.
+          content:
+            application/json:
+              schema:
+                type: object
+                additionalProperties: false
+                required: [tasks, serverTime]
+                properties:
+                  tasks:
+                    type: array
+                    items:
+                      type: object
+                      additionalProperties: false
+                      required: [id, kind, command, expiresInSeconds]
+                      properties:
+                        id: {type: string, format: uuid}
+                        kind: {type: string, enum: [lock, restart, shutdown, sign_out, diagnose, command]}
+                        command: {type: [string, 'null'], enum: [network_config, route_table, server_connection, disk_space, running_services, flush_dns, null]}
+                        expiresInSeconds: {type: integer, minimum: 1}
+                  serverTime: {type: string, format: date-time}
+        '401':
+          $ref: '#/components/responses/Error'
+        '403':
+          $ref: '#/components/responses/Error'
+        '409':
+          $ref: '#/components/responses/Error'
+        '503':
+          $ref: '#/components/responses/Error'
+  /agent/v1/tasks/{id}/result:
+    post:
+      tags: [agent]
+      operationId: agentTaskResult
+      summary: The final result of one task (FR-AGENT-006)
+      description: >-
+        One final result per task: succeeded or failed, an optional message (at most 500 characters) and, for diagnose
+        and command, the output (cut at 16000 characters). A repeated result of a finished task changes nothing (200).
+        404 for a task the device does not have delivered (unknown, of another device, cancelled).
+      parameters:
+        - name: id
+          in: path
+          required: true
+          schema: {type: string}
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              type: object
+              additionalProperties: false
+              required: [result]
+              properties:
+                result: {type: string, enum: [succeeded, failed]}
+                message: {type: [string, 'null'], maxLength: 500}
+                output: {type: [string, 'null']}
+      responses:
+        '200':
+          description: Stored.
+          content:
+            application/json:
+              schema:
+                type: object
+                additionalProperties: false
+                required: [result]
+                properties:
+                  result: {type: string, enum: [stored]}
+        '400':
+          $ref: '#/components/responses/Error'
+        '401':
+          $ref: '#/components/responses/Error'
+        '403':
+          $ref: '#/components/responses/Error'
+        '404':
+          $ref: '#/components/responses/Error'
+        '422':
+          $ref: '#/components/responses/Error'
+        '503':
+          $ref: '#/components/responses/Error'
   /agent/v1/inventory:
     put:
       tags: [agent]
@@ -1848,6 +1938,153 @@ paths:
         '404': {$ref: '#/components/responses/Error'}
         '422': {$ref: '#/components/responses/Error'}
         '503': {$ref: '#/components/responses/Error'}
+  /api/v1/alerts:
+    get:
+      tags: [devices]
+      operationId: listAlerts
+      summary: Device alerts, open or closed (map section 12)
+      description: >-
+        device.read; only devices the reader reaches. The job alert_check opens an alert every minute when a health rule
+        of D-202 holds or a device is a suspected copy, and closes it when it no longer holds; closed alerts stay 90
+        days. fresh counts open alerts that are not acknowledged and whose kind the reader did not mute. At most 500.
+      security:
+        - userSession: []
+      parameters:
+        - {name: state, in: query, required: false, schema: {type: string, enum: [open, closed], default: open}}
+      responses:
+        '200':
+          description: The alerts.
+          content:
+            application/json:
+              schema:
+                type: object
+                additionalProperties: false
+                required: [items, fresh]
+                properties:
+                  fresh: {type: integer, minimum: 0}
+                  items:
+                    type: array
+                    items:
+                      type: object
+                      additionalProperties: false
+                      required: [id, deviceId, deviceName, kind, level, openedAt, seenAt, closedAt, acknowledgedAt, acknowledgedByName]
+                      properties:
+                        id: {type: string, format: uuid}
+                        deviceId: {type: string, format: uuid}
+                        deviceName: {type: string}
+                        kind: {type: string, enum: [offline_long, metrics_missing, agent_restarts, rules_failing, disk_low, cpu_high, memory_high, suspected_copy]}
+                        level: {type: string, enum: [warning, critical]}
+                        openedAt: {type: string, format: date-time}
+                        seenAt: {type: string, format: date-time}
+                        closedAt: {type: [string, 'null'], format: date-time}
+                        acknowledgedAt: {type: [string, 'null'], format: date-time}
+                        acknowledgedByName: {type: [string, 'null']}
+        '401': {$ref: '#/components/responses/Error'}
+        '403': {$ref: '#/components/responses/Error'}
+        '422': {$ref: '#/components/responses/Error'}
+        '429': {$ref: '#/components/responses/Error'}
+  /api/v1/alerts/{id}/acknowledge:
+    post:
+      tags: [devices]
+      operationId: acknowledgeAlert
+      summary: Mark an open alert as handled (map section 12)
+      description: device.manage and the device in reach; audited (alert.acknowledged). Does not close the alert; a closed alert is 409 state_conflict.
+      security:
+        - userSession: []
+      parameters:
+        - {name: id, in: path, required: true, schema: {type: string, format: uuid}}
+      responses:
+        '204': {description: Acknowledged (also when it already was).}
+        '401': {$ref: '#/components/responses/Error'}
+        '403': {$ref: '#/components/responses/Error'}
+        '404': {$ref: '#/components/responses/Error'}
+        '409': {$ref: '#/components/responses/Error'}
+        '429': {$ref: '#/components/responses/Error'}
+  /api/v1/alert-settings:
+    get:
+      tags: [devices]
+      operationId: getAlertSettings
+      summary: Alert kinds the organization does not raise (map section 12)
+      description: device.read. revision 0 while never set.
+      security:
+        - userSession: []
+      responses:
+        '200':
+          description: The settings.
+          content:
+            application/json:
+              schema: {$ref: '#/components/schemas/AlertSettings'}
+        '401': {$ref: '#/components/responses/Error'}
+        '403': {$ref: '#/components/responses/Error'}
+        '429': {$ref: '#/components/responses/Error'}
+    put:
+      tags: [devices]
+      operationId: changeAlertSettings
+      summary: Replace the alert kinds the organization does not raise
+      description: policy.manage with the whole organization; audited (alert.settings_changed). Open alerts of a turned-off kind close at the next check.
+      security:
+        - userSession: []
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              type: object
+              additionalProperties: false
+              required: [disabledKinds, revision]
+              properties:
+                disabledKinds: {type: array, items: {type: string, enum: [offline_long, metrics_missing, agent_restarts, rules_failing, disk_low, cpu_high, memory_high, suspected_copy]}}
+                revision: {type: integer, minimum: 0}
+      responses:
+        '200':
+          description: Saved.
+          content:
+            application/json:
+              schema: {$ref: '#/components/schemas/AlertSettings'}
+        '400': {$ref: '#/components/responses/Error'}
+        '401': {$ref: '#/components/responses/Error'}
+        '403': {$ref: '#/components/responses/Error'}
+        '409': {$ref: '#/components/responses/Error'}
+        '422': {$ref: '#/components/responses/Error'}
+        '429': {$ref: '#/components/responses/Error'}
+  /api/v1/me/alert-preferences:
+    get:
+      tags: [devices]
+      operationId: getAlertPreferences
+      summary: Alert kinds the user does not count as new (map section 12)
+      security:
+        - userSession: []
+      responses:
+        '200':
+          description: The muted kinds.
+          content:
+            application/json:
+              schema: {$ref: '#/components/schemas/AlertPreferences'}
+        '401': {$ref: '#/components/responses/Error'}
+        '403': {$ref: '#/components/responses/Error'}
+        '429': {$ref: '#/components/responses/Error'}
+    put:
+      tags: [devices]
+      operationId: changeAlertPreferences
+      summary: Replace the alert kinds the user does not count as new
+      security:
+        - userSession: []
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema: {$ref: '#/components/schemas/AlertPreferences'}
+      responses:
+        '200':
+          description: Saved.
+          content:
+            application/json:
+              schema: {$ref: '#/components/schemas/AlertPreferences'}
+        '400': {$ref: '#/components/responses/Error'}
+        '401': {$ref: '#/components/responses/Error'}
+        '403': {$ref: '#/components/responses/Error'}
+        '422': {$ref: '#/components/responses/Error'}
+        '429': {$ref: '#/components/responses/Error'}
   /api/v1/unwanted-software:
     get:
       tags: [devices]
@@ -2015,7 +2252,7 @@ paths:
         - {name: range, in: query, required: false, schema: {type: string, enum: ['24h', '7d', '90d'], default: '24h'}}
       responses:
         '200':
-          description: The points oldest first, the latest sample and the health findings (D-202).
+          description: The points oldest first, the latest sample and the health findings (D-207).
           content:
             application/json:
               schema:
@@ -2107,6 +2344,176 @@ paths:
         '403': {$ref: '#/components/responses/Error'}
         '422': {$ref: '#/components/responses/Error'}
         '503': {$ref: '#/components/responses/Error'}
+  /api/v1/devices/{id}/tasks:
+    get:
+      tags: [devices]
+      operationId: listDeviceTasks
+      summary: The last remote actions of a device (map section 11)
+      description: device.read; 404 for a foreign or unreached device (D-186). The last 50 tasks, newest first, and the command catalog.
+      security:
+        - userSession: []
+      parameters:
+        - name: id
+          in: path
+          required: true
+          schema: {type: string}
+      responses:
+        '200':
+          description: The tasks.
+          content:
+            application/json:
+              schema:
+                type: object
+                additionalProperties: false
+                required: [items, catalog]
+                properties:
+                  items:
+                    type: array
+                    items:
+                      $ref: '#/components/schemas/DeviceTask'
+                  catalog:
+                    type: array
+                    items: {type: string}
+        '401':
+          $ref: '#/components/responses/Error'
+        '403':
+          $ref: '#/components/responses/Error'
+        '404':
+          $ref: '#/components/responses/Error'
+        '503':
+          $ref: '#/components/responses/Error'
+    post:
+      tags: [devices]
+      operationId: createDeviceTask
+      summary: A remote action for one device (map 11.1 to 11.4, 11.6, 11.11; D-200, D-201)
+      description: >-
+        device.manage and "V". kind lock, restart, shutdown, sign_out, diagnose, or command with one name of the
+        catalog. Only an active device that is not a suspected copy: else 409 device_not_active. The task expires 15
+        minutes after its creation. A restart or shutdown warns the person at the computer 60 seconds before. One
+        audit record device.task_created. 404 for a foreign or unreached device, 422 invalid_value for kind or command.
+      security:
+        - userSession: []
+      parameters:
+        - $ref: '#/components/parameters/Origin'
+        - name: id
+          in: path
+          required: true
+          schema: {type: string}
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              $ref: '#/components/schemas/DeviceTaskRequest'
+      responses:
+        '201':
+          description: The task.
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/DeviceTask'
+        '400':
+          $ref: '#/components/responses/Error'
+        '401':
+          $ref: '#/components/responses/Error'
+        '403':
+          $ref: '#/components/responses/Error'
+        '404':
+          $ref: '#/components/responses/Error'
+        '409':
+          $ref: '#/components/responses/Error'
+        '422':
+          $ref: '#/components/responses/Error'
+        '503':
+          $ref: '#/components/responses/Error'
+  /api/v1/rooms/{id}/tasks:
+    post:
+      tags: [devices]
+      operationId: createRoomTasks
+      summary: One remote action for every computer of a room (D-200)
+      description: >-
+        device.manage and "V"; kind lock, restart, shutdown or sign_out only. One task per active device of the room
+        (at most 200) that is not a suspected copy; the others are counted in skipped. 409 device_not_active when no
+        device of the room can take it; 404 for an unknown or unreached room.
+      security:
+        - userSession: []
+      parameters:
+        - $ref: '#/components/parameters/Origin'
+        - name: id
+          in: path
+          required: true
+          schema: {type: string}
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              type: object
+              additionalProperties: false
+              required: [kind]
+              properties:
+                kind: {type: string, enum: [lock, restart, shutdown, sign_out]}
+                command: {type: 'null'}
+      responses:
+        '201':
+          description: The tasks.
+          content:
+            application/json:
+              schema:
+                type: object
+                additionalProperties: false
+                required: [items, skipped]
+                properties:
+                  items:
+                    type: array
+                    items:
+                      $ref: '#/components/schemas/DeviceTask'
+                  skipped: {type: integer, minimum: 0}
+        '400':
+          $ref: '#/components/responses/Error'
+        '401':
+          $ref: '#/components/responses/Error'
+        '403':
+          $ref: '#/components/responses/Error'
+        '404':
+          $ref: '#/components/responses/Error'
+        '409':
+          $ref: '#/components/responses/Error'
+        '422':
+          $ref: '#/components/responses/Error'
+        '503':
+          $ref: '#/components/responses/Error'
+  /api/v1/device-tasks/{id}/cancel:
+    post:
+      tags: [devices]
+      operationId: cancelDeviceTask
+      summary: Cancel a task no agent has fetched yet
+      description: device.manage; 409 state_conflict when the task is no longer waiting. One audit record device.task_cancelled.
+      security:
+        - userSession: []
+      parameters:
+        - $ref: '#/components/parameters/Origin'
+        - name: id
+          in: path
+          required: true
+          schema: {type: string}
+      responses:
+        '200':
+          description: The cancelled task.
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/DeviceTask'
+        '401':
+          $ref: '#/components/responses/Error'
+        '403':
+          $ref: '#/components/responses/Error'
+        '404':
+          $ref: '#/components/responses/Error'
+        '409':
+          $ref: '#/components/responses/Error'
+        '503':
+          $ref: '#/components/responses/Error'
   /api/v1/devices/{id}/inventory:
     get:
       tags: [devices]
@@ -4113,6 +4520,68 @@ paths:
         '404': {$ref: '#/components/responses/Error'}
         '429': {$ref: '#/components/responses/Error'}
         '503': {$ref: '#/components/responses/Error'}
+  /api/v1/audit-export:
+    get:
+      tags: [audit]
+      operationId: exportAuditEvents
+      summary: The filtered audit log as a CSV file (device map 13.9)
+      description: >-
+        data.export (whole organization) and audit.read. Same filters as the audit log, without cursor and page size;
+        newest first, at most 100,000 records (more: 422 export_too_large). UTF-8 with a byte order mark; columns time,
+        actor_kind, actor_name, actor_id, action, result, target_kind, target_name, target_id, address, position,
+        chain_value. Values that start like a formula get a leading apostrophe. Every export is recorded
+        (audit.exported with the filter and the number of records) before the file is sent.
+      security:
+        - userSession: []
+      parameters:
+        - {name: from, in: query, required: false, schema: {type: string, format: date-time}}
+        - {name: to, in: query, required: false, schema: {type: string, format: date-time}}
+        - {name: actor, in: query, required: false, schema: {type: string, format: uuid}}
+        - {name: action, in: query, required: false, schema: {type: string, maxLength: 64}}
+        - {name: target, in: query, required: false, schema: {type: string, format: uuid}}
+      responses:
+        '200':
+          description: The CSV file.
+          content:
+            text/csv:
+              schema: {type: string}
+        '401': {$ref: '#/components/responses/Error'}
+        '403': {$ref: '#/components/responses/Error'}
+        '422': {$ref: '#/components/responses/Error'}
+        '503': {$ref: '#/components/responses/Error'}
+  /api/v1/security-events:
+    get:
+      tags: [audit]
+      operationId: getSecurityEvents
+      summary: Security events of the last days (device map 13.7)
+      description: >-
+        audit.read (whole organization). For the last days (default 7, 1 to 90): the number of records of each
+        security action (failed and refused sign-ins, waiting times, failed verifications, unusual sign-ins, ended
+        known browsers, refused permissions access.refused, refused enrollments, suspected copies, revocations,
+        factor and password resets, ended sessions, disabled users), every action listed also with 0, and the newest
+        25 such records. Reading it counts as reading the audit log (recorded once per user and hour).
+      security:
+        - userSession: []
+      parameters:
+        - {name: days, in: query, required: false, schema: {type: integer, minimum: 1, maximum: 90}}
+      responses:
+        '200':
+          description: The summary.
+          content:
+            application/json:
+              schema:
+                type: object
+                additionalProperties: false
+                required: [days, since, counts, recent]
+                properties:
+                  days: {type: integer}
+                  since: {type: string, format: date-time}
+                  counts: {type: object, additionalProperties: {type: integer}}
+                  recent: {type: array, items: {$ref: '#/components/schemas/AuditEvent'}}
+        '401': {$ref: '#/components/responses/Error'}
+        '403': {$ref: '#/components/responses/Error'}
+        '422': {$ref: '#/components/responses/Error'}
+        '503': {$ref: '#/components/responses/Error'}
   /api/v1/audit-events:
     get:
       tags: [audit]
@@ -4370,6 +4839,20 @@ components:
         state: {type: string, enum: [pending, active, revoked, retired]}
         retirementRequestedAt: {type: [string, 'null'], format: date-time}
         revision: {type: integer}
+    AlertSettings:
+      type: object
+      additionalProperties: false
+      required: [disabledKinds, revision, kinds]
+      properties:
+        disabledKinds: {type: array, items: {type: string, enum: [offline_long, metrics_missing, agent_restarts, rules_failing, disk_low, cpu_high, memory_high, suspected_copy]}}
+        revision: {type: integer, minimum: 0}
+        kinds: {type: array, items: {type: string}, description: 'Every kind, in display order.'}
+    AlertPreferences:
+      type: object
+      additionalProperties: false
+      required: [mutedKinds]
+      properties:
+        mutedKinds: {type: array, items: {type: string, enum: [offline_long, metrics_missing, agent_restarts, rules_failing, disk_low, cpu_high, memory_high, suspected_copy]}}
     UnwantedPattern:
       type: object
       additionalProperties: false
@@ -4881,6 +5364,31 @@ components:
           maxLength: 32
         revision:
           type: integer
+    DeviceTaskRequest:
+      type: object
+      additionalProperties: false
+      required: [kind]
+      properties:
+        kind: {type: string, enum: [lock, restart, shutdown, sign_out, diagnose, command]}
+        command: {type: [string, 'null'], enum: [network_config, route_table, server_connection, disk_space, running_services, flush_dns, null]}
+    DeviceTask:
+      type: object
+      additionalProperties: false
+      required: [id, deviceId, batchId, kind, command, state, createdAt, createdBy, expiresAt, deliveredAt, finishedAt, message, output]
+      properties:
+        id: {type: string, format: uuid}
+        deviceId: {type: string, format: uuid}
+        batchId: {type: [string, 'null'], format: uuid}
+        kind: {type: string, enum: [lock, restart, shutdown, sign_out, diagnose, command]}
+        command: {type: [string, 'null']}
+        state: {type: string, enum: [waiting, delivered, succeeded, failed, cancelled, expired]}
+        createdAt: {type: string, format: date-time}
+        createdBy: {type: string}
+        expiresAt: {type: string, format: date-time}
+        deliveredAt: {type: [string, 'null'], format: date-time}
+        finishedAt: {type: [string, 'null'], format: date-time}
+        message: {type: [string, 'null']}
+        output: {type: [string, 'null']}
     DirectoryPerson:
       type: object
       additionalProperties: false

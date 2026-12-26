@@ -48,4 +48,6 @@
     <include file="0036-device-metrics.sql" relativeToChangelogFile="true"/>
     <include file="0037-unwanted-software.sql" relativeToChangelogFile="true"/>
     <include file="0038-copy-detection.sql" relativeToChangelogFile="true"/>
+    <include file="0039-device-tasks.sql" relativeToChangelogFile="true"/>
+    <include file="0040-device-alerts.sql" relativeToChangelogFile="true"/>
 </databaseChangeLog>

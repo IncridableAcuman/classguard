@@ -63,7 +63,11 @@ class At107RightsListTest {
                         "app.device_event " + ORG,
                         "app.device_inventory " + ORG,
                         "app.device_software " + ORG,
+                        "app.device_task " + ORG,
                         "app.unwanted_software " + ORG,
+                        "app.device_alert " + ORG,
+                        "app.alert_setting " + ORG,
+                        "app.user_alert_preference " + ORG,
                         "app.device_metric " + ORG,
                         "app.device_metric_hour " + ORG,
                         "app.device_group " + ORG,
@@ -141,8 +145,13 @@ class At107RightsListTest {
                         "app.device_event classguard_app INSERT,SELECT",
                         "app.device_inventory classguard_app INSERT,SELECT",
                         "app.device_software classguard_app DELETE,INSERT,SELECT",
+                        // Map section 11 (change file 0039, D-200): typed device tasks.
+                        "app.device_task classguard_app INSERT,SELECT",
                         "app.unwanted_software classguard_app DELETE,INSERT,SELECT",
-                        // Map section 10 (change file 0036, D-200 to D-203): metrics, kept 7 days and 90 days.
+                        "app.device_alert classguard_app DELETE,INSERT,SELECT",
+                        "app.alert_setting classguard_app INSERT,SELECT",
+                        "app.user_alert_preference classguard_app INSERT,SELECT",
+                        // Map section 10 (change file 0036, D-205 to D-208): metrics, kept 7 days and 90 days.
                         "app.device_metric classguard_app DELETE,INSERT,SELECT",
                         "app.device_metric_hour classguard_app DELETE,INSERT,SELECT",
                         "app.device_group classguard_app DELETE,INSERT,SELECT",
@@ -258,6 +267,12 @@ class At107RightsListTest {
                         "app.department classguard_app UPDATE description,name,revision",
                         "app.department_member classguard_app UPDATE department_id",
                         "app.department_room classguard_app UPDATE department_id",
+                        "app.device_task classguard_app UPDATE delivered_at,finished_at,output,result_message,state",
+                        // Map section 12 (0040): alerts, organization kinds, muted kinds of a user.
+                        "app.device_alert classguard_app UPDATE acknowledged_at,acknowledged_by_name,closed_at,level,"
+                                + "seen_at",
+                        "app.alert_setting classguard_app UPDATE changed_at,disabled_kinds,revision",
+                        "app.user_alert_preference classguard_app UPDATE muted_kinds",
                         "app.room classguard_app UPDATE building_id,floor_id,name,revision",
                         "app.room_device classguard_app UPDATE added_at,room_id",
                         "app.room_site_rules classguard_app UPDATE assigned_at,rule_set_id",

@@ -27,7 +27,7 @@ import uz.classguard.platform.api.RouteRule;
 import uz.classguard.platform.api.RouteRules;
 
 /**
- * Metrics and monitoring routes (map section 10, D-200 to D-203). {@code PUT /agent/v1/metrics}: only on the agent
+ * Metrics and monitoring routes (map section 10, D-205 to D-208). {@code PUT /agent/v1/metrics}: only on the agent
  * TLS name with the device key in TLS, like the heartbeat; 200 {@code stored}; 429 with {@code Retry-After} when the
  * last sample is less than 4 minutes old; 409 {@code device_not_active}; 401, 403, 422, 400 as the heartbeat.
  * {@code GET /api/v1/devices/{id}/metrics?range=24h|7d|90d} and {@code GET /api/v1/monitoring} need

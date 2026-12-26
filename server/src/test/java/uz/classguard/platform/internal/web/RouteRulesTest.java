@@ -96,6 +96,9 @@ class RouteRulesTest {
             Map.entry("DELETE /api/v1/invitations/{id}", "user.manage"),
             Map.entry("POST /api/v1/invitations/accept", "OPEN"),
             Map.entry("GET /api/v1/audit-events", "audit.read+W"),
+            // Device map 13.7 and 13.9: security events and the audit export.
+            Map.entry("GET /api/v1/audit-export", "data.export+W"),
+            Map.entry("GET /api/v1/security-events", "audit.read+W"),
             Map.entry("POST /api/v1/users/{id}/password-reset", "user.manage+V"),
             Map.entry("POST /api/v1/password-resets/complete", "OPEN"),
             Map.entry("PUT /api/v1/me/password", "SESSION+V"),
@@ -120,6 +123,12 @@ class RouteRulesTest {
             Map.entry("GET /api/v1/devices/{id}/events", "device.read"),
             Map.entry("GET /api/v1/devices/{id}/inventory", "device.read"),
             Map.entry("GET /api/v1/devices/{id}/software", "device.read"),
+            Map.entry("GET /api/v1/alerts", "device.read"),
+            Map.entry("POST /api/v1/alerts/{id}/acknowledge", "device.manage"),
+            Map.entry("GET /api/v1/alert-settings", "device.read"),
+            Map.entry("PUT /api/v1/alert-settings", "policy.manage+W"),
+            Map.entry("GET /api/v1/me/alert-preferences", "device.read"),
+            Map.entry("PUT /api/v1/me/alert-preferences", "device.read"),
             Map.entry("GET /api/v1/unwanted-software", "device.read"),
             Map.entry("GET /api/v1/unwanted-software/findings", "device.read"),
             Map.entry("POST /api/v1/unwanted-software", "policy.manage+W"),
@@ -201,8 +210,15 @@ class RouteRulesTest {
             // C-5a (D-157): the heartbeat; the device is known only from the TLS key, checked on every request.
             Map.entry("POST /agent/v1/heartbeat", "DEVICE_KEY"),
             Map.entry("PUT /agent/v1/inventory", "DEVICE_KEY"),
+            // Map section 11 (D-200, D-201): typed device tasks, fetched and answered by the agent of the device key.
+            Map.entry("GET /agent/v1/tasks", "DEVICE_KEY"),
+            Map.entry("POST /agent/v1/tasks/{id}/result", "DEVICE_KEY"),
+            Map.entry("GET /api/v1/devices/{id}/tasks", "device.read"),
+            Map.entry("POST /api/v1/devices/{id}/tasks", "device.manage+V"),
+            Map.entry("POST /api/v1/rooms/{id}/tasks", "device.manage+V"),
+            Map.entry("POST /api/v1/device-tasks/{id}/cancel", "device.manage"),
             Map.entry("PUT /agent/v1/metrics", "DEVICE_KEY"),
-            // Map section 10 (D-200 to D-203): metrics of a device and the monitoring view.
+            // Map section 10 (D-205 to D-208): metrics of a device and the monitoring view.
             Map.entry("GET /api/v1/devices/{id}/metrics", "device.read"),
             Map.entry("GET /api/v1/monitoring", "device.read"),
             Map.entry("GET /monitoring", "OPEN"),

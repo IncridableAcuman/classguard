@@ -65,6 +65,12 @@ class DeviceConfiguration {
         return new DeviceInventory(storage, identity);
     }
 
+    /** Alerts on devices and their job (map section 12). */
+    @Bean(destroyMethod = "close")
+    DeviceAlerts deviceAlerts(Storage storage, AuditLog audit, AuditStorageState storageState) {
+        return DeviceAlerts.started(storage, audit, storageState, Clock.systemUTC());
+    }
+
     /** Unwanted software: patterns and findings (APP-01, application map 9.6). */
     @Bean
     UnwantedSoftware unwantedSoftware(Storage storage, AuditLog audit, AuditStorageState storageState) {
