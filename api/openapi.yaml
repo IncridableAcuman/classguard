@@ -1519,6 +1519,398 @@ paths:
         '409': {$ref: '#/components/responses/Error'}
         '422': {$ref: '#/components/responses/Error'}
         '503': {$ref: '#/components/responses/Error'}
+  /api/v1/branches/{id}/buildings:
+    post:
+      tags: [devices]
+      operationId: createBuilding
+      summary: Create a building in the branch (D-189); name unique in the branch
+      security:
+        - userSession: []
+      parameters:
+        - {name: id, in: path, required: true, schema: {type: string, format: uuid}}
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              type: object
+              additionalProperties: false
+              required: [name]
+              properties:
+                name: {type: string, minLength: 1, maxLength: 100}
+                revision: {type: integer, minimum: 1}
+      responses:
+        '201':
+          description: The building.
+          content:
+            application/json:
+              schema: {$ref: '#/components/schemas/Building'}
+        '400': {$ref: '#/components/responses/Error'}
+        '401': {$ref: '#/components/responses/Error'}
+        '403': {$ref: '#/components/responses/Error'}
+        '404': {$ref: '#/components/responses/Error'}
+        '409': {$ref: '#/components/responses/Error'}
+        '422': {$ref: '#/components/responses/Error'}
+        '503': {$ref: '#/components/responses/Error'}
+  /api/v1/buildings/{id}:
+    patch:
+      tags: [devices]
+      operationId: renameBuilding
+      summary: Rename a building with its revision
+      security:
+        - userSession: []
+      parameters:
+        - {name: id, in: path, required: true, schema: {type: string, format: uuid}}
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              type: object
+              additionalProperties: false
+              required: [name]
+              properties:
+                name: {type: string, minLength: 1, maxLength: 100}
+                revision: {type: integer, minimum: 1}
+      responses:
+        '200':
+          description: The building.
+          content:
+            application/json:
+              schema: {$ref: '#/components/schemas/Building'}
+        '400': {$ref: '#/components/responses/Error'}
+        '401': {$ref: '#/components/responses/Error'}
+        '403': {$ref: '#/components/responses/Error'}
+        '404': {$ref: '#/components/responses/Error'}
+        '409': {$ref: '#/components/responses/Error'}
+        '422': {$ref: '#/components/responses/Error'}
+        '503': {$ref: '#/components/responses/Error'}
+    delete:
+      tags: [devices]
+      operationId: deleteBuilding
+      summary: Delete a building without floors and rooms
+      security:
+        - userSession: []
+      parameters:
+        - {name: id, in: path, required: true, schema: {type: string, format: uuid}}
+      responses:
+        '204':
+          description: Deleted.
+        '400': {$ref: '#/components/responses/Error'}
+        '401': {$ref: '#/components/responses/Error'}
+        '403': {$ref: '#/components/responses/Error'}
+        '404': {$ref: '#/components/responses/Error'}
+        '409': {$ref: '#/components/responses/Error'}
+        '422': {$ref: '#/components/responses/Error'}
+        '503': {$ref: '#/components/responses/Error'}
+  /api/v1/buildings/{id}/floors:
+    post:
+      tags: [devices]
+      operationId: createFloor
+      summary: Create a floor in the building; the level orders the floors
+      security:
+        - userSession: []
+      parameters:
+        - {name: id, in: path, required: true, schema: {type: string, format: uuid}}
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              type: object
+              additionalProperties: false
+              required: [name, level]
+              properties:
+                name: {type: string, minLength: 1, maxLength: 100}
+                level: {type: integer, minimum: -10, maximum: 200}
+                revision: {type: integer, minimum: 1}
+      responses:
+        '201':
+          description: The floor.
+          content:
+            application/json:
+              schema: {$ref: '#/components/schemas/Floor'}
+        '400': {$ref: '#/components/responses/Error'}
+        '401': {$ref: '#/components/responses/Error'}
+        '403': {$ref: '#/components/responses/Error'}
+        '404': {$ref: '#/components/responses/Error'}
+        '409': {$ref: '#/components/responses/Error'}
+        '422': {$ref: '#/components/responses/Error'}
+        '503': {$ref: '#/components/responses/Error'}
+  /api/v1/floors/{id}:
+    patch:
+      tags: [devices]
+      operationId: changeFloor
+      summary: Rename a floor or change its level, with its revision
+      security:
+        - userSession: []
+      parameters:
+        - {name: id, in: path, required: true, schema: {type: string, format: uuid}}
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              type: object
+              additionalProperties: false
+              required: [name, level]
+              properties:
+                name: {type: string, minLength: 1, maxLength: 100}
+                level: {type: integer, minimum: -10, maximum: 200}
+                revision: {type: integer, minimum: 1}
+      responses:
+        '200':
+          description: The floor.
+          content:
+            application/json:
+              schema: {$ref: '#/components/schemas/Floor'}
+        '400': {$ref: '#/components/responses/Error'}
+        '401': {$ref: '#/components/responses/Error'}
+        '403': {$ref: '#/components/responses/Error'}
+        '404': {$ref: '#/components/responses/Error'}
+        '409': {$ref: '#/components/responses/Error'}
+        '422': {$ref: '#/components/responses/Error'}
+        '503': {$ref: '#/components/responses/Error'}
+    delete:
+      tags: [devices]
+      operationId: deleteFloor
+      summary: Delete a floor without rooms
+      security:
+        - userSession: []
+      parameters:
+        - {name: id, in: path, required: true, schema: {type: string, format: uuid}}
+      responses:
+        '204':
+          description: Deleted.
+        '400': {$ref: '#/components/responses/Error'}
+        '401': {$ref: '#/components/responses/Error'}
+        '403': {$ref: '#/components/responses/Error'}
+        '404': {$ref: '#/components/responses/Error'}
+        '409': {$ref: '#/components/responses/Error'}
+        '422': {$ref: '#/components/responses/Error'}
+        '503': {$ref: '#/components/responses/Error'}
+  /api/v1/rooms/{id}/place:
+    put:
+      tags: [devices]
+      operationId: placeRoom
+      summary: Put the room into a building and floor of its branch, or take it out (null); rules do not change (D-191)
+      security:
+        - userSession: []
+      parameters:
+        - {name: id, in: path, required: true, schema: {type: string, format: uuid}}
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              type: object
+              additionalProperties: false
+              required: [revision]
+              properties:
+                buildingId: {type: [string, 'null'], format: uuid}
+                floorId: {type: [string, 'null'], format: uuid}
+                revision: {type: integer, minimum: 1}
+      responses:
+        '200':
+          description: The room.
+          content:
+            application/json:
+              schema: {$ref: '#/components/schemas/Room'}
+        '400': {$ref: '#/components/responses/Error'}
+        '401': {$ref: '#/components/responses/Error'}
+        '403': {$ref: '#/components/responses/Error'}
+        '404': {$ref: '#/components/responses/Error'}
+        '409': {$ref: '#/components/responses/Error'}
+        '422': {$ref: '#/components/responses/Error'}
+        '503': {$ref: '#/components/responses/Error'}
+  /api/v1/departments:
+    get:
+      tags: [devices]
+      operationId: listDepartments
+      summary: Departments by name (D-190)
+      security:
+        - userSession: []
+      responses:
+        '200':
+          description: The departments.
+          content:
+            application/json:
+              schema: {type: object, additionalProperties: false, required: [items], properties: {items: {type: array, items: {$ref: '#/components/schemas/Department'}}}}
+        '400': {$ref: '#/components/responses/Error'}
+        '401': {$ref: '#/components/responses/Error'}
+        '403': {$ref: '#/components/responses/Error'}
+        '404': {$ref: '#/components/responses/Error'}
+        '409': {$ref: '#/components/responses/Error'}
+        '422': {$ref: '#/components/responses/Error'}
+        '503': {$ref: '#/components/responses/Error'}
+    post:
+      tags: [devices]
+      operationId: createDepartment
+      summary: Create a department; name unique in the organization
+      security:
+        - userSession: []
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              type: object
+              additionalProperties: false
+              required: [name]
+              properties:
+                name: {type: string, minLength: 1, maxLength: 100}
+                description: {type: string, maxLength: 500}
+                revision: {type: integer, minimum: 1}
+      responses:
+        '201':
+          description: The department.
+          content:
+            application/json:
+              schema: {$ref: '#/components/schemas/Department'}
+        '400': {$ref: '#/components/responses/Error'}
+        '401': {$ref: '#/components/responses/Error'}
+        '403': {$ref: '#/components/responses/Error'}
+        '404': {$ref: '#/components/responses/Error'}
+        '409': {$ref: '#/components/responses/Error'}
+        '422': {$ref: '#/components/responses/Error'}
+        '503': {$ref: '#/components/responses/Error'}
+  /api/v1/departments/{id}:
+    get:
+      tags: [devices]
+      operationId: getDepartment
+      summary: A department with its rooms; its members only for a user with user.manage
+      security:
+        - userSession: []
+      parameters:
+        - {name: id, in: path, required: true, schema: {type: string, format: uuid}}
+      responses:
+        '200':
+          description: The department.
+          content:
+            application/json:
+              schema: {$ref: '#/components/schemas/DepartmentDetails'}
+        '400': {$ref: '#/components/responses/Error'}
+        '401': {$ref: '#/components/responses/Error'}
+        '403': {$ref: '#/components/responses/Error'}
+        '404': {$ref: '#/components/responses/Error'}
+        '409': {$ref: '#/components/responses/Error'}
+        '422': {$ref: '#/components/responses/Error'}
+        '503': {$ref: '#/components/responses/Error'}
+    patch:
+      tags: [devices]
+      operationId: changeDepartment
+      summary: Change name and description with the revision
+      security:
+        - userSession: []
+      parameters:
+        - {name: id, in: path, required: true, schema: {type: string, format: uuid}}
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              type: object
+              additionalProperties: false
+              required: [name]
+              properties:
+                name: {type: string, minLength: 1, maxLength: 100}
+                description: {type: string, maxLength: 500}
+                revision: {type: integer, minimum: 1}
+      responses:
+        '200':
+          description: The department.
+          content:
+            application/json:
+              schema: {$ref: '#/components/schemas/Department'}
+        '400': {$ref: '#/components/responses/Error'}
+        '401': {$ref: '#/components/responses/Error'}
+        '403': {$ref: '#/components/responses/Error'}
+        '404': {$ref: '#/components/responses/Error'}
+        '409': {$ref: '#/components/responses/Error'}
+        '422': {$ref: '#/components/responses/Error'}
+        '503': {$ref: '#/components/responses/Error'}
+    delete:
+      tags: [devices]
+      operationId: deleteDepartment
+      summary: Delete a department; its rooms and users are freed
+      security:
+        - userSession: []
+      parameters:
+        - {name: id, in: path, required: true, schema: {type: string, format: uuid}}
+      responses:
+        '204':
+          description: Deleted.
+        '400': {$ref: '#/components/responses/Error'}
+        '401': {$ref: '#/components/responses/Error'}
+        '403': {$ref: '#/components/responses/Error'}
+        '404': {$ref: '#/components/responses/Error'}
+        '409': {$ref: '#/components/responses/Error'}
+        '422': {$ref: '#/components/responses/Error'}
+        '503': {$ref: '#/components/responses/Error'}
+  /api/v1/departments/{id}/rooms:
+    post:
+      tags: [devices]
+      operationId: changeDepartmentRooms
+      summary: Put rooms into the department (also out of another one) or take them out
+      security:
+        - userSession: []
+      parameters:
+        - {name: id, in: path, required: true, schema: {type: string, format: uuid}}
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              type: object
+              additionalProperties: false
+              properties:
+                add: {type: array, maxItems: 500, items: {type: string, format: uuid}}
+                remove: {type: array, maxItems: 500, items: {type: string, format: uuid}}
+      responses:
+        '200':
+          description: The number of changed rooms.
+          content:
+            application/json:
+              schema: {type: object, additionalProperties: false, required: [affected, changed], properties: {affected: {type: integer}, changed: {type: boolean}}}
+        '400': {$ref: '#/components/responses/Error'}
+        '401': {$ref: '#/components/responses/Error'}
+        '403': {$ref: '#/components/responses/Error'}
+        '404': {$ref: '#/components/responses/Error'}
+        '409': {$ref: '#/components/responses/Error'}
+        '422': {$ref: '#/components/responses/Error'}
+        '503': {$ref: '#/components/responses/Error'}
+  /api/v1/departments/{id}/members:
+    post:
+      tags: [devices]
+      operationId: changeDepartmentMembers
+      summary: Put active users into the department (also out of another one) or take them out
+      security:
+        - userSession: []
+      parameters:
+        - {name: id, in: path, required: true, schema: {type: string, format: uuid}}
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              type: object
+              additionalProperties: false
+              properties:
+                add: {type: array, maxItems: 500, items: {type: string, format: uuid}}
+                remove: {type: array, maxItems: 500, items: {type: string, format: uuid}}
+      responses:
+        '200':
+          description: The number of changed users.
+          content:
+            application/json:
+              schema: {type: object, additionalProperties: false, required: [affected, changed], properties: {affected: {type: integer}, changed: {type: boolean}}}
+        '400': {$ref: '#/components/responses/Error'}
+        '401': {$ref: '#/components/responses/Error'}
+        '403': {$ref: '#/components/responses/Error'}
+        '404': {$ref: '#/components/responses/Error'}
+        '409': {$ref: '#/components/responses/Error'}
+        '422': {$ref: '#/components/responses/Error'}
+        '503': {$ref: '#/components/responses/Error'}
   /api/v1/policies:
     get:
       tags: [policies]
@@ -2450,22 +2842,89 @@ components:
     Branch:
       type: object
       additionalProperties: false
-      required: [id, name, rooms, revision]
+      required: [id, name, rooms, buildings, revision]
       properties:
         id: {type: string, format: uuid}
         name: {type: string}
         rooms: {type: array, items: {$ref: '#/components/schemas/Room'}}
+        buildings: {type: array, items: {$ref: '#/components/schemas/Building'}}
         revision: {type: integer}
     Room:
       type: object
       additionalProperties: false
-      required: [id, branchId, name, deviceCount, revision]
+      required: [id, branchId, name, buildingId, floorId, departmentId, deviceCount, revision]
       properties:
         id: {type: string, format: uuid}
         branchId: {type: string, format: uuid}
         name: {type: string}
+        buildingId: {type: [string, 'null'], format: uuid}
+        floorId: {type: [string, 'null'], format: uuid}
+        departmentId: {type: [string, 'null'], format: uuid}
         deviceCount: {type: integer}
         revision: {type: integer}
+    Building:
+      type: object
+      additionalProperties: false
+      required: [id, branchId, name, floors, revision]
+      properties:
+        id: {type: string, format: uuid}
+        branchId: {type: string, format: uuid}
+        name: {type: string}
+        floors: {type: array, items: {$ref: '#/components/schemas/Floor'}}
+        revision: {type: integer}
+    Floor:
+      type: object
+      additionalProperties: false
+      required: [id, buildingId, name, level, revision]
+      properties:
+        id: {type: string, format: uuid}
+        buildingId: {type: string, format: uuid}
+        name: {type: string}
+        level: {type: integer}
+        revision: {type: integer}
+    Department:
+      type: object
+      additionalProperties: false
+      required: [id, name, description, roomCount, memberCount, revision]
+      properties:
+        id: {type: string, format: uuid}
+        name: {type: string}
+        description: {type: string}
+        roomCount: {type: integer}
+        memberCount: {type: integer}
+        revision: {type: integer}
+    DepartmentDetails:
+      type: object
+      additionalProperties: false
+      required: [id, name, description, roomCount, memberCount, revision, rooms, members]
+      properties:
+        id: {type: string, format: uuid}
+        name: {type: string}
+        description: {type: string}
+        roomCount: {type: integer}
+        memberCount: {type: integer}
+        revision: {type: integer}
+        rooms:
+          type: array
+          items:
+            type: object
+            additionalProperties: false
+            required: [id, name, branchId, branchName]
+            properties:
+              id: {type: string, format: uuid}
+              name: {type: string}
+              branchId: {type: string, format: uuid}
+              branchName: {type: string}
+        members:
+          type: [array, 'null']
+          items:
+            type: object
+            additionalProperties: false
+            required: [id, name, email]
+            properties:
+              id: {type: string, format: uuid}
+              name: {type: string}
+              email: {type: string}
     RoomRef:
       type: object
       additionalProperties: false

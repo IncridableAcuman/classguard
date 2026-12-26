@@ -100,6 +100,20 @@ class TenantIsolationTest {
                     + " SELECT " + id + ", gen_random_uuid(), br.id, 'Seed room', now(), 1 FROM br RETURNING id)"
                     + " INSERT INTO app.room_device (organization_id, device_id, room_id, added_at) SELECT " + id
                     + ", d.id, r.id, now() FROM r, app.device d WHERE d.organization_id = " + id + ";"
+                    // Buildings, floors and departments (0029, map section 3): the seed room in all of them.
+                    + " WITH bu AS (INSERT INTO app.building (organization_id, id, branch_id, name, created_at, revision)"
+                    + " SELECT " + id + ", gen_random_uuid(), b.id, 'Seed building', now(), 1 FROM app.branch b"
+                    + " WHERE b.organization_id = " + id + " RETURNING id, branch_id),"
+                    + " fl AS (INSERT INTO app.floor (organization_id, id, building_id, name, level, created_at, revision)"
+                    + " SELECT " + id + ", gen_random_uuid(), bu.id, 'Seed floor', 1, now(), 1 FROM bu RETURNING id, building_id)"
+                    + " UPDATE app.room r SET building_id = fl.building_id, floor_id = fl.id FROM fl"
+                    + " WHERE r.organization_id = " + id + ";"
+                    + " WITH de AS (INSERT INTO app.department (organization_id, id, name, created_at, revision) VALUES ("
+                    + id + ", gen_random_uuid(), 'Seed department', now(), 1) RETURNING id),"
+                    + " dr AS (INSERT INTO app.department_room (organization_id, room_id, department_id) SELECT " + id
+                    + ", r.id, de.id FROM de, app.room r WHERE r.organization_id = " + id + ")"
+                    + " INSERT INTO app.department_member (organization_id, user_id, department_id) SELECT " + id
+                    + ", u.id, de.id FROM de, app.user_account u WHERE u.organization_id = " + id + ";"
                     // Website rules (0022, classroom track C-2): a published set used by the seed room.
                     + " WITH s AS (INSERT INTO app.site_rule_set (organization_id, id, name, draft_mode, draft_domains,"
                     + " draft_pages, draft_changed_at, draft_changed_by_name, current_version, created_at, revision)"

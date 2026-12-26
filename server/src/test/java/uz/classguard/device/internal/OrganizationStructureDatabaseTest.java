@@ -91,7 +91,7 @@ class OrganizationStructureDatabaseTest {
         UUID id = UUID.randomUUID();
         sql("INSERT INTO app.user_account (organization_id, id, email, name, role, state, password_hash, created_at,"
                 + " revision" + (state.equals("disabled") ? ", disabled_at" : "") + ") VALUES ('" + org.value() + "', '"
-                + id + "', '" + email + "', 'Person " + email + "', 'read_only', '" + state + "', 'x', now(), 1"
+                + id + "', '" + email + "', 'Person " + email + "', 'read_only', '" + state + "', '$argon2id$x', now(), 1"
                 + (state.equals("disabled") ? ", now()" : "") + ");");
         return id;
     }
@@ -145,13 +145,13 @@ class OrganizationStructureDatabaseTest {
         assertThat(room.revision()).isEqualTo(lab.revision() + 1);
         assertThat(rooms.room(user(a, READER), lab.id()).orElseThrow().floorId()).isEqualTo(second.id());
         // The same place again changes nothing; an old revision is refused.
-        assertThat(buildings.place(user(a, ADMIN), lab.id(), main.id(), second.id(), room.revision(), "r", "x"))
+        assertThat(buildings.place(user(a, ADMIN), lab.id(), main.id(), second.id(), room.revision(), "r", "192.0.2.1"))
                 .isEqualTo(new DeviceBuildings.Result.RoomDone(room));
-        assertThat(buildings.place(user(a, ADMIN), lab.id(), null, null, lab.revision(), "r", "x"))
+        assertThat(buildings.place(user(a, ADMIN), lab.id(), null, null, lab.revision(), "r", "192.0.2.1"))
                 .isEqualTo(new DeviceBuildings.Result.OldRevision());
         // Taken out again.
         DeviceRooms.Room out = ((DeviceBuildings.Result.RoomDone) buildings.place(user(a, ADMIN), lab.id(), null,
-                null, room.revision(), "r", "x")).room();
+                null, room.revision(), "r", "192.0.2.1")).room();
         assertThat(out.buildingId()).isNull();
         assertThat(out.floorId()).isNull();
         assertThat(records(a, "building.created")).isGreaterThanOrEqualTo(2);
@@ -169,11 +169,11 @@ class OrganizationStructureDatabaseTest {
         DeviceRooms.Room room = room(a, one.id(), "Room");
 
         assertThatThrownBy(() -> buildings.place(user(a, ADMIN), room.id(), there.id(), null, room.revision(), "r",
-                "x")).isInstanceOf(InvalidInput.class).extracting("field").isEqualTo("buildingId");
+                "192.0.2.1")).isInstanceOf(InvalidInput.class).extracting("field").isEqualTo("buildingId");
         assertThatThrownBy(() -> buildings.place(user(a, ADMIN), room.id(), here.id(), otherFloor.id(),
-                room.revision(), "r", "x")).isInstanceOf(InvalidInput.class).extracting("field").isEqualTo("floorId");
+                room.revision(), "r", "192.0.2.1")).isInstanceOf(InvalidInput.class).extracting("field").isEqualTo("floorId");
         assertThatThrownBy(() -> buildings.place(user(a, ADMIN), room.id(), null, otherFloor.id(), room.revision(),
-                "r", "x")).isInstanceOf(InvalidInput.class).extracting("field").isEqualTo("buildingId");
+                "r", "192.0.2.1")).isInstanceOf(InvalidInput.class).extracting("field").isEqualTo("buildingId");
         // Even past the service, the database keeps the chain: a building of another branch is refused.
         assertThatThrownBy(() -> sql("UPDATE app.room SET building_id = '" + there.id() + "' WHERE id = '"
                 + room.id() + "';")).hasMessageContaining("room_building_of_branch");
@@ -186,28 +186,28 @@ class OrganizationStructureDatabaseTest {
         DeviceRooms.Branch branch = branch(a, "Unique");
         DeviceRooms.Branch otherBranch = branch(a, "Unique other");
         DeviceRooms.Building block = building(a, branch.id(), "Block A");
-        assertThat(buildings.createBuilding(user(a, ADMIN), branch.id(), "block a", "r", "x"))
+        assertThat(buildings.createBuilding(user(a, ADMIN), branch.id(), "block a", "r", "192.0.2.1"))
                 .isEqualTo(new DeviceBuildings.Result.NameUsed());
-        assertThat(buildings.createBuilding(user(a, ADMIN), otherBranch.id(), "Block A", "r", "x"))
+        assertThat(buildings.createBuilding(user(a, ADMIN), otherBranch.id(), "Block A", "r", "192.0.2.1"))
                 .isInstanceOf(DeviceBuildings.Result.BuildingDone.class);
         DeviceRooms.Floor first = floor(a, block.id(), "1", 1);
-        assertThat(buildings.createFloor(user(a, ADMIN), block.id(), "1", 3, "r", "x"))
+        assertThat(buildings.createFloor(user(a, ADMIN), block.id(), "1", 3, "r", "192.0.2.1"))
                 .isEqualTo(new DeviceBuildings.Result.NameUsed());
-        assertThatThrownBy(() -> buildings.createFloor(user(a, ADMIN), block.id(), "Sky", 201, "r", "x"))
+        assertThatThrownBy(() -> buildings.createFloor(user(a, ADMIN), block.id(), "Sky", 201, "r", "192.0.2.1"))
                 .isInstanceOf(InvalidInput.class).extracting("field").isEqualTo("level");
 
         DeviceRooms.Room room = room(a, branch.id(), "Inside");
-        buildings.place(user(a, ADMIN), room.id(), block.id(), first.id(), room.revision(), "r", "x");
-        assertThat(buildings.deleteFloor(user(a, ADMIN), first.id(), "r", "x"))
+        buildings.place(user(a, ADMIN), room.id(), block.id(), first.id(), room.revision(), "r", "192.0.2.1");
+        assertThat(buildings.deleteFloor(user(a, ADMIN), first.id(), "r", "192.0.2.1"))
                 .isEqualTo(new DeviceBuildings.Result.NotEmpty("rooms", 1));
-        assertThat(buildings.deleteBuilding(user(a, ADMIN), block.id(), "r", "x"))
+        assertThat(buildings.deleteBuilding(user(a, ADMIN), block.id(), "r", "192.0.2.1"))
                 .isEqualTo(new DeviceBuildings.Result.NotEmpty("rooms", 1));
-        rooms.deleteRoom(user(a, ADMIN), room.id(), "r", "x");
-        assertThat(buildings.deleteBuilding(user(a, ADMIN), block.id(), "r", "x"))
+        rooms.deleteRoom(user(a, ADMIN), room.id(), "r", "192.0.2.1");
+        assertThat(buildings.deleteBuilding(user(a, ADMIN), block.id(), "r", "192.0.2.1"))
                 .isEqualTo(new DeviceBuildings.Result.NotEmpty("floors", 1));
-        assertThat(buildings.deleteFloor(user(a, ADMIN), first.id(), "r", "x"))
+        assertThat(buildings.deleteFloor(user(a, ADMIN), first.id(), "r", "192.0.2.1"))
                 .isEqualTo(new DeviceBuildings.Result.Deleted());
-        assertThat(buildings.deleteBuilding(user(a, ADMIN), block.id(), "r", "x"))
+        assertThat(buildings.deleteBuilding(user(a, ADMIN), block.id(), "r", "192.0.2.1"))
                 .isEqualTo(new DeviceBuildings.Result.Deleted());
         assertThat(records(a, "building.deleted")).isGreaterThanOrEqualTo(1);
         assertThat(records(a, "floor.deleted")).isGreaterThanOrEqualTo(1);
@@ -218,7 +218,7 @@ class OrganizationStructureDatabaseTest {
         DeviceRooms.Branch branch = branch(a, "Gone");
         DeviceRooms.Building building = building(a, branch.id(), "Gone building");
         floor(a, building.id(), "Gone floor", 0);
-        assertThat(rooms.deleteBranch(user(a, ADMIN), branch.id(), "r", "x"))
+        assertThat(rooms.deleteBranch(user(a, ADMIN), branch.id(), "r", "192.0.2.1"))
                 .isEqualTo(new DeviceRooms.Result.Deleted());
         assertThat(sql("SELECT count(*) FROM app.building WHERE id = '" + building.id() + "';")).isEqualTo("0");
     }
@@ -229,12 +229,12 @@ class OrganizationStructureDatabaseTest {
         DeviceRooms.Building building = building(a, branch.id(), "Tower");
         DeviceRooms.Floor floor = floor(a, building.id(), "Top", 5);
         DeviceRooms.Floor changed = ((DeviceBuildings.Result.FloorDone) buildings.changeFloor(user(a, ADMIN),
-                floor.id(), "Roof", 6, floor.revision(), "r", "x")).floor();
+                floor.id(), "Roof", 6, floor.revision(), "r", "192.0.2.1")).floor();
         assertThat(changed).isEqualTo(new DeviceRooms.Floor(floor.id(), building.id(), "Roof", 6, 2));
-        assertThat(buildings.changeFloor(user(a, ADMIN), floor.id(), "Roof", 7, floor.revision(), "r", "x"))
+        assertThat(buildings.changeFloor(user(a, ADMIN), floor.id(), "Roof", 7, floor.revision(), "r", "192.0.2.1"))
                 .isEqualTo(new DeviceBuildings.Result.OldRevision());
         DeviceRooms.Building renamed = ((DeviceBuildings.Result.BuildingDone) buildings.renameBuilding(user(a, ADMIN),
-                building.id(), "Tower B", building.revision(), "r", "x")).building();
+                building.id(), "Tower B", building.revision(), "r", "192.0.2.1")).building();
         assertThat(renamed.floors()).containsExactly(changed);
         assertThat(renamed.revision()).isEqualTo(2);
     }
@@ -247,14 +247,14 @@ class OrganizationStructureDatabaseTest {
         UUID gone = person(a, "gone@example.org", "disabled");
         DeviceDepartments.Department it = department(a, "Informatika");
         DeviceDepartments.Department math = department(a, "Matematika");
-        assertThat(departments.create(user(a, ADMIN), "informatika", "", "r", "x"))
+        assertThat(departments.create(user(a, ADMIN), "informatika", "", "r", "192.0.2.1"))
                 .isEqualTo(new DeviceDepartments.Result.NameUsed());
 
-        assertThat(departments.rooms(user(a, ADMIN), it.id(), List.of(north.id(), south.id()), null, "r", "x"))
+        assertThat(departments.rooms(user(a, ADMIN), it.id(), List.of(north.id(), south.id()), null, "r", "192.0.2.1"))
                 .isEqualTo(new DeviceDepartments.Result.Changed(2, true));
-        assertThat(departments.members(user(a, OWNER), it.id(), List.of(teacher), null, "r", "x"))
+        assertThat(departments.members(user(a, OWNER), it.id(), List.of(teacher), null, "r", "192.0.2.1"))
                 .isEqualTo(new DeviceDepartments.Result.Changed(1, true));
-        assertThat(departments.members(user(a, OWNER), it.id(), List.of(gone), null, "r", "x"))
+        assertThat(departments.members(user(a, OWNER), it.id(), List.of(gone), null, "r", "192.0.2.1"))
                 .isEqualTo(new DeviceDepartments.Result.UserNotActive(gone));
         assertThat(rooms.room(user(a, READER), north.id()).orElseThrow().departmentId()).isEqualTo(it.id());
 
@@ -266,12 +266,12 @@ class OrganizationStructureDatabaseTest {
         assertThat(departments.details(user(a, READER), it.id()).orElseThrow().members()).isNull();
 
         // Adding to another department moves the room.
-        assertThat(departments.rooms(user(a, ADMIN), math.id(), List.of(north.id()), null, "r", "x"))
+        assertThat(departments.rooms(user(a, ADMIN), math.id(), List.of(north.id()), null, "r", "192.0.2.1"))
                 .isEqualTo(new DeviceDepartments.Result.Changed(1, true));
         assertThat(departments.details(user(a, READER), it.id()).orElseThrow().rooms())
                 .extracting(DeviceDepartments.RoomRef::name).containsExactly("S1");
         // Deleting a department frees its rooms and users.
-        assertThat(departments.delete(user(a, ADMIN), it.id(), "r", "x"))
+        assertThat(departments.delete(user(a, ADMIN), it.id(), "r", "192.0.2.1"))
                 .isEqualTo(new DeviceDepartments.Result.Deleted());
         assertThat(rooms.room(user(a, READER), south.id()).orElseThrow().departmentId()).isNull();
         assertThat(sql("SELECT count(*) FROM app.department_member WHERE user_id = '" + teacher + "';"))
@@ -283,11 +283,11 @@ class OrganizationStructureDatabaseTest {
     void departmentsAreChangedWithTheRevisionAndTheDescriptionIsChecked() {
         DeviceDepartments.Department d = department(a, "Tarix");
         DeviceDepartments.Department changed = ((DeviceDepartments.Result.Done) departments.change(user(a, ADMIN),
-                d.id(), "Tarix kafedrasi", "Ikkinchi qavat\nxonalari", d.revision(), "r", "x")).department();
+                d.id(), "Tarix kafedrasi", "Ikkinchi qavat\nxonalari", d.revision(), "r", "192.0.2.1")).department();
         assertThat(changed.revision()).isEqualTo(2);
-        assertThat(departments.change(user(a, ADMIN), d.id(), "X", "", d.revision(), "r", "x"))
+        assertThat(departments.change(user(a, ADMIN), d.id(), "X", "", d.revision(), "r", "192.0.2.1"))
                 .isEqualTo(new DeviceDepartments.Result.OldRevision());
-        assertThatThrownBy(() -> departments.change(user(a, ADMIN), d.id(), "X", "bad\u0007", 2L, "r", "x"))
+        assertThatThrownBy(() -> departments.change(user(a, ADMIN), d.id(), "X", "bad\u0007", 2L, "r", "192.0.2.1"))
                 .isInstanceOf(InvalidInput.class).extracting("field").isEqualTo("description");
         assertThat(departments.list(user(a, READER))).extracting(DeviceDepartments.Department::name)
                 .contains("Tarix kafedrasi");
@@ -305,18 +305,18 @@ class OrganizationStructureDatabaseTest {
         assertThat(rooms.list(user(b, READER))).noneMatch(x -> x.id().equals(branch.id()));
         assertThat(departments.list(user(b, READER))).noneMatch(x -> x.id().equals(department.id()));
         assertThat(departments.details(user(b, READER), department.id())).isEmpty();
-        assertThat(buildings.createBuilding(user(b, ADMIN), branch.id(), "Mine", "r", "x"))
+        assertThat(buildings.createBuilding(user(b, ADMIN), branch.id(), "Mine", "r", "192.0.2.1"))
                 .isEqualTo(new DeviceBuildings.Result.NotFound());
-        assertThat(buildings.createFloor(user(b, ADMIN), building.id(), "Mine", 0, "r", "x"))
+        assertThat(buildings.createFloor(user(b, ADMIN), building.id(), "Mine", 0, "r", "192.0.2.1"))
                 .isEqualTo(new DeviceBuildings.Result.NotFound());
-        assertThat(buildings.deleteFloor(user(b, ADMIN), floor.id(), "r", "x"))
+        assertThat(buildings.deleteFloor(user(b, ADMIN), floor.id(), "r", "192.0.2.1"))
                 .isEqualTo(new DeviceBuildings.Result.NotFound());
-        assertThat(buildings.place(user(b, ADMIN), room.id(), null, null, 1L, "r", "x"))
+        assertThat(buildings.place(user(b, ADMIN), room.id(), null, null, 1L, "r", "192.0.2.1"))
                 .isEqualTo(new DeviceBuildings.Result.NotFound());
-        assertThat(departments.rooms(user(b, ADMIN), department.id(), List.of(room.id()), null, "r", "x"))
+        assertThat(departments.rooms(user(b, ADMIN), department.id(), List.of(room.id()), null, "r", "192.0.2.1"))
                 .isEqualTo(new DeviceDepartments.Result.NotFound());
         // A's department does not take B's user, nor A's own room into B's department.
-        assertThat(departments.members(user(a, OWNER), department.id(), List.of(stranger), null, "r", "x"))
+        assertThat(departments.members(user(a, OWNER), department.id(), List.of(stranger), null, "r", "192.0.2.1"))
                 .isEqualTo(new DeviceDepartments.Result.NotFound());
     }
 }
