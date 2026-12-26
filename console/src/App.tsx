@@ -28,6 +28,7 @@ import { SiteRuleDetailsPage } from './pages/SiteRuleDetailsPage';
 import { RuleLevelsPage } from './pages/RuleLevelsPage';
 import { CompliancePage } from './pages/CompliancePage';
 import { MonitoringPage } from './pages/MonitoringPage';
+import { DashboardPage } from './pages/DashboardPage';
 import { ErrorState } from './components/States';
 import { EnrollmentTokensPage } from './pages/EnrollmentTokensPage';
 import { PoliciesPage } from './pages/PoliciesPage';
@@ -51,7 +52,8 @@ export function AppRoutes() {
           </RequireAuth>
         }
       >
-        <Route index element={<Navigate to="/devices" replace />} />
+        <Route index element={<Navigate to="/dashboard" replace />} />
+        <Route path="/dashboard" element={<DashboardPage />} />
         <Route path="/devices" element={<RequireAuth permission="device.read"><DevicesPage /></RequireAuth>} />
         <Route path="/devices/:id" element={<RequireAuth permission="device.read"><DeviceDetailsPage /></RequireAuth>} />
         <Route path="/groups" element={<RequireAuth permission="device.read"><GroupsPage /></RequireAuth>} />

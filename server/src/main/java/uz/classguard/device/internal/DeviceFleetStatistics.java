@@ -15,7 +15,7 @@ import uz.classguard.platform.api.StorageSession;
  * is online when its last contact is at most 90 seconds old (as in the device list). Programs are counted by name,
  * case ignored; an unwanted program is one whose name contains a pattern of the organization (APP-01).
  */
-final class DeviceFleetStatistics implements FleetStatistics {
+public final class DeviceFleetStatistics implements FleetStatistics {
 
     static final int TOP = 10;
 

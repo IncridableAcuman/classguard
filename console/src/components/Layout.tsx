@@ -10,6 +10,7 @@ import {
   ShieldCheck,
   ShieldAlert,
   FileClock,
+  LayoutDashboard,
   FileBarChart,
   UserCog,
   Building2,
@@ -61,6 +62,7 @@ const SECTIONS: { title: string; items: Item[] }[] = [
   {
     title: 'Fleet',
     items: [
+      { to: '/dashboard', label: 'Dashboard', icon: LayoutDashboard, permission: ORGANIZATION_MEMBER },
       { to: '/devices', label: 'Devices', icon: Monitor, permission: 'device.read' },
       { to: '/alerts', label: 'Alerts', icon: TriangleAlert, permission: 'device.read' },
       { to: '/structure', label: 'Structure', icon: Network, permission: 'device.read' },

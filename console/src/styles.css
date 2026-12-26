@@ -159,3 +159,16 @@
   --series-1: #338ced;
   --series-2: #e76624;
 }
+
+/* Printing (map 14.11, D-212): the page alone, without navigation, as the PDF of the dashboard. */
+@media print {
+  aside,
+  header,
+  [data-print-hide] {
+    display: none !important;
+  }
+  main {
+    max-width: none !important;
+    padding: 0 !important;
+  }
+}

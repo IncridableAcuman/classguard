@@ -770,3 +770,19 @@ recorded (D-166, D-172), so there is no visited-sites report. D-168 did not choo
 
 Checks: ReportsDatabaseTest 4/4, RouteRulesTest, OpenApiContractTest, MigrationProgramTest, TenantIsolationTest,
 ArchitectureTest; console reports 2/2. At019 and At107 fail only on other sessions' tables and view. Not accepted.
+
+### Map section 14: dashboard and analytics (D-209 to D-212, 2026-12-26)
+
+PO answers §1.39. Change file 0042: `app.organization_daily_statistic` (one line per organization and day, 365 days)
+and `app.user_dashboard` (chosen widgets), job `dashboard_snapshot` (hourly, replaces the line of the day, removes
+old lines). Device module: `FleetStatistics` (device.api) with `DeviceFleetStatistics` (devices by state, system,
+ownership, agent version; structure; online/offline; security: suspected copies, key protection, open alerts,
+revoked; applications: top programs, unwanted software), counting only reached devices for a limited reader (D-186).
+Policy module: `Dashboard` adds rules compliance (overload `EffectiveRules.compliance(session, organization,
+filter)`) and web filtering from the settings only (D-210). Routes (any console session, each section by
+permission): `GET /api/v1/dashboard`, `/dashboard/history?days=30|90|365`, `/dashboard/export?report=` (CSV with
+BOM, formula-safe, audit `dashboard.exported`), `GET/PUT /api/v1/me/dashboard-widgets`. Console: Dashboard page is
+the start page (`/` and after sign-in), widgets with tiles and bars, history line charts (legend, crosshair, table
+view, light and dark checked in a screenshot), Customize (on/off and order), CSV per widget, print view for PDF.
+Checks: DashboardDatabaseTest 4/4, route rules; console 218/218, tsc, build. OpenAPI contract and At107 failed only
+on other sessions' uncommitted work at the time. Not accepted.

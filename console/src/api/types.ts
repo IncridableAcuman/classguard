@@ -614,3 +614,86 @@ export interface SecurityEvents {
   counts: Record<string, number>;
   recent: AuditEvent[];
 }
+
+/** Map section 14 (D-209 to D-212): the dashboard. */
+export type DashboardWidget =
+  | 'devices'
+  | 'connections'
+  | 'security'
+  | 'compliance'
+  | 'applications'
+  | 'web_filtering'
+  | 'organization'
+  | 'history';
+export type DashboardReport = 'devices' | 'connections' | 'security' | 'applications' | 'compliance' | 'web_filtering' | 'history';
+export interface NamedCount {
+  name: string;
+  devices: number;
+}
+export interface Dashboard {
+  serverTime: string;
+  devices: {
+    total: number;
+    byState: Record<string, number>;
+    byOs: Record<string, number>;
+    byOwnership: Record<string, number>;
+    agentVersions: NamedCount[];
+  } | null;
+  organization: { branches: number; rooms: number; departments: number; groups: number; devicesWithoutRoom: number } | null;
+  connections: { online: number; offline: number; neverConnected: number; seenLast24Hours: number; seenLast7Days: number } | null;
+  security: {
+    suspectedCopies: number;
+    keyProtection: Record<string, number>;
+    openCritical: number;
+    openWarning: number;
+    openAlertsByKind: Record<string, number>;
+    revokedLast30Days: number;
+    devicesWithUnwanted: number;
+  } | null;
+  applications: {
+    devicesWithInventory: number;
+    distinctPrograms: number;
+    topPrograms: NamedCount[];
+    unwantedPatterns: number;
+    devicesWithUnwanted: number;
+    topUnwanted: NamedCount[];
+  } | null;
+  compliance: {
+    total: number;
+    states: Record<'current' | 'outdated' | 'waiting' | 'unsigned', number>;
+    branches: { id: string; name: string; current: number; total: number }[];
+  } | null;
+  webFiltering: {
+    ruleSets: number;
+    published: number;
+    archived: number;
+    modes: Record<string, number>;
+    domains: number;
+    pages: number;
+    assignments: Record<string, number>;
+    roomsWithTimetable: number;
+    lessons: number;
+    devicesWithRules: number;
+    devicesWithoutRules: number;
+    topSets: { id: string; name: string; devices: number }[];
+  } | null;
+  history: boolean;
+}
+export interface DashboardDay {
+  day: string;
+  devices: number;
+  active: number;
+  online: number;
+  seenLastDay: number;
+  openCritical: number;
+  openWarning: number;
+  devicesUnwanted: number;
+  rulesCurrent: number;
+  rulesTotal: number;
+}
+export interface DashboardWidgets {
+  widgets: DashboardWidget[];
+  available: DashboardWidget[];
+  chosen: boolean;
+  revision: number;
+}

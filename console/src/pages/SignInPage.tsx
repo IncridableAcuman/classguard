@@ -20,7 +20,7 @@ export function SignInPage() {
   const { me, signIn, sessionEnded } = useAuth();
   const navigate = useNavigate();
   const location = useLocation();
-  const from = (location.state as { from?: string } | null)?.from ?? '/devices';
+  const from = (location.state as { from?: string } | null)?.from ?? '/dashboard';
   const [signInName, setSignInName] = useState('');
   const [email, setEmail] = useState('');
   const [password, setPassword] = useState('');

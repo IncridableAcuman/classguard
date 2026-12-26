@@ -25,6 +25,7 @@ tags:
   - name: policies
   - name: enrollment
   - name: agent
+  - name: dashboard
   - name: reports
 paths:
   /agent/v1/enroll:
@@ -2283,6 +2284,153 @@ paths:
         '401': {$ref: '#/components/responses/Error'}
         '403': {$ref: '#/components/responses/Error'}
         '404': {$ref: '#/components/responses/Error'}
+        '422': {$ref: '#/components/responses/Error'}
+        '503': {$ref: '#/components/responses/Error'}
+  /api/v1/dashboard:
+    get:
+      tags: [dashboard]
+      operationId: getDashboard
+      summary: Dashboard numbers by section (map section 14, D-209 to D-212)
+      description: >-
+        Any console user of an organization. devices, organization, connections, security and applications need
+        device.read; compliance and webFiltering need policy.read; a section without its permission is null. A reader
+        limited to rooms (D-186) counts only what it reaches. Web filtering is counted from the settings only (D-210).
+        history says whether the reader may read the daily history.
+      security:
+        - userSession: []
+      responses:
+        '200':
+          description: The numbers.
+          content:
+            application/json:
+              schema:
+                type: object
+                required: [serverTime, devices, organization, connections, security, applications, compliance, webFiltering, history]
+                properties:
+                  serverTime: {type: string, format: date-time}
+                  devices: {type: [object, 'null']}
+                  organization: {type: [object, 'null']}
+                  connections: {type: [object, 'null']}
+                  security: {type: [object, 'null']}
+                  applications: {type: [object, 'null']}
+                  compliance: {type: [object, 'null']}
+                  webFiltering: {type: [object, 'null']}
+                  history: {type: boolean}
+        '401': {$ref: '#/components/responses/Error'}
+        '403': {$ref: '#/components/responses/Error'}
+        '503': {$ref: '#/components/responses/Error'}
+  /api/v1/dashboard/history:
+    get:
+      tags: [dashboard]
+      operationId: getDashboardHistory
+      summary: Daily lines of the organization for 30 90 or 365 days (D-211)
+      description: >-
+        Written every hour by the job dashboard_snapshot (the line of the day is replaced) and kept 365 days. Empty for
+        a reader without device.read or limited to rooms.
+      security:
+        - userSession: []
+      parameters:
+        - {name: days, in: query, required: false, schema: {type: integer, enum: [30, 90, 365], default: 30}}
+      responses:
+        '200':
+          description: Lines oldest first.
+          content:
+            application/json:
+              schema:
+                type: object
+                required: [days, items]
+                properties:
+                  days: {type: integer}
+                  items:
+                    type: array
+                    items:
+                      type: object
+                      required: [day, devices, active, online, seenLastDay, openCritical, openWarning, devicesUnwanted, rulesCurrent, rulesTotal]
+                      properties:
+                        day: {type: string, format: date}
+                        devices: {type: integer}
+                        active: {type: integer}
+                        online: {type: integer}
+                        seenLastDay: {type: integer}
+                        openCritical: {type: integer}
+                        openWarning: {type: integer}
+                        devicesUnwanted: {type: integer}
+                        rulesCurrent: {type: integer}
+                        rulesTotal: {type: integer}
+        '401': {$ref: '#/components/responses/Error'}
+        '403': {$ref: '#/components/responses/Error'}
+        '422': {$ref: '#/components/responses/Error'}
+        '503': {$ref: '#/components/responses/Error'}
+  /api/v1/dashboard/export:
+    get:
+      tags: [dashboard]
+      operationId: exportDashboard
+      summary: One dashboard report as CSV (D-212)
+      description: >-
+        UTF-8 with byte order mark; a text a spreadsheet would read as a formula starts with an apostrophe. 403 without
+        the report's permission (compliance and web_filtering need policy.read; the others device.read; history also
+        the whole organization). Recorded as dashboard.exported. PDF is the printed dashboard page.
+      security:
+        - userSession: []
+      parameters:
+        - {name: report, in: query, required: true, schema: {type: string, enum: [devices, connections, security, applications, compliance, web_filtering, history]}}
+        - {name: days, in: query, required: false, schema: {type: integer, enum: [30, 90, 365], default: 30}}
+      responses:
+        '200':
+          description: The CSV file.
+          content:
+            text/csv:
+              schema: {type: string}
+        '401': {$ref: '#/components/responses/Error'}
+        '403': {$ref: '#/components/responses/Error'}
+        '422': {$ref: '#/components/responses/Error'}
+        '503': {$ref: '#/components/responses/Error'}
+  /api/v1/me/dashboard-widgets:
+    get:
+      tags: [dashboard]
+      operationId: getDashboardWidgets
+      summary: The widgets the user chose and their order (D-209)
+      security:
+        - userSession: []
+      responses:
+        '200':
+          description: Without a choice all widgets in the default order.
+          content:
+            application/json:
+              schema: {$ref: '#/components/schemas/DashboardWidgets'}
+        '401': {$ref: '#/components/responses/Error'}
+        '403': {$ref: '#/components/responses/Error'}
+        '503': {$ref: '#/components/responses/Error'}
+    put:
+      tags: [dashboard]
+      operationId: putDashboardWidgets
+      summary: Choose widgets and their order
+      description: >-
+        Known widgets only and each once; revision is the one read (0 before the first choice), otherwise 409
+        revision_conflict.
+      security:
+        - userSession: []
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              type: object
+              additionalProperties: false
+              required: [widgets, revision]
+              properties:
+                widgets: {type: array, maxItems: 8, items: {type: string}}
+                revision: {type: integer, minimum: 0}
+      responses:
+        '200':
+          description: Saved.
+          content:
+            application/json:
+              schema: {$ref: '#/components/schemas/DashboardWidgets'}
+        '400': {$ref: '#/components/responses/Error'}
+        '401': {$ref: '#/components/responses/Error'}
+        '403': {$ref: '#/components/responses/Error'}
+        '409': {$ref: '#/components/responses/Error'}
         '422': {$ref: '#/components/responses/Error'}
         '503': {$ref: '#/components/responses/Error'}
   /api/v1/monitoring:
@@ -5305,6 +5453,15 @@ components:
         entries: {type: integer, description: Domains and pages of the draft.}
         currentVersion: {type: [integer, 'null']}
         rooms: {type: array, items: {$ref: '#/components/schemas/RoomRef'}}
+    DashboardWidgets:
+      type: object
+      additionalProperties: false
+      required: [widgets, available, chosen, revision]
+      properties:
+        widgets: {type: array, items: {type: string, enum: [devices, connections, security, compliance, applications, web_filtering, organization, history]}}
+        available: {type: array, items: {type: string}}
+        chosen: {type: boolean}
+        revision: {type: integer}
     MetricLatest:
       type: object
       additionalProperties: false

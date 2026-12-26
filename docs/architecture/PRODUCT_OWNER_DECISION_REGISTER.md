@@ -542,12 +542,25 @@ D-203.
 | D-207 | What is a problem (map 10.6, 10.9)? | **Fixed rules computed by the server**: system disk free below 10 % (warning) or 5 % (critical); memory or processor above 90 % for 15 minutes; website rules cannot be applied (critical); agent started 3 or more times in 24 hours; online without metrics for 15 minutes; offline more than 24 hours | No disk SMART or battery now | `APPROVED` |
 | D-208 | Where is it shown (map 10.1, 10.7, 10.13)? | **A Monitoring page for the organization** (online/offline counts, computers with problems, branch and room filter) **and charts on the device page** (processor, memory, disk, network for 24 hours, 7 or 90 days) | Problems in the console only, no e-mail; a limited user sees only computers in its rooms (D-186) | `APPROVED` |
 
+### 1.39 Thirty-eighth answer: dashboard and analytics (map section 14)
+
+Answer of 2026-12-26 to four questions asked when the Product Owner asked to build map section 14 (dashboard and
+analytics, 14.1 to 14.11): "Tayyor vidjetlar, yoq/o'chir (Tavsiya)", "Faqat sozlama statistikasi (Tavsiya)", "Kunlik
+yig'indi, 1 yil (Tavsiya)", "CSV serverdan, PDF chop etish orqali (Tavsiya)".
+
+| ID | Question | Decision | Conditions | Status |
+|---|---|---|---|---|
+| D-209 | How is the dashboard customised (map 14.1, 14.10)? | **Ready widgets each user switches on or off and orders**: devices, online and offline, security, rules compliance, applications, web filtering, organization, history | Saved per user; a widget whose permission the user lacks is not shown; the dashboard is the start page | `APPROVED` |
+| D-210 | What are web filtering statistics based on (map 14.8)? | **The settings only**: rule sets, lists, where they are assigned, how many computers follow them | No visited or blocked site is collected (privacy) | `APPROVED` |
+| D-211 | How is history kept (map 14.9)? | **One line per organization and day, kept one year**: computers, active, online, seen in 24 hours, open alerts, computers with unwanted software, rules compliance; charts for 30, 90 and 365 days | Written every hour for the current day (time zone of the organization's timetable), older than 365 days removed by the same job; for whole-organization readers | `APPROVED` |
+| D-212 | How do exports work (map 14.11)? | **CSV from the server per widget; PDF is the printed dashboard** (browser "save as PDF") | No new dependency; each CSV export is recorded (`dashboard.exported`); a limited reader exports only what it reaches | `APPROVED` |
+
 ### 1.40 Thirty-ninth answer: backup and recovery (map section 16)
 
 Answer of 2026-12-26 to four questions asked when the Product Owner asked to build map section 16 (backup and
 recovery, 16.1 to 16.8): "Papka (NAS/disk) (Tavsiya)", "Ochiq kalit (age) (Tavsiya)", "30 kun (Tavsiya)", "Platform
 operatorga (Tavsiya)". D-06 (continuous archiving with a completeness check) and D-22 (at most 5 minutes of loss)
-stay; this answer chooses where, how and how long. §1.39 is kept free for the dashboard answer (D-209 to D-212).
+stay; this answer chooses where, how and how long.
 
 | ID | Question | Decision | Conditions | Status |
 |---|---|---|---|---|

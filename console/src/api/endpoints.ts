@@ -1,6 +1,10 @@
 import { request } from './client';
 import type {
   Compliance,
+  Dashboard,
+  DashboardDay,
+  DashboardWidget,
+  DashboardWidgets,
   DeviceMetricSeries,
   MetricRange,
   Monitoring,
@@ -86,6 +90,12 @@ export const api = {
     request<{ inventory: DeviceInventory | null }>(`/api/v1/devices/${encodeURIComponent(id)}/inventory`, { signal }),
   deviceMetrics: (id: string, range: MetricRange, signal?: AbortSignal) =>
     request<DeviceMetricSeries>(`/api/v1/devices/${encodeURIComponent(id)}/metrics`, { query: { range }, signal }),
+  dashboard: (signal?: AbortSignal) => request<Dashboard>('/api/v1/dashboard', { signal }),
+  dashboardHistory: (days: number, signal?: AbortSignal) =>
+    request<{ days: number; items: DashboardDay[] }>('/api/v1/dashboard/history', { query: { days }, signal }),
+  dashboardWidgets: (signal?: AbortSignal) => request<DashboardWidgets>('/api/v1/me/dashboard-widgets', { signal }),
+  saveDashboardWidgets: (widgets: DashboardWidget[], revision: number) =>
+    request<DashboardWidgets>('/api/v1/me/dashboard-widgets', { method: 'PUT', body: { widgets, revision } }),
   monitoring: (filter: { branchId?: string; roomId?: string }, signal?: AbortSignal) =>
     request<Monitoring>('/api/v1/monitoring', { query: filter, signal }),
   deviceSoftware: (id: string, signal?: AbortSignal) =>

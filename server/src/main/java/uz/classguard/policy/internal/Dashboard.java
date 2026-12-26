@@ -156,7 +156,7 @@ public class Dashboard implements AutoCloseable {
         }
         Map<UUID, long[]> byBranch = new LinkedHashMap<>();
         Map<UUID, String> names = new LinkedHashMap<>();
-        for (EffectiveRules.ComplianceDevice d : c.items()) {
+        for (EffectiveRules.ComplianceDevice d : c.devices()) {
             states.merge(d.rules().name().toLowerCase(java.util.Locale.ROOT), 1L, Long::sum);
             if (d.branch() != null) {
                 long[] v = byBranch.computeIfAbsent(d.branch(), b -> new long[2]);
@@ -170,7 +170,7 @@ public class Dashboard implements AutoCloseable {
         List<BranchRate> branches = new ArrayList<>();
         byBranch.forEach((id, v) -> branches.add(new BranchRate(id, names.get(id), v[0], v[1])));
         branches.sort(java.util.Comparator.comparing(BranchRate::name, String.CASE_INSENSITIVE_ORDER));
-        return new ComplianceStats(c.items().size(), states, List.copyOf(branches));
+        return new ComplianceStats(c.devices().size(), states, List.copyOf(branches));
     }
 
     private WebFiltering webFiltering(StorageSession s, OrganizationId organization, ConsolePrincipal reader) {
@@ -207,7 +207,7 @@ public class Dashboard implements AutoCloseable {
         EffectiveRules.Compliance c = effective.compliance(s, organization, p -> RuleLevels.reaches(reader, p));
         Map<UUID, Long> follow = new LinkedHashMap<>();
         long without = 0;
-        for (EffectiveRules.ComplianceDevice d : c.items()) {
+        for (EffectiveRules.ComplianceDevice d : c.devices()) {
             if (d.source() == null || d.source().set() == null) {
                 without++;
             } else {
@@ -225,7 +225,7 @@ public class Dashboard implements AutoCloseable {
                 .limit(10).toList();
         return new WebFiltering(sets.getLong("sets"), sets.getLong("published"), sets.getLong("archived"), modes,
                 domains, pages, assignments, a.getLong("timetables"), a.getLong("lessons"),
-                c.items().size() - without, without, top);
+                c.devices().size() - without, without, top);
     }
 
     /** The daily lines of the last {@code days} days, oldest first; empty for a reader without the whole organization. */
@@ -475,7 +475,7 @@ public class Dashboard implements AutoCloseable {
             LocalDate today = today(s);
             FleetStatistics.Daily d = fleet.daily(s);
             EffectiveRules.Compliance c = effective.compliance(s, organization, p -> true);
-            int current = (int) c.items().stream().filter(x -> x.rules() == EffectiveRules.RulesState.CURRENT).count();
+            int current = (int) c.devices().stream().filter(x -> x.rules() == EffectiveRules.RulesState.CURRENT).count();
             s.update("INSERT INTO app.organization_daily_statistic AS t (organization_id, day, devices, active, online,"
                     + " seen_last_day, open_critical, open_warning, devices_unwanted, rules_current, rules_total,"
                     + " recorded_at) VALUES (?, ?::date, ?, ?, ?, ?, ?, ?, ?, ?, ?, now())"
@@ -486,7 +486,7 @@ public class Dashboard implements AutoCloseable {
                     + " rules_total = excluded.rules_total, recorded_at = excluded.recorded_at",
                     organization, today.toString(), (int) d.devices(), (int) d.active(), (int) d.online(),
                     (int) d.seenLast24Hours(), (int) d.openCritical(), (int) d.openWarning(),
-                    (int) d.devicesWithUnwanted(), current, c.items().size());
+                    (int) d.devicesWithUnwanted(), current, c.devices().size());
             s.update("DELETE FROM app.organization_daily_statistic WHERE day <= ?::date",
                     today.minusDays(KEEP_DAYS).toString());
             return day(s.queryOne("SELECT *, day::text AS day_text FROM app.organization_daily_statistic WHERE day = ?::date",
