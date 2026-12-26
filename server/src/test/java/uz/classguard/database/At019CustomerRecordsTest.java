@@ -110,6 +110,13 @@ class At019CustomerRecordsTest {
                     + " VALUES (?, gen_random_uuid(), '{}', " + NOW + ", 1)",
             "INSERT INTO app.unwanted_software (organization_id, id, pattern, created_at, created_by_name)"
                     + " VALUES (?, gen_random_uuid(), 'PP', " + NOW + ", 'S')",
+            // Security incidents (0047, map 13.15).
+            "INSERT INTO app.security_incident (organization_id, id, title, severity, state, opened_at, opened_by,"
+                    + " opened_by_name, changed_at, changed_by_name, revision) VALUES (?, gen_random_uuid(), 'I',"
+                    + " 'low', 'open', " + NOW + ", gen_random_uuid(), 'U', " + NOW + ", 'U', 1)",
+            "INSERT INTO app.security_incident_note (organization_id, id, incident_id, written_at, author_id,"
+                    + " author_name, text) VALUES (?, gen_random_uuid(), gen_random_uuid(), " + NOW
+                    + ", gen_random_uuid(), 'U', 'N')",
             // Metrics (0036, map section 10).
             "INSERT INTO app.device_metric (organization_id, device_id, received_at, period_seconds)"
                     + " VALUES (?, gen_random_uuid(), " + NOW + ", 300)",
@@ -218,6 +225,7 @@ class At019CustomerRecordsTest {
                 + " + (SELECT count(*) FROM app.device_event) + (SELECT count(*) FROM app.device_group_member)"
                 + " + (SELECT count(*) FROM app.device_inventory) + (SELECT count(*) FROM app.device_software)"
                 + " + (SELECT count(*) FROM app.unwanted_software) + (SELECT count(*) FROM app.device_task)"
+                + " + (SELECT count(*) FROM app.security_incident) + (SELECT count(*) FROM app.security_incident_note)"
                 + " + (SELECT count(*) FROM app.device_alert) + (SELECT count(*) FROM app.alert_setting)"
                 + " + (SELECT count(*) FROM app.user_alert_preference)"
                 + " + (SELECT count(*) FROM app.email_setting) + (SELECT count(*) FROM app.email_message)"

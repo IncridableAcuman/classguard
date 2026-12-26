@@ -65,6 +65,8 @@ class At107RightsListTest {
                         "app.device_software " + ORG,
                         "app.device_task " + ORG,
                         "app.unwanted_software " + ORG,
+                        "app.security_incident " + ORG,
+                        "app.security_incident_note " + ORG,
                         "app.device_alert " + ORG,
                         "app.alert_setting " + ORG,
                         "app.user_alert_preference " + ORG,
@@ -155,6 +157,9 @@ class At107RightsListTest {
                         // Map section 11 (change file 0039, D-200): typed device tasks.
                         "app.device_task classguard_app INSERT,SELECT",
                         "app.unwanted_software classguard_app DELETE,INSERT,SELECT",
+                        // Device map 13.15 (change file 0047): incidents and notes, notes are only added.
+                        "app.security_incident classguard_app INSERT,SELECT",
+                        "app.security_incident_note classguard_app INSERT,SELECT",
                         "app.device_alert classguard_app DELETE,INSERT,SELECT",
                         "app.alert_setting classguard_app INSERT,SELECT",
                         "app.user_alert_preference classguard_app INSERT,SELECT",
@@ -300,6 +305,8 @@ class At107RightsListTest {
                                 + "online,open_critical,open_warning,recorded_at,rules_current,rules_total,"
                                 + "seen_last_day",
                         "app.user_dashboard classguard_app UPDATE changed_at,revision,widgets",
+                        "app.security_incident classguard_app UPDATE changed_at,changed_by_name,closed_at,revision,"
+                                + "severity,state",
                         "app.room classguard_app UPDATE building_id,floor_id,name,revision",
                         "app.room_device classguard_app UPDATE added_at,room_id",
                         "app.room_site_rules classguard_app UPDATE assigned_at,rule_set_id",

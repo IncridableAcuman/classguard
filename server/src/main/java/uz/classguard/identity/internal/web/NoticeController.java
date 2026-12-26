@@ -100,5 +100,11 @@ class NoticeController {
         SecurityNotices securityNotices(Storage storage) {
             return new SecurityNotices(storage, Clock.systemUTC());
         }
+
+        /** Notices of other modules (map 12.10: alert escalation) go into the same store. */
+        @Bean
+        uz.classguard.platform.api.UserNotices userNotices() {
+            return SecurityNotices::add;
+        }
     }
 }
