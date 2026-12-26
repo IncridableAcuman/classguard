@@ -786,3 +786,39 @@ the start page (`/` and after sign-in), widgets with tiles and bars, history lin
 view, light and dark checked in a screenshot), Customize (on/off and order), CSV per widget, print view for PDF.
 Checks: DashboardDatabaseTest 4/4, route rules; console 218/218, tsc, build. OpenAPI contract and At107 failed only
 on other sessions' uncommitted work at the time. Not accepted.
+
+### Map section 13: audit and security (2026-12-26)
+
+- 13.1 to 13.6: sign-in, user, enrollment, revocation, rule and administrator actions were already recorded. New:
+  `access.refused` when a signed-in user hits a route without the permission or the scope (403 unchanged; one
+  record per user, route and reason in each hour).
+- 13.7: `GET /api/v1/security-events` (audit.read) gives counts of 15 security actions over 1 to 90 days and the
+  newest 25. The console has a Security events page.
+- 13.8, 13.9: audit page filters, and `GET /api/v1/audit-export` (data.export and audit.read). It is a CSV with a
+  BOM and formula-safe cells, at most 100,000 records (422 `export_too_large`). `audit.exported` is recorded before
+  the file is sent.
+- FR-AUD-002, jobs `audit_anchor` and `audit_check` (change file 0043):
+  - hourly, chain values go to `classguard.audit.anchor-directory` (outside the database);
+  - daily, every chain is checked: values computed again, links, gaps, the state, the outside values, the retention
+    start. The result is `audit.chain_checked` in the platform log.
+  - Owners see and copy their chain value (`GET /api/v1/audit-chain`).
+  - Operators see the last check with warnings (`GET /api/v1/platform/audit-check`, Organizations page).
+  - The console frame now lets operators in, which was a bug: they never reached their own pages.
+- 13.10: the retention program removes audit records older than one year. It writes `audit.records_removed` (last
+  position and value) first, so the rest stays verifiable (change file 0044: DELETE only for the retention account).
+  Empty month parts stay (K-19).
+- 13.14, FR-AGENT-004:
+  - `POST /agent/v1/credential` with the old key and the new key's proof; `/credential/confirm`, or a heartbeat with
+    the new key, ends the old credential.
+  - The agent renews after 30 days and keeps the earlier key 7 days.
+  - Not built: retrying the earlier key after a 401 (alternative flow).
+- 13.11 (encryption at rest): disk encryption by the host (SECURITY_ARCHITECTURE §10); second-factor secrets are
+  encrypted (`FactorCipher`); tokens and sessions are stored only as hashes. Nothing new built.
+- 13.12 (secure transport): TLS 1.3 and 1.2 only on both names, HSTS, device keys in mutual TLS. Nothing new built.
+- 13.13 (secret management): secrets only in files with a checked owner and mode (`SecretFilePolicy`), never in a
+  setting value or a log line. Nothing new built.
+- 13.15 (security incident management): no requirement. A PO decision is needed.
+
+Checks: AuditSecurityDatabaseTest, AuditChainDatabaseTest, RetentionProgramTest (with a real run),
+DeviceCredentialRenewalDatabaseTest, route rules, architecture; console security and audit tests; agent go test and
+vet (Linux, Windows). Not accepted.
