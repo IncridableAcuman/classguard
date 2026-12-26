@@ -62,7 +62,8 @@ type Loop struct {
 	checksum   atomic.Value // string: the checksum of the rules written to the browsers
 	refresh    atomic.Bool  // the heartbeat said policyChanged
 	lastFetch  time.Time
-	failing    bool // the last policy write failed (one event per failure, not per try)
+	failing    bool        // the last policy write failed (one event per failure, not per try)
+	failingNow atomic.Bool // failing, read by the metrics
 
 	mu     sync.Mutex
 	events []client.Event
@@ -95,6 +96,11 @@ func (l *Loop) event(e client.Event) {
 func (l *Loop) Checksum() string {
 	s, _ := l.checksum.Load().(string)
 	return s
+}
+
+// Failing says whether the last write of the browser policies failed (sent with the metrics, D-202).
+func (l *Loop) Failing() bool {
+	return l.failingNow.Load()
 }
 
 // Run loads the kept rules, then fetches, evaluates and applies until ctx ends.
@@ -147,8 +153,10 @@ func (l *Loop) Step(ctx context.Context) {
 				l.event(client.Event{Type: "policies_failed"})
 			}
 			l.failing = true
+			l.failingNow.Store(true)
 		} else {
 			l.failing = false
+			l.failingNow.Store(false)
 			if key != l.applied {
 				l.Log.Info("rules applied", "ruleSet", key, "until", active.Until)
 			}

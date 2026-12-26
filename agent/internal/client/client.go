@@ -112,7 +112,9 @@ type Beat struct {
 	PolicyChecksum      string  `json:"policyChecksum,omitempty"` // checksum of the rules applied now (C-5b)
 	SessionAccount      string  `json:"sessionAccount,omitempty"`
 	SessionAccountAdmin *bool   `json:"sessionAccountAdmin,omitempty"`
-	Events              []Event `json:"events,omitempty"` // C-6: at most 10
+	Events              []Event `json:"events,omitempty"`  // C-6: at most 10
+	Counter             uint64  `json:"counter,omitempty"` // FR-DEV-003: rises with every heartbeat, also across restarts
+	StartID             string  `json:"startId,omitempty"` // FR-DEV-003: names this start of the agent
 }
 
 // Event is something the agent did or refused (C-6); the server writes the history line itself.
@@ -251,4 +253,28 @@ func (c *Client) do(req *http.Request, out any) (int, error) {
 		return resp.StatusCode, e
 	}
 	return resp.StatusCode, json.Unmarshal(answer, out)
+}
+
+// Metrics is a sample of map section 10 (D-200); a value that could not be read is nil.
+type Metrics struct {
+	PeriodSeconds      int      `json:"periodSeconds"`
+	CPUAvg             *float64 `json:"cpuAvg,omitempty"`
+	CPUMax             *float64 `json:"cpuMax,omitempty"`
+	MemoryUsedBytes    *uint64  `json:"memoryUsedBytes,omitempty"`
+	MemoryTotalBytes   *uint64  `json:"memoryTotalBytes,omitempty"`
+	DiskUsedBytes      *uint64  `json:"diskUsedBytes,omitempty"`
+	DiskTotalBytes     *uint64  `json:"diskTotalBytes,omitempty"`
+	NetSentBytes       *uint64  `json:"netSentBytes,omitempty"`
+	NetReceivedBytes   *uint64  `json:"netReceivedBytes,omitempty"`
+	UptimeSeconds      *uint64  `json:"uptimeSeconds,omitempty"`
+	AgentUptimeSeconds *uint64  `json:"agentUptimeSeconds,omitempty"`
+	RulesFailing       *bool    `json:"rulesFailing,omitempty"`
+}
+
+// SendMetrics sends a sample (PUT /agent/v1/metrics); 429 carries RetryAfter.
+func (c *Client) SendMetrics(ctx context.Context, m Metrics) error {
+	var out struct {
+		Result string `json:"result"`
+	}
+	return c.send(ctx, http.MethodPut, "/agent/v1/metrics", m, &out)
 }
