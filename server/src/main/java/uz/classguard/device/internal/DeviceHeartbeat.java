@@ -45,9 +45,16 @@ import uz.classguard.platform.api.StorageSession;
  * checksum, so the agent fetches them at once. Up to {@value #MAX_EVENTS} events of the agent (other browsers stopped,
  * rules refused, browser policies not written) become history entries with a summary written by the server; a device
  * with {@value #MAX_EVENTS_PER_HOUR} such entries in the last hour gets no more (they are dropped, not refused).
- * <b>Not built:</b> the counter and start identifier of FR-DEV-003 (copy detection) are accepted but not compared;
- * tasks (FR-AGENT-006) come later, so the answer has no task. A heartbeat writes no audit record except the
- * activation.
+ * <b>Copies</b> (FR-DEV-003, AC-05.6, D-27): {@code counter} rises with every heartbeat and is kept on the agent's
+ * disk across restarts; {@code startId} names the agent's current start. The highest counter and the latest start are
+ * stored. A counter that does not rise above the stored one means that two computers use one credential, or that a
+ * snapshot was restored: the device is marked as a suspected copy with a history entry and the record
+ * {@code device.suspected_copy}. A suspected copy keeps sending heartbeats but its answer never says
+ * {@code policyChanged} and the rules route withholds new rules; only revocation and a new enrollment end it.
+ * A heartbeat without a counter (an older agent) is not compared.
+ * <b>Not built:</b> tasks (FR-AGENT-006) come later, so the answer has no task; the replaced-key signal of FR-DEV-003
+ * main flow 3 waits for credential renewal. A heartbeat writes no audit record except the activation and the copy
+ * mark.
  */
 public class DeviceHeartbeat {
 
@@ -60,6 +67,7 @@ public class DeviceHeartbeat {
     static final int MAX_EVENTS_PER_HOUR = 120;
     static final int MAX_PROCESSES = 10;
     private static final Pattern CHECKSUM = Pattern.compile("[0-9a-f]{64}");
+    private static final Pattern START_ID = Pattern.compile("[A-Za-z0-9-]{1,64}");
     private static final Pattern PROCESS = Pattern.compile("[A-Za-z0-9._ ()-]{1,64}");
     /** Event types of the agent and the history type each is stored as. */
     static final Set<String> EVENT_TYPES = Set.of("browsers_stopped", "rules_refused", "policies_failed");
@@ -77,7 +85,12 @@ public class DeviceHeartbeat {
 
     /** What the agent reports; the device itself comes only from the TLS key. */
     public record Beat(String agentVersion, String osVersion, String sessionAccount, Boolean sessionAccountAdmin,
-            String policyChecksum, List<Event> events) {
+            String policyChecksum, List<Event> events, Long counter, String startId) {
+
+        public Beat(String agentVersion, String osVersion, String sessionAccount, Boolean sessionAccountAdmin,
+                String policyChecksum, List<Event> events) {
+            this(agentVersion, osVersion, sessionAccount, sessionAccountAdmin, policyChecksum, events, null, null);
+        }
 
         public Beat(String agentVersion, String osVersion, String sessionAccount, Boolean sessionAccountAdmin) {
             this(agentVersion, osVersion, sessionAccount, sessionAccountAdmin, null, List.of());
@@ -154,7 +167,8 @@ public class DeviceHeartbeat {
         if (!"active".equals(organizationState)) {
             return new Outcome.Suspended();
         }
-        Optional<Row> locked = s.queryOne("SELECT name, state FROM app.device WHERE id = ? FOR UPDATE", device);
+        Optional<Row> locked = s.queryOne("SELECT name, state, suspected_copy, heartbeat_counter FROM app.device"
+                + " WHERE id = ? FOR UPDATE", device);
         if (locked.isEmpty() || !LIVE.contains(locked.get().getString("state"))) {
             return new Outcome.Refused();
         }
@@ -207,9 +221,42 @@ public class DeviceHeartbeat {
                         summary(e));
             }
         }
-        boolean changed = rules.current(s, organization, device)
+        boolean copy = Boolean.TRUE.equals(locked.get().getBoolean("suspected_copy"));
+        if (beat.counter() != null) {
+            Long highest = locked.get().getLong("heartbeat_counter");
+            if (!copy && highest != null && beat.counter() <= highest) {
+                copy = true;
+                markCopy(s, organization, device, locked.get().getString("name"), now, beat.counter(), highest,
+                        address, requestId);
+            }
+            s.update("UPDATE app.device SET heartbeat_counter = greatest(coalesce(heartbeat_counter, 0), ?),"
+                    + " heartbeat_start_id = ? WHERE id = ?", beat.counter(), beat.startId(), device);
+        }
+        // A suspected copy gets no new policy (FR-DEV-003 alternative flow).
+        boolean changed = !copy && rules.current(s, organization, device)
                 .map(current -> !current.equals(beat.policyChecksum())).orElse(false);
         return new Outcome.Accepted(device, now, INTERVAL, activate, changed);
+    }
+
+    /** FR-DEV-003 main flow 3 and 4: the mark, its history entry and its audit record. */
+    private void markCopy(StorageSession s, OrganizationId organization, UUID device, String deviceName, Instant now,
+            long counter, long highest, String address, String requestId) {
+        // An ordinary change with an audit record (FR-AUD-004/6): 503 while storage is short; the next heartbeat
+        // marks it again.
+        storageState.refuseOrdinaryChange();
+        s.update("UPDATE app.device SET suspected_copy = true, revision = revision + 1 WHERE id = ?", device);
+        s.update("INSERT INTO app.device_event (organization_id, id, device_id, occurred_at, type, summary)"
+                + " VALUES (?, ?, ?, ?, 'suspected_copy', ?)", organization, UUID.randomUUID(), device, now,
+                "Suspected copy: the heartbeat counter went back (" + counter + " after " + highest + "). Two"
+                + " computers may use this device's credential, or a snapshot of the system was restored. ClassGuard"
+                + " cannot tell which computer is the real one; it sends no new rules and no tasks. Revoke the device"
+                + " and enroll the real computer again.");
+        String name = shortName(deviceName);
+        TreeMap<String, String> details = new TreeMap<>();
+        details.put("counter", Long.toString(counter));
+        details.put("highest_counter", Long.toString(highest));
+        audit.recordInOrganization(s, new AuditRecord(requestId, ActorKind.DEVICE, device, name, address,
+                "device.suspected_copy", AuditResult.SUCCESS, "device", device, name, details));
     }
 
     /**
@@ -254,8 +301,18 @@ public class DeviceHeartbeat {
                 throw new DeviceRegistration.InvalidFact("events[" + (i + 1) + "]");
             }
         }
+        if (b.counter() != null && b.counter() <= 0) {
+            throw new DeviceRegistration.InvalidFact("counter");
+        }
+        String startId = b.startId() == null || b.startId().isEmpty() ? null : b.startId();
+        if (startId != null && !START_ID.matcher(startId).matches()) {
+            throw new DeviceRegistration.InvalidFact("startId");
+        }
+        if ((startId == null) != (b.counter() == null)) {
+            throw new DeviceRegistration.InvalidFact(startId == null ? "startId" : "counter");
+        }
         return new Beat(b.agentVersion(), osVersion, account, account == null ? null : b.sessionAccountAdmin(),
-                checksum, List.copyOf(events));
+                checksum, List.copyOf(events), b.counter(), startId);
     }
 
     /** The history line of an agent event, written by the server from checked values only. */

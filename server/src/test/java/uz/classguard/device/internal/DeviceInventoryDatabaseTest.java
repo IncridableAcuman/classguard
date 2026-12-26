@@ -227,4 +227,30 @@ class DeviceInventoryDatabaseTest {
         assertThat(inventory.software(reader(a), id, "roblox").orElseThrow().orElseThrow().items()).isEmpty();
         assertThat(inventory.software(reader(b), id, null)).isEmpty();
     }
+
+    @Test
+    void theSameHardwareEnrolledAgainLinksToTheEarlierRecordAsAHint() {
+        DeviceKeyMaterial.Key oldKey = keys.p256();
+        UUID old = device(a, oldKey, "active", false);
+        DeviceKeyMaterial.Key newKey = keys.p256();
+        UUID renewed = device(a, newKey, "active", false);
+        DeviceKeyMaterial.Key otherKey = keys.p256();
+        UUID other = device(a, otherKey, "active", false);
+        sql("UPDATE app.device SET created_at = now() - interval '30 days' WHERE id = '" + old + "';");
+        String serial = "SN-" + UUID.randomUUID();
+        java.util.function.Function<String, DeviceInventory.Facts> facts = sn -> new DeviceInventory.Facts("PC-1",
+                "Lenovo", "ThinkCentre M70", sn, null, null, null, null, null, null, null, null, null, Map.of());
+        report(oldKey, new DeviceInventory.Report(Instant.now(), false, facts.apply(serial)));
+        report(newKey, new DeviceInventory.Report(Instant.now(), false, facts.apply(serial)));
+        report(otherKey, new DeviceInventory.Report(Instant.now(), false, facts.apply(serial + "-x")));
+
+        DeviceDirectory directory = new DeviceDirectory(storage, java.time.Clock.systemUTC());
+        assertThat(directory.details(reader(a), renewed).orElseThrow().possibleEarlierDevice()).isEqualTo(old);
+        // The older record does not point to the newer one; other hardware is not linked.
+        assertThat(directory.details(reader(a), old).orElseThrow().possibleEarlierDevice()).isNull();
+        assertThat(directory.details(reader(a), other).orElseThrow().possibleEarlierDevice()).isNull();
+        // A hint only: the new record inherits nothing and is not marked.
+        assertThat(sql("SELECT suspected_copy::text || '|' || (earlier_device_id IS NULL) FROM app.device"
+                + " WHERE id = '" + renewed + "';")).isEqualTo("false|true");
+    }
 }

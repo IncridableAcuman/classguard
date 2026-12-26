@@ -44,7 +44,7 @@ public class DeviceAgentIdentity implements AgentIdentity {
         if (!"active".equals(organizationState)) {
             return new Check.Suspended();
         }
-        Optional<Row> locked = s.queryOne("SELECT name, state FROM app.device WHERE id = ?"
+        Optional<Row> locked = s.queryOne("SELECT name, state, suspected_copy FROM app.device WHERE id = ?"
                 + (forUpdate ? " FOR UPDATE" : " FOR SHARE"), claim.device());
         if (locked.isEmpty() || !LIVE.contains(locked.get().getString("state"))) {
             return new Check.Refused();
@@ -57,6 +57,7 @@ public class DeviceAgentIdentity implements AgentIdentity {
         if (!credential) {
             return new Check.Refused();
         }
-        return new Check.Valid(claim.device(), locked.get().getString("name"), locked.get().getString("state"));
+        return new Check.Valid(claim.device(), locked.get().getString("name"), locked.get().getString("state"),
+                Boolean.TRUE.equals(locked.get().getBoolean("suspected_copy")));
     }
 }

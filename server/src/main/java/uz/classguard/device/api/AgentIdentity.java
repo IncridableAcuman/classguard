@@ -19,7 +19,8 @@ public interface AgentIdentity {
     }
 
     sealed interface Check {
-        record Valid(UUID device, String name, String state) implements Check {
+        /** {@code suspectedCopy}: FR-DEV-003, the device gets no new rules and no tasks. */
+        record Valid(UUID device, String name, String state, boolean suspectedCopy) implements Check {
         }
 
         /** 401 {@code credential_refused}. */

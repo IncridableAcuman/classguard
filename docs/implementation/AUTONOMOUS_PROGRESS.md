@@ -679,3 +679,17 @@ EmployeeDirectoryDatabaseTest, WorkDetailsTest, DirectoryControllerTest, WorkDet
 and migration tests green; full server suite 864 tests, 6 failures that also fail on HEAD (At019, At107 functions,
 TimeZoneIndependentChecks for 0032, AccessScope ×2, SessionLifecycle); console 184/185 (audit test fails on HEAD
 too). Not accepted.
+
+### Device map 5.19 and 5.20: copied devices and earlier records (FR-DEV-003, 2026-12-26)
+
+Change file 0038: `heartbeat_counter`, `heartbeat_start_id` on `app.device`, column right on `suspected_copy`. The
+agent keeps a counter in its data directory (`state.Counter`, blocks of 1000 per write, so it rises across restarts)
+and sends `counter` and `startId` (new per start) with every heartbeat. A counter that does not rise above the
+stored highest marks the device as a suspected copy once (history `suspected_copy`, audit `device.suspected_copy`);
+the heartbeat stays accepted, `policyChanged` is never true and `GET /agent/v1/rules` answers 409 `suspected_copy`
+(the "quarantine": no new rules, no tasks; only revocation ends it, as FR-DEV-003 says). Without a counter (older
+agent) nothing is compared. Possible earlier record (5.19, AC 1): computed on read from inventory (same manufacturer,
+model and serial number, older device, in the reader's reach); the device page shows it as a hint, and the
+suspected-copy alert now says what is withheld and what to do. **Not built:** the replaced-key signal (main flow 3)
+waits for credential renewal. Tests: heartbeat, inventory and effective-rules database tests, state counter tests,
+console device page tests. Not run on Windows.

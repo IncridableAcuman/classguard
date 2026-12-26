@@ -61,6 +61,9 @@ class AgentRulesController {
             case EffectiveRules.Delivery.Suspended s -> ResponseEntity.status(HttpStatus.FORBIDDEN)
                     .cacheControl(CacheControl.noStore())
                     .body(ApiError.of("organization_suspended", "The organization is suspended."));
+            case EffectiveRules.Delivery.Withheld w -> ResponseEntity.status(HttpStatus.CONFLICT)
+                    .cacheControl(CacheControl.noStore())
+                    .body(ApiError.of("suspected_copy", "The device is a suspected copy; no new rules are sent."));
             case EffectiveRules.Delivery.Unavailable u -> ResponseEntity.status(HttpStatus.SERVICE_UNAVAILABLE)
                     .cacheControl(CacheControl.noStore())
                     .body(ApiError.of("rules_unavailable", "Rules are not signed on this server yet."));

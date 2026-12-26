@@ -89,12 +89,21 @@ export function DeviceDetailsPage() {
       </PageHeader>
 
       {d.suspectedCopy && (
-        <Alert variant="warning" role="alert">
-          <strong>Possible copy.</strong> The server saw signs that this device's credential is used by a copied
-          system.
+        <Alert variant="warning" role="alert" data-testid="suspected-copy">
+          <strong>Suspected copy.</strong> The heartbeat counter of this device went back: two computers may use its
+          credential, or a snapshot of the system was restored. ClassGuard cannot tell which computer is the real one,
+          so it sends this device no new rules and no tasks. Revoke it and enroll the real computer again.
           {d.possibleEarlierDevice && (
             <> Possible earlier device: <Link to={`/devices/${d.possibleEarlierDevice}`}>open</Link>.</>
           )}
+        </Alert>
+      )}
+      {!d.suspectedCopy && d.possibleEarlierDevice && (
+        <Alert role="note" data-testid="earlier-device">
+          <strong>Possibly enrolled before.</strong> An older device record reports the same manufacturer, model and
+          serial number: <Link to={`/devices/${d.possibleEarlierDevice}`}>open the earlier record</Link>. This is a
+          hint only (hardware facts can be faked); nothing was taken over from it. Revoke or retire the old record if
+          the computer was enrolled again.
         </Alert>
       )}
 

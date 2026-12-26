@@ -101,6 +101,10 @@ public class EffectiveRules implements uz.classguard.device.api.RulesChecksum {
         record Suspended() implements Delivery {
         }
 
+        /** The device is a suspected copy (FR-DEV-003): no new rules until it is revoked. */
+        record Withheld() implements Delivery {
+        }
+
         /** No signing key is configured: rules are not delivered unsigned. */
         record Unavailable() implements Delivery {
         }
@@ -241,8 +245,11 @@ public class EffectiveRules implements uz.classguard.device.api.RulesChecksum {
             if (check instanceof AgentIdentity.Check.Suspended) {
                 return new Delivery.Suspended();
             }
-            if (!(check instanceof AgentIdentity.Check.Valid)) {
+            if (!(check instanceof AgentIdentity.Check.Valid valid)) {
                 return new Delivery.Refused();
+            }
+            if (valid.suspectedCopy()) {
+                return new Delivery.Withheld();
             }
             if (!key.available()) {
                 return new Delivery.Unavailable();

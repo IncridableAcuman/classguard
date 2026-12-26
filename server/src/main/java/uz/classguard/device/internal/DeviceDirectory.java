@@ -16,6 +16,7 @@ import uz.classguard.platform.api.ConsoleAuthentication.ConsolePrincipal;
 import uz.classguard.platform.api.OrganizationId;
 import uz.classguard.platform.api.Row;
 import uz.classguard.platform.api.Storage;
+import uz.classguard.platform.api.StorageSession;
 
 /**
  * Reading devices of the session's organization (SRS §6.3, FR-ADM-001, FR-ADM-002, FR-MON-002).
@@ -169,12 +170,31 @@ public class DeviceDirectory {
                     + " WHERE v.id = ? AND v.session_account IS NOT NULL", id).map(x -> new Session(
                     x.getString("session_account"), Boolean.TRUE.equals(x.getBoolean("session_account_admin"))))
                     .orElse(null);
+            UUID earlier = r.getUuid("earlier_device_id");
+            if (earlier == null) {
+                earlier = earlierRecord(s, id).filter(e -> DeviceScope.reaches(s, reader, e)).orElse(null);
+            }
             return Optional.of(new Details(listed(r, now), r.getString("os_version"), r.getString("ownership"),
                     List.copyOf(groups), protection, Boolean.TRUE.equals(r.getBoolean("suspected_copy")),
-                    r.getUuid("earlier_device_id"), r.getInstant("created_at"), r.getInstant("activated_at"),
+                    earlier, r.getInstant("created_at"), r.getInstant("activated_at"),
                     r.getInstant("revoked_at"), r.getInstant("retirement_requested_at"), r.getInstant("retired_at"),
                     r.getBoolean("removal_confirmed"), r.getLong("revision"), credential, room, session));
         });
+    }
+
+    /**
+     * FR-DEV-003 main flow 1 (device map 5.19): the newest older device of the organization whose inventory names the
+     * same manufacturer, model and serial number. A hint only (hardware facts can be faked); nothing is inherited.
+     */
+    static Optional<UUID> earlierRecord(StorageSession s, UUID device) {
+        return s.queryOne("SELECT o.device_id FROM app.device_inventory mine"
+                + " JOIN app.device me ON me.organization_id = mine.organization_id AND me.id = mine.device_id"
+                + " JOIN app.device_inventory o ON o.organization_id = mine.organization_id"
+                + " AND o.serial_number = mine.serial_number AND o.device_id <> mine.device_id"
+                + " AND o.manufacturer IS NOT DISTINCT FROM mine.manufacturer AND o.model IS NOT DISTINCT FROM mine.model"
+                + " JOIN app.device od ON od.organization_id = o.organization_id AND od.id = o.device_id"
+                + " WHERE mine.device_id = ? AND mine.serial_number IS NOT NULL AND od.created_at < me.created_at"
+                + " ORDER BY od.created_at DESC, od.id LIMIT 1", device).map(x -> x.getUuid("device_id"));
     }
 
     /** Empty when the device does not exist in the organization. */

@@ -276,4 +276,62 @@ class DeviceHeartbeatDatabaseTest {
         assertThat(sql("SELECT count(*) FROM app.device_event WHERE device_id = '" + id
                 + "' AND type = 'policies_failed';")).isEqualTo(String.valueOf(DeviceHeartbeat.MAX_EVENTS_PER_HOUR));
     }
+
+    private static DeviceHeartbeat.Outcome counted(DeviceKeyMaterial.Key key, long counter, String start) {
+        return heartbeat.beat(new DeviceHeartbeat.Beat("0.1.0", null, null, null, null, java.util.List.of(), counter,
+                start), new X509Certificate[] {key.certificate()}, ADDRESS, "r-copy");
+    }
+
+    @Test
+    void aCounterThatGoesBackMarksTheDeviceAsASuspectedCopyOnce() {
+        DeviceKeyMaterial.Key key = keys.p256();
+        UUID id = device(a, key, "active", "1 minute");
+        DeviceHeartbeat withRules = new DeviceHeartbeat(storage, audit, () -> false, (s, o, d) ->
+                java.util.Optional.of("f".repeat(64)));
+
+        // A rising counter, also across a restart (new start identifier): nothing is marked.
+        counted(key, 1001, "start-a");
+        counted(key, 1002, "start-a");
+        assertThat(counted(key, 2001, "start-b")).isInstanceOf(DeviceHeartbeat.Outcome.Accepted.class);
+        assertThat(sql("SELECT suspected_copy || '|' || heartbeat_counter || '|' || heartbeat_start_id"
+                + " FROM app.device WHERE id = '" + id + "';")).isEqualTo("false|2001|start-b");
+
+        // A second computer with the same disk state counts from the same place: marked, the heartbeat is accepted.
+        DeviceHeartbeat.Outcome copy = withRules.beat(new DeviceHeartbeat.Beat("0.1.0", null, null, null, null,
+                java.util.List.of(), 1003L, "start-c"), new X509Certificate[] {key.certificate()}, ADDRESS, "r-copy");
+        assertThat(copy).isInstanceOf(DeviceHeartbeat.Outcome.Accepted.class);
+        // A suspected copy never hears policyChanged, although its rules differ.
+        assertThat(((DeviceHeartbeat.Outcome.Accepted) copy).policyChanged()).isFalse();
+        assertThat(sql("SELECT suspected_copy || '|' || heartbeat_counter || '|' || revision FROM app.device"
+                + " WHERE id = '" + id + "';")).isEqualTo("true|2001|2");
+        assertThat(records(a, "device.suspected_copy")).isEqualTo(1);
+        assertThat(sql("SELECT summary FROM app.device_event WHERE device_id = '" + id
+                + "' AND type = 'suspected_copy';")).startsWith("Suspected copy: the heartbeat counter went back"
+                + " (1003 after 2001).");
+
+        // Further contradictions write nothing more.
+        counted(key, 5, "start-c");
+        assertThat(records(a, "device.suspected_copy")).isEqualTo(1);
+        assertThat(sql("SELECT count(*) FROM app.device_event WHERE device_id = '" + id
+                + "' AND type = 'suspected_copy';")).isEqualTo("1");
+    }
+
+    @Test
+    void anOlderAgentWithoutACounterIsNotComparedAndHalfAPairIsRefused() {
+        DeviceKeyMaterial.Key key = keys.p256();
+        UUID id = device(a, key, "active", "1 minute");
+        counted(key, 50, "s");
+        beat(key, null, null);
+        assertThat(sql("SELECT suspected_copy || '|' || heartbeat_counter FROM app.device WHERE id = '" + id + "';"))
+                .isEqualTo("false|50");
+        assertThat(heartbeat.beat(new DeviceHeartbeat.Beat("0.1.0", null, null, null, null, java.util.List.of(), 51L,
+                null), new X509Certificate[] {key.certificate()}, ADDRESS, "r"))
+                .isEqualTo(new DeviceHeartbeat.Outcome.Invalid("startId"));
+        assertThat(heartbeat.beat(new DeviceHeartbeat.Beat("0.1.0", null, null, null, null, java.util.List.of(), 0L,
+                "s"), new X509Certificate[] {key.certificate()}, ADDRESS, "r"))
+                .isEqualTo(new DeviceHeartbeat.Outcome.Invalid("counter"));
+        assertThat(heartbeat.beat(new DeviceHeartbeat.Beat("0.1.0", null, null, null, null, java.util.List.of(), 52L,
+                "bad id!"), new X509Certificate[] {key.certificate()}, ADDRESS, "r"))
+                .isEqualTo(new DeviceHeartbeat.Outcome.Invalid("startId"));
+    }
 }

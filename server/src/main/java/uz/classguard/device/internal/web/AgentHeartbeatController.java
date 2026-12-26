@@ -28,8 +28,8 @@ import uz.classguard.platform.api.RequestNumber;
 class AgentHeartbeatController {
 
     /**
-     * What the agent sends. {@code counter}, {@code startId} and {@code keyProtection} of SRS §6.3 are accepted and
-     * not used yet (FR-DEV-003); {@code policyChecksum} and {@code events} since C-6.
+     * What the agent sends. {@code keyProtection} of SRS §6.3 is accepted and not used yet; {@code policyChecksum}
+     * and {@code events} since C-6; {@code counter} and {@code startId} for copy detection (FR-DEV-003).
      */
     record HeartbeatBody(Long counter, String startId, String agentVersion, String osVersion, String policyChecksum,
             String keyProtection, String sessionAccount, Boolean sessionAccountAdmin,
@@ -50,7 +50,7 @@ class AgentHeartbeatController {
         }
         DeviceHeartbeat.Outcome outcome = heartbeat.beat(new DeviceHeartbeat.Beat(body.agentVersion(),
                 body.osVersion(), body.sessionAccount(), body.sessionAccountAdmin(), body.policyChecksum(),
-                body.events()),
+                body.events(), body.counter(), body.startId()),
                 request.getAttribute(DeviceKeys.CERTIFICATE_ATTRIBUTE), request.getRemoteAddr(),
                 RequestNumber.current());
         return switch (outcome) {

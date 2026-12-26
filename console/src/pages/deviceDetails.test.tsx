@@ -316,4 +316,21 @@ describe('device details', () => {
     expect(within(section).queryByText('Zoom Workplace')).not.toBeInTheDocument();
     expect(within(section).getByText('Igor Pavlov')).toBeInTheDocument();
   });
+
+  it('explains a suspected copy and links a possible earlier record (FR-DEV-003)', async () => {
+    serve(details({ suspectedCopy: true, possibleEarlierDevice: 'd-0' }));
+    renderAt('/devices/d-1');
+    const alert = await screen.findByTestId('suspected-copy');
+    expect(alert).toHaveTextContent(/no new rules and no tasks/);
+    expect(within(alert).getByRole('link', { name: 'open' })).toHaveAttribute('href', '/devices/d-0');
+    expect(screen.queryByTestId('earlier-device')).not.toBeInTheDocument();
+  });
+
+  it('shows a possible earlier record of the same hardware as a hint only (FR-DEV-003, map 5.19)', async () => {
+    serve(details({ suspectedCopy: false, possibleEarlierDevice: 'd-0' }));
+    renderAt('/devices/d-1');
+    const note = await screen.findByTestId('earlier-device');
+    expect(within(note).getByRole('link', { name: 'open the earlier record' })).toHaveAttribute('href', '/devices/d-0');
+    expect(note).toHaveTextContent(/hint only/);
+  });
 });

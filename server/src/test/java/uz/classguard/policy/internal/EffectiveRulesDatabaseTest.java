@@ -348,4 +348,13 @@ class EffectiveRulesDatabaseTest {
                 s -> unsigned.current(s, a, device));
         assertThat(none).isEmpty();
     }
+
+    @Test
+    void aSuspectedCopyGetsNoRules() {
+        var key = keys.p256();
+        UUID device = device(a, key, "active");
+        assertThat(deliver(key, null)).isInstanceOf(EffectiveRules.Delivery.Signed.class);
+        sql("UPDATE app.device SET suspected_copy = true WHERE id = '" + device + "';");
+        assertThat(deliver(key, null)).isInstanceOf(EffectiveRules.Delivery.Withheld.class);
+    }
 }

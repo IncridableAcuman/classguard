@@ -105,8 +105,11 @@ paths:
         accepted heartbeat of a pending device makes it active, with a history entry and the audit record
         device.activated; no other heartbeat writes an audit record. sessionAccount is the account signed in now
         (for example PC12\student) and sessionAccountAdmin whether it is an administrator (D-173, D-174); only the
-        latest value is kept, no history. counter, startId, policyChecksum and keyProtection are accepted and not
-        used yet (FR-DEV-003, FR-POL-005). tasks stays empty. C-6: policyChecksum is the checksum of the rules the agent applies now (a new value is stored with the database time, none changes nothing); policyChanged is true when the device would get rules with another checksum now (never while the server has no signing key), and the agent then fetches GET /agent/v1/rules at once. events (at most 10) become history entries whose text the server writes; beyond 120 such entries per device and hour they are dropped. Bodies
+        latest value is kept, no history. keyProtection is accepted and not used yet. FR-DEV-003: counter (rising
+        with every heartbeat, also across restarts) and startId (this start of the agent) come together; a counter
+        that does not rise above the highest one stored marks the device as a suspected copy (history entry and the
+        audit record device.suspected_copy, once); a suspected copy is still accepted but never gets policyChanged,
+        and GET /agent/v1/rules answers 409 suspected_copy. Without a counter nothing is compared. tasks stays empty. C-6: policyChecksum is the checksum of the rules the agent applies now (a new value is stored with the database time, none changes nothing); policyChanged is true when the device would get rules with another checksum now (never while the server has no signing key), and the agent then fetches GET /agent/v1/rules at once. events (at most 10) become history entries whose text the server writes; beyond 120 such entries per device and hour they are dropped. Bodies
         above 64 KiB or without a length: 413.
       requestBody:
         required: true
@@ -117,8 +120,8 @@ paths:
               additionalProperties: false
               required: [agentVersion]
               properties:
-                counter: {type: [integer, 'null'], format: int64}
-                startId: {type: [string, 'null']}
+                counter: {type: [integer, 'null'], format: int64, minimum: 1, description: Required with startId.}
+                startId: {type: [string, 'null'], pattern: '^[A-Za-z0-9-]{1,64}$', description: Required with counter.}
                 agentVersion: {type: string, pattern: '^[0-9A-Za-z][0-9A-Za-z.+_~-]{0,39}$'}
                 osVersion: {type: [string, 'null'], maxLength: 100}
                 policyChecksum: {type: [string, 'null'], pattern: '^[0-9a-f]{64}$'}
@@ -303,7 +306,8 @@ paths:
         ruleSets ("<set id>/<version>" to name, mode, domains, pages), checksum (SHA-256 hex of the same document
         without checksum and issuedAt) and issuedAt. The agent refuses a document with another signature or older
         than the one it applied. Polled with If-None-Match "<checksum>"; 304 while nothing changed. 503
-        rules_unavailable while the server has no signing key (classguard.rules.signing-key-file).
+        rules_unavailable while the server has no signing key (classguard.rules.signing-key-file). 409
+        suspected_copy for a device marked as a suspected copy (FR-DEV-003): no new rules until it is revoked.
       parameters:
         - {name: If-None-Match, in: header, required: false, schema: {type: string}}
       responses:
@@ -328,6 +332,7 @@ paths:
           description: Unchanged since the checksum of If-None-Match.
         '401': {$ref: '#/components/responses/Error'}
         '403': {$ref: '#/components/responses/Error'}
+        '409': {$ref: '#/components/responses/Error'}
         '503': {$ref: '#/components/responses/Error'}
   /api/v1/session:
     post:
