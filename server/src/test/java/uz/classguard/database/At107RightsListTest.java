@@ -444,6 +444,8 @@ class At107RightsListTest {
                         "member classguard_migration>classguard_lookup_owner inherit=false set=true admin=false",
                         "member classguard_migration>classguard_partition_owner inherit=false set=true admin=false",
                         "role classguard_app login=true super=false bypassrls=false createrole=false createdb=false",
+                        // Map section 16 (D-213): replication only, no right on any object.
+                        "role classguard_backup login=true super=false bypassrls=false createrole=false createdb=false",
                         "role classguard_lookup_owner login=false super=false bypassrls=true createrole=false createdb=false",
                         "role classguard_migration login=true super=false bypassrls=false createrole=false"
                                 + " createdb=false",

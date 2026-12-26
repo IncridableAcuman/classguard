@@ -174,6 +174,11 @@ class ConsoleFiles {
         return page();
     }
 
+    @GetMapping("/backup")
+    ResponseEntity<?> backup() {
+        return page();
+    }
+
     @GetMapping("/audit")
     ResponseEntity<?> audit() {
         return page();

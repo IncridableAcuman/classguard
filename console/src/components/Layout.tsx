@@ -5,6 +5,8 @@ import { NoticeBell } from './NoticeBell';
 import { AlertIndicator } from './AlertIndicator';
 import {
   Briefcase,
+  DatabaseBackup,
+  Landmark,
   CircleUser,
   Contact,
   ShieldCheck,
@@ -95,6 +97,14 @@ const SECTIONS: { title: string; items: Item[] }[] = [
       { to: '/security', label: 'Security events', icon: ShieldAlert, permission: 'audit.read' },
       // Map section 15: the page shows the reports the user's permissions allow.
       { to: '/reports', label: 'Reports', icon: FileBarChart, permission: ORGANIZATION_MEMBER },
+    ],
+  },
+  {
+    // Platform Operator pages (SRS §5): organizations and the backup of the service (map section 16, D-216).
+    title: 'Platform',
+    items: [
+      { to: '/organizations', label: 'Organizations', icon: Landmark, permission: 'org.manage' },
+      { to: '/backup', label: 'Backup', icon: DatabaseBackup, permission: 'service.view' },
     ],
   },
   {

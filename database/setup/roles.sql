@@ -37,6 +37,10 @@ BEGIN
     IF NOT EXISTS (SELECT FROM pg_catalog.pg_roles WHERE rolname = 'classguard_retention') THEN
         CREATE ROLE classguard_retention LOGIN;
     END IF;
+    -- Map section 16 (D-213): the backup program streams the log and takes base backups through replication only.
+    IF NOT EXISTS (SELECT FROM pg_catalog.pg_roles WHERE rolname = 'classguard_backup') THEN
+        CREATE ROLE classguard_backup LOGIN REPLICATION;
+    END IF;
 END
 $$;
 
@@ -73,6 +77,10 @@ ALTER ROLE classguard_retention LOGIN NOSUPERUSER NOCREATEDB NOCREATEROLE NOINHE
 ALTER ROLE classguard_retention SET statement_timeout = '60s';
 ALTER ROLE classguard_retention SET lock_timeout = '5s';
 ALTER ROLE classguard_retention SET idle_in_transaction_session_timeout = '60s';
+-- Backup (map section 16, D-213): replication connections only (pg_hba.conf), no right on any table, no CONNECT on
+-- the database; a stream and a base backup at the same time.
+ALTER ROLE classguard_backup LOGIN REPLICATION NOSUPERUSER NOCREATEDB NOCREATEROLE NOINHERIT NOBYPASSRLS
+    CONNECTION LIMIT 3;
 
 -- No membership of a product role in any role (predefined roles included), §C4. The only membership is given again
 -- below: migration in the partition owner with INHERIT FALSE, SET TRUE (§3.1, D-72).
@@ -85,7 +93,7 @@ BEGIN
                JOIN pg_catalog.pg_roles g ON g.oid = a.roleid
               WHERE r.rolname IN ('classguard_app', 'classguard_migration', 'classguard_partition_owner',
                                   'classguard_partition_maintenance', 'classguard_lookup_owner',
-                                  'classguard_retention')
+                                  'classguard_retention', 'classguard_backup')
     LOOP
         EXECUTE format('REVOKE %I FROM %I', m.grp, m.member);
     END LOOP;

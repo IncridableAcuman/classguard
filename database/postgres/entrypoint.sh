@@ -27,4 +27,5 @@ exec docker-entrypoint.sh postgres \
     -c ssl_key_file="$DST/server.key" \
     -c ssl_min_protocol_version=TLSv1.3 \
     -c password_encryption=scram-sha-256 \
-    -c log_min_error_statement=panic
+    -c log_min_error_statement=panic \
+    -c max_slot_wal_keep_size=20GB

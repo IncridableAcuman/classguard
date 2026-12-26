@@ -170,6 +170,7 @@ func (r *Repo) Encrypt(rel string, src io.Reader) (string, int64, error) {
 	if err := os.Rename(tmp.Name(), path); err != nil {
 		return "", 0, err
 	}
+	r.own(filepath.Dir(path), path, path+".sha256")
 	return sum, counter.n, syncDir(filepath.Dir(path))
 }
 
@@ -299,6 +300,18 @@ func WriteFileAtomic(path string, data []byte, mode os.FileMode) error {
 	}
 	return os.Rename(tmp.Name(), path)
 }
+
+// own gives files written as root (the configuration backup, which must read every secret folder) to the owner
+// of the backup folder, so the backup account can check and remove them later.
+func (r *Repo) own(paths ...string) {
+	if os.Geteuid() != 0 {
+		return
+	}
+	OwnLike(r.Dir, paths...)
+}
+
+// OwnLike is filled per system: it gives paths the owner and group of ref.
+var OwnLike = func(ref string, paths ...string) {}
 
 // FreeSpace is filled per system (statfs).
 var FreeSpace = func(dir string) (free, total uint64, err error) { return 0, 0, errors.New("not available") }

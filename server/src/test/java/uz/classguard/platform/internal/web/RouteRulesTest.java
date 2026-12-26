@@ -64,6 +64,7 @@ class RouteRulesTest {
             Map.entry("GET /departments/{id}", "OPEN"),
             Map.entry("GET /organization", "OPEN"),
             Map.entry("GET /organizations", "OPEN"),
+            Map.entry("GET /backup", "OPEN"),
             Map.entry("GET /audit", "OPEN"),
             Map.entry("GET /roles", "OPEN"),
             Map.entry("GET /users", "OPEN"),

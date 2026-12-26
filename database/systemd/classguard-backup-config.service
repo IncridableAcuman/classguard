@@ -1,0 +1,35 @@
+# ClassGuard configuration backup (map 16.8): the folders of /etc/classguard and the server settings, encrypted with the
+# public key to the backup folder. Runs as root because each secret folder is readable only by its own account; it only
+# reads those folders and writes the backup folder and the state file. Started after the daily run.
+[Unit]
+Description=ClassGuard configuration backup
+After=classguard-backup-daily.service
+
+[Service]
+Type=oneshot
+ExecStart=/opt/classguard/backup/classguard-backup config --config /etc/classguard/backup/backup.json
+TimeoutStartSec=30min
+UMask=0027
+ProtectSystem=strict
+ReadOnlyPaths=/
+ReadWritePaths=/var/lib/classguard-backup
+NoNewPrivileges=yes
+CapabilityBoundingSet=
+AmbientCapabilities=
+ProtectHome=read-only
+PrivateTmp=yes
+PrivateDevices=yes
+ProtectKernelTunables=yes
+ProtectKernelModules=yes
+ProtectKernelLogs=yes
+ProtectControlGroups=yes
+ProtectClock=yes
+ProtectHostname=yes
+ProtectProc=invisible
+RestrictNamespaces=yes
+RestrictRealtime=yes
+RestrictSUIDSGID=yes
+LockPersonality=yes
+SystemCallArchitectures=native
+RestrictAddressFamilies=AF_INET AF_INET6 AF_UNIX
+InaccessiblePaths=-/run/docker.sock -/var/run/docker.sock

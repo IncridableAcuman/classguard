@@ -3,11 +3,13 @@
 //
 //	classguard-backup keygen KEYFILE           make a key pair: private key to KEYFILE (keep it offline), public key printed
 //	classguard-backup stream                   receive the log continuously (service)
-//	classguard-backup daily                    base backup, configuration backup, retention, verification (timer)
-//	classguard-backup base|config|prune|verify one step
+//	classguard-backup daily                    base backup, retention, verification (timer)
+//	classguard-backup config                   configuration backup (as root, timer)
+//	classguard-backup base|prune|verify        one step
 //	classguard-backup restore --identity KEY --target DIR [--base NAME]
 //	classguard-backup restore-test --identity KEY
 //	classguard-backup wal-fetch --repository DIR --identity KEY NAME DEST   (restore_command)
+//	classguard-backup decrypt --identity KEY FILE > OUT   (one file of the folder, for example a configuration backup)
 //	classguard-backup status
 //
 // Every command but keygen and wal-fetch reads --config (default /etc/classguard/backup/backup.json).
@@ -21,6 +23,7 @@ import (
 	"log/slog"
 	"os"
 	"os/signal"
+	"path/filepath"
 	"syscall"
 
 	"filippo.io/age"
@@ -43,6 +46,8 @@ func main() {
 		err = keygen(args)
 	case "wal-fetch":
 		err = walFetch(args)
+	case "decrypt":
+		err = decrypt(args)
 	default:
 		err = withTool(cmd, args, log)
 	}
@@ -82,6 +87,30 @@ func keygen(args []string) error {
 	}
 	fmt.Println(id.Recipient())
 	return nil
+}
+
+func decrypt(args []string) error {
+	fs := flag.NewFlagSet("decrypt", flag.ContinueOnError)
+	identity := fs.String("identity", "", "private key file")
+	if err := fs.Parse(args); err != nil {
+		return err
+	}
+	if fs.NArg() != 1 || *identity == "" {
+		return errors.New("usage: decrypt --identity KEY FILE > OUT")
+	}
+	file, err := filepath.Abs(fs.Arg(0))
+	if err != nil {
+		return err
+	}
+	id, err := ops.LoadIdentity(*identity)
+	if err != nil {
+		return err
+	}
+	r, err := repo.Open(filepath.Dir(file), "")
+	if err != nil {
+		return err
+	}
+	return r.Decrypt(filepath.Base(file), id, os.Stdout)
 }
 
 func walFetch(args []string) error {
@@ -144,13 +173,9 @@ func withTool(cmd string, args []string, log *slog.Logger) error {
 	case "verify":
 		return t.Verify()
 	case "daily":
-		// Each step runs even when an earlier one failed; the first failure is returned.
-		errs := []error{t.Base(ctx)}
-		if len(c.ConfigPaths) > 0 {
-			errs = append(errs, t.ConfigBackup())
-		}
-		errs = append(errs, t.Prune(), t.Verify())
-		return errors.Join(errs...)
+		// Each step runs even when an earlier one failed. The configuration backup is its own command: it runs as
+		// root (classguard-backup-config.service), because each secret folder is readable only by its own account.
+		return errors.Join(t.Base(ctx), t.Prune(), t.Verify())
 	case "restore":
 		if *identity == "" || *target == "" {
 			return errors.New("restore needs --identity and --target")

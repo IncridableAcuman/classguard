@@ -102,20 +102,32 @@ func TestBackupAndRestoreAgainstPostgreSQL(t *testing.T) {
 		!strings.Contains(s.Config.Message, "missing") || s.BaseCount != 1 || s.OldestPoint == nil {
 		t.Fatalf("state %+v", s)
 	}
+	// The configuration backup opens with the private key and holds the configured file.
+	configs, _ := r.List("config")
+	out, err := exec.Command(testBinary(t), "decrypt", "--identity", keyFile,
+		filepath.Join(repoDir, "config", configs[0]+".age")).Output()
+	must(t, err)
+	cmd := exec.Command("tar", "-tz")
+	cmd.Stdin = strings.NewReader(string(out))
+	names, err := cmd.Output()
+	must(t, err)
+	if !strings.Contains(string(names), "close.sql") {
+		t.Fatalf("configuration backup holds %s", names)
+	}
 	if entries, _ := os.ReadDir(c.WorkDir); len(entries) != 1 { // only the log spool stays
 		t.Fatalf("work folder left behind: %v", entries)
 	}
 
 	// A missing segment in the middle: verification fails and a restore refuses (D-31).
-	names, _ := r.List("wal")
+	walNames, _ := r.List("wal")
 	var segs []string
-	for _, n := range names {
+	for _, n := range walNames {
 		if len(n) == 24 {
 			segs = append(segs, n)
 		}
 	}
 	if len(segs) < 3 {
-		t.Fatalf("expected at least 3 complete segments, have %v", names)
+		t.Fatalf("expected at least 3 complete segments, have %v", walNames)
 	}
 	must(t, os.Rename(filepath.Join(repoDir, "wal", segs[1]+".age"), filepath.Join(root, "moved")))
 	if err := tool.Verify(); err == nil || !strings.Contains(err.Error(), "missing") {
@@ -137,16 +149,21 @@ func TestBackupAndRestoreAgainstPostgreSQL(t *testing.T) {
 }
 
 // testBinary builds the command, which recovery calls as restore_command.
+var builtBinary string
+
 func testBinary(t *testing.T) string {
 	t.Helper()
-	bin := filepath.Join(os.TempDir(), "classguard-backup-test-bin")
-	if _, err := os.Stat(bin); err != nil {
+	if builtBinary == "" {
+		dir, err := os.MkdirTemp("", "classguard-backup-bin-")
+		must(t, err)
+		bin := filepath.Join(dir, "classguard-backup")
 		out, err := exec.Command("go", "build", "-o", bin, "uz.classguard/backup/cmd/classguard-backup").CombinedOutput()
 		if err != nil {
 			t.Fatalf("build: %v\n%s", err, out)
 		}
+		builtBinary = bin
 	}
-	return bin
+	return builtBinary
 }
 
 func must(t *testing.T, err error) {

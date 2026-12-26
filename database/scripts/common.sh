@@ -18,7 +18,7 @@ require_secret_file() {
 # like migrate.sh does for the migration user. Asks for your sudo password only when one of them is installed.
 install_maintenance_ca() {
     local name
-    for name in partition retention; do
+    for name in partition retention backup; do
         if id "classguard-$name" >/dev/null 2>&1 && [ -e "/etc/classguard/$name" ]; then
             sudo install -o root -g "classguard-$name" -m 640 "$CLASSGUARD_SECRETS_DIR/postgres-tls/ca.crt" \
                 "/etc/classguard/$name/database-ca.crt"

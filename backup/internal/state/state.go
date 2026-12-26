@@ -75,7 +75,13 @@ func Update(path string, change func(*State)) error {
 		return err
 	}
 	// Readable by the server's account; no secret inside.
-	return repo.WriteFileAtomic(path, data, 0o644)
+	if err := repo.WriteFileAtomic(path, data, 0o644); err != nil {
+		return err
+	}
+	if os.Geteuid() == 0 {
+		repo.OwnLike(filepath.Dir(path), path, path+".lock")
+	}
+	return nil
 }
 
 // Read reads the file.

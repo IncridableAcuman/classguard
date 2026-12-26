@@ -1,0 +1,13 @@
+# Daily start of the ClassGuard base backup and of the configuration backup (map section 16).
+[Unit]
+Description=Daily ClassGuard backup
+
+[Timer]
+OnCalendar=*-*-* 02:00:00
+RandomizedDelaySec=20m
+AccuracySec=1m
+Persistent=true
+Unit=classguard-backup-daily.service
+
+[Install]
+WantedBy=timers.target
