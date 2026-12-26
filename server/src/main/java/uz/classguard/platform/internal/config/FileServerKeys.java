@@ -26,6 +26,23 @@ class FileServerKeys {
         return () -> failureKey.clone();
     }
 
+    /** The rules signing key (C-4), or none when the optional setting is absent. */
+    @Bean
+    uz.classguard.platform.api.RulesSigningKey rulesSigningKey(ClassGuardConfiguration configuration) {
+        if (configuration.rulesSigningKeyFile() == null) {
+            return uz.classguard.platform.api.RulesSigningKey.NONE;
+        }
+        Secret secret = new SecretFilePolicy().read(ConfigurationValidator.RULES_SIGNING_KEY_FILE,
+                configuration.rulesSigningKeyFile().toString());
+        char[] value = secret.copyValue();
+        try {
+            return Ed25519RulesKey.fromPem(value);
+        } finally {
+            Arrays.fill(value, '\0');
+            secret.destroy();
+        }
+    }
+
     private static byte[] read(String key, String path) {
         Secret secret = new SecretFilePolicy().read(key, path);
         char[] value = secret.copyValue();

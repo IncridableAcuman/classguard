@@ -46,6 +46,12 @@ class DeviceConfiguration {
         return new DeviceHeartbeat(storage, audit, storageState);
     }
 
+    /** Who an agent is, for agent routes of other modules (classroom track C-4). */
+    @Bean
+    uz.classguard.device.api.AgentIdentity agentIdentity(Storage storage) {
+        return new DeviceAgentIdentity(storage);
+    }
+
     /** Read access of policy to rooms (classroom track C-2). */
     @Bean
     uz.classguard.device.api.RoomReach roomReach() {

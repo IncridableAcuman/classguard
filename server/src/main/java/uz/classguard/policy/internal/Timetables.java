@@ -310,6 +310,12 @@ public class Timetables {
         return value;
     }
 
+    /** The organization's time zone of the session (C-4). */
+    static String zoneOf(StorageSession s) {
+        return s.queryOne("SELECT time_zone FROM app.timetable_setting").map(r -> r.getString("time_zone"))
+                .orElse(DEFAULT_ZONE);
+    }
+
     private Zone zone(StorageSession s, boolean lock) {
         return s.queryOne("SELECT time_zone, revision FROM app.timetable_setting" + (lock ? " FOR UPDATE" : ""))
                 .map(r -> new Zone(r.getString("time_zone"), r.getLong("revision"))).orElse(new Zone(DEFAULT_ZONE, 0));

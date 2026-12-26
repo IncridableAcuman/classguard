@@ -30,6 +30,12 @@ public final class ConfigurationValidator {
     public static final String DB_CA_CERTIFICATE_FILE = "classguard.database.ca-certificate-file";
     /** Key of the protected hash of failed sign-ins, outside the database (DATABASE_ARCHITECTURE §4, D-61). */
     public static final String SIGN_IN_FAILURE_KEY_FILE = "classguard.sign-in.failure-key-file";
+    /**
+     * Optional (classroom track C-4): the Ed25519 private key that signs the effective rules of the devices, a PEM
+     * file ({@code openssl genpkey -algorithm ed25519}). Without it the agent rules route answers 503; where the key
+     * lives in production is D-35.
+     */
+    public static final String RULES_SIGNING_KEY_FILE = "classguard.rules.signing-key-file";
 
     /** Agent TLS name of D-158 (optional; all three agent keys together or none). */
     public static final String AGENT_SERVER_NAME = "classguard.agent.server-name";
@@ -85,6 +91,8 @@ public final class ConfigurationValidator {
 
         Path databaseCa = plainFile(properties, DB_CA_CERTIFICATE_FILE, problems);
         Path failureKey = secretFile(properties, SIGN_IN_FAILURE_KEY_FILE, problems);
+        Path rulesKey = properties.getProperty(RULES_SIGNING_KEY_FILE) == null ? null
+                : secretFile(properties, RULES_SIGNING_KEY_FILE, problems);
 
         ClassGuardConfiguration.AgentName agent = agent(properties, problems);
         if (agent != null && agent.onNetwork() && port != null && agent.networkPort().equals(port)) {
@@ -95,7 +103,7 @@ public final class ConfigurationValidator {
             throw new ConfigurationException(problems);
         }
         return new ClassGuardConfiguration(address, port, certificate, privateKey, application, databaseCa,
-                failureKey, agent);
+                failureKey, agent, rulesKey);
     }
 
     /** The agent name (D-158): absent when none of its keys is given; all three are needed when one is given. */

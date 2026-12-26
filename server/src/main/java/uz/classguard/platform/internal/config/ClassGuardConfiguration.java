@@ -13,7 +13,16 @@ public record ClassGuardConfiguration(
         DatabaseAccount applicationDatabase,
         Path databaseCaCertificateFile,
         Path signInFailureKeyFile,
-        AgentName agent) {
+        AgentName agent,
+        Path rulesSigningKeyFile) {
+
+    /** Without the rules signing key (C-4), as before it existed. */
+    public ClassGuardConfiguration(String serverAddress, int serverPort, Path tlsCertificateFile, Path tlsPrivateKeyFile,
+            DatabaseAccount applicationDatabase, Path databaseCaCertificateFile, Path signInFailureKeyFile,
+            AgentName agent) {
+        this(serverAddress, serverPort, tlsCertificateFile, tlsPrivateKeyFile, applicationDatabase,
+                databaseCaCertificateFile, signInFailureKeyFile, agent, null);
+    }
 
     /**
      * The agent TLS name of D-158 (one port, two names) with its own certificate and key files; {@code null} when no
