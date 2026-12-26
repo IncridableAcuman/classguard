@@ -392,10 +392,13 @@ Answer of 2026-12-26. The Product Owner asked that ClassGuard offer the capabili
 
 | ID | Question | Decision | Changes | Status |
 |---|---|---|---|---|
-| D-162 | Where do the classroom capabilities go (website block and allow lists, rules per room and branch, fast signed rule delivery)? | **Education first**: the classroom capabilities come before the other UEM work. | D-01 (MVP_DEFINITION.md §4: web filtering, the classroom offer) and OQ-008 for these capabilities; the order of milestones after M4 | `APPROVED` |
-| D-163 | Guardo shows who sits at a computer and offers screen viewing; SRS §7.3 forbids user names and screen content. | **Only the signed-in user**: the name of the account signed in now is shown; no history of it is kept; no screen viewing, no screen content. | SRS §7.3 for this one value; everything else of §7.3 stays | `APPROVED` |
-| D-164 | Which operating system does the first agent support? | **Windows first**, Linux after it. | SRS §4.1 order (Linux VS-1 first); which Windows versions stays open (D-28) | `APPROVED` |
-| D-165 | Which capabilities beyond Guardo? | **Lesson schedules**: rules by timetable (other sites allowed by lesson and time, free in breaks). Not chosen: class mode and screen lock by the teacher, application and game blocking, reports and Telegram alerts. | New capability | `APPROVED` |
+| D-165 | Where do the classroom capabilities go (website block and allow lists, rules per room and branch, fast signed rule delivery)? | **Education first**: the classroom capabilities come before the other UEM work. | D-01 (MVP_DEFINITION.md §4: web filtering, the classroom offer) and OQ-008 for these capabilities; the order of milestones after M4 | `APPROVED` |
+| D-166 | Guardo shows who sits at a computer and offers screen viewing; SRS §7.3 forbids user names and screen content. | **Only the signed-in user**: the name of the account signed in now is shown; no history of it is kept; no screen viewing, no screen content. | SRS §7.3 for this one value; everything else of §7.3 stays | `APPROVED` |
+| D-167 | Which operating system does the first agent support? | **Windows first**, Linux after it. | SRS §4.1 order (Linux VS-1 first); which Windows versions stays open (D-28) | `APPROVED` |
+| D-168 | Which capabilities beyond Guardo? | **Lesson schedules**: rules by timetable (other sites allowed by lesson and time, free in breaks). Not chosen: class mode and screen lock by the teacher, application and game blocking, reports and Telegram alerts. | New capability | `APPROVED` |
+
+Numbering: first entered as D-162 to D-165; renumbered D-165 to D-168 on 2026-12-26 because D-162 to D-164 were
+already given on `main` to the M4-1 answer (§1.25: suspended organization, repeat audit, M4-1 acceptance).
 
 These answers do not approve: an agent route other than `POST /agent/v1/enroll` (D-157 stays open), the Windows
 versions (D-28), production certificates (D-35), the delivery time of rule changes, the enforcement method in

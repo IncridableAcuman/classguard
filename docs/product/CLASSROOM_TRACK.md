@@ -1,6 +1,6 @@
 # Classroom track (education first)
 
-Decisions: register §1.26 (D-162 to D-165), 2026-12-26. The classroom capabilities come before the other UEM work;
+Decisions: register §1.26 (D-165 to D-168), 2026-12-26. The classroom capabilities come before the other UEM work;
 the first agent is for Windows; only the name of the account signed in now is shown (no history, no screen); lesson
 schedules are the capability beyond Guardo PC. Status of every row below: `PLANNED` unless a later commit says more.
 
@@ -29,8 +29,8 @@ content). Earlier reading: `COMPETITOR_ANALYSIS.md` §3.
 - Tenant isolation in the database (row-level security), an audit chain, recent verification for risky actions.
 - Device identity by a key in TLS (D-156), not a reusable code alone; enrollment refusals recorded and limited.
 - Versioned rules with restore, a preview of the reach before assignment (FR-POL-001/2).
-- Lesson schedules (D-165): rules by timetable, evaluated on the computer, so they also work offline.
-- Privacy: only the current account name (D-163); no browsing history, no screen content.
+- Lesson schedules (D-168): rules by timetable, evaluated on the computer, so they also work offline.
+- Privacy: only the current account name (D-166); no browsing history, no screen content.
 
 ## 3. Milestones
 
