@@ -5,15 +5,14 @@
 
 const SITE = {
   // Contact details: leave a value empty to show it as "to be added".
-  email: '',          // for example 'info@classguard.uz'
-  phone: '',          // for example '+998 90 123 45 67'
-  telegram: '',       // for example 'classguard_uz' (without @)
+  email: 'abdusharipovizzat03@gmail.com',
+  phone: '+998 50 702 21 71',
+  telegram: 'abdusharipovizzatbek',   // without @
   address: '',        // for example 'Toshkent sh., ...'
 };
 
 // Photo per founder, same order as founders.people (file name without extension; .webp and .jpg both exist).
-// Bahrom's photo is a stand-in until his own arrives: add assets/founder-2.webp/.jpg and change the second entry.
-const FOUNDER_PHOTOS = ['assets/founder-1', 'assets/founder-1'];
+const FOUNDER_PHOTOS = ['assets/founder-1', 'assets/founder-2'];
 
 const TEXT = {
   uz: {
