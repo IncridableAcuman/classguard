@@ -80,6 +80,24 @@ work of another session) and the LAN install blocks `installInsecureTest`. Open 
 signing key is kept in production (D-35 kind), how the public key reaches the agent (installer, C-7), whether the
 heartbeat's `policyChanged` should say when the checksum differs.
 
+**C-5b built** (2026-12-26, not accepted, not yet run on Windows): the agent installs the rules public key
+(`enroll -rules-key FILE` or `rules-key -key FILE`; PEM from `openssl pkey -pubout`), fetches `GET /agent/v1/rules`
+every 2 minutes (304 while unchanged), verifies the Ed25519 signature, refuses rules for another device or older than
+the applied ones, keeps the last verified rules in `rules.json` for offline use, evaluates the timetable every 5 s in the
+organization's time zone and writes the managed policies of Chrome, Edge and Firefox under `HKLM\SOFTWARE\Policies`
+(D-172: block → URLBlocklist; allow_only → URLBlocklist `*` plus URLAllowlist; Firefox WebsiteFilter; private and guest
+windows off while a rule set is active). While a rule set is active other browsers (Opera, Brave, Vivaldi, Yandex and
+others) are stopped; Firefox is closed when its policies change (it reads them only at start). The heartbeat reports
+the applied checksum (`policyChecksum`); uninstall removes the policies. Checks: Go tests (rules, enforce, apply, client;
+race detector on), Windows build and vet; Playwright `e2e/agent-rules.spec.ts` 3/3 against the real server: the
+signature verifies with the public key in Node, 304, 401 without a credential, the device page shows the rules, and the
+Linux build of the agent enrolls, fetches, verifies and keeps the rules. The registry writes and stopping browsers run
+only on Windows and are not yet checked there (D-175, the Product Owner's computer). The server refuses the signing key
+in a folder other accounts can write (keep it in a 0700 folder). Defaults chosen, open for the Product Owner: the
+agent's policy values replace other policies of the same names (a school GPO with its own URLBlocklist is overwritten);
+the stopped browsers are only logged on the computer (D-172 "reported as an event" needs an agent event route); a
+revoked device keeps its last rules; how the public key reaches the computer (installer, C-7).
+
 **C-5a built** (2026-12-26, not accepted, not yet run on Windows): server `POST /agent/v1/heartbeat` (change file
 0023, `lookup.device_credential`, activation with `device.activated`, account signed in now as latest value, console
 "Signed in now" with an administrator warning); Go module `agent/` (DPAPI key file, enroll, heartbeat 30 s ±10 %,
