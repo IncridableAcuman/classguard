@@ -129,6 +129,26 @@ class ConsoleFiles {
         return page();
     }
 
+    @GetMapping("/users")
+    ResponseEntity<?> users() {
+        return page();
+    }
+
+    @GetMapping("/profile")
+    ResponseEntity<?> profile() {
+        return page();
+    }
+
+    @GetMapping("/invitation")
+    ResponseEntity<?> invitation() {
+        return page();
+    }
+
+    @GetMapping("/password-reset")
+    ResponseEntity<?> passwordReset() {
+        return page();
+    }
+
     private ResponseEntity<?> page() {
         if (directory == null) {
             return notFound();
