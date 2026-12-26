@@ -38,7 +38,8 @@ import uz.classguard.platform.api.StorageSession;
  * used one is refused.</li>
  * </ul>
  * Every change writes its audit record in the same transaction (enrollment → audit, D-155) and is refused in the
- * storage state. Redemption by the agent is {@link DeviceEnrollmentService} (D-110 A).
+ * storage state. Redemption by an agent (the use of a token) is {@link EnrollmentRedemption}; a used token names its
+ * device in the list.
  */
 public class EnrollmentTokens {
 

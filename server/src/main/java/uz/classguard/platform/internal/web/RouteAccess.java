@@ -4,7 +4,6 @@ import java.util.ArrayList;
 import java.util.HashSet;
 import java.util.List;
 import java.util.Set;
-import uz.classguard.platform.api.AgentKey;
 import uz.classguard.platform.api.ConsoleAuthentication.ConsolePrincipal;
 import uz.classguard.platform.api.RecentVerification;
 import uz.classguard.platform.api.RouteRule;
@@ -20,28 +19,13 @@ final class RouteAccess {
 
     /** Result of the check. */
     enum Decision {
-        ALLOW, SESSION_ENDED, PERMISSION_MISSING, VERIFICATION_REQUIRED, CREDENTIAL_REFUSED
+        ALLOW, SESSION_ENDED, PERMISSION_MISSING, VERIFICATION_REQUIRED
     }
 
     private RouteAccess() {
     }
 
     static Decision decide(RouteRule rule, ConsolePrincipal principal, RecentVerification verification) {
-        return decide(rule, principal, null, verification);
-    }
-
-    /**
-     * {@code agentKey} is the device key of a request on the agent name ({@link AgentRequestFilter}), else
-     * {@code null}. An agent route needs it and never accepts a session; a console route never accepts it.
-     */
-    static Decision decide(RouteRule rule, ConsolePrincipal principal, AgentKey agentKey,
-            RecentVerification verification) {
-        if (rule.access() == RouteRule.Access.ENROLLMENT) {
-            return agentKey != null ? Decision.ALLOW : Decision.CREDENTIAL_REFUSED;
-        }
-        if (agentKey != null) {
-            return Decision.SESSION_ENDED;
-        }
         if (rule.access() == RouteRule.Access.OPEN) {
             return Decision.ALLOW;
         }

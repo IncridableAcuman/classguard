@@ -44,11 +44,9 @@ test('IT Administrator: devices, filters, sort, paging, details 404 and sign-out
     if (r.url().includes('/api/v1/devices')) requests.push(r.url());
   });
   await signIn(page, 'admin@e2e.test', 'admin');
-  // Devices exist only if the agent enrolled some (M4-1); the console never offers to create one.
-  await expect(page.getByText('No devices yet').or(page.getByRole('table'))).toBeVisible();
-  await expect(page.getByRole('button', { name: /enrol/i })).toHaveCount(0);
+  // Devices come only from enrollment by an agent (M4-1): the console has no way to create one.
+  await expect(page.getByRole('button', { name: /^enrol/i })).toHaveCount(0);
 
-  // No device is active: no heartbeat exists yet (D-157), so enrolled devices stay pending.
   await page.getByLabel('State').selectOption('active');
   await expect(page.getByText('No device matches these filters')).toBeVisible();
   await page.getByLabel('Sort').selectOption('lastSeen');
@@ -59,7 +57,7 @@ test('IT Administrator: devices, filters, sort, paging, details 404 and sign-out
   expect(requests.at(-1)).toContain('sort=lastSeen');
   expect(requests.at(-1)).toContain('state=active');
   await page.getByRole('button', { name: 'Clear filters' }).click();
-  await expect(page).not.toHaveURL(/state=active/);
+  await expect(page).toHaveURL(/\/devices\?sort=lastSeen$/);
 
   // Details of an unknown device: the server's 404, the same as for a device of another organization.
   await page.goto('/devices/00000000-0000-4000-8000-000000000001');
@@ -91,7 +89,7 @@ test('IT Administrator: create, refuse duplicate, rename and delete a static gro
   await expect(page.getByRole('heading', { name, level: 1 })).toBeVisible();
   await expect(page.getByText('No devices in this group')).toBeVisible();
 
-  // Membership: only pending or active devices can be offered (enrolled by the agent, M4-1); none is added here.
+  // Membership: the dialog offers only pending or active devices (none, or those enrolled by an earlier run).
   await page.getByRole('button', { name: 'Add devices…' }).click();
   await expect(page.getByRole('dialog')).toBeVisible();
   await page.getByRole('button', { name: 'Cancel' }).click();

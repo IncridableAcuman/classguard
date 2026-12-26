@@ -38,6 +38,42 @@ describe('device details', () => {
     expect(screen.getAllByText('Not reported').length).toBeGreaterThan(0);
   });
 
+  it('shows a pending device with its credential metadata and never a key', async () => {
+    const fingerprint = '9f'.repeat(32);
+    serve(details({
+      state: 'pending', connection: 'never_connected', lastSeen: null, activatedAt: null, keyProtection: 'file',
+      credential: {
+        fingerprint, state: 'valid', startedAt: '2026-12-26T10:00:00Z', expiresAt: '2027-03-26T10:00:00Z',
+        firstUsedAt: null, endedAt: null, endReason: null, keyProtection: 'file',
+      },
+    }));
+    renderAt('/devices/d-1');
+    expect(await screen.findByRole('heading', { name: 'Lab-PC-01', level: 1 })).toBeInTheDocument();
+    expect(screen.getByRole('note')).toHaveTextContent(/Enrolled, waiting for the first contact/);
+    const card = screen.getByRole('heading', { name: 'Credential' }).closest('.card') as HTMLElement;
+    expect(within(card).getByText('Valid')).toBeInTheDocument();
+    expect(within(card).getByLabelText('Key fingerprint')).toHaveTextContent(fingerprint);
+    expect(within(card).getByText('Not yet')).toBeInTheDocument();
+    expect(card).not.toHaveTextContent(/PRIVATE KEY|BEGIN/);
+  });
+
+  it('shows an ended credential with its reason after revocation', async () => {
+    serve(details({
+      state: 'revoked', revokedAt: '2026-12-26T11:00:00Z',
+      credential: {
+        fingerprint: 'ab'.repeat(32), state: 'ended', startedAt: '2026-12-26T10:00:00Z',
+        expiresAt: '2027-03-26T10:00:00Z', firstUsedAt: null, endedAt: '2026-12-26T11:00:00Z',
+        endReason: 'revoked', keyProtection: null,
+      },
+    }));
+    renderAt('/devices/d-1');
+    const heading = await screen.findByRole('heading', { name: 'Credential' });
+    const card = heading.closest('.card') as HTMLElement;
+    expect(card.querySelector('.badge-credential-ended')).toHaveTextContent('Ended');
+    expect(within(card).getByText(/\(revoked\)/)).toBeInTheDocument();
+    expect(screen.queryByText(/waiting for the first contact/)).not.toBeInTheDocument();
+  });
+
   it('reads the history, newest first, with a type filter and "Show more"', async () => {
     const server = serve(details());
     server.set('GET /api/v1/devices/d-1/events', (call) =>
@@ -195,30 +231,5 @@ describe('device details', () => {
     await user.click(within(dialog).getByRole('button', { name: 'Add' }));
     expect(await screen.findByText('Lab-PC-01 added to the group.')).toBeInTheDocument();
     expect(server.callsTo('POST /api/v1/groups/g-1/members')[0]?.body).toEqual({ add: ['d-1'] });
-  });
-
-  it('shows a pending enrolled device with its credential: status, protection, grouped fingerprint and end', async () => {
-    serve(details({
-      state: 'pending', activatedAt: null, connection: 'never_connected', keyProtection: 'file',
-      keyFingerprint: 'a1b2c3d4'.repeat(8), credentialStartedAt: '2026-12-26T10:00:00Z',
-      credentialExpiresAt: '2099-03-26T10:00:00Z',
-    }));
-    renderAt('/devices/d-1');
-    expect(await screen.findByText('Waiting for the first heartbeat.')).toBeInTheDocument();
-    const card = screen.getByRole('heading', { name: 'Credential' }).closest('.card') as HTMLElement;
-    expect(within(card).getByText('Valid')).toBeInTheDocument();
-    expect(within(card).getByText('file')).toBeInTheDocument();
-    expect(within(card).getByLabelText('Key fingerprint')).toHaveTextContent('a1b2 c3d4 a1b2');
-  });
-
-  it('shows an ended credential after revocation and an expired one after its end', async () => {
-    serve(details({ state: 'revoked', revokedAt: '2026-12-26T11:00:00Z', keyProtection: 'file' }));
-    renderAt('/devices/d-1');
-    const card = (await screen.findByRole('heading', { name: 'Credential' })).closest('.card') as HTMLElement;
-    expect(within(card).getByText('Ended')).toBeInTheDocument();
-    expect(within(card).getAllByText('None').length).toBeGreaterThan(0);
-    const { credentialStatus } = await import('./DeviceDetailsPage');
-    expect(credentialStatus(details({ state: 'active', keyFingerprint: 'f'.repeat(64),
-      credentialExpiresAt: '2026-12-26T10:00:00Z' }), new Date('2026-12-27T00:00:00Z')).label).toBe('Expired');
   });
 });

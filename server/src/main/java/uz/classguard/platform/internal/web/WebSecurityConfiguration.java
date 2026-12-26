@@ -12,13 +12,11 @@ import java.util.List;
 import org.springframework.security.authorization.AuthorizationDecision;
 import org.springframework.security.authorization.AuthorizationManager;
 import org.springframework.security.web.access.intercept.RequestAuthorizationContext;
-import uz.classguard.platform.api.AgentKey;
 import uz.classguard.platform.api.ConsoleAuthentication;
 import uz.classguard.platform.api.ConsoleAuthentication.ConsolePrincipal;
 import uz.classguard.platform.api.RecentVerification;
 import uz.classguard.platform.api.RouteRule;
 import uz.classguard.platform.api.RouteRules;
-import uz.classguard.platform.internal.config.ClassGuardConfiguration;
 
 /**
  * Access rules of every route (BACKEND_ARCHITECTURE §1, SECURITY_ARCHITECTURE §2, FR-IAM-007): the default is
@@ -45,17 +43,20 @@ class WebSecurityConfiguration {
 
     @Bean
     SecurityFilterChain securityFilterChain(HttpSecurity http, ConsoleAuthentication authentication,
-            List<RouteRules> modules, RecentVerification verification, ClassGuardConfiguration configuration)
-            throws Exception {
+            List<RouteRules> modules, RecentVerification verification,
+            org.springframework.beans.factory.ObjectProvider<uz.classguard.platform.internal.config.ClassGuardConfiguration>
+                    configuration) throws Exception {
         List<RouteRule> rules = RouteAccess.collect(modules);
-        String agentName = configuration.agentTls() == null ? null : configuration.agentTls().serverName();
+        uz.classguard.platform.internal.config.ClassGuardConfiguration checked = configuration.getIfAvailable();
+        String agentName = checked == null ? null : checked.agentServerName().orElse(null);
         http.csrf(c -> c.disable())
                 .formLogin(f -> f.disable())
                 .httpBasic(b -> b.disable())
                 .logout(l -> l.disable())
                 .requestCache(r -> r.disable())
                 .sessionManagement(s -> s.sessionCreationPolicy(SessionCreationPolicy.STATELESS))
-                .addFilterBefore(new AgentRequestFilter(agentName), AnonymousAuthenticationFilter.class)
+                // D-158: agent routes only on the agent name, nothing else there (first, before any console check).
+                .addFilterBefore(new AgentNameFilter(agentName), AnonymousAuthenticationFilter.class)
                 .addFilterBefore(new ConsoleRequestFilter(), AnonymousAuthenticationFilter.class)
                 .addFilterBefore(new SessionCookieFilter(authentication), AnonymousAuthenticationFilter.class)
                 .authorizeHttpRequests(a -> {
@@ -66,13 +67,8 @@ class WebSecurityConfiguration {
                     a.anyRequest().denyAll();
                 })
                 .exceptionHandling(e -> e
-                        .authenticationEntryPoint((request, response, failure) -> {
-                            if (request.getRequestURI().startsWith(AgentRequestFilter.PREFIX)) {
-                                ApiErrorWriter.write(response, 401, "credential_refused", "Credential refused.");
-                            } else {
-                                ApiErrorWriter.write(response, 401, "session_ended", "No valid session.");
-                            }
-                        })
+                        .authenticationEntryPoint((request, response, failure) ->
+                                ApiErrorWriter.write(response, 401, "session_ended", "No valid session."))
                         .accessDeniedHandler((request, response, failure) -> {
                             if (Boolean.TRUE.equals(request.getAttribute(VERIFICATION_MISSING))) {
                                 ApiErrorWriter.write(response, 403, "verification_required",
@@ -104,9 +100,7 @@ class WebSecurityConfiguration {
         return (authentication, context) -> {
             Object principal = authentication.get() == null ? null : authentication.get().getPrincipal();
             ConsolePrincipal console = principal instanceof ConsolePrincipal p ? p : null;
-            Object key = context.getRequest().getAttribute(AgentKey.ATTRIBUTE);
-            RouteAccess.Decision decision = RouteAccess.decide(rule, console, key instanceof AgentKey k ? k : null,
-                    verification);
+            RouteAccess.Decision decision = RouteAccess.decide(rule, console, verification);
             if (decision == RouteAccess.Decision.VERIFICATION_REQUIRED) {
                 context.getRequest().setAttribute(VERIFICATION_MISSING, Boolean.TRUE);
             }

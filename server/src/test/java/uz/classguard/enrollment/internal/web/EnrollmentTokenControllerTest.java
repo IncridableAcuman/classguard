@@ -31,9 +31,6 @@ import org.springframework.test.web.servlet.MockMvc;
 import org.springframework.test.web.servlet.setup.MockMvcBuilders;
 import uz.classguard.enrollment.internal.EnrollmentInvalid;
 import uz.classguard.enrollment.internal.EnrollmentTokens;
-import uz.classguard.enrollment.internal.UserMinuteLimit;
-import java.time.Clock;
-import java.time.ZoneOffset;
 import uz.classguard.platform.api.ConsoleAuthentication.ConsolePrincipal;
 import uz.classguard.platform.api.OrganizationId;
 
@@ -43,6 +40,9 @@ class EnrollmentTokenControllerTest {
     private static final Instant NOW = Instant.parse("2026-12-25T10:00:00Z");
     private static final String VALUE = "q2H1y9bW0cXnU4mJ7sPzA6kLrT3vE8dFgYhNiOoQwKs";
     private final EnrollmentTokens tokens = mock(EnrollmentTokens.class);
+    /** The general console limit (D-159), switchable per test. */
+    private java.time.Duration waiting;
+    private final uz.classguard.platform.api.ConsoleRequestLimit limit = user -> java.util.Optional.ofNullable(waiting);
     private MockMvc mvc;
     private ConsolePrincipal admin;
     private final UUID id = UUID.randomUUID();
@@ -50,8 +50,7 @@ class EnrollmentTokenControllerTest {
     @BeforeEach
     void setUp() {
         // Same reading rule as the server (application.properties: fail-on-unknown-properties, AT-084).
-        mvc = MockMvcBuilders.standaloneSetup(new EnrollmentTokenController(tokens,
-                new UserMinuteLimit(Clock.fixed(NOW, ZoneOffset.UTC))))
+        mvc = MockMvcBuilders.standaloneSetup(new EnrollmentTokenController(tokens, limit))
                 .setMessageConverters(new JacksonJsonHttpMessageConverter(JsonMapper.builder()
                         .enable(DeserializationFeature.FAIL_ON_UNKNOWN_PROPERTIES).build()))
                 .setCustomArgumentResolvers(new AuthenticationPrincipalArgumentResolver()).build();
@@ -151,15 +150,27 @@ class EnrollmentTokenControllerTest {
         verifyNoInteractions(tokens);
     }
 
-    /** D-159: the token routes fall under the console limit of 300 requests per user per minute. */
     @Test
-    void the301stRequestOfAUserInOneMinuteGets429WithAWaitingTime() throws Exception {
-        when(tokens.list(admin, null, null, null)).thenReturn(new EnrollmentTokens.Page(List.of(), null));
-        for (int i = 0; i < UserMinuteLimit.PER_MINUTE; i++) {
-            mvc.perform(get("/api/v1/enrollment-tokens")).andExpect(status().isOk());
-        }
+    void aUsedTokenNamesItsDevice() throws Exception {
+        UUID device = UUID.randomUUID();
+        when(tokens.list(admin, "used", null, null)).thenReturn(new EnrollmentTokens.Page(List.of(
+                new EnrollmentTokens.Listed(id, "Lab", "used", NOW, "Admin", NOW.plusSeconds(86_400), null, null,
+                        NOW.plusSeconds(60), device)), null));
+        mvc.perform(get("/api/v1/enrollment-tokens").param("state", "used")).andExpect(status().isOk())
+                .andExpect(jsonPath("$.items[0].state").value("used"))
+                .andExpect(jsonPath("$.items[0].usedAt").value("2026-12-25T10:01:00Z"))
+                .andExpect(jsonPath("$.items[0].deviceId").value(device.toString()));
+    }
+
+    /** D-159: above the general console limit every token route answers 429 with the waiting time, before any work. */
+    @Test
+    void aboveTheConsoleLimitEveryRouteAnswers429() throws Exception {
+        waiting = java.time.Duration.ofSeconds(17);
         mvc.perform(get("/api/v1/enrollment-tokens")).andExpect(status().isTooManyRequests())
-                .andExpect(jsonPath("$.code").value("limit_reached"))
-                .andExpect(header().exists("Retry-After"));
+                .andExpect(header().string("Retry-After", "17")).andExpect(jsonPath("$.code").value("limit_reached"));
+        mvc.perform(post("/api/v1/enrollment-tokens").contentType(MediaType.APPLICATION_JSON).content("{\"count\":1}"))
+                .andExpect(status().isTooManyRequests());
+        mvc.perform(delete("/api/v1/enrollment-tokens/" + id)).andExpect(status().isTooManyRequests());
+        verifyNoInteractions(tokens);
     }
 }

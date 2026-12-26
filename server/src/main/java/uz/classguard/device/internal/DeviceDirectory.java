@@ -24,8 +24,8 @@ import uz.classguard.platform.api.Storage;
  * (default) or last contact (newest first, never connected last); pages of 50 (at most 200) with a cursor that
  * carries the sort key and the identity, so pages neither repeat nor skip a device. The cursor holds only values for
  * placeholders; the organization always comes from the session (forced row rules).</li>
- * <li>{@code GET /api/v1/devices/{id}}: the list fields and ownership type, groups, key protection, key fingerprint,
- * start and end of the present credential (none after revocation), suspected copy, possible earlier device, lifecycle times and revision. Facts, health and policy results
+ * <li>{@code GET /api/v1/devices/{id}}: the list fields and ownership type, groups, key protection of the present
+ * credential, suspected copy, possible earlier device, lifecycle times and revision. Facts, health and policy results
  * are not shown: nothing collects them before B-11.</li>
  * <li>{@code GET /api/v1/devices/{id}/events}: the device history, newest first, filters type and time.</li>
  * </ul>
@@ -56,10 +56,18 @@ public class DeviceDirectory {
     }
 
     public record Details(Listed device, String osVersion, String ownership, List<GroupRef> groups,
-            String keyProtection, String keyFingerprint, Instant credentialStartedAt, Instant credentialExpiresAt,
-            boolean suspectedCopy, UUID possibleEarlierDevice, Instant createdAt,
+            String keyProtection, boolean suspectedCopy, UUID possibleEarlierDevice, Instant createdAt,
             Instant activatedAt, Instant revokedAt, Instant retirementRequestedAt, Instant retiredAt,
-            Boolean removalConfirmed, long revision) {
+            Boolean removalConfirmed, long revision, Credential credential) {
+    }
+
+    /**
+     * Metadata of the device's latest credential (SRS §7.1 DeviceCredential: public key, start, first use, end, state,
+     * protection level): the key's fingerprint, never the key; state {@code valid}, {@code expired} (90 days after its
+     * start, FR-AGENT-004) or {@code ended} with the reason.
+     */
+    public record Credential(String fingerprint, String state, Instant startedAt, Instant expiresAt,
+            Instant firstUsedAt, Instant endedAt, String endReason, String keyProtection) {
     }
 
     public record Event(UUID id, Instant time, String type, String summary) {
@@ -110,18 +118,17 @@ public class DeviceDirectory {
                     + " ORDER BY lower(g.name), g.id", id)) {
                 groups.add(new GroupRef(g.getUuid("id"), g.getString("name")));
             }
-            Optional<Row> credential = s.queryOne("SELECT key_protection, fingerprint, started_at, expires_at"
-                    + " FROM app.device_credential WHERE device_id = ? AND ended_at IS NULL"
-                    + " ORDER BY started_at DESC, id LIMIT 1", id);
+            String protection = s.queryOne("SELECT key_protection FROM app.device_credential WHERE device_id = ?"
+                    + " AND ended_at IS NULL ORDER BY started_at DESC, id LIMIT 1", id)
+                    .map(c -> c.getString("key_protection")).orElse(null);
+            Credential credential = s.queryOne("SELECT fingerprint, key_protection, started_at, first_used_at,"
+                    + " ended_at, end_reason FROM app.device_credential WHERE device_id = ?"
+                    + " ORDER BY started_at DESC, id LIMIT 1", id).map(c -> credential(c, now)).orElse(null);
             return Optional.of(new Details(listed(r, now), r.getString("os_version"), r.getString("ownership"),
-                    List.copyOf(groups), credential.map(c -> c.getString("key_protection")).orElse(null),
-                    credential.map(c -> c.getString("fingerprint")).orElse(null),
-                    credential.map(c -> c.getInstant("started_at")).orElse(null),
-                    credential.map(c -> c.getInstant("expires_at")).orElse(null),
-                    Boolean.TRUE.equals(r.getBoolean("suspected_copy")),
+                    List.copyOf(groups), protection, Boolean.TRUE.equals(r.getBoolean("suspected_copy")),
                     r.getUuid("earlier_device_id"), r.getInstant("created_at"), r.getInstant("activated_at"),
                     r.getInstant("revoked_at"), r.getInstant("retirement_requested_at"), r.getInstant("retired_at"),
-                    r.getBoolean("removal_confirmed"), r.getLong("revision")));
+                    r.getBoolean("removal_confirmed"), r.getLong("revision"), credential));
         });
     }
 
@@ -290,6 +297,15 @@ public class DeviceDirectory {
         }
         Instant seen = last.getInstant("last_seen_at");
         return DeviceInput.encode("l|" + (seen == null ? "" : seen.toString()) + "|" + last.getUuid("id"));
+    }
+
+    static Credential credential(Row c, Instant now) {
+        Instant started = c.getInstant("started_at");
+        Instant expires = started.plus(uz.classguard.device.api.DeviceRegistration.CREDENTIAL_LIFETIME);
+        Instant ended = c.getInstant("ended_at");
+        String state = ended != null ? "ended" : expires.isAfter(now) ? "valid" : "expired";
+        return new Credential(c.getString("fingerprint"), state, started, expires, c.getInstant("first_used_at"),
+                ended, c.getString("end_reason"), c.getString("key_protection"));
     }
 
     static Listed listed(Row r, Instant now) {

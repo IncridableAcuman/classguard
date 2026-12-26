@@ -90,9 +90,6 @@ export function details(overrides: Partial<DeviceDetails> = {}): DeviceDetails {
     ownership: 'corporate',
     groups: [],
     keyProtection: null,
-    keyFingerprint: null,
-    credentialStartedAt: null,
-    credentialExpiresAt: null,
     suspectedCopy: false,
     possibleEarlierDevice: null,
     createdAt: '2026-12-01T08:00:00Z',
@@ -102,6 +99,7 @@ export function details(overrides: Partial<DeviceDetails> = {}): DeviceDetails {
     retiredAt: null,
     removalConfirmed: null,
     revision: 3,
+    credential: null,
     ...overrides,
   };
 }

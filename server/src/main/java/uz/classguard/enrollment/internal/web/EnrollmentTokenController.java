@@ -21,9 +21,9 @@ import org.springframework.web.bind.annotation.RequestParam;
 import org.springframework.web.bind.annotation.RestController;
 import uz.classguard.enrollment.internal.EnrollmentInvalid;
 import uz.classguard.enrollment.internal.EnrollmentTokens;
-import uz.classguard.enrollment.internal.UserMinuteLimit;
 import uz.classguard.platform.api.ApiError;
 import uz.classguard.platform.api.ConsoleAuthentication.ConsolePrincipal;
+import uz.classguard.platform.api.ConsoleRequestLimit;
 import uz.classguard.platform.api.RequestNumber;
 
 /**
@@ -31,9 +31,9 @@ import uz.classguard.platform.api.RequestNumber;
  * with {@code Cache-Control: no-store}; it is never in a list, an error, a log line or an audit record. Answers: 201
  * with the new tokens; 404 for an unknown or foreign token (the same answer); 409 {@code state_conflict} with field
  * {@code count} above 200 open tokens or field {@code used} for a used token; 422 {@code invalid_value} with the
- * field; 400 {@code malformed}; 429 {@code limit_reached} above the console limit (D-159). A used token names the
- * device it created ({@code deviceId}, D-110 A console slice). {@code agentAddress} of SRS §6.3 is not returned
- * until D-161 is decided.
+ * field; 400 {@code malformed}; 429 {@code limit_reached} with {@code Retry-After} above the general console limit
+ * (D-159). A used token names its device ({@code deviceId}). {@code agentAddress} of SRS §6.3 is not returned
+ * (D-161 open).
  */
 @RestController
 class EnrollmentTokenController {
@@ -42,21 +42,19 @@ class EnrollmentTokenController {
     }
 
     private final EnrollmentTokens tokens;
-    private final UserMinuteLimit limit;
+    private final ConsoleRequestLimit limit;
 
-    EnrollmentTokenController(EnrollmentTokens tokens, UserMinuteLimit limit) {
+    EnrollmentTokenController(EnrollmentTokens tokens, ConsoleRequestLimit limit) {
         this.tokens = tokens;
         this.limit = limit;
     }
 
-    /** D-159: 429 {@code limit_reached} with {@code Retry-After} above 300 requests per user per minute. */
+    /** D-159: the general console limit (300 per user and minute); 429 with the waiting time. */
     private ResponseEntity<?> limited(ConsolePrincipal principal) {
-        long wait = limit.tryAcquire(principal.actor());
-        if (wait == 0) {
-            return null;
-        }
-        return ResponseEntity.status(HttpStatus.TOO_MANY_REQUESTS).header("Retry-After", Long.toString(wait))
-                .body(ApiError.of("limit_reached", "Limit reached. Try again later."));
+        java.util.Optional<java.time.Duration> wait = limit.admit(principal == null ? null : principal.actor());
+        return wait.map(w -> ResponseEntity.status(HttpStatus.TOO_MANY_REQUESTS)
+                .header(org.springframework.http.HttpHeaders.RETRY_AFTER, Long.toString(Math.max(1, w.toSeconds())))
+                .body((Object) ApiError.of("limit_reached", "Too many requests. Try again later."))).orElse(null);
     }
 
     @GetMapping(path = "/api/v1/enrollment-tokens", produces = MediaType.APPLICATION_JSON_VALUE)
@@ -64,9 +62,9 @@ class EnrollmentTokenController {
             @RequestParam(name = "state", required = false) String state,
             @RequestParam(name = "cursor", required = false) String cursor,
             @RequestParam(name = "limit", required = false) String limit) {
-        ResponseEntity<?> limited = limited(principal);
-        if (limited != null) {
-            return limited;
+        ResponseEntity<?> refused = limited(principal);
+        if (refused != null) {
+            return refused;
         }
         Integer size;
         try {
@@ -86,9 +84,9 @@ class EnrollmentTokenController {
             produces = MediaType.APPLICATION_JSON_VALUE)
     ResponseEntity<?> create(@RequestBody CreateBody body, @AuthenticationPrincipal ConsolePrincipal principal,
             HttpServletRequest request) {
-        ResponseEntity<?> limited = limited(principal);
-        if (limited != null) {
-            return limited;
+        ResponseEntity<?> refused = limited(principal);
+        if (refused != null) {
+            return refused;
         }
         if (body == null) {
             return malformed();
@@ -113,9 +111,9 @@ class EnrollmentTokenController {
     @DeleteMapping(path = "/api/v1/enrollment-tokens/{id}")
     ResponseEntity<?> cancel(@PathVariable("id") String id, @AuthenticationPrincipal ConsolePrincipal principal,
             HttpServletRequest request) {
-        ResponseEntity<?> limited = limited(principal);
-        if (limited != null) {
-            return limited;
+        ResponseEntity<?> refused = limited(principal);
+        if (refused != null) {
+            return refused;
         }
         UUID token = uuid(id);
         if (token == null) {
