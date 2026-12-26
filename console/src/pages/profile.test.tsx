@@ -105,65 +105,44 @@ describe('profile page', () => {
   });
 });
 
-describe('invitation and password reset links', () => {
-  it('accepts an invitation with the token from the link', async () => {
+describe('the first own password after a one-time password (PO 2026-12-26)', () => {
+  it('shows only the password page, checks the input and opens the console after the change', async () => {
+    let changed = false;
     const s = fakeServer({
-      'GET /api/v1/me': error(401, 'not_signed_in'),
-      'POST /api/v1/invitations/accept': { status: 200, body: { nextStep: 'register_factor' } },
+      'GET /api/v1/me': () => ({ status: 200, body: { ...me(), passwordChangeRequired: !changed } }),
+      'PUT /api/v1/me/initial-password': ({ body }) => {
+        if ((body as { currentPassword: string }).currentPassword !== 'k7Rm-xP3d-Ws9q-HtZ4') {
+          return error(422, 'invalid_value', 'currentPassword');
+        }
+        changed = true;
+        return { status: 204 };
+      },
+      'GET /api/v1/me/sessions': { status: 200, body: SESSIONS },
+      'GET /api/v1/me/sign-ins': { status: 200, body: SIGN_INS },
+      'GET /api/v1/me/details': { status: 200, body: { jobTitle: null, workPhone: null, revision: 1 } },
     });
-    renderAt('/invitation#tok-1');
+    renderAt('/profile');
     const user = userEvent.setup();
-    await user.type(await screen.findByLabelText('Your name'), 'Nodira Teacher');
-    await user.type(screen.getByLabelText('Password'), 'twelve chars plus');
-    await user.type(screen.getByLabelText('Password again'), 'twelve chars plus');
-    await user.click(screen.getByRole('button', { name: 'Create account' }));
-    expect(await screen.findByText(/Your account is ready/)).toBeInTheDocument();
-    expect(s.callsTo('POST /api/v1/invitations/accept')[0]?.body).toEqual({
-      token: 'tok-1',
-      name: 'Nodira Teacher',
-      password: 'twelve chars plus',
-    });
-    expect(screen.getByRole('link', { name: 'Go to sign-in' })).toHaveAttribute('href', '/sign-in');
-  });
+    expect(await screen.findByRole('heading', { name: 'Choose your own password' })).toBeInTheDocument();
+    expect(screen.queryByRole('navigation')).not.toBeInTheDocument();
 
-  it('explains a refused invitation link and a missing token', async () => {
-    fakeServer({
-      'GET /api/v1/me': error(401, 'not_signed_in'),
-      'POST /api/v1/invitations/accept': error(401, 'link_refused'),
-    });
-    const view = renderAt('/invitation');
-    expect(await screen.findByText(/has no invitation in it/)).toBeInTheDocument();
-    view.unmount();
-    renderAt('/invitation#old');
-    const user = userEvent.setup();
-    await user.type(await screen.findByLabelText('Your name'), 'X');
-    await user.type(screen.getByLabelText('Password'), 'twelve chars plus');
-    await user.type(screen.getByLabelText('Password again'), 'twelve chars plus');
-    await user.click(screen.getByRole('button', { name: 'Create account' }));
-    expect(await screen.findByText(/invitation link is not valid/)).toBeInTheDocument();
-  });
+    await user.type(screen.getByLabelText('One-time password'), 'wrong-one');
+    await user.type(screen.getByLabelText('New password'), 'my own long password');
+    await user.type(screen.getByLabelText('New password again'), 'my own long passwor');
+    await user.click(screen.getByRole('button', { name: 'Save and open the console' }));
+    expect(await screen.findByText('The two new passwords differ.')).toBeInTheDocument();
+    expect(s.callsTo('PUT /api/v1/me/initial-password')).toHaveLength(0);
 
-  it('completes a password reset with an optional code and explains a missing second factor', async () => {
-    const s = fakeServer({
-      'GET /api/v1/me': error(401, 'not_signed_in'),
-      'POST /api/v1/password-resets/complete': ({ body }) =>
-        (body as { factorCode: string | null }).factorCode ? { status: 204 } : error(403, 'verification_required'),
-    });
-    renderAt('/password-reset#reset-1');
-    const user = userEvent.setup();
-    await user.type(await screen.findByLabelText('New password'), 'a brand new password');
-    await user.type(screen.getByLabelText('New password again'), 'a brand new password');
-    await user.click(screen.getByRole('button', { name: 'Set new password' }));
-    expect(await screen.findByText(/needs a second-factor code/)).toBeInTheDocument();
-    await user.type(screen.getByLabelText('New password'), 'a brand new password');
-    await user.type(screen.getByLabelText('New password again'), 'a brand new password');
-    await user.type(screen.getByLabelText(/Code from your authenticator app/), '123456');
-    await user.click(screen.getByRole('button', { name: 'Set new password' }));
-    expect(await screen.findByText(/Your password is changed/)).toBeInTheDocument();
-    expect(s.callsTo('POST /api/v1/password-resets/complete')[1]?.body).toEqual({
-      token: 'reset-1',
-      newPassword: 'a brand new password',
-      factorCode: '123456',
+    await user.type(screen.getByLabelText('New password again'), 'd');
+    await user.click(screen.getByRole('button', { name: 'Save and open the console' }));
+    expect(await screen.findByText('The one-time password is wrong.')).toBeInTheDocument();
+
+    await user.type(screen.getByLabelText('One-time password'), 'k7Rm-xP3d-Ws9q-HtZ4');
+    await user.click(screen.getByRole('button', { name: 'Save and open the console' }));
+    expect(await screen.findByRole('heading', { name: /profile/i })).toBeInTheDocument();
+    expect(s.callsTo('PUT /api/v1/me/initial-password')[1]?.body).toEqual({
+      currentPassword: 'k7Rm-xP3d-Ws9q-HtZ4',
+      newPassword: 'my own long password',
     });
   });
 });

@@ -40,7 +40,7 @@ const PERMISSIONS: { area: string; items: { code: string; label: string; text: s
   {
     area: 'Administration',
     items: [
-      { code: 'user.manage', label: 'Manage users', text: 'Invite people, change their role and scope.' },
+      { code: 'user.manage', label: 'Manage users', text: 'Add people, change their role and scope.' },
       { code: 'audit.read', label: 'Read the audit log', text: 'Who changed what, and when.' },
       { code: 'data.export', label: 'Export data', text: 'Download reports and records.' },
     ],

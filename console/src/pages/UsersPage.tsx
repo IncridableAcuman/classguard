@@ -2,7 +2,7 @@ import { useMemo, useState, type FormEvent } from 'react';
 import { History, KeyRound, LogOut, Search, ShieldCheck, Upload, UserCheck, UserPlus, UserX, Users } from 'lucide-react';
 import { api } from '../api/endpoints';
 import { ApiError, describeError } from '../api/client';
-import type { OneTimeLink, OrgUser, Roles } from '../api/users';
+import type { OrgUser, Roles } from '../api/users';
 import { detailsApi, roleName, scopeSummary, usersApi } from '../api/users';
 import { WorkDetailsForm } from './WorkDetailsForm';
 import { useAuth } from '../auth/AuthContext';
@@ -23,7 +23,7 @@ import { PageActions, PageHeader } from '../components/ui/page-header';
 import { Table, TableBody, TableCell, TableHead, TableHeader, TableRow } from '../components/ui/table';
 import { Textarea } from '../components/ui/textarea';
 import {
-  OneTimeLinkPanel,
+  OneTimePasswordPanel,
   RolePicker,
   roleChoice,
   roleFromChoice,
@@ -35,7 +35,7 @@ import {
   type ScopeDraft,
 } from './UserControls';
 
-type Open = null | { kind: 'invite' } | { kind: 'import' } | { kind: 'manage'; user: OrgUser };
+type Open = null | { kind: 'add' } | { kind: 'import' } | { kind: 'manage'; user: OrgUser };
 
 /** What the server's refusals of a user change mean here (D-185 to D-187). */
 function userError(failure: unknown): string {
@@ -43,18 +43,20 @@ function userError(failure: unknown): string {
     if (failure.code === 'permission_missing') return 'This is beyond your own permissions or scope. Nothing was changed.';
     if (failure.code === 'old_revision') return 'Someone else changed this user meanwhile. The list was reloaded; try again.';
     if (failure.code === 'state_conflict') return 'The last active owner cannot lose the owner role or be disabled.';
-    if (failure.code === 'already_exists') return 'This e-mail address already belongs to an active user.';
+    if (failure.code === 'already_exists') return 'This e-mail address already has an account in this organization.';
     if (failure.code === 'not_found') return 'This user is not found, or is outside your scope.';
     if (failure.code === 'invalid_value' && failure.field === 'scope')
       return 'The server refused this scope: an owner works in the whole organization, and a limited scope needs 1 to 12 branches or rooms.';
     if (failure.code === 'invalid_value' && failure.field === 'email') return 'Enter a valid e-mail address.';
+    if (failure.code === 'invalid_value' && failure.field === 'name') return 'Enter the person\'s name (at most 200 characters).';
   }
   return describeError(failure);
 }
 
 /**
- * Users of the organization (map section 4, FR-ORG-002/003): who works here, with which role and where. Invitations
- * create users; a person becomes active by accepting the link. The server decides every change again (D-187).
+ * Users of the organization (map section 4, FR-ORG-003): who works here, with which role and where. An administrator
+ * creates each account with a one-time password (PO decision 2026-12-26: no sign-up, no invitation link); the person
+ * replaces it at the first sign-in. The server decides every change again (D-187).
  */
 export function UsersPage() {
   const { me } = useAuth();
@@ -89,9 +91,9 @@ export function UsersPage() {
             <Upload aria-hidden="true" />
             Import…
           </Button>
-          <Button onClick={() => setOpen({ kind: 'invite' })}>
+          <Button onClick={() => setOpen({ kind: 'add' })}>
             <UserPlus aria-hidden="true" />
-            Invite user…
+            Add user…
           </Button>
         </PageActions>
       </PageHeader>
@@ -131,7 +133,7 @@ export function UsersPage() {
         query ? (
           <EmptyState title="No user matches">Change the search text.</EmptyState>
         ) : (
-          <EmptyState title="No users yet">Invite the people who work with ClassGuard.</EmptyState>
+          <EmptyState title="No users yet">Add the people who work with ClassGuard.</EmptyState>
         )
       ) : (
         <>
@@ -201,11 +203,11 @@ export function UsersPage() {
         </>
       )}
 
-      {open?.kind === 'invite' && (
-        <InviteDialog roles={roles.data ?? null} branches={branches.data ?? []} onClose={() => setOpen(null)} />
+      {open?.kind === 'add' && (
+        <AddUserDialog roles={roles.data ?? null} branches={branches.data ?? []} onClose={() => setOpen(null)} onCreated={refresh} />
       )}
       {open?.kind === 'import' && (
-        <ImportDialog roles={roles.data ?? null} branches={branches.data ?? []} onClose={() => setOpen(null)} />
+        <ImportDialog roles={roles.data ?? null} branches={branches.data ?? []} onClose={() => setOpen(null)} onCreated={refresh} />
       )}
       {open?.kind === 'manage' && (
         <ManageDialog
@@ -241,21 +243,35 @@ function Stat({ icon: Icon, label, value, tone }: { icon: typeof Users; label: s
 
 type BranchList = Awaited<ReturnType<typeof api.branches>>['items'];
 
-/** Invite one person: e-mail, role and scope. The answer holds the invitation link, shown once. */
-function InviteDialog({ roles, branches, onClose }: { roles: Roles | null; branches: BranchList; onClose: () => void }) {
+/**
+ * Add one person: e-mail, name, role and scope. The answer holds the one-time password, shown once; the person
+ * replaces it at the first sign-in.
+ */
+function AddUserDialog({ roles, branches, onClose, onCreated }: {
+  roles: Roles | null;
+  branches: BranchList;
+  onClose: () => void;
+  onCreated?: () => void;
+}) {
   const toast = useToast();
+  const { me } = useAuth();
   const [email, setEmail] = useState('');
+  const [name, setName] = useState('');
   const [role, setRole] = useState<RoleChoice>('read_only_operator');
   const [scope, setScope] = useState<ScopeDraft>(scopeDraftOf(null));
   const [busy, setBusy] = useState(false);
   const [error, setError] = useState<string | null>(null);
-  const [issued, setIssued] = useState<(OneTimeLink & { email: string }) | null>(null);
+  const [created, setCreated] = useState<{ email: string; name: string; password: string } | null>(null);
 
   async function onSubmit(event: FormEvent) {
     event.preventDefault();
     const address = email.trim();
     if (!/^[^\s@]+@[^\s@]+\.[^\s@]+$/.test(address)) {
       setError('Enter a valid e-mail address.');
+      return;
+    }
+    if (!name.trim()) {
+      setError('Enter the person\'s name as colleagues should see it.');
       return;
     }
     const problem = scopeProblem(scope, role);
@@ -266,9 +282,15 @@ function InviteDialog({ roles, branches, onClose }: { roles: Roles | null; branc
     setBusy(true);
     setError(null);
     try {
-      const answer = await usersApi.invite({ email: address, ...roleFromChoice(role), scope: scopeRequestOf(scope) });
-      setIssued({ ...answer, email: address });
-      toast('success', `Invitation for ${address} created.`);
+      const answer = await usersApi.createUser({
+        email: address,
+        name: name.trim(),
+        ...roleFromChoice(role),
+        scope: scopeRequestOf(scope),
+      });
+      setCreated({ email: answer.user.email, name: answer.user.name, password: answer.temporaryPassword });
+      toast('success', `Account for ${answer.user.name} created.`);
+      onCreated?.();
     } catch (failure) {
       setError(userError(failure));
     } finally {
@@ -276,34 +298,18 @@ function InviteDialog({ roles, branches, onClose }: { roles: Roles | null; branc
     }
   }
 
-  async function onCancelInvitation() {
-    if (!issued) return;
-    setBusy(true);
-    try {
-      await usersApi.cancelInvitation(issued.id);
-      toast('success', `Invitation for ${issued.email} cancelled.`);
-      onClose();
-    } catch (failure) {
-      setError(userError(failure));
-      setBusy(false);
-    }
-  }
-
-  if (issued) {
+  if (created) {
     return (
-      <Dialog title="Invitation created" onClose={onClose} busy={busy}>
-        <OneTimeLinkPanel
-          title={`Invitation link for ${issued.email}`}
-          link={issued.link}
-          expiresAt={issued.expiresAt}
-          note="Give this link to the person in a private way. With it they choose their name and password."
+      <Dialog title="Account created" onClose={onClose}>
+        <OneTimePasswordPanel
+          title={`Sign-in details for ${created.name}`}
+          signInName={me?.organization?.signInName ?? null}
+          email={created.email}
+          password={created.password}
+          note="Give these to the person privately. At the first sign-in they must choose their own password."
         />
-        {error && <FormError>{error}</FormError>}
-        <div className="mt-6 flex flex-wrap justify-end gap-2">
-          <Button variant="outline" onClick={onCancelInvitation} disabled={busy}>
-            Cancel invitation
-          </Button>
-          <Button onClick={onClose} disabled={busy} data-autofocus>
+        <div className="mt-6 flex justify-end">
+          <Button onClick={onClose} data-autofocus>
             Done
           </Button>
         </div>
@@ -312,9 +318,13 @@ function InviteDialog({ roles, branches, onClose }: { roles: Roles | null; branc
   }
 
   return (
-    <Dialog title="Invite user" onClose={onClose} busy={busy} size="lg">
-      <form onSubmit={onSubmit} noValidate aria-label="Invite user">
+    <Dialog title="Add user" onClose={onClose} busy={busy} size="lg">
+      <form onSubmit={onSubmit} noValidate aria-label="Add user">
         <div className="grid gap-x-4 sm:grid-cols-2">
+          <Field>
+            <span>Name</span>
+            <Input autoComplete="off" value={name} onChange={(e) => setName(e.target.value)} maxLength={200} />
+          </Field>
           <Field>
             <span>E-mail address</span>
             <Input type="email" autoComplete="off" value={email} onChange={(e) => setEmail(e.target.value)} maxLength={254} />
@@ -332,13 +342,17 @@ function InviteDialog({ roles, branches, onClose }: { roles: Roles | null; branc
           </Field>
         </div>
         <ScopePicker branches={branches} draft={scope} onChange={setScope} ownerRole={role === 'owner'} disabled={busy} />
+        <p className="mt-3 text-xs text-muted-foreground">
+          ClassGuard creates a one-time password. The person signs in with it, sets up the authenticator and then
+          chooses their own password.
+        </p>
         {error && <FormError>{error}</FormError>}
         <div className="mt-6 flex flex-wrap justify-end gap-2">
           <Button variant="outline" onClick={onClose} disabled={busy}>
             Cancel
           </Button>
           <Button type="submit" disabled={busy}>
-            {busy ? 'Inviting…' : 'Create invitation'}
+            {busy ? 'Creating…' : 'Create account'}
           </Button>
         </div>
       </form>
@@ -349,11 +363,12 @@ function InviteDialog({ roles, branches, onClose }: { roles: Roles | null; branc
 interface ImportRow {
   line: number;
   email: string;
+  name: string;
   role: RoleChoice;
-  result?: { link: string; expiresAt: string } | { error: string };
+  result?: { password: string } | { error: string };
 }
 
-/** "e-mail[,role]" per line; the role is a built-in code or a custom role name, else the default role. */
+/** "e-mail,name[,role]" per line; the role is a built-in code or a custom role name, else the default role. */
 export function parseImport(text: string, roles: Roles | null, fallback: RoleChoice): ImportRow[] | string {
   const rows: ImportRow[] = [];
   const seen = new Set<string>();
@@ -361,9 +376,10 @@ export function parseImport(text: string, roles: Roles | null, fallback: RoleCho
   for (let i = 0; i < lines.length; i++) {
     const raw = lines[i]!.trim();
     if (!raw || raw.startsWith('#')) continue;
-    const [first, second] = raw.split(/[,;\t]/).map((p) => p.trim());
+    const [first, name, second] = raw.split(/[,;\t]/).map((p) => p.trim());
     if (i === 0 && first?.toLowerCase() === 'email') continue;
     if (!first || !/^[^\s@]+@[^\s@]+\.[^\s@]+$/.test(first)) return `Line ${i + 1}: "${first ?? ''}" is not an e-mail address.`;
+    if (!name) return `Line ${i + 1}: add the person's name after the e-mail address.`;
     if (seen.has(first.toLowerCase())) return `Line ${i + 1}: ${first} appears twice.`;
     seen.add(first.toLowerCase());
     let role = fallback;
@@ -374,7 +390,7 @@ export function parseImport(text: string, roles: Roles | null, fallback: RoleCho
       else if (custom) role = `custom:${custom.id}`;
       else return `Line ${i + 1}: "${second}" is not a known role.`;
     }
-    rows.push({ line: i + 1, email: first, role });
+    rows.push({ line: i + 1, email: first, name, role });
   }
   if (rows.length === 0) return 'Add at least one e-mail address.';
   if (rows.length > 100) return 'At most 100 people at once.';
@@ -382,10 +398,15 @@ export function parseImport(text: string, roles: Roles | null, fallback: RoleCho
 }
 
 /**
- * Bulk import (map 4.9): one invitation per line, one after the other, each with its own link to hand over. There
- * is no bulk route on the server; every invitation is checked by the server like a single one.
+ * Bulk import (map 4.9): one account per line, one after the other, each with its own one-time password to hand
+ * over. There is no bulk route on the server; every account is checked by the server like a single one.
  */
-function ImportDialog({ roles, branches, onClose }: { roles: Roles | null; branches: BranchList; onClose: () => void }) {
+function ImportDialog({ roles, branches, onClose, onCreated }: {
+  roles: Roles | null;
+  branches: BranchList;
+  onClose: () => void;
+  onCreated?: () => void;
+}) {
   const [text, setText] = useState('');
   const [role, setRole] = useState<RoleChoice>('read_only_operator');
   const [scope, setScope] = useState<ScopeDraft>(scopeDraftOf(null));
@@ -423,29 +444,35 @@ function ImportDialog({ roles, branches, onClose }: { roles: Roles | null; branc
     setRows(done);
     for (const r of done) {
       try {
-        const answer = await usersApi.invite({ email: r.email, ...roleFromChoice(r.role), scope: scopeRequestOf(scope) });
-        r.result = { link: answer.link, expiresAt: answer.expiresAt };
+        const answer = await usersApi.createUser({
+          email: r.email,
+          name: r.name,
+          ...roleFromChoice(r.role),
+          scope: scopeRequestOf(scope),
+        });
+        r.result = { password: answer.temporaryPassword };
       } catch (failure) {
         r.result = { error: userError(failure) };
       }
       setRows([...done]);
     }
     setBusy(false);
-    const ok = done.filter((r) => r.result && 'link' in r.result).length;
-    toast(ok === done.length ? 'success' : 'error', `${ok} of ${done.length} invitations created.`);
+    const ok = done.filter((r) => r.result && 'password' in r.result).length;
+    toast(ok === done.length ? 'success' : 'error', `${ok} of ${done.length} accounts created.`);
+    if (ok > 0) onCreated?.();
   }
 
   async function copyAll() {
     if (!rows) return;
-    const csv = ['email,link,valid_until']
-      .concat(rows.filter((r) => r.result && 'link' in r.result).map((r) => {
-        const res = r.result as { link: string; expiresAt: string };
-        return `${r.email},${res.link},${res.expiresAt}`;
+    const csv = ['email,name,one_time_password']
+      .concat(rows.filter((r) => r.result && 'password' in r.result).map((r) => {
+        const res = r.result as { password: string };
+        return `${r.email},${r.name.replace(/[,\n]/g, ' ')},${res.password}`;
       }))
       .join('\n');
     try {
       await navigator.clipboard.writeText(csv);
-      toast('success', 'Links copied as CSV.');
+      toast('success', 'Sign-in details copied as CSV.');
     } catch {
       toast('error', 'The browser did not allow copying.');
     }
@@ -456,7 +483,8 @@ function ImportDialog({ roles, branches, onClose }: { roles: Roles | null; branc
     return (
       <Dialog title="Import users" onClose={onClose} busy={busy} size="lg">
         <p className="mb-3 text-muted-foreground">
-          {finished ? 'Done.' : 'Creating invitations…'} Each link is shown only now; hand each to its person privately.
+          {finished ? 'Done.' : 'Creating accounts…'} Each one-time password is shown only now; hand each to its person
+          privately. At the first sign-in each person chooses an own password.
         </p>
         <Table wrapClassName="shadow-none">
           <TableHeader>
@@ -472,8 +500,8 @@ function ImportDialog({ roles, branches, onClose }: { roles: Roles | null; branc
                 <TableCell>
                   {!r.result ? (
                     <span className="text-muted-foreground">Waiting…</span>
-                  ) : 'link' in r.result ? (
-                    <code className="font-mono text-xs break-all select-all">{r.result.link}</code>
+                  ) : 'password' in r.result ? (
+                    <code className="font-mono text-xs select-all" aria-label={`One-time password for ${r.email}`}>{r.result.password}</code>
                   ) : (
                     <span className="text-destructive">{r.result.error}</span>
                   )}
@@ -484,7 +512,7 @@ function ImportDialog({ roles, branches, onClose }: { roles: Roles | null; branc
         </Table>
         <div className="mt-6 flex flex-wrap justify-end gap-2">
           <Button variant="outline" onClick={copyAll} disabled={!finished}>
-            Copy all links (CSV)
+            Copy sign-in details (CSV)
           </Button>
           <Button onClick={onClose} disabled={!finished}>
             Done
@@ -498,9 +526,9 @@ function ImportDialog({ roles, branches, onClose }: { roles: Roles | null; branc
     <Dialog title="Import users" onClose={onClose} busy={busy} size="lg">
       <form onSubmit={onStart} noValidate aria-label="Import users">
         <p className="mb-3 text-muted-foreground">
-          One person per line: <code className="font-mono text-xs">e-mail</code> or{' '}
-          <code className="font-mono text-xs">e-mail,role</code> (owner, it_administrator, read_only_operator or a custom
-          role name). Every line becomes an invitation with its own link.
+          One person per line: <code className="font-mono text-xs">e-mail,name</code> or{' '}
+          <code className="font-mono text-xs">e-mail,name,role</code> (owner, it_administrator, read_only_operator or a
+          custom role name). Every line becomes an account with its own one-time password.
         </p>
         <Field>
           <span>People</span>
@@ -508,7 +536,7 @@ function ImportDialog({ roles, branches, onClose }: { roles: Roles | null; branc
             rows={7}
             value={text}
             onChange={(e) => setText(e.target.value)}
-            placeholder={'teacher1@school.uz\nteacher2@school.uz,it_administrator'}
+            placeholder={'teacher1@school.uz,Aziza Karimova\nteacher2@school.uz,Bobur Aliyev,it_administrator'}
             spellCheck={false}
           />
         </Field>
@@ -528,7 +556,7 @@ function ImportDialog({ roles, branches, onClose }: { roles: Roles | null; branc
           <Button variant="outline" onClick={onClose}>
             Cancel
           </Button>
-          <Button type="submit">Create invitations</Button>
+          <Button type="submit">Create accounts</Button>
         </div>
       </form>
     </Dialog>
@@ -556,7 +584,7 @@ function ManageDialog({
   onStale: () => void;
   onClose: () => void;
 }) {
-  const { can } = useAuth();
+  const { can, me } = useAuth();
   const toast = useToast();
   const [role, setRole] = useState<RoleChoice>(roleChoice(user.role, user.customRoleId));
   const [scope, setScope] = useState<ScopeDraft>(scopeDraftOf(user.scope));
@@ -564,7 +592,7 @@ function ManageDialog({
   const [error, setError] = useState<string | null>(null);
   const [confirm, setConfirm] = useState<null | 'disable' | 'sessions' | 'reset'>(null);
   const [reason, setReason] = useState('');
-  const [resetLink, setResetLink] = useState<OneTimeLink | null>(null);
+  const [resetPassword, setResetPassword] = useState<string | null>(null);
   const [tab, setTab] = useState<'access' | 'activity'>('access');
 
   const roleChanged = role !== roleChoice(user.role, user.customRoleId);
@@ -621,9 +649,10 @@ function ManageDialog({
       setError('Give a reason; it is recorded in the audit log.');
       return;
     }
-    run('reset', () => usersApi.startPasswordReset(user.id, reason.trim()), (link) => {
+    run('reset', () => usersApi.resetPassword(user.id, reason.trim()), (answer) => {
       setConfirm(null);
-      setResetLink(link);
+      setReason('');
+      setResetPassword(answer.temporaryPassword);
     });
   };
 
@@ -709,13 +738,14 @@ function ManageDialog({
 
           <section aria-labelledby="access-title" className="rounded-xl border p-4">
             <h3 id="access-title" className="mb-3 text-sm font-semibold">Access</h3>
-            {resetLink && (
+            {resetPassword && (
               <div className="mb-3">
-                <OneTimeLinkPanel
-                  title={`Password reset link for ${user.name}`}
-                  link={resetLink.link}
-                  expiresAt={resetLink.expiresAt}
-                  note="Give this link to the person in a private way. With it they choose a new password."
+                <OneTimePasswordPanel
+                  title={`New one-time password for ${user.name}`}
+                  signInName={me?.organization?.signInName ?? null}
+                  email={user.email}
+                  password={resetPassword}
+                  note="Their sessions ended. Give this to the person privately; at the next sign-in they choose their own password."
                 />
               </div>
             )}
@@ -728,7 +758,7 @@ function ManageDialog({
                 <div className="flex justify-end gap-2">
                   <Button variant="outline" size="sm" onClick={() => setConfirm(null)}>Back</Button>
                   <Button size="sm" onClick={startReset} disabled={busy !== null}>
-                    {busy === 'reset' ? 'Creating…' : 'Create reset link'}
+                    {busy === 'reset' ? 'Creating…' : 'Create one-time password'}
                   </Button>
                 </div>
               </div>

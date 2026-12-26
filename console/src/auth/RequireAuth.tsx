@@ -3,6 +3,7 @@ import { Navigate, useLocation } from 'react-router';
 import { useAuth } from './AuthContext';
 import { ErrorState, Loading } from '../components/States';
 import { describeError } from '../api/client';
+import { InitialPasswordPage } from '../pages/InitialPasswordPage';
 
 const OPERATOR_PERMISSIONS = ['org.manage', 'service.view', 'release.manage'];
 
@@ -20,6 +21,8 @@ export function RequireAuth({ children, permission, signedInOnly = false }: {
   if (me === null) {
     return <Navigate to="/sign-in" replace state={{ from: location.pathname + location.search }} />;
   }
+  // PO 2026-12-26: a one-time password from the administrator is replaced before the console opens.
+  if (me.passwordChangeRequired) return <InitialPasswordPage />;
   if (signedInOnly) return <>{children}</>;
   // Pages of the Platform Operator (SRS §5: org.manage, service.view, release.manage) need no organization.
   if (!me.organization && !(permission && OPERATOR_PERMISSIONS.includes(permission) && can(permission))) {

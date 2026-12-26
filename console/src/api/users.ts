@@ -53,11 +53,10 @@ export interface Roles {
   permissionCodes: string[];
 }
 
-/** A link shown once: an invitation or a password reset. The token is in the part after #. */
-export interface OneTimeLink {
-  id: string;
-  link: string;
-  expiresAt: string;
+/** A new account and its one-time password, shown once (PO decision 2026-12-26: no sign-up, no invitation link). */
+export interface CreatedUser {
+  user: OrgUser;
+  temporaryPassword: string;
 }
 
 export interface OwnSession {
@@ -90,17 +89,15 @@ export const usersApi = {
   users: (cursor?: string, signal?: AbortSignal) =>
     request<Page<OrgUser>>('/api/v1/users', { query: { cursor, limit: 50 }, signal }),
   changeUser: (id: string, change: UserChange) => request<OrgUser>(user(id), { method: 'PATCH', body: change }),
-  invite: (body: { email: string; role: UserRole; customRoleId?: string; scope?: ScopeRequest }) =>
-    request<OneTimeLink>('/api/v1/invitations', { method: 'POST', body }),
-  cancelInvitation: (id: string) =>
-    request<void>(`/api/v1/invitations/${encodeURIComponent(id)}`, { method: 'DELETE' }),
-  acceptInvitation: (token: string, name: string, password: string) =>
-    request<{ nextStep: string }>('/api/v1/invitations/accept', { method: 'POST', body: { token, name, password } }),
+  createUser: (body: { email: string; name: string; role: UserRole; customRoleId?: string; scope?: ScopeRequest }) =>
+    request<CreatedUser>('/api/v1/users', { method: 'POST', body }),
   endSessionsOf: (id: string) => request<{ ended: number }>(`${user(id)}/sessions`, { method: 'DELETE' }),
-  startPasswordReset: (id: string, reason: string) =>
-    request<OneTimeLink>(`${user(id)}/password-reset`, { method: 'POST', body: { reason } }),
-  completePasswordReset: (token: string, newPassword: string, factorCode: string | null) =>
-    request<void>('/api/v1/password-resets/complete', { method: 'POST', body: { token, newPassword, factorCode } }),
+  /** A new one-time password for another user; every session of that user ends. */
+  resetPassword: (id: string, reason: string) =>
+    request<{ userId: string; temporaryPassword: string }>(`${user(id)}/password-reset`, { method: 'POST', body: { reason } }),
+  /** The first own password after a one-time password; this session stays. */
+  setInitialPassword: (currentPassword: string, newPassword: string) =>
+    request<void>('/api/v1/me/initial-password', { method: 'PUT', body: { currentPassword, newPassword } }),
   activityOf: (actor: string, cursor?: string, signal?: AbortSignal) =>
     request<Page<AuditEvent>>('/api/v1/audit-events', { query: { actor, cursor, limit: 50 }, signal }),
   roles: (signal?: AbortSignal) => request<Roles>('/api/v1/roles', { signal }),

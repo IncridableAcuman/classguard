@@ -1,10 +1,9 @@
 import { useState } from 'react';
-import { Building2, Check, Copy, DoorOpen, Globe2, Link2 } from 'lucide-react';
+import { Building2, Check, Copy, DoorOpen, Globe2, KeyRound } from 'lucide-react';
 import type { Branch } from '../api/types';
 import type { BuiltInRole, Roles, ScopeRequest, UserScope } from '../api/users';
 import { ROLE_LABEL } from '../api/users';
 import { useToast } from '../components/Toasts';
-import { dateTime } from '../format';
 import { Alert } from '../components/ui/alert';
 import { Button } from '../components/ui/button';
 import { Checkbox } from '../components/ui/checkbox';
@@ -220,43 +219,62 @@ export function ScopePicker({
 }
 
 /**
- * A link that the server shows only this once (invitation or password reset). Whoever has it can use it, so it is
- * copied and handed over, never stored by the console.
+ * The sign-in details of an account with a one-time password (PO decision 2026-12-26), shown only this once: the
+ * server keeps only a fingerprint. The administrator hands them over privately; at the first sign-in the person must
+ * choose an own password.
  */
-export function OneTimeLinkPanel({ title, link, expiresAt, note }: { title: string; link: string; expiresAt: string; note: string }) {
+export function OneTimePasswordPanel({ title, signInName, email, password, note }: {
+  title: string;
+  signInName: string | null;
+  email: string;
+  password: string;
+  note: string;
+}) {
   const toast = useToast();
   const [copied, setCopied] = useState(false);
+  const lines = [
+    ...(signInName ? [`Organization sign-in name: ${signInName}`] : []),
+    `E-mail: ${email}`,
+    `One-time password: ${password}`,
+  ];
   async function copy() {
     try {
-      await navigator.clipboard.writeText(link);
+      await navigator.clipboard.writeText(lines.join('\n'));
       setCopied(true);
       toast('success', 'Copied to the clipboard.');
     } catch {
-      toast('error', 'The browser did not allow copying. Select the link and copy it by hand.');
+      toast('error', 'The browser did not allow copying. Select the details and copy them by hand.');
     }
   }
   return (
     <div className="rounded-xl border border-warning/40 bg-warning/5 p-4 ring-4 ring-warning/10">
       <p className="mb-2 flex items-center gap-2 text-sm font-semibold">
-        <Link2 className="size-4 text-warning" aria-hidden="true" />
+        <KeyRound className="size-4 text-warning" aria-hidden="true" />
         {title}
       </p>
       <Alert as="p" variant="warning" className="my-2">
         {note} It is shown only this once; ClassGuard keeps only a fingerprint.
       </Alert>
-      <div className="flex flex-wrap items-center gap-2">
-        <code
-          className="min-w-0 flex-1 rounded-md border bg-card px-3 py-1.5 font-mono text-xs break-all select-all"
-          aria-label={title}
-        >
-          {link}
-        </code>
-        <Button variant="outline" size="sm" onClick={copy}>
-          {copied ? <Check aria-hidden="true" /> : <Copy aria-hidden="true" />}
-          {copied ? 'Copied' : 'Copy link'}
-        </Button>
-      </div>
-      <p className="mt-2 text-xs text-muted-foreground">Valid until {dateTime(expiresAt)}.</p>
+      <dl className="my-3 grid grid-cols-[auto_1fr] gap-x-4 gap-y-1 text-sm">
+        {signInName && (
+          <>
+            <dt className="text-muted-foreground">Organization</dt>
+            <dd className="font-mono">{signInName}</dd>
+          </>
+        )}
+        <dt className="text-muted-foreground">E-mail</dt>
+        <dd className="font-mono break-all">{email}</dd>
+        <dt className="text-muted-foreground">One-time password</dt>
+        <dd>
+          <code className="rounded-md border bg-card px-2 py-0.5 font-mono text-sm select-all" aria-label={`One-time password for ${email}`}>
+            {password}
+          </code>
+        </dd>
+      </dl>
+      <Button variant="outline" size="sm" onClick={copy}>
+        {copied ? <Check aria-hidden="true" /> : <Copy aria-hidden="true" />}
+        {copied ? 'Copied' : 'Copy sign-in details'}
+      </Button>
     </div>
   );
 }

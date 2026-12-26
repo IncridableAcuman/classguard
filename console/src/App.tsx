@@ -41,14 +41,11 @@ import { UsersPage } from './pages/UsersPage';
 import { RolesPage } from './pages/RolesPage';
 import { ProfilePage } from './pages/ProfilePage';
 import { DirectoryPage } from './pages/DirectoryPage';
-import { InvitationPage, PasswordResetPage } from './pages/AccountLinkPages';
 
 export function AppRoutes() {
   return (
     <Routes>
       <Route path="/sign-in" element={<SignInPage />} />
-      <Route path="/invitation" element={<InvitationPage />} />
-      <Route path="/password-reset" element={<PasswordResetPage />} />
       <Route
         element={
           <RequireAuth signedInOnly>

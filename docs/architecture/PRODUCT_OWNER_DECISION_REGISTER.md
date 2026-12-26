@@ -596,6 +596,17 @@ D-218 and D-219 in its comment; those numbers belong to §1.41 and an applied ch
 | D-225 | How are alert e-mails sent (map 12.7)? | **Through the organization's own SMTP server**: host, port 25, 465, 587 or 2525, `starttls` or `tls`, an optional user name and password, the sender address; set with `policy.manage` and the whole organization; a test e-mail goes to the asking user. Each user turns e-mail on for their own account; one e-mail per user per check lists the alerts opened on computers the user reaches, of kinds the user did not mute | Never unencrypted, the certificate and name are checked; the password is stored encrypted (AES-256-GCM, key derived from the server key of D-105) and never answered back; no connection to loopback, link-local or multicast addresses; failures are stored as fixed reasons, never the server's text; up to five attempts, history kept 30 days; changes and tests are audited | `APPROVED` |
 | D-226 | What happens to an alert nobody handles (map 12.10)? | **Escalation after a delay**: an open alert nobody acknowledged for the organization's delay (30 minutes by default, 5 to 1440, 0 = off) is marked escalated once; every active owner gets one notice in the console per check and, when e-mail is on, one e-mail listing the escalated alerts | No second escalation level; the delay is part of the alert settings (`policy.manage`, whole organization, audited) | `APPROVED` |
 
+### 1.43 Forty-second answer: accounts only by the administrator, with a one-time password
+
+Request of 2026-12-26 (in Uzbek): ClassGuard is given to organizations, schools and learning centres as a subscription,
+so nobody may sign up or log in on their own; the administrator creates the login and password, a one-time one, which
+the person later changes to their own. Answers to the two follow-up questions: "To'liq almashtirish (Tavsiya)",
+"Ha, 2FA qolsin (Tavsiya)". This replaces the invitation links of FR-ORG-002 and the reset links of FR-IAM-009.
+
+| ID | Question | Decision | Conditions | Status |
+|---|---|---|---|---|
+| D-232 | How does a person get an account and a first password? | **The administrator creates the account (e-mail, name, role, scope) and the server generates a one-time password**, shown once; invitation links and password reset links leave the console; an administrator's password reset gives a new one-time password and ends the user's sessions | No sign-up; the second factor stays: password, then the authenticator, then the user must set an own password (until then the session reaches only `GET /api/v1/me`, `PUT /api/v1/me/initial-password` and sign-out, else 403 `password_change_required`); later changes on the profile page; change file 0048 `password_change_required`. The Platform Operator's first owner of a new organization follows in the next step | `APPROVED` |
+
 ## 2. Not decided
 
 | ID | Question | Recommendation or answer | Latest point | Status |

@@ -13,6 +13,8 @@ export interface Me {
   permissions: string[];
   sessionEndsAt: string;
   notices: unknown[];
+  /** Still the administrator's one-time password: the console asks for an own one before anything else. */
+  passwordChangeRequired?: boolean;
 }
 
 export interface SignInAnswer {

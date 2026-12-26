@@ -240,11 +240,11 @@ class UserAdministrationTest {
     @Test
     void wrongAccountInputIsRefusedBeforeStorage() {
         assertThatThrownBy(() -> users.create(owner, "not an address", "P", "owner", null, null, "r", null))
-                .isInstanceOf(InvalidInput.class).hasFieldOrPropertyWithValue("field", "email");
+                .isInstanceOf(InvalidInput.class).extracting("field").isEqualTo("email");
         assertThatThrownBy(() -> users.create(owner, "p@x.org", " ", "owner", null, null, "r", null))
-                .isInstanceOf(InvalidInput.class).hasFieldOrPropertyWithValue("field", "name");
+                .isInstanceOf(InvalidInput.class).extracting("field").isEqualTo("name");
         assertThatThrownBy(() -> users.create(owner, "p@x.org", "P", "king", null, null, "r", null))
-                .isInstanceOf(InvalidInput.class).hasFieldOrPropertyWithValue("field", "role");
+                .isInstanceOf(InvalidInput.class).extracting("field").isEqualTo("role");
         verifyNoInteractions(storage);
     }
 

@@ -98,6 +98,51 @@ class PasswordChangeTest {
                 .doesNotContain(NEW).doesNotContain("$argon2id$");
     }
 
+    // ------------------------------------------------------------------ first own password (PO 2026-12-26)
+
+    private void oneTimePassword(boolean required) {
+        Map<String, Object> values = new java.util.HashMap<>();
+        values.put("password_hash", OLD_HASH);
+        values.put("password_change_required", required);
+        when(session.queryOne(contains("password_change_required FROM app.user_account"), eq(user.actor())))
+                .thenReturn(Optional.of(new Row(values)));
+        when(session.queryOne(contains("FOR UPDATE"), eq(user.actor())))
+                .thenReturn(Optional.of(new Row(Map.of("password_hash", OLD_HASH))));
+        when(session.update(contains("UPDATE app.user_account"), any(Object[].class))).thenReturn(1);
+    }
+
+    @Test
+    void theFirstOwnPasswordClearsTheMarkKeepsThisSessionAndEndsTheOthers() {
+        oneTimePassword(true);
+        when(session.update(contains("UPDATE app.user_session"), any(Object[].class))).thenReturn(1);
+
+        assertThat(change.initial(user, OLD, NEW, "req-1", "10.0.0.1")).isEqualTo(new PasswordChange.Result.Changed(1));
+
+        verify(session).update(contains("password_change_required = false"),
+                argThat(h -> h instanceof String s && HASHING.matches(NEW, s)), eq(user.actor()));
+        verify(session).update(contains("id <> ?"), eq(NOW), eq("password_changed"), eq(user.actor()),
+                eq(user.session()));
+        verify(session, never()).update(contains("UPDATE app.user_known_browser"), any(Object[].class));
+        ArgumentCaptor<AuditRecord> record = ArgumentCaptor.forClass(AuditRecord.class);
+        verify(audit).recordInOrganization(eq(session), record.capture());
+        assertThat(record.getValue().action()).isEqualTo("user.password_set");
+        assertThat(record.getValue().toString() + record.getValue().details()).doesNotContain(OLD)
+                .doesNotContain(NEW).doesNotContain("$argon2id$");
+    }
+
+    @Test
+    void theFirstChangeNeedsTheOneTimePasswordAMarkedAccountAndANewPassword() {
+        oneTimePassword(true);
+        assertThat(change.initial(user, "Wrong-one-time-password", NEW, "r", null))
+                .isInstanceOf(PasswordChange.Result.WrongCurrentPassword.class);
+        assertThatThrownBy(() -> change.initial(user, OLD, OLD, "r", null))
+                .isInstanceOf(InvalidInput.class).extracting("field").isEqualTo("newPassword");
+        oneTimePassword(false);
+        assertThat(change.initial(user, OLD, NEW, "r", null)).isInstanceOf(PasswordChange.Result.NotRequired.class);
+        verify(session, never()).update(contains("UPDATE app.user_account"), any(Object[].class));
+        verifyNoInteractions(audit);
+    }
+
     @Test
     void anOperatorChangesThePasswordInThePlatformContext() {
         stored("app.operator_account", OLD_HASH);
