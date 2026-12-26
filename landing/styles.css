@@ -225,6 +225,8 @@ button { font: inherit; cursor: pointer; }
 .founder h3 { font-size: 20px; }
 .founder__role { color: var(--accent-2); font-weight: 650; font-size: 14.5px; margin-top: 4px; }
 .founder__bio { color: var(--on-dark-muted); margin-top: 12px; font-size: 15px; }
+.founder__gh { display: inline-flex; align-items: center; gap: 8px; margin-top: 14px; color: var(--on-dark); font-size: 14px; font-weight: 600; text-decoration: none; opacity: .85; }
+.founder__gh:hover { opacity: 1; color: var(--accent-2); }
 
 /* Contact */
 .contact { display: grid; grid-template-columns: 1fr 1fr; gap: 64px; align-items: start; }

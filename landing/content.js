@@ -139,8 +139,8 @@ const TEXT = {
       title: "Loyiha ortidagi jamoa",
       lead: "ClassGuard O'zbekistondagi maktab va o'quv markazlari uchun ishlab chiqilmoqda.",
       people: [
-        { n: "Izzatbek Abdusharipov", r: "Asoschi", b: "" },
-        { n: "Bahrom Reyimberganov", r: "Asoschi", b: "" },
+        { n: "Izzatbek Abdusharipov", r: "Asoschi · Software Engineer", b: "", github: "IncridableAcuman" },
+        { n: "Bahrom Reyimberganov", r: "Asoschi · Full-stack & Embedded Engineer", b: "ESP32, FastAPI, React, Flutter, Kotlin", github: "Baxrom0311" },
       ],
     },
     contact: {
@@ -278,8 +278,8 @@ const TEXT = {
       title: "Команда проекта",
       lead: "ClassGuard создаётся для школ и учебных центров Узбекистана.",
       people: [
-        { n: "Иззатбек Абдушарипов", r: "Основатель", b: "" },
-        { n: "Бахром Рейимберганов", r: "Основатель", b: "" },
+        { n: "Иззатбек Абдушарипов", r: "Основатель · Software Engineer", b: "", github: "IncridableAcuman" },
+        { n: "Бахром Рейимберганов", r: "Основатель · Full-stack & Embedded Engineer", b: "ESP32, FastAPI, React, Flutter, Kotlin", github: "Baxrom0311" },
       ],
     },
     contact: {
@@ -417,8 +417,8 @@ const TEXT = {
       title: "The team behind the project",
       lead: "ClassGuard is built for schools and learning centres in Uzbekistan.",
       people: [
-        { n: "Izzatbek Abdusharipov", r: "Founder", b: "" },
-        { n: "Bahrom Reyimberganov", r: "Founder", b: "" },
+        { n: "Izzatbek Abdusharipov", r: "Founder · Software Engineer", b: "", github: "IncridableAcuman" },
+        { n: "Bahrom Reyimberganov", r: "Founder · Full-stack & Embedded Engineer", b: "ESP32, FastAPI, React, Flutter, Kotlin", github: "Baxrom0311" },
       ],
     },
     contact: {
