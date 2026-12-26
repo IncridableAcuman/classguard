@@ -5,6 +5,7 @@
 | Authority | D-155 `CONDITIONALLY APPROVED` for M4-0 only (register §1.23); FR-DEV-001, AC-05.1, AT-022; SRS §6.3, §7.1 |
 | Status | Built and verified locally; **not accepted** (Product Owner acceptance pending). Docker and VM checks `DEFERRED` |
 | Not built (D-110) | Redemption (`POST /agent/v1/enroll`), device registration, credential or certificate issuance, agent authentication, heartbeat, any agent code |
+| Later (2026-12-26) | Redemption, device registration and the credential were built in M4-1 (`M4_1_ENROLLMENT.md`); agent authentication, heartbeat and agent code are still not built |
 
 ## 1. What exists
 

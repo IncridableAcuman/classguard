@@ -1180,7 +1180,7 @@ All are MUST for the MVP.
 | Finding | Requirement | Latest point | Needed change | Test | Text |
 |---|---|---|---|---|---|
 | PA-07: Windows is the first pilot system but has no acceptance milestone | NFR-DEPLOY-003 | Windows port | Own Windows milestone with results per test | AT-123 | Open |
-| PA-11: Revoked device may get its credential again by repeating enrollment | FR-DEV-002, FR-DEV-004 | First slice | Repetition only while the device is not revoked; proof of the private key | AT-126 | Approved 2026-12-26 (register §1.24) |
+| PA-11: Revoked device may get its credential again by repeating enrollment | FR-DEV-002, FR-DEV-004 | First slice | Repetition only while the device is not revoked; proof of the private key | AT-126 | Open: approved in register §1.25, kept open in §1.24 (both 2026-12-26); PO to confirm |
 | PA-12: Windows 10 silently dropped | NFR-DEPLOY-003 | Before the Windows port (D-28) | Name Windows versions, builds, and processor type | AT-096, AT-123 | Open |
 | PA-14: Open console may never time out | FR-IAM-004, FR-ADM-001 | First slice | Automatic requests are not activity | AT-124 | Open |
 | PA-15: First owner invitation cannot be reissued | FR-ORG-001, FR-ORG-002 | First slice | Operator can issue the first invitation again; list of open invitations | AT-132 | Open |

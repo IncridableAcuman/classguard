@@ -81,6 +81,8 @@ this file does not replace them. Newest entry last.
 | 2026-12-25 | M4-0 enrollment tokens, server (D-155) | `POST/GET/DELETE /api/v1/enrollment-tokens` (`device.enroll`); 256-bit values shown once, SHA-256 only, 24 h checked by the table, 200 open under an organization lock, idempotent cancel under a row lock, audit per token; change file 0016; no redemption, device or credential (D-110) | 426 non-Docker PASS (22 new); 0016 on native PostgreSQL PASS (12 checks, races); Docker DEFERRED | see git | see Next | D-159, D-160, D-161 |
 | 2026-12-25 | M4-0 enrollment tokens, console | Page Enrollment tokens: create with one-time display and copy, state filter, cancel with confirmation, permission and session states | 86 unit PASS (13 new); Playwright 22 PASS (6 new); values absent from server log and database dump | see git | see Next | — |
 | 2026-12-26 | M4-0 closeout, retention (SRS §7.1, FR-ORG-005) | Retention program deletes enrollment tokens 30 days after their end, per organization under row rules, one organization audit record per deleting batch in the same transaction, platform summary; change file 0017 (ids-only organization lookup, column-only rights, no hash); client-sent `organizationId` test | 435 non-Docker PASS (9 new + 1 assertion); 0017 and the program run on native PostgreSQL 18.1 over TLS; races with cancel checked; Testcontainers DEFERRED | `caed724` | not pushed (B-2) | D-15 (30 days `PROPOSED`) |
+| 2026-12-26 | M4-1 real device enrollment, server (D-110 A, D-158, D-159, D-160, PA-11) | `POST /agent/v1/enroll` on the agent TLS name with the device-key trust manager; pending device, 90-day credential, token used and linked in one transaction with audit; repeat within 24 h; neutral 401 with recorded reasons; 10 failures/15 min per network, 300/min on token routes; change file 0018 | 457 non-Docker PASS; `AgentTlsNameTest` real TLS 6/6; 0001–0018 on native PostgreSQL PASS; Docker DEFERRED (one accidental `OpenApiContractTest` Docker run, see M4_1 doc) | `0220737`, owner `b09b2b0`, `efc8a65` | see Next | D-161, D-157, M4-2 |
+| 2026-12-26 | M4-1 console and E2E | Used token → device link, "Pending enrollment" list, credential card; OpenAPI; Playwright test client with its own P-256 key over TLS | Frontend 90 unit PASS; Playwright 32/32 PASS (10 new); 0 secrets in log and database dump; E2E found and fixed: repeat counted for the limit | `bfaf37a`, `e46f20e`, owner `efc8a65` | see Next | — |
 
 ## M2 session of 2026-12-25 (Product Owner mission "2-hour autonomous backend")
 
@@ -301,18 +303,6 @@ extended without the PO: invitations also lack an end time for accepted and canc
 confirms whether the §7.1 times are working values for all retention rows (as for tokens), and decides PA-21.
 Done instead: `RetentionOnlyInTheRetentionProgramTest` (no server class uses a retention class; none is a Spring bean).
 
-### M4-1 prerequisite gate (2026-12-26)
-
-The M4-1 mission ("real device enrollment") was checked against the register before any code. **Gate failed; nothing
-implemented.** Register status: D-110 (rest) `OPEN`, D-158 `OPEN`, D-159 `OPEN`, D-160 `OPEN`, PA-11 open (`REVIEW
-REQUIRED`, SRS §11.1), D-161 `OPEN` (not a blocker of the endpoint, blocks `agentAddress`). D-155 explicitly keeps
-redemption, device registration and credential issuance closed. No recommendation in `M4_1_DECISION_REQUESTS.md` was
-treated as approval. Independent work checked: device list and details pages, the `used` state and `usedAt` on the
-token page already exist; a token → device link and key-fingerprint display have no data source until redemption
-exists (and the token list fields of SRS §6.3 do not include `deviceId`), so they were not built ahead of the decision.
-The general console limit is behind D-159. **Next:** PO answers to the four exact questions in
-`M4_1_DECISION_REQUESTS.md` §1–§4 plus D-158 and PA-11.
-
 ### M4-2 prerequisite gate: Linux endpoint agent (2026-12-26)
 
 I checked the M4-2 mission ("first real Linux agent") against the register and the ADR table before writing any code.
@@ -357,13 +347,54 @@ Playwright 29/29 PASS on native PostgreSQL with real TLS device keys. **Deferred
 open:** PA-11 (its proposed rule is built), PA-16, D-157 (heartbeat, activation), D-161 (`agentAddress`); for M4-2 also
 the agent part of ADR-002 and ADR-016 to ADR-021. M4-1 is not accepted.
 
-### M4-1: the two builds unified (2026-12-26)
+### M4-1 prerequisite gate (2026-12-26)
 
-`feat/part1` (merged to `main`) and `feat/part2` built M4-1 twice. Unified on `feat/m4-1-unified` with `feat/part2` as
-the base (closer to `M4_1_IMPLEMENTATION_PLAN.md`): ported from `feat/part1` the `ENROLLMENT` route kind (device key
-required on the route, ADR-009) and the own `ENROLLMENT_REFUSED` counter; closed the §15 gaps (restrictive insert
-policies, no cross-organization credential lookup, only 23505 is "key in use", repeat without audit record, console
-limit on every signed-in route); removed the part1-only classes. `TestDatabase` can run on native PostgreSQL
-(`support/NativeCluster`), which also brought stale Docker-only tests up to date (`MigrationProgramTest`, At019,
-`TenantIsolationTest`). Record: `M4_1_DEVICE_ENROLLMENT.md`. Decision statuses unchanged; PA-11, PA-16, D-157, D-161
-open; the suspended-organization refusal and the repeat-without-record rule need PO confirmation. Not accepted.
+The M4-1 mission ("real device enrollment") was checked against the register before any code. **Gate failed; nothing
+implemented.** Register status: D-110 (rest) `OPEN`, D-158 `OPEN`, D-159 `OPEN`, D-160 `OPEN`, PA-11 open (`REVIEW
+REQUIRED`, SRS §11.1), D-161 `OPEN` (not a blocker of the endpoint, blocks `agentAddress`). D-155 explicitly keeps
+redemption, device registration and credential issuance closed. No recommendation in `M4_1_DECISION_REQUESTS.md` was
+treated as approval. Independent work checked: device list and details pages, the `used` state and `usedAt` on the
+token page already exist; a token → device link and key-fingerprint display have no data source until redemption
+exists (and the token list fields of SRS §6.3 do not include `deviceId`), so they were not built ahead of the decision.
+The general console limit is behind D-159. **Next:** PO answers to the four exact questions in
+`M4_1_DECISION_REQUESTS.md` §1–§4 plus D-158 and PA-11.
+
+### M4-1 real device enrollment (2026-12-26)
+
+Built after the PO approved D-110 A, D-158, D-159, D-160 and PA-11 (register §1.25); details and evidence:
+`M4_1_ENROLLMENT.md`. **Status: built and verified locally, not accepted.** The mission's acceptance needs "a real device";
+there is no ClassGuard agent (M4-2 not approved), so every enrollment was made by a test client that holds its own P-256
+key and proves it in TLS. That shows the server, database and console path end to end; it is **not** real-device
+acceptance. Devices stay `pending` until heartbeats exist (D-157). D-161 stays `OPEN` (no `agentAddress`).
+**Owner commits:** the owner committed parts of this work in progress as `b09b2b0` and `efc8a65`; they were kept as
+they are (no amend). **Deviation:** one Testcontainers test (`OpenApiContractTest`) was run on Docker by mistake; it is
+not counted as the deferred Docker validation. **Deferred:** Docker tests (37 classes), VM. **Next:** PO acceptance
+review of M4-1; decisions D-157 (agent authentication, activation) and M4-2 (the agent) for a real-device run; D-161.
+
+
+### Merge of feat/part2 into main (2026-12-26)
+
+`main` held two independent M4-1 implementations: `feat/part1` (merged earlier: `DeviceEnrollmentService`,
+`AgentRequestFilter`, `FailureLimit`, `platform.internal.tls`) and `feat/part2` (`EnrollmentRedemption`,
+`AgentNameFilter`, `SlidingWindowLimit`, `DeviceKeys`). On the owner's choice **feat/part2 wins**: `server/`,
+`console/` and `api/` are exactly `feat/part2`; the duplicate `feat/part1` classes and their tests were removed
+(their 0018 is replaced, which matters only for databases that already applied it: none outside scratch clusters).
+Docs of both sides are kept; register §1.24 (feat/part1 answer) and §1.25 (feat/part2 answer) differ on PA-11, which
+stays open until the PO confirms. Known gaps from the read-only audit, still to fix: no restrictive insert rules in
+0018, the agent route is OPEN (no ENROLLMENT route rule), a percent-encoded path reaches the agent controller on the
+console name (cannot enroll), repeats are audited without a budget. Not accepted.
+
+### M4-1: the two builds unified, §15 gaps closed (2026-12-26)
+
+On `feat/m4-1-unified` (base `feat/part2`, as on `main`), against `M4_1_IMPLEMENTATION_PLAN.md` §15. Ported from
+`feat/part1`: the `ENROLLMENT` route kind (the agent route needs a device key in the TLS connection, else 401 before any
+work; a device key never reaches a console route, ADR-009), which also closes the percent-encoded path on the console
+name; the own `ENROLLMENT_REFUSED` counter and `enrollment_refused` window columns. Closed: restrictive insert policies
+in 0018 (device only `pending` and fresh, credential not ended); `lookup.device_fingerprint_taken` removed, only the
+unique fingerprint (23505) refuses a key in use; a repeat writes no audit record (log line only, plan §7.4); the
+300-per-minute console limit on every signed-in `/api` route (`ConsoleLimitFilter`). `TestDatabase` runs on native
+PostgreSQL (`-Pclassguard.test.native-postgres=<bin>`, `support/NativeCluster`), which brought stale Docker-only tests
+up to date (`MigrationProgramTest`, At019, `TenantIsolationTest`, `DeviceDirectoryTest`). Checks without Docker: server
+731 tests, 0 failed, 3 skipped (need the container); console Vitest 90/90; Playwright 32/32, no token or key in the log.
+Record: `M4_1_DEVICE_ENROLLMENT.md`. Decision statuses unchanged (PA-11 open); the suspended-organization refusal and
+the repeat without record need PO confirmation. Not accepted.
