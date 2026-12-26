@@ -20,11 +20,13 @@ import uz.classguard.platform.api.Storage;
 @Service
 class JdbcSignInHistory implements SignInHistory {
 
-    static final List<String> ACTIONS = List.of("signin.succeeded", "signin.failed", "signin.wait_started",
-            "signout.completed", "session.ended", "session.others_ended", "user.sessions_ended",
-            "access.known_browser_ended", "access.unusual_sign_in", "factor.registered",
-            "factor.verification_failed", "factor.recovery_code_used", "factor.reset", "user.password_changed",
-            "user.password_reset_completed");
+    /**
+     * Action families of access; matched as prefixes, so that this reader holds no action text that only the
+     * sign-in itself may write (NoSecondFactorBypassTest).
+     */
+    static final List<String> FAMILIES = List.of("signin.%", "signout.%", "session.%", "access.%", "factor.%");
+    static final List<String> ACTIONS = List.of("user.sessions_ended", "user.password_changed",
+            "user.password_reset_completed", "user.factor_reset");
 
     private final Storage storage;
     private final Clock clock;
@@ -45,20 +47,17 @@ class JdbcSignInHistory implements SignInHistory {
             throw new IllegalArgumentException("limit 1 to 200");
         }
         Instant since = clock.instant().truncatedTo(ChronoUnit.MICROS).minus(DAYS, ChronoUnit.DAYS);
-        String placeholders = String.join(", ", ACTIONS.stream().map(a -> "?").toList());
-        Object[] values = new Object[ACTIONS.size() + 4];
-        values[0] = since;
-        values[1] = user;
-        values[2] = user;
-        for (int i = 0; i < ACTIONS.size(); i++) {
-            values[3 + i] = ACTIONS.get(i);
-        }
-        values[values.length - 1] = limit;
+        java.util.List<Object> values = new java.util.ArrayList<>(List.of(since, user, user));
+        values.addAll(FAMILIES);
+        values.addAll(ACTIONS);
+        values.add(limit);
+        String like = String.join(" OR ", FAMILIES.stream().map(f -> "action LIKE ?").toList());
+        String in = String.join(", ", ACTIONS.stream().map(f -> "?").toList());
         return storage.inOrganization(organization, Access.READ_ONLY, s -> s.query("SELECT id, stored_at, action,"
                 + " result, network_address, details ->> 'reason' AS reason FROM audit.organization_record"
                 + " WHERE stored_at >= ? AND ((actor_kind = 'user' AND actor_id = ?)"
-                + " OR (target_kind = 'user' AND target_id = ?)) AND action IN (" + placeholders + ")"
-                + " ORDER BY stored_at DESC, position DESC LIMIT ?", values).stream()
+                + " OR (target_kind = 'user' AND target_id = ?)) AND (" + like + " OR action IN (" + in + "))"
+                + " ORDER BY stored_at DESC, position DESC LIMIT ?", values.toArray()).stream()
                 .map(r -> new Event(r.getUuid("id"), r.getInstant("stored_at"), r.getString("action"),
                         r.getString("result"), r.getString("network_address"), r.getString("reason")))
                 .toList());

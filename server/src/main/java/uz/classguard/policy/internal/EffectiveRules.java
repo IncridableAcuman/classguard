@@ -84,7 +84,10 @@ public class EffectiveRules {
             throw new IllegalStateException("effective rules: not a user with policy.read");
         }
         OrganizationId organization = reader.organization();
-        return storage.inOrganization(organization, Access.READ_ONLY, s -> rooms.placement(s, device).map(p -> {
+        // D-186: a limited reader sees the rules of a device only while it is in a room the reader reaches.
+        return storage.inOrganization(organization, Access.READ_ONLY, s -> rooms.placement(s, device)
+                .filter(p -> reader.scope().organizationWide() || (p.room() != null
+                        && reader.scope().reachesRoom(p.room()))).map(p -> {
             Map<String, Object> content = content(s, organization, p);
             return new Preview(content, checksum(content), key.available() ? key.keyId() : null);
         }));

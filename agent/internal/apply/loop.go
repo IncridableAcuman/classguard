@@ -1,0 +1,182 @@
+// Package apply keeps the browsers of this computer in line with its signed rules (classroom track C-5b): it fetches
+// the rules about every 2 minutes (304 while unchanged), keeps the last verified document so the timetable goes on
+// working without the server, evaluates it every few seconds by the computer's clock, writes the browser policies
+// when the active rule set changes (and checks them again every minute), and while a rule set is active stops other
+// browsers (D-172). Firefox reads its policies only when it starts, so it is closed when its policies change.
+package apply
+
+import (
+	"context"
+	"crypto/ed25519"
+	"errors"
+	"log/slog"
+	"math/rand/v2"
+	"os"
+	"slices"
+	"strings"
+	"time"
+
+	"uz.classguard/agent/internal/client"
+	"uz.classguard/agent/internal/enforce"
+	"uz.classguard/agent/internal/rules"
+)
+
+const (
+	// FetchInterval is the rhythm of GET /agent/v1/rules, varied by ±10 %.
+	FetchInterval = 2 * time.Minute
+	// Tick is how often the timetable is evaluated and other browsers are looked for.
+	Tick = 5 * time.Second
+	// Recheck is how often the policies are compared with the registry while nothing changes.
+	Recheck = time.Minute
+)
+
+// Fetcher asks the server for the rules (client.Client).
+type Fetcher interface {
+	Rules(ctx context.Context, known string) (client.SignedRules, bool, error)
+}
+
+// Loop applies the rules until its context ends.
+type Loop struct {
+	Fetcher Fetcher
+	System  enforce.System
+	Dir     string
+	Device  string
+	Key     ed25519.PublicKey
+	Log     *slog.Logger
+	// Now and Wait are replaced in tests.
+	Now  func() time.Time
+	Wait func(ctx context.Context, d time.Duration) bool
+
+	signed     rules.Signed
+	doc        *rules.Document
+	nextFetch  time.Time
+	applied    string // key of the plan written last ("-" for none); "" before the first write
+	appliedAt  time.Time
+	refusedLog time.Time
+}
+
+// Run loads the kept rules, then fetches, evaluates and applies until ctx ends.
+func (l *Loop) Run(ctx context.Context) {
+	if l.Now == nil {
+		l.Now = time.Now
+	}
+	if l.Wait == nil {
+		l.Wait = sleep
+	}
+	if s, d, err := rules.Load(l.Dir, l.Key, l.Device); err == nil {
+		l.signed, l.doc = s, d
+		l.Log.Info("rules loaded", "checksum", short(s.Checksum), "issuedAt", d.IssuedAt)
+	} else if !errors.Is(err, os.ErrNotExist) {
+		l.Log.Warn("kept rules refused", "error", err)
+	}
+	for ctx.Err() == nil {
+		l.Step(ctx)
+		if !l.Wait(ctx, Tick) {
+			return
+		}
+	}
+}
+
+// Step is one turn of the loop.
+func (l *Loop) Step(ctx context.Context) {
+	now := l.Now()
+	if !now.Before(l.nextFetch) {
+		l.fetch(ctx)
+		l.nextFetch = now.Add(time.Duration(float64(FetchInterval) * (0.9 + 0.2*rand.Float64())))
+	}
+	if l.doc == nil {
+		return // nothing verified yet: the browsers are left as they are
+	}
+	active := l.doc.At(now)
+	key := "-"
+	var plan *enforce.Plan
+	if active.Set != nil {
+		key = active.Key
+		plan = &enforce.Plan{Mode: active.Set.Mode, Domains: active.Set.Domains, Pages: active.Set.Pages}
+	}
+	if key != l.applied || now.Sub(l.appliedAt) >= Recheck {
+		changed, err := l.System.Apply(enforce.Build(plan))
+		if err != nil {
+			l.Log.Error("browser policies not applied", "error", err)
+		} else {
+			if key != l.applied {
+				l.Log.Info("rules applied", "ruleSet", key, "until", active.Until)
+			}
+			l.applied, l.appliedAt = key, now
+		}
+		if slices.Contains(changed, enforce.Firefox) {
+			l.stop("firefox policies changed", func(name, _ string) bool { return strings.EqualFold(name, "firefox.exe") })
+		}
+	}
+	if plan != nil {
+		l.stop("other browser while rules are active", enforce.IsOtherBrowser)
+	}
+}
+
+func (l *Loop) stop(reason string, selected func(name, path string) bool) {
+	stopped, err := l.System.Stop(selected)
+	if len(stopped) > 0 {
+		l.Log.Info("browser stopped", "reason", reason, "processes", stopped)
+	}
+	if err != nil {
+		l.Log.Warn("browser not stopped", "reason", reason, "error", err)
+	}
+}
+
+func (l *Loop) fetch(ctx context.Context) {
+	answer, changed, err := l.Fetcher.Rules(ctx, l.signed.Checksum)
+	if err != nil {
+		var e *client.Error
+		if errors.As(err, &e) && e.Code == "rules_unavailable" {
+			if l.Now().Sub(l.refusedLog) > time.Hour {
+				l.Log.Warn("server signs no rules yet")
+				l.refusedLog = l.Now()
+			}
+			return
+		}
+		if ctx.Err() == nil {
+			l.Log.Warn("rules not fetched; the kept rules go on", "error", err)
+		}
+		return
+	}
+	if !changed {
+		return
+	}
+	s := rules.Signed(answer)
+	d, err := rules.Verify(s, l.Key, l.Device)
+	if err != nil {
+		l.Log.Error("rules refused", "error", err, "keyId", s.KeyID)
+		return
+	}
+	if l.doc != nil && d.IssuedAt.Before(l.doc.IssuedAt) {
+		l.Log.Error("rules refused: older than the rules applied", "issuedAt", d.IssuedAt, "applied", l.doc.IssuedAt)
+		return
+	}
+	if err := rules.Save(l.Dir, s); err != nil {
+		l.Log.Warn("rules not kept on disk", "error", err)
+	}
+	l.signed, l.doc = s, d
+	l.Log.Info("new rules", "checksum", short(s.Checksum), "room", roomName(d))
+}
+
+func roomName(d *rules.Document) string {
+	if d.Room == nil {
+		return ""
+	}
+	return d.Room.Name
+}
+
+func short(checksum string) string {
+	return checksum[:min(12, len(checksum))]
+}
+
+func sleep(ctx context.Context, d time.Duration) bool {
+	t := time.NewTimer(d)
+	defer t.Stop()
+	select {
+	case <-ctx.Done():
+		return false
+	case <-t.C:
+		return true
+	}
+}

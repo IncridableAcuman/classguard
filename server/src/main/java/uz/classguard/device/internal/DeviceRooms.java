@@ -20,6 +20,7 @@ import uz.classguard.audit.api.AuditRecord;
 import uz.classguard.audit.api.AuditResult;
 import uz.classguard.organization.api.InvalidInput;
 import uz.classguard.platform.api.Access;
+import uz.classguard.platform.api.AccessScope;
 import uz.classguard.platform.api.AuditStorageState;
 import uz.classguard.platform.api.ConsoleAuthentication.ConsolePrincipal;
 import uz.classguard.platform.api.OrganizationId;
@@ -140,13 +141,23 @@ public class DeviceRooms {
         OrganizationId organization = organization(reader, "device.read");
         return storage.inOrganization(organization, Access.READ_ONLY, s -> {
             Map<UUID, List<Room>> rooms = new HashMap<>();
+            AccessScope reach = reader.scope();
             for (Row r : s.query("SELECT " + ROOM_COLUMNS + DEVICE_COUNT
                     + " FROM app.room r ORDER BY lower(r.name), r.id LIMIT ?", MAX_ROOMS)) {
-                rooms.computeIfAbsent(r.getUuid("branch_id"), k -> new ArrayList<>()).add(room(r));
+                if (reach.reachesRoom(r.getUuid("id"))) {
+                    rooms.computeIfAbsent(r.getUuid("branch_id"), k -> new ArrayList<>()).add(room(r));
+                }
             }
             Map<UUID, List<Building>> buildings = buildings(s, null);
             List<Branch> branches = new ArrayList<>();
             for (Row b : s.query("SELECT id, name, revision FROM app.branch ORDER BY lower(name), id")) {
+                // D-186: a limited reader sees a named branch whole, and of other branches only rooms it reaches.
+                if (!reach.reachesBranch(b.getUuid("id")) && !rooms.containsKey(b.getUuid("id"))) {
+                    continue;
+                }
+                if (!reach.reachesBranch(b.getUuid("id"))) {
+                    buildings.remove(b.getUuid("id"));
+                }
                 branches.add(new Branch(b.getUuid("id"), b.getString("name"),
                         List.copyOf(rooms.getOrDefault(b.getUuid("id"), List.of())), b.getLong("revision"),
                         List.copyOf(buildings.getOrDefault(b.getUuid("id"), List.of()))));
@@ -157,6 +168,9 @@ public class DeviceRooms {
 
     public Optional<Room> room(ConsolePrincipal reader, UUID id) {
         OrganizationId organization = organization(reader, "device.read");
+        if (!reader.scope().reachesRoom(id)) {
+            return Optional.empty();
+        }
         return storage.inOrganization(organization, Access.READ_ONLY, s -> findRoom(s, id, false));
     }
 
@@ -182,6 +196,9 @@ public class DeviceRooms {
         OrganizationId organization = organization(admin, "group.manage");
         String checked = DeviceGroups.name(name);
         revision(revision);
+        if (!admin.scope().reachesBranch(id)) {
+            return new Result.NotFound();
+        }
         storageState.refuseOrdinaryChange();
         return namesUnique(() -> storage.inOrganization(organization, Access.READ_WRITE, s -> {
             Optional<Row> found = s.queryOne("SELECT name, revision FROM app.branch WHERE id = ? FOR UPDATE", id);
@@ -239,6 +256,9 @@ public class DeviceRooms {
     public Result createRoom(ConsolePrincipal admin, UUID branch, String name, String requestId, String address) {
         OrganizationId organization = organization(admin, "group.manage");
         String checked = DeviceGroups.name(name);
+        if (!admin.scope().reachesBranch(branch)) {
+            return new Result.NotFound();
+        }
         storageState.refuseOrdinaryChange();
         Instant now = now();
         UUID id = UUID.randomUUID();
@@ -265,6 +285,9 @@ public class DeviceRooms {
         OrganizationId organization = organization(admin, "group.manage");
         String checked = DeviceGroups.name(name);
         revision(revision);
+        if (!admin.scope().reachesRoom(id)) {
+            return new Result.NotFound();
+        }
         storageState.refuseOrdinaryChange();
         return namesUnique(() -> storage.inOrganization(organization, Access.READ_WRITE, s -> {
             Optional<Room> found = findRoom(s, id, true);
@@ -294,7 +317,8 @@ public class DeviceRooms {
         storageState.refuseOrdinaryChange();
         return storage.inOrganization(organization, Access.READ_WRITE, s -> {
             Optional<Room> found = findRoom(s, id, true);
-            if (found.isEmpty()) {
+            // D-186: deleting a room needs its whole branch; a user with only the room may not delete it.
+            if (found.isEmpty() || !admin.scope().reachesBranch(found.get().branchId())) {
                 return new Result.NotFound();
             }
             int devices = s.update("DELETE FROM app.room_device WHERE room_id = ?", id);
@@ -329,10 +353,25 @@ public class DeviceRooms {
         if (adding.isEmpty() && removing.isEmpty()) {
             throw new InvalidInput("add");
         }
+        if (!admin.scope().reachesRoom(id)) {
+            return new Result.NotFound();
+        }
         storageState.refuseOrdinaryChange();
         Instant now = now();
-        return storage.inOrganization(organization, Access.READ_WRITE,
-                s -> changeDevices(s, admin, organization, id, adding, removing, now, requestId, address));
+        return storage.inOrganization(organization, Access.READ_WRITE, s -> {
+            // D-186: a limited admin moves only devices it reaches (a device in no room needs the whole organization).
+            for (UUID device : adding) {
+                if (!DeviceScope.reaches(s, admin, device)) {
+                    return new Result.NotFound();
+                }
+            }
+            for (UUID device : removing) {
+                if (!DeviceScope.reaches(s, admin, device)) {
+                    return new Result.NotFound();
+                }
+            }
+            return changeDevices(s, admin, organization, id, adding, removing, now, requestId, address);
+        });
     }
 
     /**

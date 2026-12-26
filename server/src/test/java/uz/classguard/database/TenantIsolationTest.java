@@ -69,6 +69,19 @@ class TenantIsolationTest {
                     + " INSERT INTO app.organization_audit_window_account (organization_id, window_start, account_id)"
                     + " VALUES (" + id + ", to_timestamp(0), gen_random_uuid());"
                     + " INSERT INTO app.context_check (organization_id, id, note) VALUES (" + id + ", 1, 'x');");
+            // Identity completion (0027, D-181 to D-184): factor, recovery code, notice and network of the seed user.
+            sql("INSERT INTO app.user_second_factor (organization_id, user_id, secret_ciphertext, key_id, created_at)"
+                    + " SELECT " + id + ", u.id, repeat('A', 24), '0123456789abcdef', now() FROM app.user_account u"
+                    + " WHERE u.organization_id = " + id + ";"
+                    + " INSERT INTO app.user_recovery_code (organization_id, id, user_id, code_hash, created_at)"
+                    + " SELECT " + id + ", gen_random_uuid(), u.id, chr(36) || 'argon2id' || chr(36), now()"
+                    + " FROM app.user_account u WHERE u.organization_id = " + id + ";"
+                    + " INSERT INTO app.user_notice (organization_id, id, user_id, kind, details, created_at)"
+                    + " SELECT " + id + ", gen_random_uuid(), u.id, 'unusual_sign_in', '{}', now()"
+                    + " FROM app.user_account u WHERE u.organization_id = " + id + ";"
+                    + " INSERT INTO app.user_sign_in_network (organization_id, user_id, network, last_seen_at)"
+                    + " SELECT " + id + ", u.id, '192.0.2.0/24', now() FROM app.user_account u"
+                    + " WHERE u.organization_id = " + id + ";");
             // Device tables (0014, M4-1 enrollment): a device with its credential and history in each organization.
             sql("WITH d AS (INSERT INTO app.device (organization_id, id, name, os, state, ownership, created_at,"
                     + " suspected_copy, revision) VALUES (" + id + ", gen_random_uuid(), 'PC', 'linux', 'pending',"
@@ -164,6 +177,13 @@ class TenantIsolationTest {
                 + " INSERT INTO app.operator_known_browser (id, operator_id, value_hash, started_at, expires_at)"
                 + " SELECT gen_random_uuid(), id, repeat('d', 64), now(), now() + interval '1 day'"
                 + " FROM app.operator_account;"
+                + " INSERT INTO app.operator_second_factor (operator_id, secret_ciphertext, key_id, created_at)"
+                + " SELECT id, repeat('A', 24), '0123456789abcdef', now() FROM app.operator_account;"
+                + " INSERT INTO app.operator_recovery_code (id, operator_id, code_hash, created_at)"
+                + " SELECT gen_random_uuid(), id, chr(36) || 'argon2id' || chr(36), now() FROM app.operator_account;"
+                + " INSERT INTO app.sign_in_challenge (id, token_hash, account_id, step, canonical_email,"
+                + " failure_key_hash, created_at, expires_at) SELECT gen_random_uuid(), repeat('e', 64), id, 'verify',"
+                + " email, repeat('f', 64), now(), now() + interval '5 minutes' FROM app.operator_account;"
                 + " INSERT INTO app.platform_audit_window (window_start, first_at, last_at) VALUES (to_timestamp(0),"
                 + " to_timestamp(0), to_timestamp(0));");
         for (String row : sql("""
@@ -179,6 +199,10 @@ class TenantIsolationTest {
             }
             if (table.equals("app.organization")) {
                 CUSTOMER.put(table, "id");
+            } else if (table.equals("app.sign_in_challenge")) {
+                // 0027: organization_id names the account's organization, but the second sign-in step is found by
+                // the hash of its value before any organization context exists; a platform table.
+                PLATFORM.add(table);
             } else if (!column.isEmpty()) {
                 CUSTOMER.put(table, column);
             } else {

@@ -15,8 +15,8 @@ class EnrollmentTokenRoutes implements RouteRules {
     @Override
     public List<RouteRule> rules() {
         return List.of(
-                RouteRule.permission("POST", "/api/v1/enrollment-tokens", "device.enroll"),
-                RouteRule.permission("GET", "/api/v1/enrollment-tokens", "device.enroll"),
-                RouteRule.permission("DELETE", "/api/v1/enrollment-tokens/{id}", "device.enroll"));
+                RouteRule.permission("POST", "/api/v1/enrollment-tokens", "device.enroll").wholeOrganization(),
+                RouteRule.permission("GET", "/api/v1/enrollment-tokens", "device.enroll").wholeOrganization(),
+                RouteRule.permission("DELETE", "/api/v1/enrollment-tokens/{id}", "device.enroll").wholeOrganization());
     }
 }

@@ -11,6 +11,6 @@ class AuditRoutes implements RouteRules {
 
     @Override
     public List<RouteRule> rules() {
-        return List.of(RouteRule.permission("GET", "/api/v1/audit-events", "audit.read"));
+        return List.of(RouteRule.permission("GET", "/api/v1/audit-events", "audit.read").wholeOrganization());
     }
 }

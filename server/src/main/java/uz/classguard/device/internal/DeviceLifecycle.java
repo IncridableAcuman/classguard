@@ -73,7 +73,7 @@ public class DeviceLifecycle {
         // FR-DEV-004/4: no storage-state refusal; the transaction still fails if the record cannot be stored.
         Instant now = now();
         return storage.inOrganization(organization, Access.READ_WRITE, s -> {
-            Optional<Row> found = lock(s, device);
+            Optional<Row> found = lock(s, admin, device);
             if (found.isEmpty()) {
                 return new Change.NotFound();
             }
@@ -102,7 +102,7 @@ public class DeviceLifecycle {
         storageState.refuseOrdinaryChange();
         Instant now = now();
         return storage.inOrganization(organization, Access.READ_WRITE, s -> {
-            Optional<Row> found = lock(s, device);
+            Optional<Row> found = lock(s, admin, device);
             if (found.isEmpty()) {
                 return new Change.NotFound();
             }
@@ -159,7 +159,7 @@ public class DeviceLifecycle {
         storageState.refuseOrdinaryChange();
         Instant now = now();
         return storage.inOrganization(organization, Access.READ_WRITE, s -> {
-            Optional<Row> found = lock(s, device);
+            Optional<Row> found = lock(s, admin, device);
             if (found.isEmpty()) {
                 return new Change.NotFound();
             }
@@ -181,7 +181,11 @@ public class DeviceLifecycle {
         });
     }
 
-    private static Optional<Row> lock(StorageSession s, UUID device) {
+    /** The device locked, or empty when it is unknown or out of the admin's reach (D-186). */
+    private static Optional<Row> lock(StorageSession s, ConsolePrincipal admin, UUID device) {
+        if (!DeviceScope.reaches(s, admin, device)) {
+            return Optional.empty();
+        }
         return s.queryOne("SELECT name, state, ownership, retirement_requested_at, revision FROM app.device"
                 + " WHERE id = ? FOR UPDATE", device);
     }

@@ -86,6 +86,9 @@ public class DeviceBuildings {
         Instant now = now();
         UUID id = UUID.randomUUID();
         return unique(() -> storage.inOrganization(organization, Access.READ_WRITE, s -> {
+            if (!admin.scope().reachesBranch(branch)) {
+                return new Result.NotFound();
+            }
             Optional<Row> found = s.queryOne("SELECT name FROM app.branch WHERE id = ? FOR SHARE", branch);
             if (found.isEmpty()) {
                 return new Result.NotFound();
@@ -110,6 +113,9 @@ public class DeviceBuildings {
         revision(revision);
         storageState.refuseOrdinaryChange();
         return unique(() -> storage.inOrganization(organization, Access.READ_WRITE, s -> {
+            if (!reachesBuilding(s, admin, id)) {
+                return new Result.NotFound();
+            }
             Optional<Row> found = s.queryOne("SELECT branch_id, name, revision FROM app.building WHERE id = ?"
                     + " FOR UPDATE", id);
             if (found.isEmpty()) {
@@ -142,6 +148,9 @@ public class DeviceBuildings {
         OrganizationId organization = organization(admin);
         storageState.refuseOrdinaryChange();
         return storage.inOrganization(organization, Access.READ_WRITE, s -> {
+            if (!reachesBuilding(s, admin, id)) {
+                return new Result.NotFound();
+            }
             Optional<Row> found = s.queryOne("SELECT name FROM app.building WHERE id = ? FOR UPDATE", id);
             if (found.isEmpty()) {
                 return new Result.NotFound();
@@ -172,6 +181,9 @@ public class DeviceBuildings {
         Instant now = now();
         UUID id = UUID.randomUUID();
         return unique(() -> storage.inOrganization(organization, Access.READ_WRITE, s -> {
+            if (!reachesBuilding(s, admin, building)) {
+                return new Result.NotFound();
+            }
             Optional<Row> found = s.queryOne("SELECT name FROM app.building WHERE id = ? FOR SHARE", building);
             if (found.isEmpty()) {
                 return new Result.NotFound();
@@ -198,6 +210,9 @@ public class DeviceBuildings {
         revision(revision);
         storageState.refuseOrdinaryChange();
         return unique(() -> storage.inOrganization(organization, Access.READ_WRITE, s -> {
+            if (!reachesFloor(s, admin, id)) {
+                return new Result.NotFound();
+            }
             Optional<Row> found = s.queryOne("SELECT id, building_id, name, level, revision FROM app.floor"
                     + " WHERE id = ? FOR UPDATE", id);
             if (found.isEmpty()) {
@@ -233,6 +248,9 @@ public class DeviceBuildings {
         OrganizationId organization = organization(admin);
         storageState.refuseOrdinaryChange();
         return storage.inOrganization(organization, Access.READ_WRITE, s -> {
+            if (!reachesFloor(s, admin, id)) {
+                return new Result.NotFound();
+            }
             Optional<Row> found = s.queryOne("SELECT name FROM app.floor WHERE id = ? FOR UPDATE", id);
             if (found.isEmpty()) {
                 return new Result.NotFound();
@@ -263,6 +281,9 @@ public class DeviceBuildings {
         }
         storageState.refuseOrdinaryChange();
         return storage.inOrganization(organization, Access.READ_WRITE, s -> {
+            if (!admin.scope().reachesRoom(room)) {
+                return new Result.NotFound();
+            }
             Optional<DeviceRooms.Room> found = DeviceRooms.findRoomIn(s, room, true);
             if (found.isEmpty()) {
                 return new Result.NotFound();
@@ -361,4 +382,23 @@ public class DeviceBuildings {
     private Instant now() {
         return clock.instant().truncatedTo(ChronoUnit.MICROS);
     }
+
+    /** D-186: buildings and floors follow the reach of their branch. */
+    private static boolean reachesBuilding(StorageSession s, ConsolePrincipal admin, UUID building) {
+        if (admin.scope().organizationWide()) {
+            return true;
+        }
+        return s.queryOne("SELECT branch_id FROM app.building WHERE id = ?", building)
+                .map(r -> admin.scope().reachesBranch(r.getUuid("branch_id"))).orElse(false);
+    }
+
+    private static boolean reachesFloor(StorageSession s, ConsolePrincipal admin, UUID floor) {
+        if (admin.scope().organizationWide()) {
+            return true;
+        }
+        return s.queryOne("SELECT b.branch_id FROM app.floor f JOIN app.building b ON b.organization_id ="
+                + " f.organization_id AND b.id = f.building_id WHERE f.id = ?", floor)
+                .map(r -> admin.scope().reachesBranch(r.getUuid("branch_id"))).orElse(false);
+    }
+
 }

@@ -163,6 +163,12 @@ class SessionController {
             answer.put("organization", organization);
             answer.put("role", me.role());
             answer.put("permissions", principal.permissions().stream().sorted().toList());
+            // D-186: the part of the organization the user reaches; the console hides what needs the whole one.
+            Map<String, Object> scope = new LinkedHashMap<>();
+            scope.put("organizationWide", principal.scope().organizationWide());
+            scope.put("branches", principal.scope().branches().stream().map(Object::toString).sorted().toList());
+            scope.put("rooms", principal.scope().rooms().stream().map(Object::toString).sorted().toList());
+            answer.put("scope", scope);
             answer.put("sessionEndsAt", principal.endsAt().toString());
             answer.put("notices", java.util.List.of());
             return ResponseEntity.ok(answer);

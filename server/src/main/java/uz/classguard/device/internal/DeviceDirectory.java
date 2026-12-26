@@ -125,7 +125,7 @@ public class DeviceDirectory {
     public Page<Listed> list(ConsolePrincipal reader, Filter f) {
         OrganizationId organization = reader(reader);
         Instant now = now();
-        Query q = query(f, now);
+        Query q = query(f, now, reader);
         return storage.inOrganization(organization, Access.READ_ONLY, s -> {
             List<Row> rows = s.query(q.sql(), q.values().toArray());
             List<Listed> items = new ArrayList<>();
@@ -142,12 +142,14 @@ public class DeviceDirectory {
         Instant now = now();
         return storage.inOrganization(organization, Access.READ_ONLY, s -> {
             Optional<Row> found = s.queryOne("SELECT " + COLUMNS + " FROM app.device WHERE id = ?", id);
-            if (found.isEmpty()) {
+            if (found.isEmpty() || !DeviceScope.reaches(s, reader, id)) {
                 return Optional.empty();
             }
             Row r = found.get();
             List<GroupRef> groups = new ArrayList<>();
-            for (Row g : s.query("SELECT g.id, g.name FROM app.device_group_member m JOIN app.device_group g"
+            // Groups belong to the whole organization (D-186): a limited reader does not see them.
+            for (Row g : DeviceScope.limited(reader) ? List.<Row>of() : s.query("SELECT g.id, g.name FROM"
+                    + " app.device_group_member m JOIN app.device_group g"
                     + " ON g.organization_id = m.organization_id AND g.id = m.group_id WHERE m.device_id = ?"
                     + " ORDER BY lower(g.name), g.id", id)) {
                 groups.add(new GroupRef(g.getUuid("id"), g.getString("name")));
@@ -219,7 +221,8 @@ public class DeviceDirectory {
         sql.append(" ORDER BY occurred_at DESC, id LIMIT ?");
         values.add(size + 1);
         return storage.inOrganization(organization, Access.READ_ONLY, s -> {
-            if (s.queryOne("SELECT id FROM app.device WHERE id = ?", device).isEmpty()) {
+            if (s.queryOne("SELECT id FROM app.device WHERE id = ?", device).isEmpty()
+                    || !DeviceScope.reaches(s, reader, device)) {
                 return Optional.empty();
             }
             List<Row> rows = s.query(sql.toString(), values.toArray());
@@ -244,6 +247,11 @@ public class DeviceDirectory {
 
     /** Fixed SQL text with placeholders only; every value is checked before. */
     static Query query(Filter f, Instant now) {
+        return query(f, now, null);
+    }
+
+    /** As {@link #query(Filter, Instant)}, limited to the devices a limited reader reaches (D-186). */
+    static Query query(Filter f, Instant now, ConsolePrincipal reader) {
         int size = DeviceInput.limit(f.limit(), DEFAULT_PAGE, MAX_PAGE);
         Sort sort = sort(f.sort());
         StringBuilder sql = new StringBuilder("SELECT " + COLUMNS + ", lower(name) AS name_key FROM app.device d"
@@ -292,6 +300,10 @@ public class DeviceDirectory {
             sql.append(" AND EXISTS (SELECT 1 FROM app.device_group_member m WHERE m.organization_id ="
                     + " d.organization_id AND m.device_id = d.id AND m.group_id = ?)");
             values.add(f.groupId());
+        }
+        if (DeviceScope.limited(reader)) {
+            sql.append(DeviceScope.IN_REACH);
+            values.add(reader.actor());
         }
         if (f.roomId() != null) {
             sql.append(" AND EXISTS (SELECT 1 FROM app.room_device rd WHERE rd.organization_id ="

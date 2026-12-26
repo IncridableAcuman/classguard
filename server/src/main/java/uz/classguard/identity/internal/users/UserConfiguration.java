@@ -19,4 +19,9 @@ class UserConfiguration {
             PasswordHashing hashing, PasswordGate gate, AuditStorageState storageState) {
         return new UserAdministration(storage, audit, invitations, hashing, gate, Clock.systemUTC(), storageState);
     }
+
+    @Bean
+    CustomRoles customRoles(Storage storage, AuditLog audit, AuditStorageState storageState) {
+        return new CustomRoles(storage, audit, Clock.systemUTC(), storageState);
+    }
 }

@@ -75,6 +75,11 @@ public class SiteRules implements RoomRules {
     public record Details(UUID id, String name, Content draft, boolean draftPublished, Instant draftChangedAt,
             String draftChangedByName, Integer currentVersion, List<Version> versions, List<RoomRef> rooms,
             Instant createdAt, Instant archivedAt, long revision) {
+
+        Details withRooms(List<RoomRef> shown) {
+            return new Details(id, name, draft, draftPublished, draftChangedAt, draftChangedByName, currentVersion,
+                    versions, List.copyOf(shown), createdAt, archivedAt, revision);
+        }
     }
 
     public sealed interface Result {
@@ -126,6 +131,10 @@ public class SiteRules implements RoomRules {
             Map<UUID, List<RoomRef>> assigned = new HashMap<>();
             for (Row r : s.query("SELECT a.rule_set_id, r.id, r.name FROM app.room_site_rules a JOIN app.room r"
                     + " ON r.organization_id = a.organization_id AND r.id = a.room_id ORDER BY lower(r.name), r.id")) {
+                // D-186: the rule sets are the organization's library; a limited reader sees only its own rooms.
+                if (!reader.scope().reachesRoom(r.getUuid("id"))) {
+                    continue;
+                }
                 assigned.computeIfAbsent(r.getUuid("rule_set_id"), k -> new ArrayList<>())
                         .add(new RoomRef(r.getUuid("id"), r.getString("name")));
             }
@@ -143,7 +152,16 @@ public class SiteRules implements RoomRules {
 
     public Optional<Details> details(ConsolePrincipal reader, UUID id) {
         OrganizationId organization = organization(reader, "policy.read");
-        return storage.inOrganization(organization, Access.READ_ONLY, s -> Optional.ofNullable(load(s, id, false)));
+        return storage.inOrganization(organization, Access.READ_ONLY,
+                s -> Optional.ofNullable(load(s, id, false)).map(d -> reachable(reader, d)));
+    }
+
+    /** The details with only the rooms the reader reaches (D-186). */
+    private static Details reachable(ConsolePrincipal reader, Details d) {
+        if (reader.scope().organizationWide()) {
+            return d;
+        }
+        return d.withRooms(d.rooms().stream().filter(r -> reader.scope().reachesRoom(r.id())).toList());
     }
 
     public Result create(ConsolePrincipal admin, String name, String mode, String requestId, String address) {
@@ -273,7 +291,11 @@ public class SiteRules implements RoomRules {
         if (roomIds == null || roomIds.size() > MAX_ROOMS || roomIds.stream().anyMatch(java.util.Objects::isNull)) {
             throw new PolicyInvalid("roomIds");
         }
-        Set<UUID> wanted = new LinkedHashSet<>(roomIds);
+        Set<UUID> requested = new LinkedHashSet<>(roomIds);
+        // D-186: a limited admin names only rooms it reaches; the set's other rooms stay as they are.
+        if (requested.stream().anyMatch(r -> !admin.scope().reachesRoom(r))) {
+            return new Result.NotFound();
+        }
         storageState.refuseOrdinaryChange();
         Instant now = now();
         return storage.inOrganization(organization, Access.READ_WRITE, s -> {
@@ -283,6 +305,11 @@ public class SiteRules implements RoomRules {
             }
             if (before.archivedAt() != null) {
                 return new Result.StateConflict("archived");
+            }
+            Set<UUID> wanted = new LinkedHashSet<>(requested);
+            before.rooms().stream().map(RoomRef::id).filter(r -> !admin.scope().reachesRoom(r)).forEach(wanted::add);
+            if (wanted.size() > MAX_ROOMS) {
+                throw new PolicyInvalid("roomIds");
             }
             if (before.currentVersion() == null && !wanted.isEmpty()) {
                 return new Result.StateConflict("not_published");
@@ -344,7 +371,7 @@ public class SiteRules implements RoomRules {
                 record(s, admin, requestId, address, "siterules.assignment_changed", left.getKey(),
                         other.map(r -> r.getString("name")).orElse("unknown"), details);
             }
-            return new Result.Rooms(load(s, id, false).rooms(), List.copyOf(moved));
+            return new Result.Rooms(reachable(admin, load(s, id, false)).rooms(), List.copyOf(moved));
         });
     }
 

@@ -126,7 +126,32 @@ func (c *Client) Heartbeat(ctx context.Context, b Beat) (BeatAnswer, error) {
 	return out, err
 }
 
-const maxAnswer = 1 << 20
+// SignedRules is the answer of GET /agent/v1/rules (classroom track C-4); the agent verifies it before use.
+type SignedRules struct {
+	Format    int    `json:"format"`
+	KeyID     string `json:"keyId"`
+	Checksum  string `json:"checksum"`
+	Document  string `json:"document"`
+	Signature string `json:"signature"`
+}
+
+// Rules asks for the signed rules; with known (the checksum of the rules the agent has) the server answers 304
+// while they are unchanged, and changed is then false.
+func (c *Client) Rules(ctx context.Context, known string) (rules SignedRules, changed bool, err error) {
+	req, err := http.NewRequestWithContext(ctx, http.MethodGet, c.base+"/agent/v1/rules", nil)
+	if err != nil {
+		return rules, false, err
+	}
+	req.Header.Set("Accept", "application/json")
+	if known != "" {
+		req.Header.Set("If-None-Match", strconv.Quote(known))
+	}
+	status, err := c.do(req, &rules)
+	return rules, err == nil && status != http.StatusNotModified, err
+}
+
+// maxAnswer bounds an answer; signed rules of many large rule sets may take several MiB.
+const maxAnswer = 16 << 20
 
 func (c *Client) post(ctx context.Context, path string, body, out any) error {
 	data, err := json.Marshal(body)
@@ -139,14 +164,23 @@ func (c *Client) post(ctx context.Context, path string, body, out any) error {
 	}
 	req.Header.Set("Content-Type", "application/json")
 	req.Header.Set("Accept", "application/json")
+	_, err = c.do(req, out)
+	return err
+}
+
+// do sends the request; a 2xx answer is read into out, 304 leaves out alone, anything else is an *Error.
+func (c *Client) do(req *http.Request, out any) (int, error) {
 	resp, err := c.http.Do(req)
 	if err != nil {
-		return err
+		return 0, err
 	}
 	defer resp.Body.Close()
+	if resp.StatusCode == http.StatusNotModified {
+		return resp.StatusCode, nil
+	}
 	answer, err := io.ReadAll(io.LimitReader(resp.Body, maxAnswer))
 	if err != nil {
-		return err
+		return resp.StatusCode, err
 	}
 	if resp.StatusCode/100 != 2 {
 		e := &Error{Status: resp.StatusCode}
@@ -160,7 +194,7 @@ func (c *Client) post(ctx context.Context, path string, body, out any) error {
 		if s, err := strconv.Atoi(resp.Header.Get("Retry-After")); err == nil && s > 0 {
 			e.RetryAfter = time.Duration(s) * time.Second
 		}
-		return e
+		return resp.StatusCode, e
 	}
-	return json.Unmarshal(answer, out)
+	return resp.StatusCode, json.Unmarshal(answer, out)
 }

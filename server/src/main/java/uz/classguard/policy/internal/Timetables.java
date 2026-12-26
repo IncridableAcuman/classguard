@@ -113,6 +113,9 @@ public class Timetables {
 
     public Optional<Timetable> timetable(ConsolePrincipal reader, UUID room) {
         OrganizationId organization = organization(reader, "policy.read");
+        if (!reader.scope().reachesRoom(room)) {
+            return Optional.empty();
+        }
         return storage.inOrganization(organization, Access.READ_ONLY, s -> Optional.ofNullable(load(s, room)));
     }
 
@@ -128,6 +131,9 @@ public class Timetables {
             throw new PolicyInvalid("revision");
         }
         List<Checked> wanted = check(lessons);
+        if (!admin.scope().reachesRoom(room)) {
+            return new Result.NotFound();
+        }
         storageState.refuseOrdinaryChange();
         Instant now = clock.instant().truncatedTo(ChronoUnit.MICROS);
         return storage.inOrganization(organization, Access.READ_WRITE, s -> {
