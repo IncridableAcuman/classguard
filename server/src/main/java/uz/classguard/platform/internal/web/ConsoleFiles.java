@@ -144,6 +144,26 @@ class ConsoleFiles {
         return page();
     }
 
+    @GetMapping("/organization")
+    ResponseEntity<?> organization() {
+        return page();
+    }
+
+    @GetMapping("/organizations")
+    ResponseEntity<?> organizations() {
+        return page();
+    }
+
+    @GetMapping("/audit")
+    ResponseEntity<?> audit() {
+        return page();
+    }
+
+    @GetMapping("/roles")
+    ResponseEntity<?> roles() {
+        return page();
+    }
+
     @GetMapping("/users")
     ResponseEntity<?> users() {
         return page();

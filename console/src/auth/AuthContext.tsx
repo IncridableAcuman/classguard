@@ -3,7 +3,7 @@ import { ApiError, onSessionEnded } from '../api/client';
 import { api } from '../api/endpoints';
 import type { Me } from '../api/types';
 
-export type SignInOutcome = 'signed_in' | 'factor_required';
+export type SignInOutcome = 'signed_in' | 'register_factor' | 'verify_factor';
 
 interface AuthState {
   /** undefined while loading, null when nobody is signed in. */
@@ -12,7 +12,12 @@ interface AuthState {
   sessionEnded: boolean;
   loadError: ApiError | null;
   can: (permission: string) => boolean;
-  signIn: (signInName: string, email: string, password: string) => Promise<SignInOutcome>;
+  /** The password step; an operator signs in without a sign-in name (signInName null). */
+  signIn: (signInName: string | null, email: string, password: string) => Promise<SignInOutcome>;
+  /** The second step (D-181); answers the recovery codes after a registration, else an empty list. */
+  completeSecondStep: (code: string) => Promise<string[]>;
+  /** Loads the signed-in account after the recovery codes were shown. */
+  finishSignIn: () => Promise<void>;
   signOut: () => Promise<void>;
   reload: () => void;
 }
@@ -60,14 +65,28 @@ export function AuthProvider({ children }: { children: ReactNode }) {
     return () => onSessionEnded(null);
   }, []);
 
-  const signIn = useCallback(async (signInName: string, email: string, password: string) => {
-    const answer = await api.signIn(signInName, email, password);
-    if (answer.nextStep !== 'none') return 'factor_required' as const;
+  const finishSignIn = useCallback(async () => {
     const current = await api.me();
     setSessionEnded(false);
     setMe(current);
-    return 'signed_in' as const;
   }, []);
+
+  const signIn = useCallback(async (signInName: string | null, email: string, password: string) => {
+    const answer = signInName === null
+      ? await api.operatorSignIn(email, password)
+      : await api.signIn(signInName, email, password);
+    if (answer.nextStep !== 'none') return answer.nextStep;
+    await finishSignIn();
+    return 'signed_in' as const;
+  }, [finishSignIn]);
+
+  const completeSecondStep = useCallback(async (code: string) => {
+    const answer = await api.completeSecondStep(code);
+    const codes = answer.recoveryCodes ?? [];
+    // The recovery codes are shown before the console opens; the page calls finishSignIn afterwards.
+    if (codes.length === 0) await finishSignIn();
+    return codes;
+  }, [finishSignIn]);
 
   const signOut = useCallback(async () => {
     try {
@@ -85,10 +104,12 @@ export function AuthProvider({ children }: { children: ReactNode }) {
       loadError,
       can: (permission: string) => !!me && me.permissions.includes(permission),
       signIn,
+      completeSecondStep,
+      finishSignIn,
       signOut,
       reload: () => setAttempt((n) => n + 1),
     }),
-    [me, sessionEnded, loadError, signIn, signOut],
+    [me, sessionEnded, loadError, signIn, completeSecondStep, finishSignIn, signOut],
   );
   return <AuthContext.Provider value={value}>{children}</AuthContext.Provider>;
 }

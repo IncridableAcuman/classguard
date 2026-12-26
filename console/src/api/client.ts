@@ -32,6 +32,16 @@ export function onSessionEnded(listener: (() => void) | null): void {
   sessionEndedListener = listener;
 }
 
+/**
+ * Asks the person for a second-factor code when a route needs a fresh verification (403 verification_required,
+ * FR-IAM-005, D-181). Resolves true when the session was verified; the request is then sent once more.
+ */
+let verificationHandler: (() => Promise<boolean>) | null = null;
+
+export function onVerificationRequired(handler: (() => Promise<boolean>) | null): void {
+  verificationHandler = handler;
+}
+
 type Query = Record<string, string | number | boolean | undefined | null>;
 
 export function withQuery(path: string, query?: Query): string {
@@ -52,6 +62,18 @@ export interface RequestOptions {
 }
 
 export async function request<T>(path: string, options: RequestOptions = {}): Promise<T> {
+  try {
+    return await send<T>(path, options);
+  } catch (failure) {
+    if (failure instanceof ApiError && failure.status === 403 && failure.code === 'verification_required'
+      && verificationHandler && !path.startsWith('/api/v1/session')) {
+      if (await verificationHandler()) return send<T>(path, options);
+    }
+    throw failure;
+  }
+}
+
+async function send<T>(path: string, options: RequestOptions): Promise<T> {
   const method = options.method ?? 'GET';
   const headers: Record<string, string> = { Accept: 'application/json' };
   if (options.body !== undefined) headers['Content-Type'] = 'application/json';
@@ -102,7 +124,11 @@ export function describeError(error: unknown): string {
     case 'permission_missing':
       return 'Your role does not permit this action.';
     case 'verification_required':
-      return 'This action needs a recent second-factor verification. Second-factor sign-in is not available yet, so the server refuses the action.';
+      return 'This action needs a recent second-factor verification. Enter a code from your authenticator app and try again.';
+    case 'code_refused':
+      return 'The code was not accepted. Wait for the next code in your authenticator app and try again.';
+    case 'organization_suspended':
+      return 'Your organization is suspended. Contact ClassGuard support or your organization owner.';
     case 'not_found':
       return 'Not found. It may have been removed, or it belongs to another organization.';
     case 'old_revision':

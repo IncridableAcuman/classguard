@@ -37,9 +37,19 @@ export interface OrgUser {
   manageable: boolean;
 }
 
+/** A custom role (D-185); grantable: the reader holds every permission of it, so may give, change or delete it. */
+export interface CustomRole {
+  id: string;
+  name: string;
+  permissions: string[];
+  users: number;
+  revision: number;
+  grantable: boolean;
+}
+
 export interface Roles {
   builtIn: { role: BuiltInRole; permissions: string[]; grantable: boolean }[];
-  custom: { id: string; name: string; permissions: string[]; users: number; revision: number; grantable: boolean }[];
+  custom: CustomRole[];
   permissionCodes: string[];
 }
 
@@ -94,6 +104,11 @@ export const usersApi = {
   activityOf: (actor: string, cursor?: string, signal?: AbortSignal) =>
     request<Page<AuditEvent>>('/api/v1/audit-events', { query: { actor, cursor, limit: 50 }, signal }),
   roles: (signal?: AbortSignal) => request<Roles>('/api/v1/roles', { signal }),
+  createRole: (name: string, permissions: string[]) =>
+    request<CustomRole>('/api/v1/roles', { method: 'POST', body: { name, permissions } }),
+  changeRole: (id: string, name: string, permissions: string[], revision: number) =>
+    request<CustomRole>(`/api/v1/roles/${encodeURIComponent(id)}`, { method: 'PATCH', body: { name, permissions, revision } }),
+  deleteRole: (id: string) => request<void>(`/api/v1/roles/${encodeURIComponent(id)}`, { method: 'DELETE' }),
 
   ownSessions: (signal?: AbortSignal) => request<{ items: OwnSession[] }>('/api/v1/me/sessions', { signal }),
   endOwnSession: (id: string) => request<void>(`/api/v1/me/sessions/${encodeURIComponent(id)}`, { method: 'DELETE' }),

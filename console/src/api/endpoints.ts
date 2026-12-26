@@ -20,6 +20,8 @@ import type {
   DepartmentDetails,
   Floor,
   MembershipChange,
+  ListedOrganization,
+  OrganizationSettings,
   Room,
   RoomDeviceChange,
   ListedSiteRules,
@@ -34,6 +36,9 @@ import type {
   MemberChange,
   Page,
   SignInAnswer,
+  FactorRegistration,
+  SecondStepAnswer,
+  OwnFactor,
 } from './types';
 
 /** Every route the console uses, once (api/openapi.yaml). */
@@ -41,6 +46,18 @@ export const api = {
   signIn: (signInName: string, email: string, password: string) =>
     request<SignInAnswer>('/api/v1/session', { method: 'POST', body: { signInName, email, password } }),
   signOut: () => request<void>('/api/v1/session', { method: 'DELETE' }),
+  operatorSignIn: (email: string, password: string) =>
+    request<SignInAnswer>('/api/v1/operator-session', { method: 'POST', body: { email, password } }),
+  // D-181: the second step; the pending step is an HttpOnly cookie the console never sees.
+  startFactorRegistration: () => request<FactorRegistration>('/api/v1/session/factor/registration', { method: 'POST' }),
+  completeSecondStep: (code: string) =>
+    request<SecondStepAnswer>('/api/v1/session/factor', { method: 'POST', body: { code } }),
+  verifySession: (code: string) => request<void>('/api/v1/session/verify', { method: 'POST', body: { code } }),
+  ownFactor: (signal?: AbortSignal) => request<OwnFactor>('/api/v1/me/factor', { signal }),
+  newRecoveryCodes: () =>
+    request<{ recoveryCodes: string[] }>('/api/v1/me/factor/recovery-codes', { method: 'POST' }),
+  resetUserFactor: (id: string, reason?: string) =>
+    request<void>(`/api/v1/users/${encodeURIComponent(id)}/factor-reset`, { method: 'POST', body: { reason } }),
   me: (signal?: AbortSignal) => request<Me>('/api/v1/me', { signal }),
 
   devices: (filter: DeviceFilter, signal?: AbortSignal) =>
@@ -174,6 +191,15 @@ export const api = {
 
   auditForTarget: (target: string, signal?: AbortSignal) =>
     request<Page<AuditEvent>>('/api/v1/audit-events', { query: { target, limit: 50 }, signal }),
+  organization: (signal?: AbortSignal) => request<OrganizationSettings>('/api/v1/organization', { signal }),
+  renameOrganization: (name: string, revision: number) =>
+    request<OrganizationSettings>('/api/v1/organization', { method: 'PATCH', body: { name, revision } }),
+  organizations: (cursor: string | undefined, signal?: AbortSignal) =>
+    request<Page<ListedOrganization>>('/api/v1/organizations', { query: { cursor, limit: 50 }, signal }),
+  createOrganization: (body: { name: string; signInName: string; ownerEmail: string; recoveryContact: string | null }) =>
+    request<{ id: string; invitationLink: string }>('/api/v1/organizations', { method: 'POST', body }),
+  changeOrganizationState: (id: string, state: 'active' | 'suspended', reason: string) =>
+    request<{ id: string; state: string }>(`/api/v1/organizations/${encodeURIComponent(id)}`, { method: 'PATCH', body: { state, reason } }),
   auditEvents: (filter: { from?: string; to?: string; action?: string; cursor?: string }, signal?: AbortSignal) =>
     request<Page<AuditEvent>>('/api/v1/audit-events', { query: { ...filter, limit: 50 }, signal }),
 

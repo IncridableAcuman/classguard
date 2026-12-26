@@ -19,6 +19,24 @@ export interface SignInAnswer {
   nextStep: 'register_factor' | 'verify_factor' | 'none';
 }
 
+/** A new TOTP secret, shown once during the registration (D-181). */
+export interface FactorRegistration {
+  secret: string;
+  otpauthUri: string;
+}
+
+/** The answer of the second step; recoveryCodes only right after a registration (shown once). */
+export interface SecondStepAnswer {
+  nextStep: 'none';
+  recoveryCodes?: string[];
+}
+
+export interface OwnFactor {
+  registered: boolean;
+  confirmedAt: string | null;
+  recoveryCodesLeft: number;
+}
+
 export interface Page<T> {
   items: T[];
   nextCursor: string | null;
@@ -358,4 +376,22 @@ export interface CreatedEnrollmentToken {
   token: string;
   label: string | null;
   expiresAt: string;
+}
+
+/** The own organization (map item 3.5); only the Owner changes the name, the sign-in name never changes. */
+export interface OrganizationSettings {
+  name: string;
+  signInName: string;
+  state: 'active' | 'suspended';
+  createdAt: string;
+  revision: number;
+}
+
+/** An organization in the Platform Operator's list (FR-ORG-001, map items 3.1, 3.4). */
+export interface ListedOrganization {
+  id: string;
+  name: string;
+  signInName: string;
+  state: 'active' | 'suspended';
+  deviceCount: number;
 }

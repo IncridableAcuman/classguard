@@ -198,7 +198,8 @@ class SignInServiceTest {
                 .isEqualTo(new SignInResult.OrganizationSuspended());
         assertThat(service().signIn(attempt(org.name(), "user@example.org", "wrong password", "192.0.2.7")))
                 .isEqualTo(new SignInResult.Refused());
-        assertThat(sql("SELECT count(*) FROM app.user_session;")).isEqualTo("0");
+        assertThat(sql("SELECT count(*) FROM app.user_session WHERE organization_id = '" + org.id().value() + "';"))
+                .isEqualTo("0");
         assertThat(sql("SELECT count(*) FROM audit.organization_record WHERE organization_id = '" + org.id().value()
                 + "' AND action = 'signin.failed' AND details->>'reason' = 'suspended_organization';"))
                 .isEqualTo("1");
