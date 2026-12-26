@@ -98,8 +98,8 @@ class At107RightsListTest {
                  GROUP BY n.nspname, c.relname, r.rolname;"""))
                 .containsExactlyElementsOf(new TreeSet<>(List.of(
                         "app.context_check classguard_app DELETE,INSERT,SELECT",
-                        "app.device classguard_app SELECT",
-                        "app.device_credential classguard_app SELECT",
+                        "app.device classguard_app INSERT,SELECT",
+                        "app.device_credential classguard_app INSERT,SELECT",
                         "app.device_event classguard_app INSERT,SELECT",
                         "app.device_group classguard_app DELETE,INSERT,SELECT",
                         "app.device_group_member classguard_app DELETE,INSERT,SELECT",
@@ -155,7 +155,7 @@ class At107RightsListTest {
                         "app.device_credential classguard_app UPDATE end_reason,ended_at",
                         "app.device_group classguard_app UPDATE name,revision",
                         "app.invitation classguard_app UPDATE revision,state",
-                        "app.enrollment_token classguard_app UPDATE cancelled_at,cancelled_by_name,state",
+                        "app.enrollment_token classguard_app UPDATE cancelled_at,cancelled_by_name,device_id,state,used_at",
                         "app.policy classguard_app UPDATE archived_at,current_version,draft_changed_at,"
                                 + "draft_changed_by_name,draft_firewall,draft_screen_lock_minutes,name,revision",
                         "app.password_reset classguard_app UPDATE ended_at,state",
@@ -167,9 +167,9 @@ class At107RightsListTest {
                                 + "last_verified_at",
                         "app.operator_setup_link classguard_app UPDATE state",
                         "app.organization classguard_app UPDATE display_name,recovery_contact,revision,state",
-                        "app.organization_audit_window classguard_app UPDATE blocked,combined_start,last_at,no_wait,over_limit,overflow,summarized",
+                        "app.organization_audit_window classguard_app UPDATE blocked,combined_start,enrollment_refused,last_at,no_wait,over_limit,overflow,summarized",
                         "app.organization_chain classguard_app UPDATE last_position,last_value",
-                        "app.platform_audit_window classguard_app UPDATE blocked,combined_start,last_at,no_wait,over_limit,overflow,summarized",
+                        "app.platform_audit_window classguard_app UPDATE blocked,combined_start,enrollment_refused,last_at,no_wait,over_limit,overflow,summarized",
                         "app.platform_chain classguard_app UPDATE last_position,last_value",
                         "app.platform_chain classguard_retention UPDATE last_position,last_value",
                         "app.organization_chain classguard_retention UPDATE last_position,last_value",
@@ -240,6 +240,19 @@ class At107RightsListTest {
                         "lookup column password_reset.organization_id", "lookup column password_reset.id",
                         "lookup column password_reset.token_hash", "lookup column password_reset.state",
                         "lookup column password_reset.expires_at",
+                        // Change file 0018 (M4-1): enrollment by token hash, device key by fingerprint.
+                        "function lookup.enrollment_token(text) owner=classguard_lookup_owner definer=true"
+                                + " execute=classguard_app public=false",
+                        "lookup column enrollment_token.organization_id", "lookup column enrollment_token.id",
+                        "lookup column enrollment_token.token_hash", "lookup column enrollment_token.state",
+                        "lookup column enrollment_token.expires_at",
+                        "function lookup.device_credential(text) owner=classguard_lookup_owner definer=true"
+                                + " execute=classguard_app public=false",
+                        "lookup column device_credential.organization_id", "lookup column device_credential.id",
+                        "lookup column device_credential.device_id", "lookup column device_credential.fingerprint",
+                        "lookup column device_credential.ended_at", "lookup column device_credential.expires_at",
+                        "lookup column device.organization_id", "lookup column device.id",
+                        "lookup column device.state",
                         // Written exception (§3.4): the function owner may bypass row rules, only these columns.
                         "lookup column organization.id", "lookup column organization.display_name",
                         "lookup column organization.sign_in_name",

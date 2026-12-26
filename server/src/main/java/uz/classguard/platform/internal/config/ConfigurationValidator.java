@@ -30,6 +30,16 @@ public final class ConfigurationValidator {
     public static final String DB_CA_CERTIFICATE_FILE = "classguard.database.ca-certificate-file";
     /** Key of the protected hash of failed sign-ins, outside the database (DATABASE_ARCHITECTURE §4, D-61). */
     public static final String SIGN_IN_FAILURE_KEY_FILE = "classguard.sign-in.failure-key-file";
+    /**
+     * Agent TLS name and its certificate (D-158 A: one port, two TLS names). The three keys are given together or not
+     * at all; without them the server has no agent address.
+     */
+    public static final String AGENT_SERVER_NAME = "classguard.agent.server-name";
+    public static final String AGENT_TLS_CERTIFICATE_FILE = "classguard.agent.tls.certificate-file";
+    public static final String AGENT_TLS_PRIVATE_KEY_FILE = "classguard.agent.tls.private-key-file";
+    /** A DNS name with at least one dot, lower case, at most 253 characters; never an address. */
+    private static final Pattern DNS_NAME = Pattern.compile(
+            "(?=.{4,253}$)([a-z0-9]([a-z0-9-]{0,61}[a-z0-9])?\\.)+[a-z]([a-z0-9-]{0,61}[a-z0-9])?");
 
     /** M1 is local only: the server listens only on a loopback address (D-81, D-91). */
     private static final List<String> LOOPBACK = List.of("127.0.0.1", "::1");
@@ -69,12 +79,40 @@ public final class ConfigurationValidator {
 
         Path databaseCa = plainFile(properties, DB_CA_CERTIFICATE_FILE, problems);
         Path failureKey = secretFile(properties, SIGN_IN_FAILURE_KEY_FILE, problems);
+        ClassGuardConfiguration.AgentTls agent = agentTls(properties, problems);
 
         if (!problems.isEmpty()) {
             throw new ConfigurationException(problems);
         }
         return new ClassGuardConfiguration(address, port, certificate, privateKey, application, databaseCa,
-                failureKey);
+                failureKey, agent);
+    }
+
+    /** The optional agent TLS name: all three keys or none. The console name ({@code localhost}) is not allowed. */
+    private ClassGuardConfiguration.AgentTls agentTls(PropertyResolver properties, List<String> problems) {
+        List<String> keys = List.of(AGENT_SERVER_NAME, AGENT_TLS_CERTIFICATE_FILE, AGENT_TLS_PRIVATE_KEY_FILE);
+        long given = keys.stream().filter(k -> {
+            String v = properties.getProperty(k);
+            return v != null && !v.isBlank();
+        }).count();
+        if (given == 0) {
+            return null;
+        }
+        if (given < keys.size()) {
+            problems.add("classguard.agent: " + String.join(", ", keys) + " must be given together");
+            return null;
+        }
+        String name = properties.getProperty(AGENT_SERVER_NAME).trim();
+        if (!DNS_NAME.matcher(name).matches()) {
+            problems.add(AGENT_SERVER_NAME + ": not a lower-case DNS name with a dot");
+            name = null;
+        }
+        Path certificate = plainFile(properties, AGENT_TLS_CERTIFICATE_FILE, problems);
+        Path key = secretFile(properties, AGENT_TLS_PRIVATE_KEY_FILE, problems);
+        if (name == null || certificate == null || key == null) {
+            return null;
+        }
+        return new ClassGuardConfiguration.AgentTls(name, certificate, key);
     }
 
     private static String required(PropertyResolver properties, String key, List<String> problems) {

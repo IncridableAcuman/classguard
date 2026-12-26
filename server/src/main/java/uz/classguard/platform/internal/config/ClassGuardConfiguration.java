@@ -12,7 +12,15 @@ public record ClassGuardConfiguration(
         Path tlsPrivateKeyFile,
         DatabaseAccount applicationDatabase,
         Path databaseCaCertificateFile,
-        Path signInFailureKeyFile) {
+        Path signInFailureKeyFile,
+        AgentTls agentTls) {
+
+    /**
+     * The agent TLS name of D-158 (one port, two names) with its own certificate, or {@code null} when none is
+     * configured: then the server has no agent address and refuses every agent route with 404.
+     */
+    public record AgentTls(String serverName, Path certificateFile, Path privateKeyFile) {
+    }
 
     /** Name of the SSL bundle of the server. */
     static final String SSL_BUNDLE = "classguard";
