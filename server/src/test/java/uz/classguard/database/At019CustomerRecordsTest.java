@@ -70,6 +70,13 @@ class At019CustomerRecordsTest {
                     + " VALUES (?, gen_random_uuid(), gen_random_uuid(), " + NOW + ", 'enrolled', 'S')",
             "INSERT INTO app.device_group_member (organization_id, group_id, device_id, added_at)"
                     + " VALUES (?, gen_random_uuid(), gen_random_uuid(), " + NOW + ")",
+            // Branches and rooms (0021, classroom track C-1).
+            "INSERT INTO app.branch (organization_id, id, name, created_at, revision)"
+                    + " VALUES (?, gen_random_uuid(), 'B', " + NOW + ", 1)",
+            "INSERT INTO app.room (organization_id, id, branch_id, name, created_at, revision)"
+                    + " VALUES (?, gen_random_uuid(), gen_random_uuid(), 'R', " + NOW + ", 1)",
+            "INSERT INTO app.room_device (organization_id, device_id, room_id, added_at)"
+                    + " VALUES (?, gen_random_uuid(), gen_random_uuid(), " + NOW + ")",
             "INSERT INTO app.policy_version (organization_id, policy_id, version, published_at, published_by,"
                     + " published_by_name, firewall) VALUES (?, gen_random_uuid(), 1, " + NOW
                     + ", gen_random_uuid(), 'X', true)",
@@ -133,7 +140,8 @@ class At019CustomerRecordsTest {
                 + " + (SELECT count(*) FROM app.device) + (SELECT count(*) FROM app.device_credential)"
                 + " + (SELECT count(*) FROM app.device_event) + (SELECT count(*) FROM app.device_group_member)"
                 + " + (SELECT count(*) FROM app.policy_version) + (SELECT count(*) FROM app.policy_assignment)"
-                + " + (SELECT count(*) FROM app.password_reset);"))
+                + " + (SELECT count(*) FROM app.password_reset) + (SELECT count(*) FROM app.branch)"
+                + " + (SELECT count(*) FROM app.room) + (SELECT count(*) FROM app.room_device);"))
                 .isEqualTo("0");
     }
 

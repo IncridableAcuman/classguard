@@ -48,6 +48,8 @@ final class DeviceAnswers {
         item.put("removalConfirmed", d.removalConfirmed());
         item.put("revision", d.revision());
         item.put("credential", d.credential() == null ? null : credential(d.credential()));
+        item.put("room", d.room() == null ? null : Map.of("id", d.room().id().toString(), "name", d.room().name(),
+                "branchId", d.room().branchId().toString(), "branchName", d.room().branchName()));
         return item;
     }
 

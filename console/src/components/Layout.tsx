@@ -54,6 +54,7 @@ export function Layout() {
           {can('device.read') && (
             <>
               <NavLink to="/devices">Devices</NavLink>
+              <NavLink to="/rooms">Rooms</NavLink>
               <NavLink to="/groups">Groups</NavLink>
             </>
           )}

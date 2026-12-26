@@ -25,6 +25,16 @@ class DeviceRoutes implements RouteRules {
                 RouteRule.permission("POST", "/api/v1/groups", "group.manage"),
                 RouteRule.permission("PATCH", "/api/v1/groups/{id}", "group.manage"),
                 RouteRule.permission("DELETE", "/api/v1/groups/{id}", "group.manage"),
-                RouteRule.permission("POST", "/api/v1/groups/{id}/members", "group.manage"));
+                RouteRule.permission("POST", "/api/v1/groups/{id}/members", "group.manage"),
+                // Classroom track C-1 (D-165): branches and rooms, read with device.read, changed with group.manage.
+                RouteRule.permission("GET", "/api/v1/branches", "device.read"),
+                RouteRule.permission("POST", "/api/v1/branches", "group.manage"),
+                RouteRule.permission("PATCH", "/api/v1/branches/{id}", "group.manage"),
+                RouteRule.permission("DELETE", "/api/v1/branches/{id}", "group.manage"),
+                RouteRule.permission("POST", "/api/v1/branches/{id}/rooms", "group.manage"),
+                RouteRule.permission("GET", "/api/v1/rooms/{id}", "device.read"),
+                RouteRule.permission("PATCH", "/api/v1/rooms/{id}", "group.manage"),
+                RouteRule.permission("DELETE", "/api/v1/rooms/{id}", "group.manage"),
+                RouteRule.permission("POST", "/api/v1/rooms/{id}/devices", "group.manage"));
     }
 }

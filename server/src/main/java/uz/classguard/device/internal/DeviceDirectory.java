@@ -41,8 +41,17 @@ public class DeviceDirectory {
 
     public enum Sort { NAME, LAST_SEEN }
 
-    public record Filter(String search, String state, String connection, String os, UUID groupId, String sort,
-            String cursor, Integer limit) {
+    public record Filter(String search, String state, String connection, String os, UUID groupId, UUID roomId,
+            String sort, String cursor, Integer limit) {
+
+        public Filter(String search, String state, String connection, String os, UUID groupId, String sort,
+                String cursor, Integer limit) {
+            this(search, state, connection, os, groupId, null, sort, cursor, limit);
+        }
+    }
+
+    /** The room of a device and its branch (classroom track C-1). */
+    public record RoomRef(UUID id, String name, UUID branchId, String branchName) {
     }
 
     public record Listed(UUID id, String name, String os, String connection, boolean stale, Instant lastSeen,
@@ -58,7 +67,16 @@ public class DeviceDirectory {
     public record Details(Listed device, String osVersion, String ownership, List<GroupRef> groups,
             String keyProtection, boolean suspectedCopy, UUID possibleEarlierDevice, Instant createdAt,
             Instant activatedAt, Instant revokedAt, Instant retirementRequestedAt, Instant retiredAt,
-            Boolean removalConfirmed, long revision, Credential credential) {
+            Boolean removalConfirmed, long revision, Credential credential, RoomRef room) {
+
+        public Details(Listed device, String osVersion, String ownership, List<GroupRef> groups,
+                String keyProtection, boolean suspectedCopy, UUID possibleEarlierDevice, Instant createdAt,
+                Instant activatedAt, Instant revokedAt, Instant retirementRequestedAt, Instant retiredAt,
+                Boolean removalConfirmed, long revision, Credential credential) {
+            this(device, osVersion, ownership, groups, keyProtection, suspectedCopy, possibleEarlierDevice, createdAt,
+                    activatedAt, revokedAt, retirementRequestedAt, retiredAt, removalConfirmed, revision, credential,
+                    null);
+        }
     }
 
     /**
@@ -124,11 +142,16 @@ public class DeviceDirectory {
             Credential credential = s.queryOne("SELECT fingerprint, key_protection, started_at, first_used_at,"
                     + " ended_at, end_reason FROM app.device_credential WHERE device_id = ?"
                     + " ORDER BY started_at DESC, id LIMIT 1", id).map(c -> credential(c, now)).orElse(null);
+            RoomRef room = s.queryOne("SELECT r.id, r.name, b.id AS branch_id, b.name AS branch_name"
+                    + " FROM app.room_device d JOIN app.room r ON r.organization_id = d.organization_id"
+                    + " AND r.id = d.room_id JOIN app.branch b ON b.organization_id = r.organization_id"
+                    + " AND b.id = r.branch_id WHERE d.device_id = ?", id).map(x -> new RoomRef(x.getUuid("id"),
+                    x.getString("name"), x.getUuid("branch_id"), x.getString("branch_name"))).orElse(null);
             return Optional.of(new Details(listed(r, now), r.getString("os_version"), r.getString("ownership"),
                     List.copyOf(groups), protection, Boolean.TRUE.equals(r.getBoolean("suspected_copy")),
                     r.getUuid("earlier_device_id"), r.getInstant("created_at"), r.getInstant("activated_at"),
                     r.getInstant("revoked_at"), r.getInstant("retirement_requested_at"), r.getInstant("retired_at"),
-                    r.getBoolean("removal_confirmed"), r.getLong("revision"), credential));
+                    r.getBoolean("removal_confirmed"), r.getLong("revision"), credential, room));
         });
     }
 
@@ -249,6 +272,11 @@ public class DeviceDirectory {
             sql.append(" AND EXISTS (SELECT 1 FROM app.device_group_member m WHERE m.organization_id ="
                     + " d.organization_id AND m.device_id = d.id AND m.group_id = ?)");
             values.add(f.groupId());
+        }
+        if (f.roomId() != null) {
+            sql.append(" AND EXISTS (SELECT 1 FROM app.room_device rd WHERE rd.organization_id ="
+                    + " d.organization_id AND rd.device_id = d.id AND rd.room_id = ?)");
+            values.add(f.roomId());
         }
         if (f.cursor() != null) {
             String[] parts = DeviceInput.parts(DeviceInput.decode(f.cursor()));

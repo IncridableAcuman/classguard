@@ -103,6 +103,14 @@ export function DeviceDetailsPage() {
           <h2>Identity</h2>
           <dl className="facts">
             <dt>Name</dt><dd>{d.name}</dd>
+            <dt>Room</dt>
+            <dd>
+              {d.room ? (
+                <><Link to={`/rooms/${d.room.id}`}>{d.room.name}</Link> <span className="muted">({d.room.branchName})</span></>
+              ) : (
+                <span className="muted">Not in a room</span>
+              )}
+            </dd>
             <dt>Device ID</dt><dd className="mono">{d.id}</dd>
             <dt>Operating system</dt><dd>{osLabel(d.os)}{d.osVersion ? ` ${d.osVersion}` : ''}</dd>
             <dt>Agent version</dt><dd>{d.agentVersion ?? <NotReported />}</dd>

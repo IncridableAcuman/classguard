@@ -46,6 +46,7 @@ class At107RightsListTest {
                   FROM pg_class c JOIN pg_namespace n ON n.oid = c.relnamespace
                  WHERE n.nspname IN ('app', 'audit') AND c.relkind IN ('r', 'p') AND NOT c.relispartition;"""))
                 .containsExactlyElementsOf(new TreeSet<>(List.of(
+                        "app.branch " + ORG,
                         "app.context_check " + ORG,
                         "app.databasechangelog classguard_migration",
                         "app.databasechangeloglock classguard_migration",
@@ -54,6 +55,8 @@ class At107RightsListTest {
                         "app.device_event " + ORG,
                         "app.device_group " + ORG,
                         "app.device_group_member " + ORG,
+                        "app.room " + ORG,
+                        "app.room_device " + ORG,
                         "app.invitation " + ORG,
                         "app.enrollment_token " + ORG,
                         "app.policy " + ORG,
@@ -102,6 +105,9 @@ class At107RightsListTest {
                         "app.device_credential classguard_app INSERT,SELECT",
                         "app.device_event classguard_app INSERT,SELECT",
                         "app.device_group classguard_app DELETE,INSERT,SELECT",
+                        "app.branch classguard_app DELETE,INSERT,SELECT",
+                        "app.room classguard_app DELETE,INSERT,SELECT",
+                        "app.room_device classguard_app DELETE,INSERT,SELECT",
                         "app.device_group_member classguard_app DELETE,INSERT,SELECT",
                         "app.invitation classguard_app INSERT,SELECT",
                         "app.enrollment_token classguard_app INSERT,SELECT",
@@ -154,6 +160,9 @@ class At107RightsListTest {
                                 + "retirement_requested_at,revision,revoked_at,state",
                         "app.device_credential classguard_app UPDATE end_reason,ended_at",
                         "app.device_group classguard_app UPDATE name,revision",
+                        "app.branch classguard_app UPDATE name,revision",
+                        "app.room classguard_app UPDATE name,revision",
+                        "app.room_device classguard_app UPDATE added_at,room_id",
                         "app.invitation classguard_app UPDATE revision,state",
                         "app.enrollment_token classguard_app UPDATE cancelled_at,cancelled_by_name,device_id,state,used_at",
                         "app.policy classguard_app UPDATE archived_at,current_version,draft_changed_at,"
