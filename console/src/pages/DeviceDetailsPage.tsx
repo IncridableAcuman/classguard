@@ -2,7 +2,7 @@ import { useState } from 'react';
 import { Link, useParams } from 'react-router';
 import { api } from '../api/endpoints';
 import { ApiError, describeError } from '../api/client';
-import type { DeviceDetails } from '../api/types';
+import type { Credential, DeviceDetails } from '../api/types';
 import { useAuth } from '../auth/AuthContext';
 import { useLoad } from '../components/useLoad';
 import { ErrorState, Loading } from '../components/States';
@@ -90,6 +90,14 @@ export function DeviceDetailsPage() {
         </div>
       )}
 
+      {d.state === 'pending' && (
+        <div className="notice" role="note">
+          <strong>Enrolled, waiting for the first contact.</strong> This device enrolled with an enrollment token. It
+          becomes active with its first heartbeat, which the server does not accept yet (D-157); until then it receives
+          no policy and no task.
+        </div>
+      )}
+
       <div className="grid">
         <div className="card">
           <h2>Identity</h2>
@@ -101,6 +109,7 @@ export function DeviceDetailsPage() {
             <dt>Key protection</dt><dd>{d.keyProtection ?? <NotReported />}</dd>
           </dl>
         </div>
+        <CredentialCard credential={d.credential} />
         <div className="card">
           <h2>Connection</h2>
           <dl className="facts">
@@ -187,3 +196,43 @@ function NotReported() {
 }
 
 export type { DeviceDetails };
+
+const CREDENTIAL_STATES: Record<Credential['state'], string> = {
+  valid: 'Valid',
+  expired: 'Expired',
+  ended: 'Ended',
+};
+
+/**
+ * Metadata of the device credential (SRS §7.1 DeviceCredential, FR-AGENT-002/3): the SHA-256 fingerprint of the
+ * device key, never the key; the private key never leaves the device (AC-05.2).
+ */
+function CredentialCard({ credential }: { credential: Credential | null }) {
+  return (
+    <div className="card">
+      <h2>Credential</h2>
+      {credential ? (
+        <dl className="facts">
+          <dt>State</dt>
+          <dd>
+            <span className={`badge badge-credential-${credential.state}`}>{CREDENTIAL_STATES[credential.state]}</span>
+          </dd>
+          <dt>Key fingerprint (SHA-256)</dt>
+          <dd className="mono wrap" aria-label="Key fingerprint">{credential.fingerprint}</dd>
+          <dt>Key protection</dt><dd>{credential.keyProtection ?? <NotReported />}</dd>
+          <dt>Issued</dt><dd>{dateTime(credential.startedAt)}</dd>
+          <dt>Expires</dt><dd>{dateTime(credential.expiresAt)}</dd>
+          <dt>First used</dt><dd>{credential.firstUsedAt ? dateTime(credential.firstUsedAt) : 'Not yet'}</dd>
+          {credential.endedAt && (
+            <>
+              <dt>Ended</dt>
+              <dd>{dateTime(credential.endedAt)}{credential.endReason ? ` (${credential.endReason})` : ''}</dd>
+            </>
+          )}
+        </dl>
+      ) : (
+        <p className="muted">No credential recorded.</p>
+      )}
+    </div>
+  );
+}

@@ -1,4 +1,5 @@
 import { useState, type FormEvent } from 'react';
+import { Link } from 'react-router';
 import { api } from '../api/endpoints';
 import { ApiError, describeError } from '../api/client';
 import type { CreatedEnrollmentToken, EnrollmentToken, EnrollmentTokenState } from '../api/types';
@@ -34,9 +35,9 @@ export function labelProblem(value: string): string | null {
 }
 
 /**
- * Enrollment tokens (FR-DEV-001, M4-0). A token permits one device to enroll once within 24 hours. Enrollment itself
- * needs the ClassGuard agent, which does not exist yet (D-110): nothing on this page enrolls a device or claims that
- * one enrolled. New token values are kept only in this component's memory and are gone when it is left.
+ * Enrollment tokens (FR-DEV-001, M4-0, M4-1). A token permits one device to enroll once within 24 hours; an agent
+ * redeems it on the server's agent address (FR-DEV-002). A used token links to the device it created. New token
+ * values are kept only in this component's memory and are gone when it is left.
  */
 export function EnrollmentTokensPage() {
   const { can } = useAuth();
@@ -47,6 +48,7 @@ export function EnrollmentTokensPage() {
   const [created, setCreated] = useState<CreatedEnrollmentToken[] | null>(null);
   const [cancelling, setCancelling] = useState<EnrollmentToken | null>(null);
   const manage = can('device.enroll');
+  const readDevices = can('device.read');
 
   function onFilter(value: string) {
     setState(value as EnrollmentTokenState | '');
@@ -59,8 +61,9 @@ export function EnrollmentTokensPage() {
         <div>
           <h1 id="tokens-title">Enrollment tokens</h1>
           <p className="muted">
-            A token permits one organization-owned device to enroll, once, within 24 hours. Enrolling a device needs
-            the ClassGuard agent, which is not available yet: creating a token does not enroll any device.
+            A token permits one organization-owned device to enroll, once, within 24 hours. An agent redeems it on the
+            server's agent address; the device then appears as pending. Creating a token does not enroll any device by
+            itself.
           </p>
         </div>
       </div>
@@ -114,6 +117,18 @@ export function EnrollmentTokensPage() {
                         </div>
                       )}
                       {t.state === 'used' && t.usedAt && <div className="muted small">{dateTime(t.usedAt)}</div>}
+                      {t.state === 'used' && t.deviceId && (
+                        <div className="small">
+                          {readDevices ? (
+                            <Link to={`/devices/${t.deviceId}`}
+                              aria-label={`Device enrolled with token ${t.label ?? 'without label'}`}>
+                              View device
+                            </Link>
+                          ) : (
+                            <span className="muted">Enrolled a device</span>
+                          )}
+                        </div>
+                      )}
                     </td>
                     <td>
                       {dateTime(t.createdAt)}
