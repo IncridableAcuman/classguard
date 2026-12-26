@@ -185,3 +185,17 @@ describe('time zone of timetables', () => {
     expect(server.callsTo('PUT /api/v1/timetable-settings')[0]?.body).toEqual({ timeZone: 'Asia/Samarkand', revision: 0 });
   });
 });
+
+describe('archiving a rule set', () => {
+  it('says that lessons still use it', async () => {
+    fakeServer({
+      'GET /api/v1/me': { status: 200, body: me() },
+      'GET /api/v1/site-rules/s-1': { status: 200, body: rules() },
+      'DELETE /api/v1/site-rules/s-1': error(409, 'state_conflict', 'lessons'),
+    });
+    renderAt('/site-rules/s-1');
+    const user = userEvent.setup();
+    await user.click(await screen.findByRole('button', { name: 'Archive' }));
+    expect(await screen.findByRole('alert')).toHaveTextContent('Lessons use this rule set. Change the timetables of their rooms first.');
+  });
+});

@@ -22,10 +22,20 @@ final class AgentNameFilter extends OncePerRequestFilter {
     static final int MAX_AGENT_BODY = 64 * 1024;
 
     private final String agentName;
+    private final Integer agentPort;
 
     /** @param agentName the agent TLS name, or {@code null} when none is configured */
     AgentNameFilter(String agentName) {
+        this(agentName, null);
+    }
+
+    /**
+     * @param agentPort the own network port of the agent name (D-179), or {@code null}: on that port only agent routes
+     *     on the agent name answer, whatever TLS name or Host a client sends
+     */
+    AgentNameFilter(String agentName, Integer agentPort) {
         this.agentName = agentName == null ? null : agentName.toLowerCase(Locale.ROOT);
+        this.agentPort = agentName == null ? null : agentPort;
     }
 
     @Override
@@ -41,7 +51,8 @@ final class AgentNameFilter extends OncePerRequestFilter {
         boolean agentHost = agentName != null && agentName.equals(host);
         boolean agentRoute = rawAgent && decodedAgent;
         boolean consoleRoute = !rawAgent && !decodedAgent;
-        if (agentHost ? !agentRoute : !consoleRoute) {
+        boolean networkPort = agentPort != null && request.getLocalPort() == agentPort;
+        if (networkPort ? !(agentHost && agentRoute) : (agentHost ? !agentRoute : !consoleRoute)) {
             ApiErrorWriter.write(response, 404, "not_found", "Not found.");
             return;
         }

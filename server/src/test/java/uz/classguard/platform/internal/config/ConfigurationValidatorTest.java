@@ -75,6 +75,39 @@ class ConfigurationValidatorTest {
         }
     }
 
+    /** D-179: an own network port for the agent name; the console keeps its loopback address. */
+    @Test
+    void theAgentNetworkPortIsOneLocalIpv4AddressWithAnOwnPort() {
+        environment.setProperty(ConfigurationValidator.AGENT_SERVER_NAME, "agent.classguard.lan");
+        environment.setProperty(ConfigurationValidator.AGENT_CERTIFICATE_FILE, material.serverCertificate().toString());
+        environment.setProperty(ConfigurationValidator.AGENT_PRIVATE_KEY_FILE, material.serverKey().toString());
+        assertThat(validator.validate(environment).agent().onNetwork()).isFalse();
+
+        environment.setProperty(ConfigurationValidator.AGENT_NETWORK_ADDRESS, "192.168.88.241");
+        assertThatThrownBy(() -> validator.validate(environment)).isInstanceOf(ConfigurationException.class)
+                .hasMessageContaining(ConfigurationValidator.AGENT_NETWORK_ADDRESS);
+        environment.setProperty(ConfigurationValidator.AGENT_NETWORK_PORT, "8444");
+        ClassGuardConfiguration.AgentName agent = validator.validate(environment).agent();
+        assertThat(agent.networkAddress()).isEqualTo("192.168.88.241");
+        assertThat(agent.networkPort()).isEqualTo(8444);
+        assertThat(validator.validate(environment).serverAddress()).isEqualTo("127.0.0.1");
+
+        for (String bad : new String[] {"0.0.0.0", "127.0.0.1", "127.1.2.3", "255.255.255.255", "::", "fe80::1",
+                "agent.classguard.lan", "192.168.1", "192.168.1.256"}) {
+            environment.setProperty(ConfigurationValidator.AGENT_NETWORK_ADDRESS, bad);
+            assertThatThrownBy(() -> validator.validate(environment)).as(bad)
+                    .isInstanceOf(ConfigurationException.class)
+                    .hasMessageContaining(ConfigurationValidator.AGENT_NETWORK_ADDRESS);
+        }
+        environment.setProperty(ConfigurationValidator.AGENT_NETWORK_ADDRESS, "192.168.88.241");
+        for (String bad : new String[] {"8443", "80", "70000", "x"}) {
+            environment.setProperty(ConfigurationValidator.AGENT_NETWORK_PORT, bad);
+            assertThatThrownBy(() -> validator.validate(environment)).as(bad)
+                    .isInstanceOf(ConfigurationException.class)
+                    .hasMessageContaining(ConfigurationValidator.AGENT_NETWORK_PORT);
+        }
+    }
+
     /** AT-194: a missing required value refuses the start; only the key is named. */
     @ParameterizedTest
     @ValueSource(strings = {

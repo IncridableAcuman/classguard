@@ -19,7 +19,21 @@ public record ClassGuardConfiguration(
      * The agent TLS name of D-158 (one port, two names) with its own certificate and key files; {@code null} when no
      * agent name is configured, and then no agent route answers (404).
      */
-    public record AgentName(String serverName, Path certificateFile, Path privateKeyFile) {
+    public record AgentName(String serverName, Path certificateFile, Path privateKeyFile, String networkAddress,
+            Integer networkPort) {
+
+        /** Only on the server's own (loopback) port. */
+        public AgentName(String serverName, Path certificateFile, Path privateKeyFile) {
+            this(serverName, certificateFile, privateKeyFile, null, null);
+        }
+
+        /**
+         * Whether the agent name also listens on its own network port (D-179): an IPv4 address of the local network
+         * that answers only the agent name and only agent routes; the console stays on the loopback address.
+         */
+        public boolean onNetwork() {
+            return networkAddress != null;
+        }
     }
 
     /** The agent name, if configured. */

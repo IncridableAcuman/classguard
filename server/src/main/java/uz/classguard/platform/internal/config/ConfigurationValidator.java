@@ -35,6 +35,14 @@ public final class ConfigurationValidator {
     public static final String AGENT_SERVER_NAME = "classguard.agent.server-name";
     public static final String AGENT_CERTIFICATE_FILE = "classguard.agent.certificate-file";
     public static final String AGENT_PRIVATE_KEY_FILE = "classguard.agent.private-key-file";
+    /**
+     * D-179: an own network port for the agent name only (both keys together or none). The address is one IPv4 address
+     * of the computer, never a wildcard; the console keeps the loopback address of D-81.
+     */
+    public static final String AGENT_NETWORK_ADDRESS = "classguard.agent.network-address";
+    public static final String AGENT_NETWORK_PORT = "classguard.agent.network-port";
+    private static final Pattern IPV4 = Pattern.compile(
+            "(25[0-5]|2[0-4][0-9]|1[0-9]{2}|[1-9]?[0-9])(\\.(25[0-5]|2[0-4][0-9]|1[0-9]{2}|[1-9]?[0-9])){3}");
     /** A DNS name with at least two labels, lower case (the console name stays {@code localhost} in M1). */
     private static final Pattern DNS_NAME = Pattern.compile(
             "(?=.{1,253}$)[a-z0-9]([a-z0-9-]{0,61}[a-z0-9])?(\\.[a-z0-9]([a-z0-9-]{0,61}[a-z0-9])?)+");
@@ -79,6 +87,9 @@ public final class ConfigurationValidator {
         Path failureKey = secretFile(properties, SIGN_IN_FAILURE_KEY_FILE, problems);
 
         ClassGuardConfiguration.AgentName agent = agent(properties, problems);
+        if (agent != null && agent.onNetwork() && port != null && agent.networkPort().equals(port)) {
+            problems.add(AGENT_NETWORK_PORT + ": must differ from the server port");
+        }
 
         if (!problems.isEmpty()) {
             throw new ConfigurationException(problems);
@@ -107,7 +118,34 @@ public final class ConfigurationValidator {
         }
         Path certificate = plainFile(properties, AGENT_CERTIFICATE_FILE, problems);
         Path key = secretFile(properties, AGENT_PRIVATE_KEY_FILE, problems);
-        return problems.size() == before ? new ClassGuardConfiguration.AgentName(checked, certificate, key) : null;
+        String networkAddress = properties.getProperty(AGENT_NETWORK_ADDRESS);
+        String networkPort = properties.getProperty(AGENT_NETWORK_PORT);
+        Integer checkedPort = null;
+        if (networkAddress != null || networkPort != null) {
+            if (networkAddress == null || networkPort == null) {
+                problems.add(AGENT_NETWORK_ADDRESS + ": needs " + AGENT_NETWORK_PORT + " and the other way round");
+            } else {
+                networkAddress = networkAddress.trim();
+                if (!IPV4.matcher(networkAddress).matches() || networkAddress.equals("0.0.0.0")
+                        || networkAddress.startsWith("127.") || networkAddress.equals("255.255.255.255")) {
+                    problems.add(AGENT_NETWORK_ADDRESS + ": must be one IPv4 address of the local network, not a"
+                            + " wildcard or loopback address");
+                }
+                try {
+                    checkedPort = Integer.valueOf(networkPort.trim());
+                    if (checkedPort < 1024 || checkedPort > 65535) {
+                        problems.add(AGENT_NETWORK_PORT + ": must be between 1024 and 65535");
+                    }
+                } catch (NumberFormatException e) {
+                    problems.add(AGENT_NETWORK_PORT + ": not a number");
+                }
+            }
+        }
+        if (problems.size() != before) {
+            return null;
+        }
+        return networkAddress == null ? new ClassGuardConfiguration.AgentName(checked, certificate, key)
+                : new ClassGuardConfiguration.AgentName(checked, certificate, key, networkAddress, checkedPort);
     }
 
     private static String required(PropertyResolver properties, String key, List<String> problems) {

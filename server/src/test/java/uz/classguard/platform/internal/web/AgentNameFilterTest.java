@@ -69,6 +69,35 @@ class AgentNameFilterTest {
         assertThat(statusDecoded("localhost", "/api/v1/me", "/api/v1/me")).isEqualTo(200);
     }
 
+    private static int onPort(String host, String uri, int localPort) throws Exception {
+        MockHttpServletRequest request = new MockHttpServletRequest("POST", uri);
+        request.setServerName(host);
+        request.setLocalPort(localPort);
+        request.setContent(new byte[10]);
+        MockHttpServletResponse response = new MockHttpServletResponse();
+        MockFilterChain chain = new MockFilterChain();
+        new AgentNameFilter(AGENT, 8444).doFilter(request, response, chain);
+        return chain.getRequest() == null ? response.getStatus() : 200;
+    }
+
+    /**
+     * D-179: on the agent's own network port only agent routes on the agent name answer, also when a client sends the
+     * console name as TLS name and Host (the connector falls back to the agent's TLS settings then).
+     */
+    @Test
+    void onTheAgentNetworkPortOnlyAgentRoutesOnTheAgentNameAnswer() throws Exception {
+        assertThat(onPort(AGENT, "/agent/v1/heartbeat", 8444)).isEqualTo(200);
+        for (String host : new String[] {"localhost", "192.168.88.241", "console.example"}) {
+            for (String uri : new String[] {"/api/v1/session", "/api/v1/me", "/health", "/", "/agent/v1/heartbeat"}) {
+                assertThat(onPort(host, uri, 8444)).as(host + uri).isEqualTo(404);
+            }
+        }
+        assertThat(onPort(AGENT, "/api/v1/me", 8444)).isEqualTo(404);
+        // The loopback port keeps the rules of D-158.
+        assertThat(onPort("localhost", "/api/v1/session", 8443)).isEqualTo(200);
+        assertThat(onPort(AGENT, "/agent/v1/heartbeat", 8443)).isEqualTo(200);
+    }
+
     @Test
     void largeAgentBodiesAreRefusedBeforeReading() throws Exception {
         assertThat(status(AGENT, AGENT, "POST", "/agent/v1/enroll", AgentNameFilter.MAX_AGENT_BODY)).isEqualTo(200);

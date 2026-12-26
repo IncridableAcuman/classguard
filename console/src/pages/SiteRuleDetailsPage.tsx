@@ -116,7 +116,9 @@ export function SiteRuleDetailsPage() {
     } catch (failure) {
       setError(failure instanceof ApiError && failure.field === 'rooms'
         ? 'Rooms use this rule set. Take them off first.'
-        : describeError(failure));
+        : failure instanceof ApiError && failure.field === 'lessons'
+          ? 'Lessons use this rule set. Change the timetables of their rooms first.'
+          : describeError(failure));
       setBusy(false);
     }
   }

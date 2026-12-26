@@ -60,6 +60,7 @@ class AgentTlsNameTest {
     private static DeviceKeyMaterial keys;
     private static Tomcat tomcat;
     private static int port;
+    private static int networkPort;
 
     @BeforeAll
     static void start() throws Exception {
@@ -85,6 +86,10 @@ class AgentTlsNameTest {
         AgentTlsConfiguration.configure(connector, new ClassGuardConfiguration.AgentName(AGENT,
                 agent.serverCertificate(), agent.serverKey()));
         tomcat.setConnector(connector);
+        // D-179: the agent's own network connector (here on loopback, port chosen by the system).
+        Connector network = AgentTlsConfiguration.networkConnector(new ClassGuardConfiguration.AgentName(AGENT,
+                agent.serverCertificate(), agent.serverKey(), "127.0.0.1", 0));
+        tomcat.getService().addConnector(network);
         Context context = tomcat.addContext("", directory.toString());
         org.apache.catalina.Wrapper echo = Tomcat.addServlet(context, "echo", new HttpServlet() {
             @Override
@@ -98,6 +103,7 @@ class AgentTlsNameTest {
         echo.addMapping("/*");
         tomcat.start();
         port = connector.getLocalPort();
+        networkPort = network.getLocalPort();
     }
 
     @AfterAll
@@ -160,6 +166,11 @@ class AgentTlsNameTest {
 
     /** Sends one GET over TLS with the given TLS name and Host and returns the whole answer. */
     private static String get(String tlsName, String host, String protocol, KeyManager keyManager) throws Exception {
+        return getAt(port, tlsName, host, protocol, keyManager);
+    }
+
+    private static String getAt(int port, String tlsName, String host, String protocol, KeyManager keyManager)
+            throws Exception {
         KeyStore trust = KeyStore.getInstance("PKCS12");
         trust.load(null, null);
         CertificateFactory factory = CertificateFactory.getInstance("X.509");
@@ -188,6 +199,22 @@ class AgentTlsNameTest {
             out.flush();
             return new String(socket.getInputStream().readAllBytes(), StandardCharsets.ISO_8859_1);
         }
+    }
+
+    /**
+     * D-179: the agent's network connector knows only the agent name. With the console name as TLS name it still
+     * shows the agent certificate, so a client checking the console name refuses the connection; with the agent name
+     * it reads the device key.
+     */
+    @Test
+    void theNetworkConnectorNeverShowsTheConsoleCertificate() throws Exception {
+        DeviceKeyMaterial.Key device = keys.p256();
+        assertThat(getAt(networkPort, AGENT, AGENT, "TLSv1.3", new DeviceKeyManager(device)))
+                .startsWith("HTTP/1.1 200")
+                .contains("key=" + DeviceKeys.fingerprint(device.certificate().getPublicKey()));
+        org.assertj.core.api.Assertions.assertThatThrownBy(
+                () -> getAt(networkPort, "localhost", "localhost", "TLSv1.3", null))
+                .isInstanceOf(javax.net.ssl.SSLHandshakeException.class);
     }
 
     @Test

@@ -29,7 +29,7 @@ async function signIn(page: Page, email: string, account: string, org = signInNa
 test('Owner: publishes a rule set, makes a room and gives it a timetable; an overlap is named', async ({ page }) => {
   await signIn(page, 'owner@e2e.test', 'owner');
   await page.goto('/site-rules');
-  await page.getByLabel('Name').fill(lessonSet);
+  await page.getByRole('textbox', { name: 'Name', exact: true }).fill(lessonSet);
   await page.getByLabel('Mode').selectOption('allow_only');
   await page.getByRole('button', { name: 'Create rule set' }).click();
   await page.getByLabel(/Domains, one per line/).fill('kundalik.com');
@@ -55,8 +55,8 @@ test('Owner: publishes a rule set, makes a room and gives it a timetable; an ove
   await dialog.getByRole('button', { name: 'Add lesson' }).click();
   await dialog.getByLabel('Start of lesson 2').fill('09:00');
   await dialog.getByRole('button', { name: 'Save timetable' }).click();
-  // 08:30-09:15 and 09:00-09:45 on Monday overlap: 422 lessons[2] from the server.
-  await expect(dialog.getByRole('alert')).toHaveText('Lesson 2 (Monday 09:00–09:45) overlaps another lesson on the same day.');
+  // 08:30-09:15 and 09:00-10:05 on Monday overlap: 422 lessons[2] from the server.
+  await expect(dialog.getByRole('alert')).toHaveText('Lesson 2 (Monday 09:00–10:05) overlaps another lesson on the same day.');
   await dialog.getByLabel('Start of lesson 2').fill('09:20');
   await dialog.getByLabel('End of lesson 2').fill('10:05');
   await dialog.getByRole('button', { name: 'Copy Monday to Tuesday–Friday' }).click();

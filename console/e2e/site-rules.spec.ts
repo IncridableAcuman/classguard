@@ -29,7 +29,7 @@ test('Owner: creates an allow-only set, cannot publish it empty, fixes a bad lin
   await signIn(page, 'owner@e2e.test', 'owner');
   await page.getByRole('link', { name: 'Website rules' }).click();
   await expect(page.getByRole('heading', { name: 'Website rules', level: 1 })).toBeVisible();
-  await page.getByLabel('Name').fill(setName);
+  await page.getByRole('textbox', { name: 'Name', exact: true }).fill(setName);
   await page.getByLabel('Mode').selectOption('allow_only');
   await page.getByRole('button', { name: 'Create rule set' }).click();
   await expect(page.getByRole('heading', { name: setName, level: 1 })).toBeVisible();

@@ -50,6 +50,7 @@ class WebSecurityConfiguration {
         List<RouteRule> rules = RouteAccess.collect(modules);
         uz.classguard.platform.internal.config.ClassGuardConfiguration checked = configuration.getIfAvailable();
         String agentName = checked == null ? null : checked.agentServerName().orElse(null);
+        Integer agentPort = checked == null || checked.agent() == null ? null : checked.agent().networkPort();
         http.csrf(c -> c.disable())
                 .formLogin(f -> f.disable())
                 .httpBasic(b -> b.disable())
@@ -57,7 +58,7 @@ class WebSecurityConfiguration {
                 .requestCache(r -> r.disable())
                 .sessionManagement(s -> s.sessionCreationPolicy(SessionCreationPolicy.STATELESS))
                 // D-158: agent routes only on the agent name, nothing else there (first, before any console check).
-                .addFilterBefore(new AgentNameFilter(agentName), AnonymousAuthenticationFilter.class)
+                .addFilterBefore(new AgentNameFilter(agentName, agentPort), AnonymousAuthenticationFilter.class)
                 .addFilterBefore(new ConsoleRequestFilter(), AnonymousAuthenticationFilter.class)
                 .addFilterBefore(new SessionCookieFilter(authentication), AnonymousAuthenticationFilter.class)
                 // D-159, Q5: the general console limit for every signed-in /api request.

@@ -53,6 +53,20 @@ console Vitest 99/99; Playwright 37/37 (5 new in `e2e/rooms.spec.ts`). The three
 other (devices, then rooms locked in one order; no deadlock, no retry); a room that a device leaves gets a new revision
 and its own `room.changed` record; revoked and retired devices stay in their room but are not in `deviceCount`.
 
+**C-2 built** (2026-12-26, not accepted): change files 0022, 0024, 0025 (`app.site_rule_set`, `app.site_rule_version`,
+`app.room_site_rules`, per-entry bounds), `SiteRules`, `SiteEntries`, `/api/v1/site-rules`, console Website rules pages;
+the review LOW points of two peer sessions are fixed. Checks without Docker: server 771 tests, Playwright 41/41.
+
+**C-3 built** (2026-12-26, not accepted): change file 0026 (`app.timetable_setting`, `app.room_timetable`,
+`app.room_lesson`). A room's weekly lessons (ISO weekday, start and end in minutes, a published rule set) replace each
+other as a whole with the revision; lessons of a day may touch, not overlap; the room's rule set (C-2) applies outside
+lessons; one time zone per organization, `Asia/Tashkent` until set. `GET/PUT /api/v1/rooms/{id}/timetable` (with what
+applies now and until when), `GET/PUT /api/v1/timetable-settings`; a rule set used by lessons cannot be archived; audit
+`timetable.changed`, `timetable.zone_changed`. Console: timetable on the room page (edit, add, copy Monday to the
+weekdays), time zone on the Website rules page. Checks without Docker: server 779 tests (3 skipped), Vitest 116/116,
+Playwright 45/45 (4 new in `e2e/timetables.spec.ts`). The computers evaluate the timetable themselves only with C-4 and
+C-5b. Not decided here (defaults chosen): lessons crossing midnight are not offered; at most 200 lessons per room.
+
 **C-5a built** (2026-12-26, not accepted, not yet run on Windows): server `POST /agent/v1/heartbeat` (change file
 0023, `lookup.device_credential`, activation with `device.activated`, account signed in now as latest value, console
 "Signed in now" with an administrator warning); Go module `agent/` (DPAPI key file, enroll, heartbeat 30 s ±10 %,

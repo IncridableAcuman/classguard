@@ -5,6 +5,8 @@ import org.apache.tomcat.util.net.SSLHostConfig;
 import org.apache.tomcat.util.net.SSLHostConfigCertificate;
 import org.springframework.beans.factory.ObjectProvider;
 import org.springframework.boot.tomcat.TomcatConnectorCustomizer;
+import org.springframework.boot.tomcat.servlet.TomcatServletWebServerFactory;
+import org.springframework.boot.web.server.WebServerFactoryCustomizer;
 import org.springframework.context.annotation.Bean;
 import org.springframework.context.annotation.Configuration;
 import uz.classguard.platform.internal.config.ClassGuardConfiguration;
@@ -15,7 +17,8 @@ import uz.classguard.platform.internal.config.ClassGuardConfiguration;
  * and asks for an optional client certificate, checked only by {@link DeviceKeyTrustManager} (conditions 1 to 3, 7);
  * {@code strictSni} makes Tomcat refuse a request whose Host differs from the TLS name (400), so a connection made to
  * one name can never reach the routes of the other. TLS 1.3 and 1.2 only (condition 9). Without an agent name nothing
- * changes.
+ * changes. With a network address (D-179) the agent name also gets an own connector on that address and port, which
+ * knows only the agent name; {@link AgentNameFilter} refuses there everything but agent routes on the agent name.
  */
 @Configuration(proxyBeanMethods = false)
 class AgentTlsConfiguration {
@@ -30,6 +33,36 @@ class AgentTlsConfiguration {
                 configure(connector, c.agent());
             }
         };
+    }
+
+    /** D-179: the own network connector of the agent name, when configured. */
+    @Bean
+    WebServerFactoryCustomizer<TomcatServletWebServerFactory> agentNetworkConnector(
+            ObjectProvider<ClassGuardConfiguration> configuration) {
+        return factory -> {
+            ClassGuardConfiguration c = configuration.getIfAvailable();
+            if (c != null && c.agent() != null && c.agent().onNetwork()) {
+                factory.addAdditionalConnectors(networkConnector(c.agent()));
+            }
+        };
+    }
+
+    /**
+     * An HTTPS connector on the agent's network address and port with the agent name as its only and default TLS
+     * name: a connection there never gets the console certificate.
+     */
+    static Connector networkConnector(ClassGuardConfiguration.AgentName agent) {
+        Connector connector = new Connector("org.apache.coyote.http11.Http11NioProtocol");
+        connector.setPort(agent.networkPort());
+        connector.setScheme("https");
+        connector.setSecure(true);
+        if (!connector.setProperty("address", agent.networkAddress())
+                || !connector.setProperty("SSLEnabled", "true")) {
+            throw new IllegalStateException("agent network connector: properties not supported");
+        }
+        configure(connector, agent);
+        connector.setProperty("defaultSSLHostConfigName", agent.serverName());
+        return connector;
     }
 
     /** Adds the agent host configuration to the HTTPS connector. */
