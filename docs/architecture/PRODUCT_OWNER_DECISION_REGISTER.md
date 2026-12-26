@@ -513,6 +513,20 @@ qolgani (Tavsiya)", "Hozircha yo'q (Tavsiya)".
 | D-198 | Which rules apply during a lesson? | **Computer exception > lesson of the room > the nearest other level** | A computer with an exception gets no lessons (for example the teacher's computer) | `APPROVED` |
 | D-199 | Do the generic policies (screen lock, firewall) get the same levels? | **Not now**: they stay assigned to groups; levels, priority and compliance are built for website rules | The agent does not apply generic settings yet (B-11) | `APPROVED` |
 
+### 1.37 Thirty-sixth answer: remote device management (map section 11)
+
+Answer of 2026-12-26 to four questions asked when the Product Owner asked to build map section 11: "Power + session
++ diagnostics (Tavsiya)", "Fixed command catalog (Tavsiya)", "Keep out for now (Tavsiya)", "Defer to Release 2
+(Tavsiya)".
+
+| ID | Question | Decision | Conditions | Status |
+|---|---|---|---|---|
+| D-200 | Which remote actions come first (map 11.1 to 11.4, 11.11)? | **Typed device tasks (FR-AGENT-006): lock, restart, shut down, sign out, and troubleshooting as a fixed set of read-only checks**, for one device or a whole room | device.manage and a fresh verification ("V"); within the actor's scope (D-186); each task has an identifier, an expiry and one final result, is delivered to the agent of the device key only and is recorded; the person at the computer gets a 60-second warning before a restart or shutdown | `APPROVED` |
+| D-201 | What is remote command execution (map 11.6)? | **A fixed catalog of named, read-only commands the agent knows** (network configuration, route table, connection to the server, disk space, running services, flushing the DNS cache); no free text | SRS §4.3 and FR-AGENT-006 criterion 3 (AC-12.6) stay: no task runs a free command or script; output is limited and recorded with the task | `APPROVED` |
+| D-202 | Screen viewing, remote assistance, remote desktop (map 11.7 to 11.9)? | **Not now:** D-166 stays (no screen content); they go to Release 2 with their own design | — | `APPROVED` |
+| D-203 | Remote file transfer (map 11.10)? | **Release 2**, as MVP_DEFINITION says | — | `APPROVED` |
+| D-204 | Remote configuration (map 11.5)? | Policies and rule sets already reach devices; the first slice adds no separate configuration task | Recorded as a consequence of D-200 (the Product Owner chose the option without it) | `APPROVED` |
+
 ## 2. Not decided
 
 | ID | Question | Recommendation or answer | Latest point | Status |
