@@ -1,0 +1,77 @@
+<?xml version="1.0" encoding="utf-8"?>
+<!--
+  ClassGuard Agent MSI (classroom track C-7b, D-177). Built by build-msi.sh with wixl (msitools) or the WiX Toolset 3.
+
+  Silent installation on many computers of one room (D-176 room code):
+    msiexec /i ClassGuardAgent.msi /qn ROOMCODE=XXXX-XXXX-XXXX-XXXX-XXXX-XXXX-XXXX-XXXX
+  SERVER (the agent TLS name, optionally with :port) is built in and may be given on the command line too; ADDRESS
+  (host:port) only where the name is not in DNS.
+
+  The package copies the program, the server's certificate authority (server-ca.pem) and the public key that signs the
+  rules (rules-key.pem) to Program Files, then runs "classguard-agent.exe setup" as LocalSystem: it enrolls the computer
+  with the room code once (the device lands in that room), installs and starts the service. Installing a newer package
+  over it keeps the device and its key (D-178: no self-update yet). Removing it stops and removes the service and the
+  browser policies; the data folder with the device key stays, so a reinstallation is the same device.
+  ROOMCODE is hidden from the installer log (MsiHiddenProperties, HideTarget).
+-->
+<Wix xmlns="http://schemas.microsoft.com/wix/2006/wi">
+  <Product Id="*" Name="ClassGuard Agent" Language="1033" Version="$(var.Version)" Manufacturer="ClassGuard"
+           UpgradeCode="3e0b6a3c-5d7e-4c1e-9a44-6f2f1d8b9c21">
+    <Package InstallerVersion="500" Compressed="yes" InstallScope="perMachine"
+             Description="ClassGuard Agent $(var.Version)" Comments="Applies the rules of the school's ClassGuard server." />
+    <Media Id="1" Cabinet="agent.cab" EmbedCab="yes" />
+
+    <Property Id="SERVER" Value="$(var.Server)" />
+    <Property Id="ROOMCODE" />
+    <Property Id="ADDRESS" />
+    <Property Id="MsiHiddenProperties" Value="ROOMCODE" />
+    <Property Id="ARPNOMODIFY" Value="1" />
+
+    <Upgrade Id="3e0b6a3c-5d7e-4c1e-9a44-6f2f1d8b9c21">
+      <UpgradeVersion Minimum="0.0.1" Maximum="$(var.Version)" IncludeMinimum="yes" IncludeMaximum="no"
+                      Property="OLDERFOUND" />
+      <UpgradeVersion Minimum="$(var.Version)" IncludeMinimum="no" OnlyDetect="yes" Property="NEWERFOUND" />
+    </Upgrade>
+    <Condition Message="A newer ClassGuard Agent is already installed.">NOT NEWERFOUND</Condition>
+    <Condition Message="ClassGuard Agent needs a 64-bit Windows 10 or 11.">VersionNT64</Condition>
+
+    <Directory Id="TARGETDIR" Name="SourceDir">
+      <Directory Id="ProgramFiles64Folder">
+        <Directory Id="CompanyFolder" Name="ClassGuard">
+          <Directory Id="INSTALLDIR" Name="Agent">
+            <Component Id="AgentProgram" Guid="6a1f0c55-3b9e-4d0a-8f6e-2c4b7e9d1a30" Win64="yes">
+              <File Id="AgentExe" Name="classguard-agent.exe" Source="$(var.Stage)/classguard-agent.exe" KeyPath="yes" />
+            </Component>
+            <Component Id="ServerAuthority" Guid="b7c2d9e4-1f3a-4b6c-9d8e-5a0f2c7b4e61" Win64="yes">
+              <File Id="ServerCa" Name="server-ca.pem" Source="$(var.Stage)/server-ca.pem" KeyPath="yes" />
+            </Component>
+            <Component Id="RulesKey" Guid="c4e8a1b2-7d5f-4e3a-b0c9-8f1d6e2a5b73" Win64="yes">
+              <File Id="RulesKeyPem" Name="rules-key.pem" Source="$(var.Stage)/rules-key.pem" KeyPath="yes" />
+            </Component>
+          </Directory>
+        </Directory>
+      </Directory>
+    </Directory>
+
+    <Feature Id="Agent" Title="ClassGuard Agent" Level="1">
+      <ComponentRef Id="AgentProgram" />
+      <ComponentRef Id="ServerAuthority" />
+      <ComponentRef Id="RulesKey" />
+    </Feature>
+
+    <!-- A running older service would hold the program open while it is replaced: the installed program stops it. -->
+    <CustomAction Id="StopService" FileKey="AgentExe" Execute="deferred" Impersonate="no" Return="ignore"
+                  ExeCommand="stop" />
+    <CustomAction Id="SetupAgent" FileKey="AgentExe" Execute="deferred" Impersonate="no" Return="check" HideTarget="yes"
+                  ExeCommand="setup -server &quot;[SERVER]&quot; -room-code &quot;[ROOMCODE]&quot; -address &quot;[ADDRESS]&quot;" />
+    <CustomAction Id="RemoveAgent" FileKey="AgentExe" Execute="deferred" Impersonate="no" Return="ignore"
+                  ExeCommand="uninstall" />
+
+    <InstallExecuteSequence>
+      <RemoveExistingProducts After="InstallFinalize" />
+      <Custom Action="StopService" Before="InstallFiles">Installed OR OLDERFOUND</Custom>
+      <Custom Action="RemoveAgent" Before="RemoveFiles">REMOVE~="ALL" AND NOT UPGRADINGPRODUCTCODE</Custom>
+      <Custom Action="SetupAgent" After="InstallFiles">NOT REMOVE~="ALL"</Custom>
+    </InstallExecuteSequence>
+  </Product>
+</Wix>

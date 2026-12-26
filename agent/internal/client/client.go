@@ -77,9 +77,11 @@ func (e *Error) Error() string {
 	return fmt.Sprintf("server answered %d %s", e.Status, e.Code)
 }
 
-// EnrollRequest is the body of POST /agent/v1/enroll. Token is never logged.
+// EnrollRequest is the body of POST /agent/v1/enroll: a single-use Token or a RoomCode (D-176), never both. Neither
+// is ever logged.
 type EnrollRequest struct {
-	Token         string `json:"token"`
+	Token         string `json:"token,omitempty"`
+	RoomCode      string `json:"roomCode,omitempty"`
 	PublicKey     string `json:"publicKey"`
 	Name          string `json:"name"`
 	OS            string `json:"os"`

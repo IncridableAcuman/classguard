@@ -4,9 +4,12 @@
 // key installed it fetches the signed website rules, evaluates the room's timetable itself and applies the active
 // rule set in Chrome, Edge and Firefox (D-172).
 //
-//	classguard-agent enroll -server NAME[:PORT] -ca FILE -token-file FILE|- [-address HOST:PORT] [-data DIR] [-name NAME] [-rules-key FILE]
+//	classguard-agent enroll -server NAME[:PORT] -ca FILE (-token-file FILE|- | -room-code CODE | -room-code-file FILE|-) [-address HOST:PORT] [-data DIR] [-name NAME] [-rules-key FILE]
+//	classguard-agent setup -server NAME[:PORT] (-room-code CODE | -room-code-file FILE|-) [-ca FILE] [-rules-key FILE] [-address HOST:PORT] [-data DIR]
+//	                                          (Windows, administrator; what the MSI runs: enroll once, install and start)
 //	classguard-agent rules-key -key FILE [-data DIR]   (administrator; the public key that signs the rules)
 //	classguard-agent run [-data DIR]
+//	classguard-agent stop                     (Windows, administrator; stops the service before an upgrade)
 //	classguard-agent install [-data DIR]      (Windows, administrator)
 //	classguard-agent uninstall                (Windows, administrator)
 //	classguard-agent version
@@ -55,6 +58,11 @@ func main() {
 		err = rulesKey(os.Args[2:])
 	case "install":
 		err = install(os.Args[2:])
+	case "setup":
+		err = setup(os.Args[2:])
+	case "stop":
+		// Before a new version replaces the program (the MSI runs it).
+		err = winsvc.Stop()
 	case "uninstall":
 		// The rules end with the agent: the browser policies it wrote are removed.
 		if _, e := enforce.Default().Apply(enforce.Build(nil)); e != nil {
@@ -73,7 +81,7 @@ func main() {
 }
 
 func usage() {
-	fmt.Fprintln(os.Stderr, "usage: classguard-agent enroll|rules-key|run|install|uninstall|version [options]")
+	fmt.Fprintln(os.Stderr, "usage: classguard-agent enroll|setup|stop|rules-key|run|install|uninstall|version [options]")
 	os.Exit(2)
 }
 
@@ -83,16 +91,36 @@ func enroll(args []string) error {
 	address := fs.String("address", "", "host:port to connect to when the name is not in DNS (the certificate is still checked against -server)")
 	ca := fs.String("ca", "", "file with the certificate authority that signed the server certificate")
 	tokenFile := fs.String("token-file", "", `file with the enrollment token, or "-" for standard input`)
+	roomCode := fs.String("room-code", "", "room enrollment code (D-176); the computer lands in that room")
+	roomCodeFile := fs.String("room-code-file", "", `file with the room enrollment code, or "-" for standard input`)
 	dir := fs.String("data", state.DefaultDir, "data directory")
 	name := fs.String("name", "", "device name (default: the computer name)")
 	keyFile := fs.String("rules-key", "", "file with the public key that signs the rules (optional; see rules-key)")
 	_ = fs.Parse(args)
-	if *server == "" || *ca == "" || *tokenFile == "" {
-		return errors.New("enroll needs -server, -ca and -token-file")
+	given := 0
+	for _, v := range []string{*tokenFile, *roomCode, *roomCodeFile} {
+		if v != "" {
+			given++
+		}
 	}
-	token, err := readToken(*tokenFile)
+	if *server == "" || *ca == "" || given != 1 {
+		return errors.New("enroll needs -server, -ca and one of -token-file, -room-code, -room-code-file")
+	}
+	var token, code string
+	var err error
+	switch {
+	case *tokenFile != "":
+		token, err = readToken(*tokenFile)
+	case *roomCodeFile != "":
+		code, err = readToken(*roomCodeFile)
+	default:
+		code = strings.TrimSpace(*roomCode)
+	}
 	if err != nil {
 		return err
+	}
+	if code != "" && !validRoomCode(code) {
+		return errors.New("the room code is not 32 letters A-Z and digits 2-7 (dashes and spaces may be added)")
 	}
 	var rulesPublic []byte
 	if *keyFile != "" {
@@ -134,7 +162,7 @@ func enroll(args []string) error {
 	ctx, cancel := context.WithTimeout(context.Background(), time.Minute)
 	defer cancel()
 	enrolled, err := c.Enroll(ctx, client.EnrollRequest{
-		Token: token, PublicKey: key.PublicKeyBase64(), Name: *name, OS: sysinfo.OS,
+		Token: token, RoomCode: code, PublicKey: key.PublicKeyBase64(), Name: *name, OS: sysinfo.OS,
 		OSVersion: sysinfo.OSVersion(), AgentVersion: Version, KeyProtection: protector.Kind(),
 	})
 	if err != nil {
@@ -156,6 +184,22 @@ func enroll(args []string) error {
 	}
 	fmt.Printf("enrolled: device %s, credential valid until %s\n", enrolled.DeviceID, enrolled.ExpiresAt.Format(time.DateOnly))
 	return nil
+}
+
+// validRoomCode checks the form of a room code before anything is sent: 32 Base32 characters once dashes and spaces
+// are left out, in any case (the server normalizes the same way).
+func validRoomCode(code string) bool {
+	n := 0
+	for _, r := range code {
+		switch {
+		case r == '-' || r == ' ':
+		case r >= 'A' && r <= 'Z', r >= 'a' && r <= 'z', r >= '2' && r <= '7':
+			n++
+		default:
+			return false
+		}
+	}
+	return n == 32 && len(code) <= 80
 }
 
 // readToken reads the first line; the token is never printed or logged.
@@ -320,6 +364,103 @@ func install(args []string) error {
 
 // closeDir leaves the data directory to the service account only; a failure is reported, the directory may then
 // still be open to the administrators.
+// setupPlan is what setup does: the enroll arguments when the computer is not enrolled yet (nil otherwise), and
+// whether a new rules key is installed on an enrolled computer.
+type setupPlan struct {
+	enrollArgs []string
+	rulesKey   string
+}
+
+// planSetup decides from the flags and the files next to the program: server-ca.pem (the certificate authority of
+// the server) and rules-key.pem (the public key that signs the rules), which the MSI installs beside the program.
+func planSetup(args []string, programDir string, enrolled bool) (setupPlan, error) {
+	fs := flag.NewFlagSet("setup", flag.ContinueOnError)
+	server := fs.String("server", "", "agent TLS name of the server, optionally with :port")
+	address := fs.String("address", "", "host:port to connect to when the name is not in DNS")
+	ca := fs.String("ca", filepath.Join(programDir, "server-ca.pem"), "certificate authority of the server")
+	keyFile := fs.String("rules-key", filepath.Join(programDir, "rules-key.pem"), "public key that signs the rules (used when the file exists)")
+	roomCode := fs.String("room-code", "", "room enrollment code (D-176)")
+	roomCodeFile := fs.String("room-code-file", "", `file with the room enrollment code, or "-"`)
+	dir := fs.String("data", state.DefaultDir, "data directory")
+	name := fs.String("name", "", "device name (default: the computer name)")
+	if err := fs.Parse(args); err != nil {
+		return setupPlan{}, err
+	}
+	key := ""
+	if _, err := os.Stat(*keyFile); err == nil {
+		key = *keyFile
+	}
+	if enrolled {
+		// A new version installed over an enrolled computer (D-178): the device and its key stay.
+		return setupPlan{rulesKey: key}, nil
+	}
+	if *server == "" {
+		return setupPlan{}, errors.New("setup needs -server on a computer that is not enrolled yet")
+	}
+	if (*roomCode == "") == (*roomCodeFile == "") {
+		return setupPlan{}, errors.New("setup needs one of -room-code, -room-code-file on a computer that is not enrolled yet")
+	}
+	a := []string{"-server", *server, "-ca", *ca, "-data", *dir}
+	if *roomCode != "" {
+		a = append(a, "-room-code", *roomCode)
+	} else {
+		a = append(a, "-room-code-file", *roomCodeFile)
+	}
+	if *address != "" {
+		a = append(a, "-address", *address)
+	}
+	if *name != "" {
+		a = append(a, "-name", *name)
+	}
+	if key != "" {
+		a = append(a, "-rules-key", key)
+	}
+	return setupPlan{enrollArgs: a}, nil
+}
+
+// setup is what the MSI runs after copying the files (C-7b, D-177): enroll with the room code unless the computer is
+// enrolled already, then install (or update) and start the service. The room code is never printed.
+func setup(args []string) error {
+	exe, err := os.Executable()
+	if err != nil {
+		return err
+	}
+	dir := state.DefaultDir
+	for i, a := range args {
+		if (a == "-data" || a == "--data") && i+1 < len(args) {
+			dir = args[i+1]
+		} else if v, ok := strings.CutPrefix(a, "-data="); ok {
+			dir = v
+		}
+	}
+	// Opened to administrators to read the state, and closed again at once (D-171); enroll opens it itself.
+	if err := state.Prepare(dir); err != nil {
+		return fmt.Errorf("data directory: %w", err)
+	}
+	_, loadErr := state.Load(dir)
+	closeDir(dir)
+	if loadErr != nil && !errors.Is(loadErr, state.ErrNotEnrolled) {
+		return fmt.Errorf("state: %w", loadErr)
+	}
+	plan, err := planSetup(args, filepath.Dir(exe), loadErr == nil)
+	if err != nil {
+		return err
+	}
+	if plan.enrollArgs != nil {
+		if err := enroll(plan.enrollArgs); err != nil {
+			return err
+		}
+	} else {
+		fmt.Println("already enrolled; the device and its key stay")
+		if plan.rulesKey != "" {
+			if err := rulesKey([]string{"-key", plan.rulesKey, "-data", dir}); err != nil {
+				return err
+			}
+		}
+	}
+	return winsvc.Setup(exe, dir)
+}
+
 func closeDir(dir string) {
 	if err := state.Close(dir); err != nil {
 		fmt.Fprintln(os.Stderr, "classguard-agent: could not close the data directory:", err)
