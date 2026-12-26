@@ -755,3 +755,18 @@ Agent `go test`/`go vet` for Linux and Windows, Windows build. Console: tsc and 
 Windows computer: lock, sign out and the shutdown warning still need a check on a classroom computer. Tasks are not
 signed (they arrive over the device-key TLS connection); open for the Product Owner. Not built, as decided: 11.5
 remote configuration (D-204), screen viewing, assistance and remote desktop (D-166), file transfer (R2). Not accepted.
+
+### Map section 15, reports (2026-12-26)
+
+Seven reports in the modules behind one platform interface `ReportSource`: devices (15.1), organization overview
+(15.2) and applications with unwanted software found (15.6) need device.read and follow the room scope (D-186);
+compliance (15.5) and web filtering (15.7) need policy.read; user activity of console users (15.3) and security
+events (15.4) need audit.read, cover a period (default 30 days, at most 366) and count as a reading of the audit log.
+15.9: CSV export with data.export (formula-like values stay text), audited as `report.exported`. 15.8: daily or weekly
+schedules for users of the whole organization (change file 0041, job `report_schedule` every 15 minutes, runs kept
+90 days, at most 50 schedules; created and removed audited); nothing is e-mailed (D-182). Console: Reports page with
+tables, a period, export, schedules and built runs. Web filtering shows rule sets and coverage only: browsing is not
+recorded (D-166, D-172), so there is no visited-sites report. D-168 did not choose reports; built on the map request.
+
+Checks: ReportsDatabaseTest 4/4, RouteRulesTest, OpenApiContractTest, MigrationProgramTest, TenantIsolationTest,
+ArchitectureTest; console reports 2/2. At019 and At107 fail only on other sessions' tables and view. Not accepted.
