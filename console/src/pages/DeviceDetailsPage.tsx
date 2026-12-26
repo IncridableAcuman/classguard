@@ -124,7 +124,7 @@ export function DeviceDetailsPage() {
             <dt>State</dt><dd><ConnectionBadge connection={d.connection} stale={d.stale} /></dd>
             <dt>Last seen</dt><dd>{d.lastSeen ? dateTime(d.lastSeen) : 'Never'}</dd>
           </dl>
-          <p className="muted small">Online means a heartbeat within the last 180 seconds of server time.</p>
+          <p className="muted small">Online means a heartbeat within the last 90 seconds of server time.</p>
         </div>
         <div className="card">
           <h2>Lifecycle</h2>

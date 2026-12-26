@@ -96,7 +96,7 @@ sequenceDiagram
     loop 5 seconds, doubled up to 2 minutes including random variation
         A--xS: try again
     end
-    Note over S: more than 180 seconds without contact: offline.<br/>After a server interruption: being checked, at most 8 minutes
+    Note over S: more than 90 seconds without contact: offline (D-157).<br/>After a server interruption: being checked, at most 8 minutes
     A->>S: heartbeat
     S-->>A: current tasks and newest policy
     A->>S: queued results

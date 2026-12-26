@@ -8,8 +8,8 @@ import java.time.Instant;
  * plays no part, because only the server writes {@code last_seen_at}).
  * <ul>
  * <li>No heartbeat yet: {@code never_connected}.</li>
- * <li>Up to 180 seconds: {@code online}; later {@code offline} (criterion 1). The list is computed per request, so the
- * change shows at the latest at the first request after 180 seconds.</li>
+ * <li>Up to 90 seconds (three heartbeats of 30 seconds, D-157): {@code online}; later {@code offline} (criterion 1).
+ * The list is computed per request, so the change shows at the latest at the first request after 90 seconds.</li>
  * <li>{@code stale}: no contact for 30 days, counted from the creation for a device that never connected.</li>
  * </ul>
  * <b>Not built:</b> {@code checking} after a server or database interruption (criterion 4) and the history entries
@@ -19,7 +19,7 @@ import java.time.Instant;
 public enum Connection {
     ONLINE("online"), OFFLINE("offline"), NEVER_CONNECTED("never_connected"), CHECKING("checking");
 
-    public static final Duration ONLINE_LIMIT = Duration.ofSeconds(180);
+    public static final Duration ONLINE_LIMIT = Duration.ofSeconds(90);
     public static final Duration STALE_AFTER = Duration.ofDays(30);
 
     private final String code;

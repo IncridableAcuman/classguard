@@ -162,7 +162,7 @@ Order is build order within each group. Features marked **S** have a part in the
 - **Story:** As an IT administrator, I see which devices are online and when the others were last seen.
 - **Acceptance:**
   - AC-06.1 The agent reports every 60 seconds.
-  - AC-06.2 A device is shown as offline after 180 seconds without a report. After a failure of the server, it is shown as "being checked" for at most 8 minutes (D-26).
+  - AC-06.2 A device is shown as offline after 90 seconds without a report (D-157; earlier 180). After a failure of the server, it is shown as "being checked" for at most 8 minutes (D-26).
   - AC-06.3 "Last seen" uses the server's time, not the device's time.
   - AC-06.4 After a network failure, the agent reconnects by itself with increasing, varied waiting times.
 - **Depends on:** MF-05.

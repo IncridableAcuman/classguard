@@ -696,7 +696,7 @@ paths:
       description: >-
         device.read. Sort name (default) or lastSeen (newest first, never connected last); pages of
         50 (at most 200). connection is computed from the server's time of the last heartbeat
-        (online up to 180 s). The value checking is accepted but no device is in it yet (FR-MON-002/4
+        (online up to 90 s, D-157). The value checking is accepted but no device is in it yet (FR-MON-002/4
         not built). Devices are created only by enrollment, which waits for D-110.
       security:
         - userSession: []

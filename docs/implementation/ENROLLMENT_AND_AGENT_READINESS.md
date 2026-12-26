@@ -117,7 +117,7 @@ This belongs in the conditions of the ADR-008 approval (D-156).
 |---|---|
 | Transport | HTTPS polling (ADR-007); no WebSocket, gRPC or broker |
 | Authentication | Device key in TLS (ADR-008) plus a fingerprint lookup on every request; the organization from the credential |
-| Interval | Heartbeat 60 s ±10 %; offline after 180 s without contact |
+| Interval | Heartbeat 30 s ±10 %; offline after 90 s without contact (D-157) |
 | Retry | 5 s, doubled up to 2 min with random variation; follow waiting times on 403, 429 or 503 (FR-AGENT-005) |
 | Duplicates | Enrollment idempotent; renewal "the same new key again gives the same answer"; task results "409 other final result" |
 | Replay | TLS without early data; rising counter; signed renewal proof; task lifetime (ARCH §5) |

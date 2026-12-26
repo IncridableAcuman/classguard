@@ -11,10 +11,10 @@ class ConnectionTest {
     private static final Instant NOW = Instant.parse("2026-12-25T10:00:00Z");
 
     @Test
-    void onlineUpTo180SecondsThenOffline() {
+    void onlineUpTo90SecondsThenOffline() {
         assertThat(Connection.of(null, NOW)).isEqualTo(Connection.NEVER_CONNECTED);
-        assertThat(Connection.of(NOW.minusSeconds(180), NOW)).isEqualTo(Connection.ONLINE);
-        assertThat(Connection.of(NOW.minusSeconds(181), NOW)).isEqualTo(Connection.OFFLINE);
+        assertThat(Connection.of(NOW.minusSeconds(90), NOW)).isEqualTo(Connection.ONLINE);
+        assertThat(Connection.of(NOW.minusSeconds(91), NOW)).isEqualTo(Connection.OFFLINE);
         // A stored time slightly ahead (several server nodes, clock steps) never makes a device offline.
         assertThat(Connection.of(NOW.plusSeconds(5), NOW)).isEqualTo(Connection.ONLINE);
     }
