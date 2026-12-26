@@ -44,6 +44,13 @@ content). Earlier reading: `COMPETITOR_ANALYSIS.md` §3.
 | C-6 | **Live status** in the console: online, signed-in account, rules version applied, events | C-5 |
 | C-7 | **Installer** with a room code, silent mode for many computers | C-5; signing certificate |
 
+**C-1 built** (2026-12-26, not accepted): change file 0021 (`app.branch`, `app.room`, `app.room_device`, row rules),
+`DeviceRooms` and `RoomController` (`/api/v1/branches`, `/api/v1/rooms/{id}`, `/devices?roomId=`, the room on the device
+page), console pages Rooms and room details. Checks without Docker: server 742 tests, 0 failed, 3 skipped (container);
+console Vitest 99/99; Playwright 37/37 (5 new in `e2e/rooms.spec.ts`). Known LOW points: a parallel add of one device
+to two rooms or a parallel create of one name gives the generic 409; a move counts in the target room's revision and
+record only; revoked and retired devices stay counted in their room.
+
 C-1 to C-4 need no open decision and can be built now. C-5 to C-7 wait for the decisions below.
 
 ## 4. Open points (not decided by §1.26)
