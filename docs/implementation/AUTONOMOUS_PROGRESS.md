@@ -291,3 +291,12 @@ D-15); they are one constant.
 **Decision requests:** D-110 (rest), D-159, D-160, D-161 with a dependency map: `M4_1_DECISION_REQUESTS.md`. Hard
 blockers of M4-1: D-110, D-158, D-159, D-160, PA-11. **Deferred:** Docker tests (34 classes, including the new
 `RetentionProgramTest` cases and `At107RightsListTest`), VM.
+
+**Next-task selection after the closeout (2026-12-26).** Checked against the register and SRS §11: M4-1 is blocked
+(D-110 rest, D-158, D-159, D-160, PA-11). FR-ADM-004 (operations view, also where FR-ORG-005 wants a failed retention
+run shown) is blocked by PA-21 ("Before the operations view", open); the console also has no operator sign-in yet.
+The general console limit of NFR-SEC-005 was not started: the mission keeps rate limits on enrollment routes behind
+D-159. Retention of invitations, password resets and sessions (same SRS §7.1 column, same `PROPOSED` status) was not
+extended without the PO: invitations also lack an end time for accepted and cancelled rows. **Recommendation:** the PO
+confirms whether the §7.1 times are working values for all retention rows (as for tokens), and decides PA-21.
+Done instead: `RetentionOnlyInTheRetentionProgramTest` (no server class uses a retention class; none is a Spring bean).
