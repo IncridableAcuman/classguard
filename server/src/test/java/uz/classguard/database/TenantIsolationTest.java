@@ -93,6 +93,13 @@ class TenantIsolationTest {
                     + " gen_random_uuid(), 'X', true FROM p)"
                     + " INSERT INTO app.policy_assignment (organization_id, policy_id, group_id, assigned_at)"
                     + " SELECT " + id + ", p.id, g.id, now() FROM p, g;"
+                    // Branches and rooms (0021, classroom track C-1), with the seed device in the room.
+                    + " WITH br AS (INSERT INTO app.branch (organization_id, id, name, created_at, revision) VALUES ("
+                    + id + ", gen_random_uuid(), 'Seed branch', now(), 1) RETURNING id),"
+                    + " r AS (INSERT INTO app.room (organization_id, id, branch_id, name, created_at, revision)"
+                    + " SELECT " + id + ", gen_random_uuid(), br.id, 'Seed room', now(), 1 FROM br RETURNING id)"
+                    + " INSERT INTO app.room_device (organization_id, device_id, room_id, added_at) SELECT " + id
+                    + ", d.id, r.id, now() FROM r, app.device d WHERE d.organization_id = " + id + ";"
                     + " INSERT INTO app.enrollment_token (organization_id, id, token_hash, state, created_at,"
                     + " created_by, created_by_name, expires_at) SELECT " + id + ", gen_random_uuid(),"
                     + " encode(sha256(gen_random_uuid()::text::bytea), 'hex'), 'open', now(), u.id, 'U',"

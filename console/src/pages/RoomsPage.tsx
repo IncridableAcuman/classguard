@@ -1,0 +1,235 @@
+import { useState, type FormEvent } from 'react';
+import { Link } from 'react-router';
+import { api } from '../api/endpoints';
+import { ApiError, describeError } from '../api/client';
+import type { Branch } from '../api/types';
+import { useAuth } from '../auth/AuthContext';
+import { useLoad } from '../components/useLoad';
+import { EmptyState, ErrorState, Loading } from '../components/States';
+import { Dialog } from '../components/Dialog';
+import { useToast } from '../components/Toasts';
+import { groupNameProblem } from '../groupName';
+
+/**
+ * Branches and their rooms (classroom track C-1, GET /api/v1/branches). Each room collects the computers of one
+ * classroom; a computer is in at most one room. Rules per room follow with the website rules (C-2).
+ */
+export function RoomsPage() {
+  const { can } = useAuth();
+  const manage = can('group.manage');
+  const branches = useLoad((signal) => api.branches(signal), []);
+
+  return (
+    <section aria-labelledby="rooms-title">
+      <div className="page-head">
+        <div>
+          <h1 id="rooms-title">Rooms</h1>
+          <p className="muted">Branches and their classrooms. Each computer belongs to at most one room.</p>
+        </div>
+      </div>
+
+      {manage && <NameForm label="New branch name" button="Create branch" aria="Create branch"
+        create={(name) => api.createBranch(name).then((b) => `Branch ${b.name} created.`)}
+        taken="A branch with this name already exists (capital letters do not matter)."
+        onDone={branches.reload} />}
+
+      {branches.loading && !branches.data ? (
+        <Loading label="Loading rooms" />
+      ) : branches.error ? (
+        <ErrorState message={describeError(branches.error)} onRetry={branches.reload} />
+      ) : branches.data && branches.data.items.length === 0 ? (
+        <EmptyState title="No branches yet">
+          {manage ? 'Create the first branch above, then add its rooms.' : 'An administrator can create branches and rooms.'}
+        </EmptyState>
+      ) : (
+        branches.data?.items.map((b) => <BranchCard key={b.id} branch={b} manage={manage} onChange={branches.reload} />)
+      )}
+    </section>
+  );
+}
+
+function BranchCard({ branch, manage, onChange }: { branch: Branch; manage: boolean; onChange: () => void }) {
+  const [open, setOpen] = useState<null | 'rename' | 'delete'>(null);
+  const titleId = `branch-${branch.id}`;
+  return (
+    <section className="card section" aria-labelledby={titleId}>
+      <div className="card-head">
+        <h2 id={titleId}>{branch.name}</h2>
+        {manage && (
+          <div className="actions">
+            <button type="button" className="button" onClick={() => setOpen('rename')}
+              aria-label={`Rename branch ${branch.name}`}>Rename…</button>
+            <button type="button" className="button button-danger" onClick={() => setOpen('delete')}
+              aria-label={`Delete branch ${branch.name}`}>Delete…</button>
+          </div>
+        )}
+      </div>
+      {branch.rooms.length === 0 ? (
+        <p className="muted">No rooms in this branch yet.</p>
+      ) : (
+        <div className="table-wrap">
+          <table className="table">
+            <thead>
+              <tr>
+                <th scope="col">Room</th>
+                <th scope="col">Computers</th>
+              </tr>
+            </thead>
+            <tbody>
+              {branch.rooms.map((r) => (
+                <tr key={r.id}>
+                  <td><Link to={`/rooms/${r.id}`}>{r.name}</Link></td>
+                  <td>{r.deviceCount}</td>
+                </tr>
+              ))}
+            </tbody>
+          </table>
+        </div>
+      )}
+      {manage && <NameForm label={`New room in ${branch.name}`} button="Add room" aria={`Add room to ${branch.name}`}
+        create={(name) => api.createRoom(branch.id, name).then((r) => `Room ${r.name} added to ${branch.name}.`)}
+        taken="This branch already has a room with this name." onDone={onChange} />}
+      {open === 'rename' && (
+        <RenameDialog title="Rename branch" name={branch.name} onClose={() => setOpen(null)} onDone={onChange}
+          save={(name) => api.renameBranch(branch.id, name, branch.revision).then(() => `Branch renamed to ${name}.`)}
+          taken="Another branch already has this name." />
+      )}
+      {open === 'delete' && <DeleteBranchDialog branch={branch} onClose={() => setOpen(null)} onDone={onChange} />}
+    </section>
+  );
+}
+
+/** A one-field form that creates a branch or a room; the server's 409 already_exists shows `taken`. */
+function NameForm({ label, button, aria, create, taken, onDone }: {
+  label: string;
+  button: string;
+  aria: string;
+  create: (name: string) => Promise<string>;
+  taken: string;
+  onDone: () => void;
+}) {
+  const toast = useToast();
+  const [name, setName] = useState('');
+  const [problem, setProblem] = useState<string | null>(null);
+  const [busy, setBusy] = useState(false);
+
+  async function onSubmit(event: FormEvent) {
+    event.preventDefault();
+    const issue = groupNameProblem(name);
+    setProblem(issue);
+    if (issue) return;
+    setBusy(true);
+    try {
+      toast('success', await create(name));
+      setName('');
+      onDone();
+    } catch (failure) {
+      setProblem(failure instanceof ApiError && failure.code === 'already_exists' ? taken : describeError(failure));
+    } finally {
+      setBusy(false);
+    }
+  }
+
+  return (
+    <form className="card create" onSubmit={onSubmit} noValidate aria-label={aria}>
+      <label className="field grow">
+        <span>{label}</span>
+        <input maxLength={100} value={name} onChange={(e) => setName(e.target.value)} aria-invalid={!!problem} />
+      </label>
+      <button type="submit" className="button button-primary" disabled={busy}>{busy ? 'Saving…' : button}</button>
+      {problem && <p className="form-error full" role="alert">{problem}</p>}
+    </form>
+  );
+}
+
+export function RenameDialog({ title, name: initial, save, taken, onClose, onDone }: {
+  title: string;
+  name: string;
+  save: (name: string) => Promise<string>;
+  taken: string;
+  onClose: () => void;
+  onDone: () => void;
+}) {
+  const toast = useToast();
+  const [name, setName] = useState(initial);
+  const [problem, setProblem] = useState<string | null>(null);
+  const [busy, setBusy] = useState(false);
+
+  async function onSubmit(event: FormEvent) {
+    event.preventDefault();
+    const issue = groupNameProblem(name);
+    setProblem(issue);
+    if (issue) return;
+    setBusy(true);
+    try {
+      toast('success', await save(name));
+      onDone();
+      onClose();
+    } catch (failure) {
+      if (failure instanceof ApiError && failure.code === 'old_revision') onDone();
+      setProblem(failure instanceof ApiError && failure.code === 'already_exists' ? taken : describeError(failure));
+    } finally {
+      setBusy(false);
+    }
+  }
+
+  return (
+    <Dialog title={title} onClose={onClose} busy={busy}>
+      <form onSubmit={onSubmit} noValidate>
+        <label className="field">
+          <span>Name</span>
+          <input value={name} maxLength={100} onChange={(e) => setName(e.target.value)} aria-invalid={!!problem} />
+        </label>
+        {problem && <p className="form-error" role="alert">{problem}</p>}
+        <div className="dialog-actions">
+          <button type="button" className="button" onClick={onClose} disabled={busy}>Cancel</button>
+          <button type="submit" className="button button-primary" disabled={busy}>{busy ? 'Saving…' : 'Save'}</button>
+        </div>
+      </form>
+    </Dialog>
+  );
+}
+
+function DeleteBranchDialog({ branch, onClose, onDone }: { branch: Branch; onClose: () => void; onDone: () => void }) {
+  const toast = useToast();
+  const [busy, setBusy] = useState(false);
+  const [error, setError] = useState<string | null>(null);
+  const hasRooms = branch.rooms.length > 0;
+
+  async function onDelete() {
+    setBusy(true);
+    setError(null);
+    try {
+      await api.deleteBranch(branch.id);
+      toast('success', `Branch ${branch.name} deleted.`);
+      onDone();
+      onClose();
+    } catch (failure) {
+      setError(failure instanceof ApiError && failure.field === 'rooms'
+        ? 'Rooms were added to this branch in the meantime. Delete them first.'
+        : describeError(failure));
+      setBusy(false);
+      onDone();
+    }
+  }
+
+  return (
+    <Dialog title="Delete branch" onClose={onClose} busy={busy}>
+      {hasRooms ? (
+        <p className="notice notice-warning" role="alert">
+          <strong>{branch.name}</strong> still has {branch.rooms.length} {branch.rooms.length === 1 ? 'room' : 'rooms'}.
+          Delete the rooms first.
+        </p>
+      ) : (
+        <p>Delete <strong>{branch.name}</strong>? It has no rooms.</p>
+      )}
+      {error && <p className="form-error" role="alert">{error}</p>}
+      <div className="dialog-actions">
+        <button type="button" className="button" onClick={onClose} disabled={busy} data-autofocus>Cancel</button>
+        <button type="button" className="button button-danger" onClick={onDelete} disabled={busy || hasRooms}>
+          {busy ? 'Deleting…' : 'Delete branch'}
+        </button>
+      </div>
+    </Dialog>
+  );
+}

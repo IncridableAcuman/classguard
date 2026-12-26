@@ -445,3 +445,14 @@ a write fails; the rest written on shutdown). (2) The insert policies of 0020 co
 new test fails with SQLSTATE 42501 on the old code); `DeviceEnrollment` now stores the database time of the
 transaction and logs a difference over one minute. Checks without Docker: server 745
 tests on native PostgreSQL, 0 failed, 3 skipped (need the container). Not accepted.
+
+### Classroom track C-1: branches and rooms (2026-12-26)
+
+Brought into `main` from the parallel `feat/classroom` work (uncommitted there). Change file 0021 (structure version
+21): `app.branch`, `app.room`, `app.room_device` with row-level security per organization; a device is in at most one
+room; a branch with rooms cannot be deleted; deleting a room frees its devices. Server `DeviceRooms` with audit records
+(`branch.*`, `room.*`), routes under `/api/v1/branches` and `/api/v1/rooms` (read with `device.read`, change with
+`group.manage`), devices filtered by `roomId`; console pages Rooms and Room details; OpenAPI. Checks without Docker:
+server 750 tests, 0 failed, 3 skipped (need the container), `DeviceRoomsDatabaseTest` 5/5; console type check, Vitest
+91/91, build. **Not yet tested:** no console unit tests for the two room pages, no controller test, no Playwright run
+for rooms. Decision: D-165 (register §1.26). Not accepted.

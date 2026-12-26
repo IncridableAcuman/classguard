@@ -94,6 +94,16 @@ class ConsoleFiles {
         return page();
     }
 
+    @GetMapping("/rooms")
+    ResponseEntity<?> rooms() {
+        return page();
+    }
+
+    @GetMapping("/rooms/{id}")
+    ResponseEntity<?> room() {
+        return page();
+    }
+
     @GetMapping("/policies")
     ResponseEntity<?> policies() {
         return page();

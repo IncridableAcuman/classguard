@@ -53,6 +53,7 @@ class DeviceController {
             @RequestParam(name = "connection", required = false) String connection,
             @RequestParam(name = "os", required = false) String os,
             @RequestParam(name = "groupId", required = false) String groupId,
+            @RequestParam(name = "roomId", required = false) String roomId,
             @RequestParam(name = "sort", required = false) String sort,
             @RequestParam(name = "cursor", required = false) String cursor,
             @RequestParam(name = "limit", required = false) String limit) {
@@ -60,8 +61,12 @@ class DeviceController {
         if (groupId != null && (group = DeviceAnswers.uuid(groupId)) == null) {
             return DeviceAnswers.invalid("groupId");
         }
+        UUID room = null;
+        if (roomId != null && (room = DeviceAnswers.uuid(roomId)) == null) {
+            return DeviceAnswers.invalid("roomId");
+        }
         DeviceDirectory.Page<DeviceDirectory.Listed> page = directory.list(principal, new DeviceDirectory.Filter(
-                search, state, connection, os, group, sort, cursor, number(limit)));
+                search, state, connection, os, group, room, sort, cursor, number(limit)));
         return ResponseEntity.ok(DeviceAnswers.page(page.items().stream().map(DeviceAnswers::listed).toList(),
                 page.nextCursor()));
     }

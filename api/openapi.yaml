@@ -706,6 +706,7 @@ paths:
         - {name: connection, in: query, required: false, schema: {type: string, enum: [online, offline, never_connected, checking]}}
         - {name: os, in: query, required: false, schema: {type: string, enum: [linux, windows, macos]}}
         - {name: groupId, in: query, required: false, schema: {type: string, format: uuid}}
+        - {name: roomId, in: query, required: false, schema: {type: string, format: uuid}}
         - {name: sort, in: query, required: false, schema: {type: string, enum: [name, lastSeen]}}
         - {name: cursor, in: query, required: false, schema: {type: string}}
         - {name: limit, in: query, required: false, schema: {type: integer, minimum: 1, maximum: 200}}
@@ -1030,6 +1031,240 @@ paths:
                 required: [affectedPolicies, affectedDevices, changed]
                 properties:
                   affectedPolicies: {type: array, items: {type: string}}
+                  affectedDevices: {type: integer}
+                  changed: {type: boolean}
+        '400': {$ref: '#/components/responses/Error'}
+        '401': {$ref: '#/components/responses/Error'}
+        '403': {$ref: '#/components/responses/Error'}
+        '404': {$ref: '#/components/responses/Error'}
+        '409': {$ref: '#/components/responses/Error'}
+        '422': {$ref: '#/components/responses/Error'}
+        '503': {$ref: '#/components/responses/Error'}
+  /api/v1/branches:
+    get:
+      tags: [devices]
+      operationId: listBranches
+      summary: Branches with their rooms (classroom track C-1); devices of a room via GET /api/v1/devices?roomId=
+      security:
+        - userSession: []
+      responses:
+        '200':
+          description: All branches by name, each with its rooms by name.
+          content:
+            application/json:
+              schema:
+                type: object
+                additionalProperties: false
+                required: [items]
+                properties:
+                  items: {type: array, items: {$ref: '#/components/schemas/Branch'}}
+        '401': {$ref: '#/components/responses/Error'}
+        '403': {$ref: '#/components/responses/Error'}
+        '503': {$ref: '#/components/responses/Error'}
+    post:
+      tags: [devices]
+      operationId: createBranch
+      summary: Create a branch (classroom track C-1)
+      security:
+        - userSession: []
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              type: object
+              additionalProperties: false
+              required: [name]
+              properties:
+                name: {type: string, minLength: 1, maxLength: 100}
+      responses:
+        '201':
+          description: Created.
+          content:
+            application/json:
+              schema: {$ref: '#/components/schemas/Branch'}
+        '400': {$ref: '#/components/responses/Error'}
+        '401': {$ref: '#/components/responses/Error'}
+        '403': {$ref: '#/components/responses/Error'}
+        '409': {$ref: '#/components/responses/Error'}
+        '422': {$ref: '#/components/responses/Error'}
+        '503': {$ref: '#/components/responses/Error'}
+  /api/v1/branches/{id}:
+    patch:
+      tags: [devices]
+      operationId: renameBranch
+      summary: Rename a branch
+      security:
+        - userSession: []
+      parameters:
+        - {name: id, in: path, required: true, schema: {type: string, format: uuid}}
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              type: object
+              additionalProperties: false
+              required: [name, revision]
+              properties:
+                name: {type: string, minLength: 1, maxLength: 100}
+                revision: {type: integer, minimum: 1}
+      responses:
+        '200':
+          description: The branch.
+          content:
+            application/json:
+              schema: {$ref: '#/components/schemas/Branch'}
+        '400': {$ref: '#/components/responses/Error'}
+        '401': {$ref: '#/components/responses/Error'}
+        '403': {$ref: '#/components/responses/Error'}
+        '404': {$ref: '#/components/responses/Error'}
+        '409': {$ref: '#/components/responses/Error'}
+        '422': {$ref: '#/components/responses/Error'}
+        '503': {$ref: '#/components/responses/Error'}
+    delete:
+      tags: [devices]
+      operationId: deleteBranch
+      summary: Delete a branch without rooms (409 state_conflict, field rooms, while it has rooms)
+      security:
+        - userSession: []
+      parameters:
+        - {name: id, in: path, required: true, schema: {type: string, format: uuid}}
+      responses:
+        '204': {description: Deleted.}
+        '400': {$ref: '#/components/responses/Error'}
+        '401': {$ref: '#/components/responses/Error'}
+        '403': {$ref: '#/components/responses/Error'}
+        '404': {$ref: '#/components/responses/Error'}
+        '409': {$ref: '#/components/responses/Error'}
+        '503': {$ref: '#/components/responses/Error'}
+  /api/v1/branches/{id}/rooms:
+    post:
+      tags: [devices]
+      operationId: createRoom
+      summary: Create a room in a branch
+      security:
+        - userSession: []
+      parameters:
+        - {name: id, in: path, required: true, schema: {type: string, format: uuid}}
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              type: object
+              additionalProperties: false
+              required: [name]
+              properties:
+                name: {type: string, minLength: 1, maxLength: 100}
+      responses:
+        '201':
+          description: Created.
+          content:
+            application/json:
+              schema: {$ref: '#/components/schemas/Room'}
+        '400': {$ref: '#/components/responses/Error'}
+        '401': {$ref: '#/components/responses/Error'}
+        '403': {$ref: '#/components/responses/Error'}
+        '404': {$ref: '#/components/responses/Error'}
+        '409': {$ref: '#/components/responses/Error'}
+        '422': {$ref: '#/components/responses/Error'}
+        '503': {$ref: '#/components/responses/Error'}
+  /api/v1/rooms/{id}:
+    get:
+      tags: [devices]
+      operationId: getRoom
+      summary: One room
+      security:
+        - userSession: []
+      parameters:
+        - {name: id, in: path, required: true, schema: {type: string, format: uuid}}
+      responses:
+        '200':
+          description: The room.
+          content:
+            application/json:
+              schema: {$ref: '#/components/schemas/Room'}
+        '401': {$ref: '#/components/responses/Error'}
+        '403': {$ref: '#/components/responses/Error'}
+        '404': {$ref: '#/components/responses/Error'}
+        '503': {$ref: '#/components/responses/Error'}
+    patch:
+      tags: [devices]
+      operationId: renameRoom
+      summary: Rename a room
+      security:
+        - userSession: []
+      parameters:
+        - {name: id, in: path, required: true, schema: {type: string, format: uuid}}
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              type: object
+              additionalProperties: false
+              required: [name, revision]
+              properties:
+                name: {type: string, minLength: 1, maxLength: 100}
+                revision: {type: integer, minimum: 1}
+      responses:
+        '200':
+          description: The room.
+          content:
+            application/json:
+              schema: {$ref: '#/components/schemas/Room'}
+        '400': {$ref: '#/components/responses/Error'}
+        '401': {$ref: '#/components/responses/Error'}
+        '403': {$ref: '#/components/responses/Error'}
+        '404': {$ref: '#/components/responses/Error'}
+        '409': {$ref: '#/components/responses/Error'}
+        '422': {$ref: '#/components/responses/Error'}
+        '503': {$ref: '#/components/responses/Error'}
+    delete:
+      tags: [devices]
+      operationId: deleteRoom
+      summary: Delete a room; its devices are then in no room
+      security:
+        - userSession: []
+      parameters:
+        - {name: id, in: path, required: true, schema: {type: string, format: uuid}}
+      responses:
+        '204': {description: Deleted.}
+        '400': {$ref: '#/components/responses/Error'}
+        '401': {$ref: '#/components/responses/Error'}
+        '403': {$ref: '#/components/responses/Error'}
+        '404': {$ref: '#/components/responses/Error'}
+        '503': {$ref: '#/components/responses/Error'}
+  /api/v1/rooms/{id}/devices:
+    post:
+      tags: [devices]
+      operationId: changeRoomDevices
+      summary: Move devices into the room (also out of another room) or take them out; a device is in at most one room
+      security:
+        - userSession: []
+      parameters:
+        - {name: id, in: path, required: true, schema: {type: string, format: uuid}}
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              type: object
+              additionalProperties: false
+              properties:
+                add: {type: array, maxItems: 500, items: {type: string, format: uuid}}
+                remove: {type: array, maxItems: 500, items: {type: string, format: uuid}}
+      responses:
+        '200':
+          description: The number of changed devices.
+          content:
+            application/json:
+              schema:
+                type: object
+                additionalProperties: false
+                required: [affectedDevices, changed]
+                properties:
                   affectedDevices: {type: integer}
                   changed: {type: boolean}
         '400': {$ref: '#/components/responses/Error'}
@@ -1573,6 +1808,18 @@ components:
               oneOf:
                 - type: 'null'
                 - $ref: '#/components/schemas/Credential'
+            room:
+              description: The room of the device and its branch (classroom track C-1), or null.
+              oneOf:
+                - type: 'null'
+                - type: object
+                  additionalProperties: false
+                  required: [id, name, branchId, branchName]
+                  properties:
+                    id: {type: string, format: uuid}
+                    name: {type: string}
+                    branchId: {type: string, format: uuid}
+                    branchName: {type: string}
     Credential:
       type: object
       additionalProperties: false
@@ -1620,6 +1867,25 @@ components:
         name: {type: string}
         deviceCount: {type: integer}
         policies: {type: array, items: {type: string}, description: Names of the policies assigned to the group, by name.}
+        revision: {type: integer}
+    Branch:
+      type: object
+      additionalProperties: false
+      required: [id, name, rooms, revision]
+      properties:
+        id: {type: string, format: uuid}
+        name: {type: string}
+        rooms: {type: array, items: {$ref: '#/components/schemas/Room'}}
+        revision: {type: integer}
+    Room:
+      type: object
+      additionalProperties: false
+      required: [id, branchId, name, deviceCount, revision]
+      properties:
+        id: {type: string, format: uuid}
+        branchId: {type: string, format: uuid}
+        name: {type: string}
+        deviceCount: {type: integer}
         revision: {type: integer}
     PolicySettings:
       description: >-

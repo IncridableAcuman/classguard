@@ -14,6 +14,9 @@ import type {
   EnrollmentToken,
   EnrollmentTokenState,
   Group,
+  Branch,
+  Room,
+  RoomDeviceChange,
   Me,
   MemberChange,
   Page,
@@ -55,6 +58,20 @@ export const api = {
     }),
   changeMembers: (id: string, change: { add?: string[]; remove?: string[]; previewOnly?: boolean }) =>
     request<MemberChange>(`/api/v1/groups/${encodeURIComponent(id)}/members`, { method: 'POST', body: change }),
+
+  branches: (signal?: AbortSignal) => request<{ items: Branch[] }>('/api/v1/branches', { signal }),
+  createBranch: (name: string) => request<Branch>('/api/v1/branches', { method: 'POST', body: { name } }),
+  renameBranch: (id: string, name: string, revision: number) =>
+    request<Branch>(`/api/v1/branches/${encodeURIComponent(id)}`, { method: 'PATCH', body: { name, revision } }),
+  deleteBranch: (id: string) => request<void>(`/api/v1/branches/${encodeURIComponent(id)}`, { method: 'DELETE' }),
+  createRoom: (branchId: string, name: string) =>
+    request<Room>(`/api/v1/branches/${encodeURIComponent(branchId)}/rooms`, { method: 'POST', body: { name } }),
+  room: (id: string, signal?: AbortSignal) => request<Room>(`/api/v1/rooms/${encodeURIComponent(id)}`, { signal }),
+  renameRoom: (id: string, name: string, revision: number) =>
+    request<Room>(`/api/v1/rooms/${encodeURIComponent(id)}`, { method: 'PATCH', body: { name, revision } }),
+  deleteRoom: (id: string) => request<void>(`/api/v1/rooms/${encodeURIComponent(id)}`, { method: 'DELETE' }),
+  changeRoomDevices: (id: string, change: { add?: string[]; remove?: string[] }) =>
+    request<RoomDeviceChange>(`/api/v1/rooms/${encodeURIComponent(id)}/devices`, { method: 'POST', body: change }),
 
   policies: (cursor?: string, signal?: AbortSignal) =>
     request<Page<ListedPolicy>>('/api/v1/policies', { query: { cursor, limit: 200 }, signal }),

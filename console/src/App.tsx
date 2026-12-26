@@ -8,6 +8,8 @@ import { DevicesPage } from './pages/DevicesPage';
 import { DeviceDetailsPage } from './pages/DeviceDetailsPage';
 import { GroupsPage } from './pages/GroupsPage';
 import { GroupDetailsPage } from './pages/GroupDetailsPage';
+import { RoomsPage } from './pages/RoomsPage';
+import { RoomDetailsPage } from './pages/RoomDetailsPage';
 import { ErrorState } from './components/States';
 import { EnrollmentTokensPage } from './pages/EnrollmentTokensPage';
 import { PoliciesPage } from './pages/PoliciesPage';
@@ -29,6 +31,8 @@ export function AppRoutes() {
         <Route path="/devices/:id" element={<RequireAuth permission="device.read"><DeviceDetailsPage /></RequireAuth>} />
         <Route path="/groups" element={<RequireAuth permission="device.read"><GroupsPage /></RequireAuth>} />
         <Route path="/groups/:id" element={<RequireAuth permission="device.read"><GroupDetailsPage /></RequireAuth>} />
+        <Route path="/rooms" element={<RequireAuth permission="device.read"><RoomsPage /></RequireAuth>} />
+        <Route path="/rooms/:id" element={<RequireAuth permission="device.read"><RoomDetailsPage /></RequireAuth>} />
         <Route path="/policies" element={<RequireAuth permission="policy.read"><PoliciesPage /></RequireAuth>} />
         <Route path="/policies/:id" element={<RequireAuth permission="policy.read"><PolicyDetailsPage /></RequireAuth>} />
         <Route path="/enrollment-tokens" element={<RequireAuth permission="device.enroll"><EnrollmentTokensPage /></RequireAuth>} />

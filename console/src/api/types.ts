@@ -52,6 +52,29 @@ export interface DeviceDetails extends Device {
   revision: number;
   /** Metadata of the latest credential: the key's fingerprint, never the key. */
   credential: Credential | null;
+  /** The room of the device and its branch (classroom track C-1), or null. */
+  room?: { id: string; name: string; branchId: string; branchName: string } | null;
+}
+
+/** A room of a branch (classroom track C-1); a device is in at most one room. */
+export interface Room {
+  id: string;
+  branchId: string;
+  name: string;
+  deviceCount: number;
+  revision: number;
+}
+
+export interface Branch {
+  id: string;
+  name: string;
+  rooms: Room[];
+  revision: number;
+}
+
+export interface RoomDeviceChange {
+  affectedDevices: number;
+  changed: boolean;
 }
 
 export interface Credential {
@@ -122,6 +145,7 @@ export interface DeviceFilter {
   connection?: Connection | '';
   os?: Os | '';
   groupId?: string;
+  roomId?: string;
   sort?: 'name' | 'lastSeen';
   cursor?: string;
   limit?: number;
