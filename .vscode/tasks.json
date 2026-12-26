@@ -1,0 +1,36 @@
+{
+  // ClassGuard on this computer for trying it (scripts/local/start.sh): Terminal → Run Task…
+  "version": "2.0.0",
+  "tasks": [
+    {
+      "label": "ClassGuard: start",
+      "type": "shell",
+      "command": "${workspaceFolder}/scripts/local/start.sh",
+      "isBackground": true,
+      "problemMatcher": [],
+      "presentation": { "reveal": "always", "panel": "dedicated" }
+    },
+    {
+      "label": "ClassGuard: build again and start",
+      "type": "shell",
+      "command": "${workspaceFolder}/scripts/local/start.sh --build",
+      "isBackground": true,
+      "problemMatcher": [],
+      "presentation": { "reveal": "always", "panel": "dedicated" }
+    },
+    {
+      "label": "ClassGuard: empty the database and start",
+      "type": "shell",
+      "command": "${workspaceFolder}/scripts/local/start.sh --reset",
+      "isBackground": true,
+      "problemMatcher": [],
+      "presentation": { "reveal": "always", "panel": "dedicated" }
+    },
+    {
+      "label": "ClassGuard: stop the database",
+      "type": "shell",
+      "command": "${workspaceFolder}/scripts/local/stop.sh",
+      "problemMatcher": []
+    }
+  ]
+}

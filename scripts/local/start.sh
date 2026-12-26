@@ -1,0 +1,128 @@
+#!/usr/bin/env bash
+# Runs ClassGuard on this computer to try it (test data only, no sudo, no Docker):
+#   scripts/local/start.sh            start (builds the first time)
+#   scripts/local/start.sh --build    build the server and the console again, then start
+#   scripts/local/start.sh --reset    empty the database (a new test school), then start
+#   scripts/local/stop.sh             stop the database (Ctrl+C stops the server)
+# Everything lives in ~/.local/share/classguard-local (700): certificates and secrets (database/lan-test/
+# prepare-certificates.sh), the rules signing key, an own PostgreSQL 18 cluster on 127.0.0.1:55450, the database
+# classguard with the test mark, and the test school "Sinov maktabi". The server is the insecure-test build on
+# https://localhost:8443 (HTTPS only: the session cookies need it); agents reach it on the same port with the name
+# agent.classguard.local. Sign in: organization sinov, owner@sinov.test, password in owner-password (shown here).
+set -euo pipefail
+[ "$(id -u)" != 0 ] || { echo "run as your own user, not as root" >&2; exit 1; }
+ROOT="$(cd "$(dirname "${BASH_SOURCE[0]}")/../.." && pwd)"
+DIR="${CLASSGUARD_LOCAL_DIR:-$HOME/.local/share/classguard-local}"
+PG="${CLASSGUARD_PG_BIN:-/usr/lib/postgresql/18/bin}"
+PGPORT=55450
+PORT=8443
+AGENT_NAME=agent.classguard.local
+DIST="$ROOT/server/build/insecure-test-dist"
+CONSOLE="$ROOT/console/dist"
+BUILD=no RESET=no
+for a in "$@"; do
+    case "$a" in
+        --build) BUILD=yes ;;
+        --reset) RESET=yes ;;
+        *) echo "unknown option $a (use --build or --reset)" >&2; exit 2 ;;
+    esac
+done
+for tool in java openssl npm python3 "$PG/initdb" "$PG/pg_ctl"; do
+    command -v "$tool" >/dev/null || { echo "missing: $tool" >&2; exit 1; }
+done
+umask 077
+mkdir -p "$DIR"; chmod 700 "$DIR"
+
+echo "== 1/5 build"
+if [ "$BUILD" = yes ] || [ ! -f "$DIST/classguard-insecure-test.jar" ]; then
+    (cd "$ROOT/server" && ./gradlew -q installInsecureTest)
+fi
+if [ "$BUILD" = yes ] || [ ! -f "$CONSOLE/index.html" ]; then
+    (cd "$ROOT/console" && { [ -d node_modules ] || npm ci; } && npm run -s build >/dev/null)
+fi
+
+echo "== 2/5 certificates and secrets"
+CLASSGUARD_LAN_TEST_DIR="$DIR/secrets" "$ROOT/database/lan-test/prepare-certificates.sh" "$AGENT_NAME" 127.0.0.1 >/dev/null
+S="$DIR/secrets"
+if [ ! -s "$S/rules.key" ]; then
+    openssl genpkey -algorithm ed25519 -out "$S/rules.key" 2>/dev/null
+    openssl pkey -in "$S/rules.key" -pubout -out "$S/rules-public.pem"
+fi
+chmod 700 "$S"; chmod 600 "$S"/*
+
+echo "== 3/5 database cluster on 127.0.0.1:$PGPORT"
+if [ ! -s "$DIR/pg/PG_VERSION" ]; then
+    "$PG/initdb" -D "$DIR/pg" -U postgres --auth-local=trust --auth-host=reject -E UTF8 --locale=C.UTF-8 >/dev/null
+    cp "$S/database.crt" "$DIR/pg/server.crt"; cp "$S/database.key" "$DIR/pg/server.key"
+    cat >> "$DIR/pg/postgresql.conf" <<CONF
+listen_addresses = '127.0.0.1'
+port = $PGPORT
+unix_socket_directories = '$DIR'
+ssl = on
+ssl_cert_file = 'server.crt'
+ssl_key_file = 'server.key'
+password_encryption = scram-sha-256
+CONF
+    cat > "$DIR/pg/pg_hba.conf" <<HBA
+local   all        postgres                                         trust
+hostssl classguard classguard_app,classguard_migration 127.0.0.1/32 scram-sha-256
+HBA
+fi
+"$PG/pg_ctl" -D "$DIR/pg" status >/dev/null 2>&1 || "$PG/pg_ctl" -D "$DIR/pg" -l "$DIR/pg.log" -w start >/dev/null
+PSQL=(psql -X -q -v ON_ERROR_STOP=1 -h "$DIR" -p "$PGPORT" -U postgres)
+
+echo "== 4/5 database and test school"
+if [ "$RESET" = yes ]; then
+    "${PSQL[@]}" -d postgres -c "DROP DATABASE IF EXISTS classguard WITH (FORCE)"
+fi
+if [ "$("${PSQL[@]}" -At -d postgres -c "SELECT count(*) FROM pg_database WHERE datname = 'classguard'")" = 0 ]; then
+    "${PSQL[@]}" -d postgres -c "CREATE DATABASE classguard TEMPLATE template0 ENCODING 'UTF8'"
+    "${PSQL[@]}" -d classguard < "$ROOT/database/setup/roles.sql" >/dev/null
+    "${PSQL[@]}" -d classguard < "$ROOT/database/setup/test-mark.sql" >/dev/null
+fi
+for role in app migration; do
+    printf "ALTER ROLE classguard_%s PASSWORD '%s';\n" "$role" "$(cat "$S/$role-db")" | "${PSQL[@]}" -d classguard
+done
+java -jar "$DIST/classguard-insecure-test-migrate.jar" \
+    --classguard.migration.url=jdbc:postgresql://127.0.0.1:$PGPORT/classguard \
+    --classguard.migration.username=classguard_migration \
+    --classguard.migration.password-file="$S/migration-db" \
+    --classguard.migration.ca-certificate-file="$S/ca.crt" 2>&1 | tail -1
+if [ "$("${PSQL[@]}" -At -d classguard -c "SELECT count(*) FROM app.organization WHERE sign_in_name = 'sinov'")" = 0 ]; then
+    [ -s "$DIR/owner-password" ] || head -c 18 /dev/urandom | base64 | tr -d '/+=\n' > "$DIR/owner-password"
+    HASH="$(java -cp "$DIST/classguard-insecure-test.jar:$DIST/lib/*" "$ROOT/database/lan-test/HashPassword.java" < "$DIR/owner-password")"
+    "${PSQL[@]}" -d classguard <<SQL
+WITH o AS (INSERT INTO app.organization (id, sign_in_name, display_name, state, created_at, revision)
+           VALUES (gen_random_uuid(), 'sinov', 'Sinov maktabi', 'active', now(), 1) RETURNING id),
+     c AS (INSERT INTO app.organization_chain (organization_id, last_position, last_value)
+           SELECT id, 0, repeat('0', 64) FROM o)
+INSERT INTO app.user_account (organization_id, id, email, name, role, state, password_hash, created_at, revision)
+SELECT id, gen_random_uuid(), 'owner@sinov.test', 'Sinov egasi', 'owner', 'active', '$HASH', now(), 1 FROM o;
+SQL
+    unset HASH
+fi
+
+echo "== 5/5 server"
+cat <<INFO
+
+  Open   https://localhost:$PORT   (accept the test certificate warning once)
+  Sign in: organization  sinov
+           e-mail        owner@sinov.test
+           password      $(cat "$DIR/owner-password")
+  Stop: Ctrl+C here, then scripts/local/stop.sh for the database.
+  Agent: server $AGENT_NAME:$PORT, CA $S/ca.crt, rules key $S/rules-public.pem
+
+INFO
+cd "$DIST"
+exec java -Xmx512m -cp "classguard-insecure-test.jar:lib/*" uz.classguard.insecure.InsecureTestApplication \
+    --classguard.server.address=127.0.0.1 --classguard.server.port=$PORT \
+    --classguard.tls.certificate-file="$S/console.crt" --classguard.tls.private-key-file="$S/console.key" \
+    --classguard.agent.server-name=$AGENT_NAME \
+    --classguard.agent.certificate-file="$S/agent.crt" --classguard.agent.private-key-file="$S/agent.key" \
+    --classguard.database.application.url=jdbc:postgresql://127.0.0.1:$PGPORT/classguard \
+    --classguard.database.application.username=classguard_app \
+    --classguard.database.application.password-file="$S/app-db" \
+    --classguard.database.ca-certificate-file="$S/ca.crt" \
+    --classguard.sign-in.failure-key-file="$S/failure-key" \
+    --classguard.rules.signing-key-file="$S/rules.key" \
+    --classguard.console.directory="$CONSOLE"
