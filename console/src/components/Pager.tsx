@@ -1,3 +1,5 @@
+import { ChevronLeft, ChevronRight } from 'lucide-react';
+
 /** Cursor paging: the server gives the next cursor; earlier pages are remembered in the browser. */
 export function Pager({
   page,
@@ -16,12 +18,16 @@ export function Pager({
 }) {
   return (
     <nav className="pager" aria-label="Pages">
-      <button type="button" className="button" onClick={onPrevious} disabled={!hasPrevious || disabled}>
+      <button type="button" className="button button-small" onClick={onPrevious} disabled={!hasPrevious || disabled}>
+        <ChevronLeft aria-hidden="true" />
         Previous
       </button>
-      <span className="muted">Page {page}</span>
-      <button type="button" className="button" onClick={onNext} disabled={!hasNext || disabled}>
+      <span className="rounded-md bg-muted px-2.5 py-1 text-xs font-medium text-muted-foreground tabular-nums">
+        Page {page}
+      </span>
+      <button type="button" className="button button-small" onClick={onNext} disabled={!hasNext || disabled}>
         Next
+        <ChevronRight aria-hidden="true" />
       </button>
     </nav>
   );

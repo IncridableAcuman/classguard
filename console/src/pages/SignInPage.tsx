@@ -2,6 +2,9 @@ import { useState, type FormEvent } from 'react';
 import { Navigate, useLocation, useNavigate } from 'react-router';
 import { useAuth } from '../auth/AuthContext';
 import { ApiError, describeError } from '../api/client';
+import { motion } from 'framer-motion';
+import { ArrowRight, Building2, Globe, LoaderCircle, Lock, Mail, Monitor, ShieldCheck } from 'lucide-react';
+import { Logo } from '../components/Logo';
 
 /**
  * Sign-in with the organization's sign-in name, e-mail and password (FR-IAM-001, D-05). The password stays only in
@@ -51,68 +54,139 @@ export function SignInPage() {
   }
 
   return (
-    <div className="signin">
-      <form className="card signin-card" onSubmit={onSubmit} noValidate aria-labelledby="signin-title">
-        <div className="brand">
-          <span className="logo" aria-hidden="true">
-            CG
+    <div className="relative grid min-h-screen lg:grid-cols-[1.05fr_1fr]">
+      <aside className="relative hidden overflow-hidden bg-[oklch(0.2_0.05_270)] p-12 text-white lg:flex lg:flex-col">
+        <div aria-hidden="true" className="absolute inset-0 bg-[radial-gradient(60%_60%_at_20%_10%,oklch(0.55_0.22_264/0.55),transparent),radial-gradient(50%_50%_at_90%_90%,oklch(0.6_0.2_300/0.45),transparent)]" />
+        <div aria-hidden="true" className="absolute inset-0 bg-[linear-gradient(to_right,rgb(255_255_255/0.05)_1px,transparent_1px),linear-gradient(to_bottom,rgb(255_255_255/0.05)_1px,transparent_1px)] bg-[size:44px_44px] [mask-image:radial-gradient(ellipse_at_center,black_30%,transparent_75%)]" />
+        <div className="relative flex items-center gap-2.5">
+          <span className="inline-grid size-10 place-items-center rounded-xl bg-white/10 ring-1 ring-white/20 backdrop-blur">
+            <ShieldCheck className="size-5" aria-hidden="true" />
           </span>
-          <span>ClassGuard</span>
+          <span className="text-lg font-semibold tracking-tight">ClassGuard</span>
         </div>
-        <h1 id="signin-title">Sign in</h1>
-        {sessionEnded && (
-          <p className="notice" role="status">
-            Your session has ended. Sign in again to continue.
+        <motion.div
+          className="relative mt-auto max-w-md"
+          initial={{ opacity: 0, y: 16 }}
+          animate={{ opacity: 1, y: 0 }}
+          transition={{ duration: 0.6, ease: [0.22, 1, 0.36, 1] }}
+        >
+          <h2 className="mb-4 text-3xl leading-tight font-semibold tracking-tight">
+            Calm, focused classrooms on every school computer.
+          </h2>
+          <p className="text-white/70">
+            Manage devices, rooms, website rules and lesson timetables of your organization from one console.
           </p>
-        )}
-        <label className="field">
-          <span>Organization sign-in name</span>
-          <input
-            name="signInName"
-            autoComplete="organization"
-            value={signInName}
-            onChange={(e) => setSignInName(e.target.value)}
-            required
-          />
-        </label>
-        <label className="field">
-          <span>E-mail address</span>
-          <input
-            name="email"
-            type="email"
-            autoComplete="username"
-            value={email}
-            onChange={(e) => setEmail(e.target.value)}
-            required
-          />
-        </label>
-        <label className="field">
-          <span>Password</span>
-          <input
-            name="password"
-            type="password"
-            autoComplete="current-password"
-            value={password}
-            onChange={(e) => setPassword(e.target.value)}
-            required
-          />
-        </label>
-        {message && (
-          <p className="form-error" role="alert">
-            {message}
+          <ul className="plain mt-8 grid gap-3 text-sm text-white/85">
+            {[
+              [Monitor, 'Every computer and its connection at a glance'],
+              [Globe, 'Website rules that follow the lesson timetable'],
+              [Lock, 'Every change recorded in the audit trail'],
+            ].map(([Icon, text]) => {
+              const I = Icon as typeof Monitor;
+              return (
+                <li key={text as string} className="flex items-center gap-3">
+                  <span className="inline-grid size-8 place-items-center rounded-lg bg-white/10 ring-1 ring-white/15">
+                    <I className="size-4" aria-hidden="true" />
+                  </span>
+                  {text as string}
+                </li>
+              );
+            })}
+          </ul>
+        </motion.div>
+        <p className="relative mt-12 text-xs text-white/50">© ClassGuard</p>
+      </aside>
+
+      <div className="flex items-center justify-center p-6 sm:p-12">
+        <motion.form
+          className="flex w-full max-w-sm flex-col"
+          onSubmit={onSubmit}
+          noValidate
+          aria-labelledby="signin-title"
+          initial={{ opacity: 0, y: 12 }}
+          animate={{ opacity: 1, y: 0 }}
+          transition={{ duration: 0.45, ease: [0.22, 1, 0.36, 1] }}
+        >
+          <Logo className="lg:hidden" />
+          <h1 id="signin-title" className="mt-8 text-3xl lg:mt-0">
+            Sign in
+          </h1>
+          <p className="muted mb-8 text-sm">Welcome back. Sign in to your organization&apos;s console.</p>
+          {sessionEnded && (
+            <p className="notice" role="status">
+              Your session has ended. Sign in again to continue.
+            </p>
+          )}
+          <label className="field">
+            <span>Organization sign-in name</span>
+            <span className="relative">
+              <Building2 className="pointer-events-none absolute top-1/2 left-3 size-4 -translate-y-1/2 text-muted-foreground" aria-hidden="true" />
+              <input
+                className="w-full pl-9"
+                name="signInName"
+                autoComplete="organization"
+                placeholder="your-school"
+                value={signInName}
+                onChange={(e) => setSignInName(e.target.value)}
+                required
+              />
+            </span>
+          </label>
+          <label className="field">
+            <span>E-mail address</span>
+            <span className="relative">
+              <Mail className="pointer-events-none absolute top-1/2 left-3 size-4 -translate-y-1/2 text-muted-foreground" aria-hidden="true" />
+              <input
+                className="w-full pl-9"
+                name="email"
+                type="email"
+                autoComplete="username"
+                placeholder="name@school.uz"
+                value={email}
+                onChange={(e) => setEmail(e.target.value)}
+                required
+              />
+            </span>
+          </label>
+          <label className="field">
+            <span>Password</span>
+            <span className="relative">
+              <Lock className="pointer-events-none absolute top-1/2 left-3 size-4 -translate-y-1/2 text-muted-foreground" aria-hidden="true" />
+              <input
+                className="w-full pl-9"
+                name="password"
+                type="password"
+                autoComplete="current-password"
+                value={password}
+                onChange={(e) => setPassword(e.target.value)}
+                required
+              />
+            </span>
+          </label>
+          {message && (
+            <p className="form-error" role="alert">
+              {message}
+            </p>
+          )}
+          {factor && (
+            <div className="notice notice-warning" role="alert">
+              <strong>Second factor required.</strong> The password was correct, but this server requires a second
+              factor, and second-factor registration is not available in the console yet (decision B-8 is open). You
+              are not signed in.
+            </div>
+          )}
+          <button type="submit" className="button button-primary mt-2 h-10 w-full" disabled={busy}>
+            {busy ? (
+              <LoaderCircle className="animate-spin" aria-hidden="true" />
+            ) : null}
+            {busy ? 'Signing in…' : 'Sign in'}
+            {!busy && <ArrowRight aria-hidden="true" />}
+          </button>
+          <p className="muted mt-6 text-center text-xs">
+            Protected connection. Your password is sent only once and never stored in the browser.
           </p>
-        )}
-        {factor && (
-          <div className="notice notice-warning" role="alert">
-            <strong>Second factor required.</strong> The password was correct, but this server requires a second
-            factor, and second-factor registration is not available in the console yet (decision B-8 is open). You
-            are not signed in.
-          </div>
-        )}
-        <button type="submit" className="button button-primary" disabled={busy}>
-          {busy ? 'Signing in…' : 'Sign in'}
-        </button>
-      </form>
+        </motion.form>
+      </div>
     </div>
   );
 }

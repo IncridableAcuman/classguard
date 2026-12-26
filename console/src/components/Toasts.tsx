@@ -1,4 +1,7 @@
 import { createContext, useCallback, useContext, useMemo, useRef, useState, type ReactNode } from 'react';
+import { AnimatePresence, motion } from 'framer-motion';
+import { CircleAlert, CircleCheck, Info, X } from 'lucide-react';
+import { cn } from '../lib/utils';
 
 type Kind = 'success' | 'error' | 'info';
 interface Toast {
@@ -8,6 +11,13 @@ interface Toast {
 }
 
 const ToastContext = createContext<((kind: Kind, text: string) => void) | null>(null);
+
+const ICON = { success: CircleCheck, error: CircleAlert, info: Info };
+const TONE = {
+  success: 'text-success',
+  error: 'text-destructive',
+  info: 'text-info',
+};
 
 export function ToastProvider({ children }: { children: ReactNode }) {
   const [toasts, setToasts] = useState<Toast[]>([]);
@@ -25,15 +35,40 @@ export function ToastProvider({ children }: { children: ReactNode }) {
   return (
     <ToastContext.Provider value={value}>
       {children}
-      <div className="toasts" aria-live="polite" role="region" aria-label="Notifications">
-        {toasts.map((t) => (
-          <div key={t.id} className={`toast toast-${t.kind}`} role={t.kind === 'error' ? 'alert' : 'status'}>
-            <span>{t.text}</span>
-            <button type="button" className="link" aria-label="Dismiss notification" onClick={() => dismiss(t.id)}>
-              ×
-            </button>
-          </div>
-        ))}
+      <div
+        className="pointer-events-none fixed right-4 bottom-4 z-[60] flex w-[min(420px,calc(100vw-2rem))] flex-col gap-2"
+        aria-live="polite"
+        role="region"
+        aria-label="Notifications"
+      >
+        <AnimatePresence initial={false}>
+          {toasts.map((t) => {
+            const Icon = ICON[t.kind];
+            return (
+              <motion.div
+                key={t.id}
+                layout
+                initial={{ opacity: 0, y: 16, scale: 0.96 }}
+                animate={{ opacity: 1, y: 0, scale: 1 }}
+                exit={{ opacity: 0, x: 40, transition: { duration: 0.15 } }}
+                transition={{ type: 'spring', stiffness: 460, damping: 34 }}
+                className={`toast toast-${t.kind} pointer-events-auto flex items-start gap-3 rounded-xl border bg-popover p-3.5 pr-2.5 text-sm text-popover-foreground shadow-xl shadow-black/10`}
+                role={t.kind === 'error' ? 'alert' : 'status'}
+              >
+                <Icon className={cn('mt-px size-4.5 shrink-0', TONE[t.kind])} aria-hidden="true" />
+                <span className="flex-1 leading-snug">{t.text}</span>
+                <button
+                  type="button"
+                  className="link rounded-md p-0.5 text-muted-foreground transition-colors hover:text-foreground"
+                  aria-label="Dismiss notification"
+                  onClick={() => dismiss(t.id)}
+                >
+                  <X className="size-4" aria-hidden="true" />
+                </button>
+              </motion.div>
+            );
+          })}
+        </AnimatePresence>
       </div>
     </ToastContext.Provider>
   );

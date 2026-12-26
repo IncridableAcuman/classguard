@@ -1,7 +1,27 @@
-import { NavLink, Outlet, useNavigate } from 'react-router';
+import { useEffect, useState, type ComponentType } from 'react';
+import { NavLink, Outlet, useLocation, useNavigate } from 'react-router';
+import { AnimatePresence, motion } from 'framer-motion';
+import {
+  Building2,
+  ChevronRight,
+  Globe,
+  KeyRound,
+  LogOut,
+  Menu,
+  Monitor,
+  Moon,
+  ScrollText,
+  Sun,
+  Users,
+  X,
+} from 'lucide-react';
 import { useAuth } from '../auth/AuthContext';
 import { useToast } from './Toasts';
 import { describeError } from '../api/client';
+import { cn } from '../lib/utils';
+import { Logo } from './Logo';
+import { Avatar } from './ui/avatar';
+import { useTheme } from './Theme';
 
 const ROLE: Record<string, string> = {
   owner: 'Owner',
@@ -9,10 +29,44 @@ const ROLE: Record<string, string> = {
   read_only_operator: 'Read-only Operator',
 };
 
+interface Item {
+  to: string;
+  label: string;
+  icon: ComponentType<{ className?: string }>;
+  permission: string;
+}
+
+const SECTIONS: { title: string; items: Item[] }[] = [
+  {
+    title: 'Fleet',
+    items: [
+      { to: '/devices', label: 'Devices', icon: Monitor, permission: 'device.read' },
+      { to: '/rooms', label: 'Rooms', icon: Building2, permission: 'device.read' },
+      { to: '/groups', label: 'Groups', icon: Users, permission: 'device.read' },
+    ],
+  },
+  {
+    title: 'Protection',
+    items: [
+      { to: '/site-rules', label: 'Website rules', icon: Globe, permission: 'policy.read' },
+      { to: '/policies', label: 'Policies', icon: ScrollText, permission: 'policy.read' },
+    ],
+  },
+  {
+    title: 'Setup',
+    items: [{ to: '/enrollment-tokens', label: 'Enrollment tokens', icon: KeyRound, permission: 'device.enroll' }],
+  },
+];
+
 export function Layout() {
   const { me, can, signOut } = useAuth();
   const toast = useToast();
   const navigate = useNavigate();
+  const location = useLocation();
+  const { theme, toggle } = useTheme();
+  const [menuOpen, setMenuOpen] = useState(false);
+
+  useEffect(() => setMenuOpen(false), [location.pathname]);
 
   async function onSignOut() {
     try {
@@ -25,45 +79,174 @@ export function Layout() {
     }
   }
 
+  const sections = SECTIONS.map((s) => ({ ...s, items: s.items.filter((i) => can(i.permission)) })).filter(
+    (s) => s.items.length > 0,
+  );
+  const current = SECTIONS.flatMap((s) => s.items).find((i) => location.pathname.startsWith(i.to));
+
   return (
-    <div className="shell">
+    <div className="flex min-h-screen bg-background">
       <a className="skip" href="#main">
         Skip to content
       </a>
-      <header className="topbar">
-        <div className="brand">
-          <span className="logo" aria-hidden="true">
-            CG
-          </span>
-          <span>ClassGuard</span>
-          {me?.organization && <span className="org">{me.organization.name}</span>}
-        </div>
-        <div className="user">
-          {me && (
-            <span className="muted">
-              {me.user.name} · {ROLE[me.role] ?? me.role}
-            </span>
-          )}
-          <button type="button" className="button button-quiet" onClick={onSignOut}>
-            Sign out
+
+      <AnimatePresence>
+        {menuOpen && (
+          <motion.div
+            key="scrim"
+            className="fixed inset-0 z-30 bg-black/40 backdrop-blur-sm lg:hidden"
+            initial={{ opacity: 0 }}
+            animate={{ opacity: 1 }}
+            exit={{ opacity: 0 }}
+            onClick={() => setMenuOpen(false)}
+            aria-hidden="true"
+          />
+        )}
+      </AnimatePresence>
+
+      <aside
+        className={cn(
+          'fixed inset-y-0 left-0 z-40 flex w-68 flex-col border-r border-sidebar-border bg-sidebar transition-transform duration-300 ease-out lg:sticky lg:top-0 lg:h-screen lg:translate-x-0',
+          menuOpen ? 'translate-x-0 shadow-2xl' : '-translate-x-full',
+        )}
+      >
+        <div className="flex h-16 items-center justify-between px-5">
+          <Logo />
+          <button
+            type="button"
+            className="button button-quiet button-small lg:hidden"
+            aria-label="Close menu"
+            onClick={() => setMenuOpen(false)}
+          >
+            <X aria-hidden="true" />
           </button>
         </div>
-      </header>
-      <div className="body">
-        <nav className="sidebar" aria-label="Main">
-          {can('device.read') && (
-            <>
-              <NavLink to="/devices">Devices</NavLink>
-              <NavLink to="/rooms">Rooms</NavLink>
-              <NavLink to="/groups">Groups</NavLink>
-            </>
-          )}
-          {can('policy.read') && <NavLink to="/site-rules">Website rules</NavLink>}
-          {can('policy.read') && <NavLink to="/policies">Policies</NavLink>}
-          {can('device.enroll') && <NavLink to="/enrollment-tokens">Enrollment tokens</NavLink>}
+
+        {me?.organization && (
+          <div className="mx-3 mb-2 flex items-center gap-2.5 rounded-xl border border-sidebar-border bg-card px-3 py-2.5 shadow-xs">
+            <span className="inline-grid size-7 place-items-center rounded-lg bg-primary/10 text-primary">
+              <Building2 className="size-4" aria-hidden="true" />
+            </span>
+            <span className="min-w-0 flex-1">
+              <span className="block text-[0.68rem] font-medium uppercase tracking-wider text-muted-foreground">
+                Organization
+              </span>
+              <span className="block truncate text-sm font-semibold">{me.organization.name}</span>
+            </span>
+          </div>
+        )}
+
+        <nav className="flex-1 overflow-y-auto px-3 py-3" aria-label="Main">
+          {sections.map((section) => (
+            <div key={section.title} className="mb-5">
+              <p className="mb-1.5 px-3 text-[0.68rem] font-semibold uppercase tracking-[0.12em] text-muted-foreground/80">
+                {section.title}
+              </p>
+              <ul className="plain flex flex-col gap-0.5">
+                {section.items.map((item) => (
+                  <li key={item.to}>
+                    <NavLink
+                      to={item.to}
+                      className={({ isActive }) =>
+                        cn(
+                          'group relative flex items-center gap-3 rounded-lg px-3 py-2 text-sm font-medium text-sidebar-foreground transition-colors hover:bg-sidebar-accent/70 hover:text-foreground hover:no-underline',
+                          isActive && 'text-primary hover:text-primary',
+                        )
+                      }
+                    >
+                      {({ isActive }) => (
+                        <>
+                          {isActive && (
+                            <motion.span
+                              layoutId="nav-active"
+                              className="absolute inset-0 rounded-lg bg-primary/10 ring-1 ring-primary/15"
+                              transition={{ type: 'spring', stiffness: 500, damping: 38 }}
+                              aria-hidden="true"
+                            />
+                          )}
+                          <item.icon
+                            className={cn(
+                              'relative size-4.5 shrink-0 transition-colors',
+                              isActive ? 'text-primary' : 'text-muted-foreground group-hover:text-foreground',
+                            )}
+                          />
+                          <span className="relative">{item.label}</span>
+                        </>
+                      )}
+                    </NavLink>
+                  </li>
+                ))}
+              </ul>
+            </div>
+          ))}
         </nav>
-        <main id="main" className="content" tabIndex={-1}>
-          <Outlet />
+
+        {me && (
+          <div className="border-t border-sidebar-border p-3">
+            <div className="flex items-center gap-3 rounded-xl px-2 py-2">
+              <Avatar name={me.user.name} />
+              <span className="min-w-0 flex-1">
+                <span className="block truncate text-sm font-semibold">{me.user.name}</span>
+                <span className="block truncate text-xs text-muted-foreground">{ROLE[me.role] ?? me.role}</span>
+              </span>
+            </div>
+            <div className="mt-1 flex gap-1.5">
+              <button
+                type="button"
+                className="button button-quiet flex-1 justify-start text-muted-foreground"
+                onClick={onSignOut}
+              >
+                <LogOut aria-hidden="true" />
+                Sign out
+              </button>
+              <button
+                type="button"
+                className="button button-quiet text-muted-foreground"
+                onClick={toggle}
+                aria-label={theme === 'dark' ? 'Use light theme' : 'Use dark theme'}
+                title={theme === 'dark' ? 'Light theme' : 'Dark theme'}
+              >
+                {theme === 'dark' ? <Sun aria-hidden="true" /> : <Moon aria-hidden="true" />}
+              </button>
+            </div>
+          </div>
+        )}
+      </aside>
+
+      <div className="flex min-w-0 flex-1 flex-col">
+        <header className="sticky top-0 z-20 flex h-16 items-center gap-3 border-b bg-background/75 px-4 backdrop-blur-xl sm:px-8">
+          <button
+            type="button"
+            className="button button-quiet button-small lg:hidden"
+            aria-label="Open menu"
+            aria-expanded={menuOpen}
+            onClick={() => setMenuOpen(true)}
+          >
+            <Menu aria-hidden="true" />
+          </button>
+          <div className="flex min-w-0 items-center gap-1.5 text-sm text-muted-foreground" aria-hidden="true">
+            <span className="hidden sm:inline">{me?.organization?.name ?? 'ClassGuard'}</span>
+            {current && (
+              <>
+                <ChevronRight className="hidden size-4 sm:inline" />
+                <span className="flex items-center gap-1.5 truncate font-medium text-foreground">
+                  <current.icon className="size-4 text-muted-foreground" />
+                  {current.label}
+                </span>
+              </>
+            )}
+          </div>
+        </header>
+
+        <main id="main" className="w-full max-w-[1400px] flex-1 px-4 py-6 outline-none sm:px-8 sm:py-8" tabIndex={-1}>
+          <motion.div
+            key={location.pathname}
+            initial={{ opacity: 0, y: 8 }}
+            animate={{ opacity: 1, y: 0 }}
+            transition={{ duration: 0.28, ease: [0.22, 1, 0.36, 1] }}
+          >
+            <Outlet />
+          </motion.div>
         </main>
       </div>
     </div>

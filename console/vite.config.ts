@@ -1,12 +1,13 @@
 /// <reference types="vitest/config" />
 import { defineConfig } from 'vite';
 import react from '@vitejs/plugin-react';
+import tailwindcss from '@tailwindcss/vite';
 
 // The console is delivered by the server (ADR-003): `npm run build` writes static files to dist/, which the
 // server serves from the same HTTPS origin as the API. No development proxy: the server's exact-Origin rule
 // (SECURITY_ARCHITECTURE §2) stays the only rule for changing requests.
 export default defineConfig({
-  plugins: [react()],
+  plugins: [react(), tailwindcss()],
   build: {
     outDir: 'dist',
     emptyOutDir: true,

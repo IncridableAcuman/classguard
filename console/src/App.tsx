@@ -1,4 +1,6 @@
 import { Navigate, Route, Routes } from 'react-router';
+import { MotionConfig } from 'framer-motion';
+import { ThemeProvider } from './components/Theme';
 import { AuthProvider } from './auth/AuthContext';
 import { RequireAuth } from './auth/RequireAuth';
 import { ToastProvider } from './components/Toasts';
@@ -48,10 +50,14 @@ export function AppRoutes() {
 
 export function App() {
   return (
-    <ToastProvider>
-      <AuthProvider>
-        <AppRoutes />
-      </AuthProvider>
-    </ToastProvider>
+    <MotionConfig reducedMotion="user">
+      <ThemeProvider>
+        <ToastProvider>
+          <AuthProvider>
+            <AppRoutes />
+          </AuthProvider>
+        </ToastProvider>
+      </ThemeProvider>
+    </MotionConfig>
   );
 }
