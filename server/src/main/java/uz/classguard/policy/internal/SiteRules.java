@@ -299,6 +299,7 @@ public class SiteRules {
             }
             Set<UUID> had = new LinkedHashSet<>(before.rooms().stream().map(RoomRef::id).toList());
             List<RoomRef> moved = new ArrayList<>();
+            Map<UUID, List<String>> leftSets = new java.util.LinkedHashMap<>();
             int added = 0;
             for (UUID room : wanted) {
                 UUID set = current.get(room);
@@ -310,6 +311,7 @@ public class SiteRules {
                     s.update("UPDATE app.room_site_rules SET rule_set_id = ?, assigned_at = ? WHERE room_id = ?", id,
                             now, room);
                     moved.add(new RoomRef(room, found.get(room)));
+                    leftSets.computeIfAbsent(set, k -> new ArrayList<>()).add(found.get(room));
                 }
             }
             int removed = 0;
@@ -327,6 +329,17 @@ public class SiteRules {
                 details.put("rooms_removed", Integer.toString(removed));
                 details.put("rooms", String.join(", ", wanted.stream().map(found::get).toList()));
                 record(s, admin, requestId, address, "siterules.assignment_changed", id, before.name(), details);
+            }
+            // The sets the moved rooms left change too: a new revision (open editors reload) and their own record.
+            for (Map.Entry<UUID, List<String>> left : leftSets.entrySet()) {
+                Optional<Row> other = s.queryOne("UPDATE app.site_rule_set SET revision = revision + 1 WHERE id = ?"
+                        + " RETURNING name", left.getKey());
+                TreeMap<String, String> details = new TreeMap<>();
+                details.put("rooms_moved_to_other_set", Integer.toString(left.getValue().size()));
+                details.put("rooms", String.join(", ", left.getValue()));
+                details.put("moved_to", before.name());
+                record(s, admin, requestId, address, "siterules.assignment_changed", left.getKey(),
+                        other.map(r -> r.getString("name")).orElse("unknown"), details);
             }
             return new Result.Rooms(load(s, id, false).rooms(), List.copyOf(moved));
         });

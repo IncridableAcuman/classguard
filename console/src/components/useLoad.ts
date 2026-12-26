@@ -5,6 +5,8 @@ export interface Loaded<T> {
   error: unknown;
   loading: boolean;
   reload: () => void;
+  /** Shows data the server already answered (for example the body of a change) without loading again. */
+  replace: (value: T) => void;
 }
 
 /** Loads data for a page; a newer load cancels the older request (AbortController). */
@@ -36,5 +38,6 @@ export function useLoad<T>(load: (signal: AbortSignal) => Promise<T>, deps: unkn
   }, [...deps, attempt]);
 
   const reload = useCallback(() => setAttempt((n) => n + 1), []);
-  return { data, error, loading, reload };
+  const replace = useCallback((value: T) => setData(value), []);
+  return { data, error, loading, reload, replace };
 }

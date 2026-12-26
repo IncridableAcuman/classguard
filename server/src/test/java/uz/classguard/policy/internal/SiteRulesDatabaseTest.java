@@ -157,6 +157,10 @@ class SiteRulesDatabaseTest {
                 .isEqualTo(new SiteRules.Result.Rooms(List.of(new SiteRules.RoomRef(room, "Room 5")),
                         List.of(new SiteRules.RoomRef(room, "Room 5"))));
         assertThat(rules.details(user(a, READER), first.id()).orElseThrow().rooms()).isEmpty();
+        // The set the room left records the move and gets a new revision.
+        assertThat(records("siterules.assignment_changed", first.id())).isEqualTo(2);
+        assertThat(rules.details(user(a, READER), first.id()).orElseThrow().revision())
+                .isGreaterThan(first.revision() + 2);
         assertThat(sql("SELECT count(*) FROM app.room_site_rules WHERE room_id = '" + room + "';")).isEqualTo("1");
 
         // A set with rooms cannot be archived; deleting the room frees it.

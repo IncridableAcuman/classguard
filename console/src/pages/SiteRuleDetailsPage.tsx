@@ -1,4 +1,4 @@
-import { useEffect, useState } from 'react';
+import { useState } from 'react';
 import { Link, useNavigate, useParams } from 'react-router';
 import { api } from '../api/endpoints';
 import { ApiError, describeError } from '../api/client';
@@ -52,15 +52,17 @@ export function SiteRuleDetailsPage() {
   const [busy, setBusy] = useState(false);
   const [error, setError] = useState<string | null>(null);
   const [rooms, setRooms] = useState(false);
+  const [shown, setShown] = useState<string | null>(null);
   const s = set.data;
 
-  useEffect(() => {
-    if (s) {
-      setMode(s.draft.mode);
-      setDomains(s.draft.domains.join('\n'));
-      setPages(s.draft.pages.join('\n'));
-    }
-  }, [s]);
+  // A newly loaded or saved draft fills the editor during render, before anything is drawn, so typing cannot
+  // mix with a late update (React: adjusting state when a prop changes).
+  if (s && shown !== `${s.id}:${s.draft.changedAt}`) {
+    setShown(`${s.id}:${s.draft.changedAt}`);
+    setMode(s.draft.mode);
+    setDomains(s.draft.domains.join('\n'));
+    setPages(s.draft.pages.join('\n'));
+  }
 
   if (set.loading && !s) return <Loading label="Loading rule set" />;
   if (set.error) return <ErrorState message={describeError(set.error)} onRetry={set.reload} />;
@@ -77,9 +79,9 @@ export function SiteRuleDetailsPage() {
     const d = lines(domains);
     const p = lines(pages);
     try {
-      await api.changeSiteRules(rules.id, { mode, domains: d, pages: p, revision: rules.revision });
+      // The answer holds the draft in the form the server saved (lower case, no scheme, repeats once).
+      set.replace(await api.changeSiteRules(rules.id, { mode, domains: d, pages: p, revision: rules.revision }));
       toast('success', 'Draft saved.');
-      set.reload();
     } catch (failure) {
       setError(failure instanceof ApiError && failure.code === 'old_revision'
         ? 'Someone else changed this rule set. Reload the page to see their change.'

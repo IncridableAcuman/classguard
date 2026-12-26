@@ -86,6 +86,26 @@ describe('website rule set', () => {
     expect(server.callsTo('PATCH /api/v1/site-rules/s-1')[0]?.body).toEqual({ mode: 'allow_only', domains: ['youtube.com', 'not a domain'], pages: [], revision: 3 });
   });
 
+  it('shows the draft in the normal form the server saved', async () => {
+    let current = rules();
+    fakeServer({
+      'GET /api/v1/me': { status: 200, body: me() },
+      'GET /api/v1/site-rules/s-1': () => ({ status: 200, body: current }),
+      'PATCH /api/v1/site-rules/s-1': () => {
+        current = rules({ revision: 4, draft: { ...rules().draft, domains: ['kundalik.com'], published: false, changedAt: '2026-12-26T09:00:00Z' } });
+        return { status: 200, body: current };
+      },
+    });
+    renderAt('/site-rules/s-1');
+    const user = userEvent.setup();
+    const box = await screen.findByLabelText(/Domains, one per line/);
+    await user.clear(box);
+    await user.type(box, 'Kundalik.com{enter}https://kundalik.com/');
+    await user.click(screen.getByRole('button', { name: 'Save draft' }));
+    expect(await screen.findByText('Draft saved.')).toBeInTheDocument();
+    await screen.findByDisplayValue('kundalik.com');
+  });
+
   it('publishes a changed draft and explains a missing recent sign-in', async () => {
     const server = fakeServer({
       'GET /api/v1/me': { status: 200, body: me() },
