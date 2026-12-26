@@ -200,8 +200,9 @@ public class DeviceHeartbeat {
                 + " session_account = ?, session_account_admin = ? WHERE id = ?", now, beat.agentVersion(),
                 beat.osVersion(), beat.sessionAccount(), beat.sessionAccountAdmin(), device);
         if (credential.get().getInstant("first_used_at") == null) {
-            s.update("UPDATE app.device_credential SET first_used_at = ? WHERE id = ?", now,
-                    credential.get().getUuid("id"));
+            // FR-AGENT-004: the first use of a renewed credential ends the older ones.
+            DeviceCredentialRenewal.firstUse(s, audit, storageState, organization, device,
+                    credential.get().getUuid("id"), shortName(locked.get().getString("name")), address, requestId);
         }
         if (beat.policyChecksum() != null) {
             s.update("UPDATE app.device SET applied_rules_checksum = ?, applied_rules_at = ? WHERE id = ?"

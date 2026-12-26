@@ -228,6 +228,9 @@ class RouteRulesTest {
             Map.entry("POST /agent/v1/enroll", "DEVICE_KEY"),
             // C-5a (D-157): the heartbeat; the device is known only from the TLS key, checked on every request.
             Map.entry("POST /agent/v1/heartbeat", "DEVICE_KEY"),
+            // FR-AGENT-004: credential renewal.
+            Map.entry("POST /agent/v1/credential", "DEVICE_KEY"),
+            Map.entry("POST /agent/v1/credential/confirm", "DEVICE_KEY"),
             Map.entry("PUT /agent/v1/inventory", "DEVICE_KEY"),
             // Map section 11 (D-200, D-201): typed device tasks, fetched and answered by the agent of the device key.
             Map.entry("GET /agent/v1/tasks", "DEVICE_KEY"),

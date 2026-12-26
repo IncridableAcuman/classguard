@@ -44,7 +44,9 @@ class EnrollmentBoundaryTest {
             }
         }
         assertThat(SERVER.size()).isGreaterThan(50);
-        assertThat(writers).containsExactly("uz.classguard.device.internal.DeviceEnrollment");
+        // FR-AGENT-004: renewal adds a credential to an existing device (never a device), with the old key and a proof.
+        assertThat(writers).containsExactlyInAnyOrder("uz.classguard.device.internal.DeviceEnrollment",
+                "uz.classguard.device.internal.DeviceCredentialRenewal");
     }
 
     @Test
@@ -58,8 +60,11 @@ class EnrollmentBoundaryTest {
                 .filter(v -> v.startsWith("/") && (v.contains("/agent") || v.contains("enroll")))
                 .sorted().toList();
         // C-5a (D-157 approved 2026-12-26): the heartbeat is the second agent route; C-4 adds the signed rules.
-        assertThat(routes).containsExactly("/agent/v1/enroll", "/agent/v1/heartbeat",
-                "/agent/v1/inventory", "/agent/v1/metrics", "/agent/v1/rules",
+        // FR-AGENT-004 adds the credential renewal; map section 11 the device tasks.
+        assertThat(routes).containsExactly("/agent/v1/credential", "/agent/v1/credential/confirm",
+                "/agent/v1/enroll", "/agent/v1/heartbeat",
+                "/agent/v1/inventory", "/agent/v1/metrics", "/agent/v1/rules", "/agent/v1/tasks",
+                "/agent/v1/tasks/{id}/result",
                 "/api/v1/enrollment-tokens",
                 "/api/v1/enrollment-tokens", "/api/v1/enrollment-tokens/{id}",
                 "/api/v1/room-enrollment-codes/{id}", "/api/v1/rooms/{id}/enrollment-codes",

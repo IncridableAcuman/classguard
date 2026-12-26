@@ -306,6 +306,74 @@ paths:
           $ref: '#/components/responses/Error'
         '503':
           $ref: '#/components/responses/Error'
+  /agent/v1/credential:
+    post:
+      tags: [agent]
+      operationId: agentRenewCredential
+      summary: Renew the device credential (FR-AGENT-004)
+      description: >-
+        Only on the agent TLS name, with the present device key in TLS, checked like the heartbeat. The present
+        credential must be at least 30 days old (otherwise 409 renewal_not_due with dueAt). publicKey is the new P-256
+        key (Base64 SubjectPublicKeyInfo, used by no credential); proof is the Base64 DER ECDSA (SHA-256) signature of
+        the new key over the UTF-8 text "classguard-renew-v1\n<device id>\n<old fingerprint>\n<new fingerprint>".
+        A false or missing proof gives 422 invalid_value (field proof) and the old credential keeps working. The new
+        credential works at once and has its own 90 days; the old one works until the new one is used for the first
+        time (confirm or a heartbeat). An earlier unconfirmed new credential of the device ends (replaced). Records
+        device.credential_requested.
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              type: object
+              additionalProperties: false
+              required: [publicKey, proof]
+              properties:
+                publicKey: {type: string, maxLength: 200}
+                proof: {type: string, maxLength: 300}
+                keyProtection: {type: string, maxLength: 40, pattern: '^[a-z0-9_-]+$'}
+      responses:
+        '201':
+          description: The new credential is stored.
+          content:
+            application/json:
+              schema:
+                type: object
+                additionalProperties: false
+                required: [fingerprint, expiresAt]
+                properties:
+                  fingerprint: {type: string, pattern: '^[0-9a-f]{64}$'}
+                  expiresAt: {type: string, format: date-time}
+        '400': {$ref: '#/components/responses/Error'}
+        '401': {$ref: '#/components/responses/Error'}
+        '403': {$ref: '#/components/responses/Error'}
+        '409': {$ref: '#/components/responses/Error'}
+        '422': {$ref: '#/components/responses/Error'}
+        '503': {$ref: '#/components/responses/Error'}
+  /agent/v1/credential/confirm:
+    post:
+      tags: [agent]
+      operationId: agentConfirmCredential
+      summary: First use of the renewed credential (FR-AGENT-004 step 3)
+      description: >-
+        With the new device key in TLS. Ends every older credential of the device (renewed) and records
+        device.credential_renewed; repeating it changes nothing. 409 not_newest when the key is not the newest
+        credential of the device.
+      responses:
+        '200':
+          description: Confirmed.
+          content:
+            application/json:
+              schema:
+                type: object
+                additionalProperties: false
+                required: [expiresAt]
+                properties:
+                  expiresAt: {type: string, format: date-time}
+        '401': {$ref: '#/components/responses/Error'}
+        '403': {$ref: '#/components/responses/Error'}
+        '409': {$ref: '#/components/responses/Error'}
+        '503': {$ref: '#/components/responses/Error'}
   /agent/v1/inventory:
     put:
       tags: [agent]

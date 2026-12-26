@@ -99,6 +99,13 @@ class DeviceConfiguration {
         return new DeviceAgentIdentity(storage);
     }
 
+    /** FR-AGENT-004: renewal of the device credential. */
+    @Bean
+    DeviceCredentialRenewal deviceCredentialRenewal(Storage storage, uz.classguard.device.api.AgentIdentity identity,
+            AuditLog audit, AuditStorageState storageState) {
+        return new DeviceCredentialRenewal(storage, identity, audit, storageState);
+    }
+
     /** Read access of policy to rooms (classroom track C-2). */
     @Bean
     uz.classguard.device.api.RoomReach roomReach() {
