@@ -32,7 +32,7 @@
 
 The slice has nine steps (D-33, `docs/implementation/PHASE_04_IMPLEMENTATION_READINESS.md` §6). It is accepted when these 41 tests **and**, after approval of their texts, AT-124, AT-126, and AT-132 pass on Ubuntu 24.04: AT-001, AT-002, AT-003, AT-004 (part), AT-006, AT-007, AT-011 (part), AT-012, AT-013, AT-016 (part), AT-019, AT-020, AT-021 (part), AT-022, AT-023, AT-024, AT-025, AT-028, AT-029, AT-035, AT-037, AT-039, AT-042, AT-052, AT-057, AT-058, AT-070, AT-071, AT-072, AT-074 (part), AT-075, AT-080, AT-081, AT-084, AT-086, AT-099, AT-100, AT-101, AT-107 (part), AT-113, AT-114.
 
-**Three more tests belong to the slice** but stay `PROPOSED` until their requirement text is approved: AT-124 (PA-14), AT-126 (PA-11), and AT-132 (PA-15). See §4.
+**Three more tests belong to the slice** but stay `PROPOSED` until their requirement text is approved: AT-124 (PA-14), AT-126 (PA-11), and AT-132 (PA-15). See §4. The text of PA-11 was approved on 2026-12-26 (register §1.25), so AT-126 is now part of the slice; its server side is checked (M4-1), the full run needs the agent (after M4-2).
 
 **Tests of §3.1** with the stage "M1" or "Slice" are added to the 41 tests when their texts are final. The number 41 is not changed before that.
 
@@ -240,7 +240,7 @@ Status of all: `PROPOSED`, not run. They are kept with their deadlines and are n
 | AT-123 | NFR-DEPLOY-003, FR-AGENT-001 | Run a named list on Windows 11: AT-024, AT-035 to AT-042, AT-050, AT-052 to AT-054, AT-066 to AT-068. | Each test has a Windows result. | PA-07 | Windows port |
 | AT-124 | FR-IAM-004, FR-ADM-001 | Leave the device list open for 31 minutes without input. | The session has ended although the page refreshed itself. | PA-14 | First slice |
 | AT-125 | FR-DEV-003 | Reinstall a computer while its earlier record is active; enroll again; retire the earlier record. | The link is shown; after the action one active record remains. | PA-16 | Before policies |
-| AT-126 | FR-DEV-002, FR-DEV-004 | Enroll, revoke, repeat the same request within 24 hours; enroll with a public key without its private key. | Both refused and recorded. | PA-11 | First slice |
+| AT-126 | FR-DEV-002, FR-DEV-004 | Enroll, revoke, repeat the same request within 24 hours; enroll with a public key without its private key. | Both refused and recorded. | PA-11 (approved 2026-12-26) | First slice |
 | AT-127 | FR-POL-005, FR-AGENT-008 | Let a laptop sleep and turn off Wi-Fi during the confirmation of a firewall change and of an update. | No reversal while sleeping; one retry after the return; not counted as a faulty version. | PA-06 | Before policies and updates |
 | AT-128 | NFR-REL-002 | Restore with a missing, a damaged, and a missing last log file. | The service stays closed each time and names the position. | PA-51 | Before the pilot |
 | AT-129 | NFR-REL-002, FR-DEV-004 | Revoke devices, then restore to a time before. | All later revocations are active before anyone is admitted. | PA-44 | Before the pilot |

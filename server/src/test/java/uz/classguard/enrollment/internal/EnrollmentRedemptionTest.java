@@ -350,6 +350,20 @@ class EnrollmentRedemptionTest {
         assertThat(failures).isEmpty();
     }
 
+    /** D-163 condition 2 (register §1.25): the address limit stays in force for a repeat. */
+    @Test
+    void aRepeatFromALimitedNetworkIsLimitedBeforeAnyWork() {
+        for (int i = 0; i < EnrollmentRedemption.FAILURES; i++) {
+            assertThat(redeem("y".repeat(43), key, key)).isInstanceOf(EnrollmentRedemption.Outcome.Refused.class);
+        }
+        tokenRow = token("used", NOW.minus(Duration.ofHours(2)), deviceId);
+        when(devices.present(organization, deviceId, fingerprint(key), NOW)).thenReturn(Optional.of(
+                new DeviceRegistration.Present(deviceId, "pending", true, NOW.plus(Duration.ofDays(89)))));
+
+        assertThat(redeem(TOKEN, key, key)).isInstanceOf(EnrollmentRedemption.Outcome.Limited.class);
+        verify(devices, never()).present(any(), any(), any(), any());
+    }
+
     @Test
     void invalidFactsAre422BeforeTheTokenIsLookedUp() {
         when(devices.check(any())).thenThrow(new DeviceRegistration.InvalidFact("os"));

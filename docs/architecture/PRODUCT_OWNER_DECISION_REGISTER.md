@@ -59,7 +59,7 @@ D-36 to D-40 were initial decisions first. The Product Owner approved them with 
 | D-48 | What does sign-in answer when the server is overloaded? | 503, equal for everyone. **Made exact by D-52.** | `APPROVED` | FR-IAM-001, ADR-012 |
 | D-49 | How does AT-013 run in the foundation? | Inside the server without a route; the answer 409 is checked in M2 | `APPROVED` | AT-013, readiness plan §1 |
 
-**`REVIEW REQUIRED`, not approved:** the texts for PA-11, PA-14, PA-15, and PA-31. **`OPEN`:** RA-08 (effect of a suspension on open sessions) and the points in `docs/implementation/PHASE_04_FINAL_READINESS_AUDIT_V2.md` §3.
+**`REVIEW REQUIRED`, not approved:** the texts for PA-11, PA-14, PA-15, and PA-31 (PA-11 was approved on 2026-12-26, §1.25). **`OPEN`:** RA-08 (effect of a suspension on open sessions) and the points in `docs/implementation/PHASE_04_FINAL_READINESS_AUDIT_V2.md` §3.
 
 ### 1.2 Decisions about the ten rules
 
@@ -359,31 +359,30 @@ Mission "M4-0: Enrollment Token Management" of 2026-12-25. Both decisions are co
 
 ### 1.24 Twenty-third answer: device enrollment on the server (M4-1)
 
-Answer of 2026-12-26: "D-110 A, D-158 A, D-159 and D-160 approved; build M4-1". The approvals take the options and recommendations as written in §2. They do not approve PA-11, PA-16, D-157, D-161 or any agent route other than `POST /agent/v1/enroll`.
+Answer of 2026-12-26 to `docs/implementation/M4_1_DECISION_REQUESTS.md`: D-110 A, D-158 A, D-159 and D-160 approved;
+build M4-1. D-157, D-161, PA-16 and every agent route other than `POST /agent/v1/enroll` stay open. **Canonical record:**
+the answer was first entered twice, by two sessions on two branches (`feat/part2` 10:32, `feat/part1` 10:59); both
+agreed on these four decisions and differed only on PA-11. On 2026-12-26 the two entries were joined into this one, and
+PA-11 is recorded only once, with the Product Owner's own answer, in §1.25.
 
-| ID | Decision | Scope | Built as | Status |
-|---|---|---|---|---|
-| D-110 (rest) | A: server-side redemption, pending device and credential under the nine conditions of D-156, after D-158 | `POST /agent/v1/enroll` only; no other agent route (D-157) | `docs/implementation/M4_1_DEVICE_ENROLLMENT.md` | `APPROVED` |
-| D-158 | A: one port, two TLS names, `strictSni`, the route checks the kind of sign-in | Agent name with the device-key trust manager (D-156); production certificates stay with D-35 | same | `APPROVED` |
-| D-159 | 10 failures per direct address (IPv6: /64) in 15 minutes for the endpoint; 300 requests per user per minute for the token routes; in memory; 429 with waiting time | NFR-SEC-005 starting values | same | `APPROVED` |
-| D-160 | Every refusal is `enrollment.refused` with a reason, in the token's organization while its row exists, otherwise in the platform log; single records up to the FR-AUD-004 limits, then 15-minute counts; never the token, hash or key | All refusals of the endpoint | same | `APPROVED` |
+| ID | Title | Decision | Conditions | Scope | Built as | Status |
+|---|---|---|---|---|---|---|
+| D-110 (rest) | Redemption, device registration and credential issuance | A: server-side redemption (`POST /agent/v1/enroll`), a pending device and its credential, under the nine conditions of D-156, on the agent TLS name of D-158; application rights: INSERT on `app.device` and `app.device_credential`, UPDATE of `used_at`, `device_id` of tokens; with the console slice | Agent authentication of every other agent route stays blocked until D-157 | M4-1 | `docs/implementation/M4_1_DEVICE_ENROLLMENT.md` | `APPROVED` |
+| D-158 | Agent part of ADR-009 | A: one port, two TLS names (console, agent), `strictSni`; each route checks the kind of sign-in (agent routes only on the agent name, console routes never there) | Production certificates stay with D-35 | Agent TLS | same | `APPROVED` |
+| D-159 | Rate limits around enrollment | NFR-SEC-005 values: 10 failed enrollments per direct address (IPv6 as /64) in 15 minutes, then 429 `limit_reached` with `Retry-After`; 300 requests per user and minute on console routes; in memory (ADR-014); only the direct connection address (`Forwarded`, `X-Forwarded-For` ignored); check and count in one step | Numbers are starting values (SRS §1) | Enrollment endpoint, console routes | same | `APPROVED` |
+| D-160 | Records of refused enrollment attempts | Every refusal is `enrollment.refused` with a reason, in the token's organization while its row exists (30 days after its end), otherwise in the platform log; single records up to the FR-AUD-004/1 limits, then counted; never the token, its hash or the key; the answer never names the reason | — | Enrollment endpoint | same | `APPROVED` |
 
-PA-11 stays open. M4-1 builds its proposed safe rule (a repeat within 24 hours with the same token and key gives the same device only while it is pending or active; a revoked or retired device is refused with reason `device_ended`), because SRS §11.1 requires that the repeat never re-admits a revoked device. The Product Owner may still choose another rule.
+### 1.25 Twenty-fourth answer: PA-11, suspended organization, repeat audit, acceptance of M4-1
 
-### 1.25 Answer recorded in the feat/part2 session: real device enrollment (M4-1)
+Answer of 2026-12-26 ("A bo'yicha qarorlar", points 1 to 4) to the questions after the M4-1 build. It is the only
+record of PA-11.
 
-Answer of 2026-12-26 to `docs/implementation/M4_1_DECISION_REQUESTS.md`: "Approve D-110 A, D-158, D-159, D-160, PA-11 as
-recommended". D-161 was **not** answered and stays `OPEN` (`agentAddress` is not returned).
-
-| ID | Title | Basis | Decision | Conditions | Scope | Related | Status |
-|---|---|---|---|---|---|---|---|
-| D-110 (rest) | Redemption, device registration and credential issuance | Request §1, option A | Server-side redemption (`POST /agent/v1/enroll`), pending device creation and credential issuance, under the nine conditions of D-156, on the agent TLS name of D-158; database rights: application INSERT on `app.device`, `app.device_credential`, UPDATE of `state`, `used_at`, `device_id` of tokens; with the console slice | Agent authentication of every other agent route stays blocked until D-157 (M4-3) | M4-1 | D-155, D-156, D-158, FR-DEV-002 | `APPROVED` |
-| D-158 | Agent part of ADR-009 | Register §2, option A | One port, two TLS names (console, agent), `strictSni`; each route checks the kind of sign-in (agent routes only on the agent name, console routes never there) | Production certificates stay with D-35 | Agent TLS | ADR-009, D-86, D-156 | `APPROVED` |
-| D-159 | Rate limits around enrollment | Request §2 | NFR-SEC-005 values: 10 failed enrollments per direct address (IPv6 as /64) per 15 minutes, then 429 `limit_reached` with `Retry-After`; token routes under the general console limit of 300 requests per user per minute; both in memory (ADR-014), keyed by the direct connection address only (`Forwarded` / `X-Forwarded-For` ignored); check and count in one atomic step | Numbers are starting values (SRS §1) | Enrollment endpoint, token routes | NFR-SEC-005, ADR-014 | `APPROVED` |
-| D-160 | Records of refused enrollment attempts | Request §3 | Every refusal recorded (FR-DEV-002/3): in the token's organization while its row exists (30 days after its end), otherwise in the platform log; single records up to the FR-AUD-004/1 limits, then counted into the 15-minute summaries; never the token, its hash or the public key; the answer never names the reason | — | Enrollment endpoint | FR-DEV-002/3, FR-AUD-004 | `APPROVED` |
-| PA-11 | A revoked device repeats enrollment | SRS §11.1 | Repetition (FR-DEV-002/4) only while the device is not revoked (nor retired) and its credential has not ended; the key must be proven (the key in the request equals the key of the TLS connection) | — | FR-DEV-002, FR-DEV-004 | AT-126 | `APPROVED` |
-
-**Two records of 2026-12-26 (merge of `feat/part2` into `main`).** §1.25 was recorded at 10:32 in the `feat/part2` session, §1.24 at 10:59 in the `feat/part1` session. They agree on D-110 (rest) A, D-158 A, D-159 and D-160, and both leave D-157 and D-161 open. They **differ on PA-11**: §1.25 records it as approved, §1.24 keeps it open. Until the Product Owner confirms, PA-11 is treated as **open**; the code follows the rule both describe (a repeat only while the device is pending or active and its credential has not ended). Since the merge, the implementation on `main` is the one of `feat/part2` (`docs/implementation/M4_1_ENROLLMENT.md`); `M4_1_DEVICE_ENROLLMENT.md` describes the `feat/part1` implementation that it replaced.
+| ID | Title | Decision | Conditions | Scope | Evidence | Status |
+|---|---|---|---|---|---|---|
+| PA-11 | A revoked device repeats enrollment (SRS §11.1) | A repeat returns the existing device only with the same token and the same device key, within 24 hours of the token's use, while the device is `pending` or `active` and its credential has not ended. A revoked device, or one whose credential has ended, is never made usable again with the old token or key: the repeat is refused. A new enrollment needs a new token and a new key | The key must be proven (the key in the request is the key of the TLS connection) | FR-DEV-002, FR-DEV-004; AT-126 | Built in M4-1; tests in `M4_1_DEVICE_ENROLLMENT.md` §2 | `APPROVED` |
+| D-162 | Enrollment for a suspended organization | A new enrollment for a suspended organization is refused: the same neutral 401, recorded as `enrollment.refused` with reason `organization_suspended` | — | FR-DEV-002, FR-ORG-001 (AC-03.3) | same | `APPROVED` |
+| D-163 | Audit of a repeated enrollment | A repeat (PA-11) creates **no** own audit record (the enrollment and the token use were recorded once); it is observed through the operational log or telemetry | (1) no secret in the log: never the token, its hash, the key or its private part; (2) the rate limit stays in force for repeats (D-159) | FR-DEV-002/4, D-160 | same | `APPROVED WITH CONDITIONS` |
+| D-164 | Acceptance of M4-1 | The **server-side** enrollment (endpoint, device and credential, limits, records, console slice) is accepted | Not accepted: end-to-end work with a real Linux device and the change of a device from `pending` to `active`; both are checked after M4-2 (D-157). M4-1 does not mean that a Linux agent exists or is ready | M4-1 | `M4_1_DEVICE_ENROLLMENT.md` | `ACCEPTED` (server side only) |
 
 ## 2. Not decided
 
@@ -453,3 +452,5 @@ recommended". D-161 was **not** answered and stays `OPEN` (`agentAddress` is not
 ## 4. History
 
 The first version of this list contained D-01 to D-19 with older recommendations. D-20 to D-34 came from `docs/requirements/PHASE_02_PRODUCT_OWNER_DECISIONS.md`. D-35 to D-60 were added on 2026-12-24. The sentence about the 90 days stood in the row of D-42 before the Product Owner had confirmed it; it was moved to D-51. D-60 was `OPEN` in §2 until the Product Owner answered it; D-61 to D-66 were added with the same answer. The answers to K-1 to K-5 and the open questions D-67 and D-68 followed later on the same day, then the answers to K-12 to K-17 and the open question D-69. Version 1 of D-52 stays unchanged in §1.2. Still on 2026-12-24, the answers to F-1 to F-7 of the final gate report followed as D-70 to D-76 (§1.4), and the open points K-6 to K-11 and K-18 to K-21 were added to §2 (E-5). Then the second answer followed (§1.5): D-75 version 2, D-77 for K-21, and the conditions of D-70, D-72, D-73, D-76; K-22 and K-23 were added to §2. On 2026-12-25, the eleventh answer (§1.13) added D-117 to D-124 for the closure of M1 part 3; D-33, D-72, D-80, D-98 and D-116 were not rewritten, the new rows state what changes.
+
+On 2026-12-26 the M4-1 answer, which two sessions had entered twice (§1.24 and §1.25, differing only on PA-11), was joined into one canonical §1.24; §1.25 now holds the Product Owner's answer on PA-11, D-162 (suspended organization), D-163 (no audit record for a repeat) and D-164 (server-side acceptance of M4-1).

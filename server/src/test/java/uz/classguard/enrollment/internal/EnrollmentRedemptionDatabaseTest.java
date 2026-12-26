@@ -170,6 +170,56 @@ class EnrollmentRedemptionDatabaseTest {
                 + "' AND details->>'reason' = 'key_in_use';")).isEqualTo("0");
     }
 
+    /**
+     * PA-11 (register §1.25): a revoked device, or one whose credential has ended, is never made usable again with the
+     * old token or key; a new enrollment needs a new token and a new key.
+     */
+    @Test
+    void aRevokedDeviceOrAnEndedCredentialNeedsANewTokenAndANewKey() {
+        OrganizationId c = organization("redeem-pa11");
+        DeviceKeyMaterial.Key key = keys.p256();
+        String value = token(c, "open");
+        UUID device = ((EnrollmentRedemption.Outcome.Enrolled) redeem(value, key, "Revoked-PC", "192.0.2.40"))
+                .deviceId();
+        sql("UPDATE app.device SET state = 'revoked', revoked_at = now() WHERE id = '" + device + "';"
+                + " UPDATE app.device_credential SET ended_at = now(), end_reason = 'revoked' WHERE device_id = '"
+                + device + "';");
+
+        // The old token and the old key: refused, recorded as revoked.
+        assertThat(redeem(value, key, "Revoked-PC", "192.0.2.40"))
+                .isInstanceOf(EnrollmentRedemption.Outcome.Refused.class);
+        assertThat(lastReason(c)).isEqualTo("revoked");
+        // A new token with the old key: refused (the key stays bound to the ended credential); the token stays open.
+        String fresh = token(c, "open");
+        assertThat(redeem(fresh, key, "Revoked-PC", "192.0.2.40"))
+                .isInstanceOf(EnrollmentRedemption.Outcome.Refused.class);
+        assertThat(lastReason(c)).isEqualTo("key_in_use");
+        assertThat(tokenState(fresh)).isEqualTo("open|false");
+        // A new token and a new key: a new pending device, not the revoked one.
+        EnrollmentRedemption.Outcome again = redeem(fresh, keys.p256(), "Revoked-PC", "192.0.2.40");
+        assertThat(again).isInstanceOf(EnrollmentRedemption.Outcome.Enrolled.class);
+        assertThat(((EnrollmentRedemption.Outcome.Enrolled) again).deviceId()).isNotEqualTo(device);
+        assertThat(sql("SELECT state FROM app.device WHERE id = '" + device + "';")).isEqualTo("revoked");
+
+        // A device that is still pending but whose credential has ended: the repeat is refused as well.
+        DeviceKeyMaterial.Key second = keys.p256();
+        String other = token(c, "open");
+        UUID pending = ((EnrollmentRedemption.Outcome.Enrolled) redeem(other, second, "Ended-PC", "192.0.2.41"))
+                .deviceId();
+        sql("UPDATE app.device_credential SET ended_at = now(), end_reason = 'replaced' WHERE device_id = '" + pending
+                + "';");
+        assertThat(redeem(other, second, "Ended-PC", "192.0.2.41"))
+                .isInstanceOf(EnrollmentRedemption.Outcome.Refused.class);
+        assertThat(lastReason(c)).isEqualTo("used");
+        assertThat(sql("SELECT count(*) FROM app.device WHERE organization_id = '" + c.value() + "';"))
+                .isEqualTo("3");
+    }
+
+    private static String lastReason(OrganizationId org) {
+        return sql("SELECT details->>'reason' FROM audit.organization_record WHERE organization_id = '" + org.value()
+                + "' AND action = 'enrollment.refused' ORDER BY position DESC LIMIT 1;");
+    }
+
     /** Plan §5 item 3: the restrictive insert rules hold whatever the application sends. */
     @Test
     void theApplicationAccountCanInsertOnlyPendingDevicesAndNewCredentials() {

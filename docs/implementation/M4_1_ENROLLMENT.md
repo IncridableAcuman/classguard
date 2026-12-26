@@ -2,8 +2,8 @@
 
 | Field | Value |
 |---|---|
-| Authority | Register §1.24: D-110 option A (rest), D-158, D-159, D-160, PA-11 `APPROVED` 2026-12-26; D-155, D-156 (§1.23); FR-DEV-002, AC-05.2 to AC-05.4, AT-023 to AT-025 |
-| Status | Built and verified locally against a real server and PostgreSQL; **not accepted** (Product Owner acceptance pending). Docker/Testcontainers and VM checks `DEFERRED` |
+| Authority | Register §1.24: D-110 option A (rest), D-158, D-159, D-160 `APPROVED` 2026-12-26; §1.25: PA-11, D-162, D-163, D-164; D-155, D-156 (§1.23); FR-DEV-002, AC-05.2 to AC-05.4, AT-023 to AT-025 |
+| Status | Server side **accepted** on 2026-12-26 (D-164); real Linux device and pending → active after M4-2. Current state: `M4_1_DEVICE_ENROLLMENT.md`. Docker/Testcontainers and VM checks `DEFERRED` |
 | Not done | A real ClassGuard agent (M4-2, not approved): the "device" of every check below is a **test client**, not the agent on a real device. D-161 `OPEN`: no `agentAddress`. Agent authentication on any other route, heartbeat and activation wait for D-157 (every enrolled device stays `pending`) |
 
 > **Changed after this record (2026-12-26, `feat/m4-1-unified`):** the agent route is an `ENROLLMENT` route rule (device key required, 401 before any work); `lookup.device_fingerprint_taken` is removed (only the unique fingerprint refuses a key in use); 0018 has restrictive insert policies; a repeat writes no `enrollment.repeated` record; refusals above the limits are counted as `ENROLLMENT_REFUSED`, not `OVER_LIMIT`; the console limit covers every signed-in route. Current state: `M4_1_DEVICE_ENROLLMENT.md`.

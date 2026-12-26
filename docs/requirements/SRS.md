@@ -284,13 +284,13 @@ This document does not name a technology and contains no physical database desig
 | Priority | MUST |
 | Actor | Endpoint agent |
 | Description | The agent exchanges a valid token for its own device credential. |
-| Preconditions | The agent is installed and has no credential. The token is valid. |
+| Preconditions | The agent is installed and has no credential. The token is valid. The token's organization is active (D-162). |
 | Main flow | 1. The agent creates a key pair.<br>2. It sends token, public key, and basic facts.<br>3. The server creates the device as "pending" in the token's organization and accepts the key as the credential of this device.<br>4. The first accepted heartbeat makes the device "active." |
-| Alternative flow | False, used, expired, or cancelled token: one neutral refusal, recorded. Lost response: the agent repeats the request with the same token and key and receives the same device, not a second one. |
-| Acceptance criteria | 1. The private key is created on the device and never sent. [AC-05.2]<br>2. Two devices never have the same credential. [AC-05.3]<br>3. False, used, expired, and cancelled tokens get the same refusal, and each is recorded. [AC-05.4]<br>4. Repeating a request with the same token and key within 24 hours creates no second device.<br>5. The same token with a different key is refused. |
+| Alternative flow | False, used, expired, or cancelled token, or a suspended organization (D-162): one neutral refusal, recorded. Lost response: the agent repeats the request with the same token and key within 24 hours of the token's use and receives the same device, not a second one, while the device is pending or active and its credential has not ended (PA-11). A revoked device, or one whose credential has ended, is refused; it needs a new token and a new key. |
+| Acceptance criteria | 1. The private key is created on the device and never sent. [AC-05.2]<br>2. Two devices never have the same credential. [AC-05.3]<br>3. False, used, expired, and cancelled tokens get the same refusal, and each is recorded. [AC-05.4]<br>4. Repeating a request with the same token and key within 24 hours creates no second device.<br>5. The same token with a different key is refused.<br>6. A repeat for a revoked device or an ended credential is refused and recorded; the old token and key never make it usable again (PA-11). [AT-126]<br>7. A token of a suspended organization is refused with the same answer and recorded (D-162).<br>8. A repeat creates no own audit record; it is visible in the operational log without token, hash or key, and the address limit applies to it (D-163). |
 | Dependencies | FR-DEV-001, FR-AGENT-002, FR-AGENT-003 |
 | Security | The token is not written to logs or the command history where the system allows this. |
-| Verification | AT-023, AT-024, AT-025 |
+| Verification | AT-023, AT-024, AT-025, AT-126 |
 
 #### FR-DEV-003 — Repeated enrollment and copied devices
 
@@ -1001,7 +1001,7 @@ The conversion does not depend on the language settings of server or browser. Th
 
 | Method and route | Actor | Auth | Permission | Request | Response | Additional errors | Requirement |
 |---|---|---|---|---|---|---|---|
-| POST `/agent/v1/enroll` | Endpoint agent | Enrollment token | Valid token | `token`, `publicKey`, basic facts, `agentVersion` | `deviceId`, `fingerprint` of the accepted key, `expiresAt`. The credential itself is the key of the device and is never sent. | 401 for every bad token | FR-DEV-002 |
+| POST `/agent/v1/enroll` | Endpoint agent | Enrollment token | Valid token | `token`, `publicKey`, basic facts, `agentVersion` | `deviceId`, `fingerprint` of the accepted key, `expiresAt`. The credential itself is the key of the device and is never sent. | 401 for every refusal, including a suspended organization (D-162); 429 limit reached (D-159) | FR-DEV-002 |
 | POST `/agent/v1/heartbeat` | Endpoint agent | Device credential | Own device | `counter`, `startId`, `agentVersion`, `policyChecksum`, `keyProtection` | `serverTime`, `tasks`, `policyChanged` | 403 organization suspended | FR-MON-001, FR-AGENT-006, FR-AGENT-007 |
 | PUT `/agent/v1/inventory` | Endpoint agent | Device credential | Own device | fields in §7.3 or `unchanged`, `collectedAt` | — | — | FR-INV-001 to FR-INV-004 |
 | GET `/agent/v1/policy` | Endpoint agent | Device credential | Own device; active; not a suspected copy | — | `policyChecksum`, `settings` with source policy and version | 409 suspected copy | FR-POL-003 |
@@ -1175,12 +1175,12 @@ All are MUST for the MVP.
 
 ### 11.1 Findings without an approved text
 
-29 findings of the Phase 02 audit had no approved correction. Deadlines and tests are kept without change. **None is resolved**, because no test was run. "Open" means that the text needs approval by the Product Owner.
+29 findings of the Phase 02 audit had no approved correction. Deadlines and tests are kept without change. **None is resolved**, because no test was run. The text of PA-11 was approved on 2026-12-26 and entered in FR-DEV-002; its test AT-126 runs fully with the agent (after M4-2). "Open" means that the text needs approval by the Product Owner.
 
 | Finding | Requirement | Latest point | Needed change | Test | Text |
 |---|---|---|---|---|---|
 | PA-07: Windows is the first pilot system but has no acceptance milestone | NFR-DEPLOY-003 | Windows port | Own Windows milestone with results per test | AT-123 | Open |
-| PA-11: Revoked device may get its credential again by repeating enrollment | FR-DEV-002, FR-DEV-004 | First slice | Repetition only while the device is not revoked; proof of the private key | AT-126 | Open: approved in register §1.25, kept open in §1.24 (both 2026-12-26); PO to confirm |
+| PA-11: Revoked device may get its credential again by repeating enrollment | FR-DEV-002, FR-DEV-004 | First slice | Repetition only with the same token and key within 24 hours, while the device is pending or active and its credential has not ended; proof of the private key; a new enrollment needs a new token and key | AT-126 | **Approved** 2026-12-26 (register §1.25); entered in FR-DEV-002 |
 | PA-12: Windows 10 silently dropped | NFR-DEPLOY-003 | Before the Windows port (D-28) | Name Windows versions, builds, and processor type | AT-096, AT-123 | Open |
 | PA-14: Open console may never time out | FR-IAM-004, FR-ADM-001 | First slice | Automatic requests are not activity | AT-124 | Open |
 | PA-15: First owner invitation cannot be reissued | FR-ORG-001, FR-ORG-002 | First slice | Operator can issue the first invitation again; list of open invitations | AT-132 | Open |

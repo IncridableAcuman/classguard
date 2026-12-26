@@ -21,7 +21,7 @@ rejected on its own. "SRS" means approved requirement text; "ARCH" means the `PR
 | ADR-009, agent TLS | Console TLS only (D-86); "agent TLS: judged before M3"; trial to repeat with Spring Boot 4.2.1 | Agent address |
 | ADR-016 to ADR-021 (launcher, rights, state files, signatures, packages, typed tasks) | `PROPOSED` | Later agent milestones (§6) |
 | AGENT_ARCHITECTURE, COMMUNICATION_ARCHITECTURE | `PROPOSED` (direction approved, D-08) | Details |
-| PA-11 (a revoked device enrolling again), PA-16 (two records after repeated enrollment) | Open (SRS §11.3) | FR-DEV-002/003 details |
+| PA-11 (a revoked device enrolling again), PA-16 (two records after repeated enrollment) | PA-11 approved 2026-12-26 (register §1.25); PA-16 open | FR-DEV-002/003 details |
 | D-35, production TLS and certificates | `OPEN` | Production agent address, not local work |
 
 ## 2. Evidence: TLS trial with the server's Tomcat (ADR-008, ADR-009)

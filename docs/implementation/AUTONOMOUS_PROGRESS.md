@@ -420,3 +420,17 @@ shows the `Retry-After` wait. Change file 0020 (structure version 20): the restr
 require a start within 5 minutes of the database time (no backdated device, no already expired credential); a new
 file, because 0018 is already applied. Checks without Docker: server 737 tests, 0 failed, 3 skipped (need the
 container); console Vitest 91/91; Playwright 32/32 after migrating a database with rows from 18 to 20. Not accepted.
+
+### M4-1 decisions entered; M4-2 decision sheet (2026-12-26)
+
+PO answer "A bo'yicha qarorlar" entered as register §1.25: PA-11 `APPROVED` (repeat only with the same token and key
+within 24 hours while the device is pending or active and its credential has not ended; a revoked device or ended
+credential needs a new token and a new key), D-162 `APPROVED` (suspended organization refused), D-163 `APPROVED WITH
+CONDITIONS` (a repeat has no own audit record; log without secrets; the rate limit applies), D-164 `ACCEPTED` for the
+server side of M4-1 only (real Linux device and pending → active after M4-2; M4-1 is not a Linux agent). The two
+entries of the M4-1 answer (old §1.24 and §1.25, differing on PA-11) are joined into one canonical §1.24. Entered in
+SRS FR-DEV-002 (preconditions, alternative flow, criteria 6 to 8, AT-126) and §11.1, ACCEPTANCE_TESTS (AT-126),
+BACKEND_ARCHITECTURE (B-ENROLL), the M4-1 records. Two tests added as evidence:
+`EnrollmentRedemptionDatabaseTest.aRevokedDeviceOrAnEndedCredentialNeedsANewTokenAndANewKey` and
+`EnrollmentRedemptionTest.aRepeatFromALimitedNetworkIsLimitedBeforeAnyWork`; full suite: 739 tests in 96 classes, 0 failed, 3 skipped (At193Experiments nv10, At193Nv6 nv6a and nv6b: need the container). No
+production code changed. M4-2 not started; questions Q1 to Q11 in `M4_2_DECISION_REQUESTS.md`.
