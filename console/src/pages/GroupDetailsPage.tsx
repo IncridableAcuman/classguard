@@ -244,7 +244,7 @@ function AssignedPolicies({ group }: { group: Group }) {
         </p>
       ) : (
         <>
-          <ul className="m-0 list-none p-0 policy-links">
+          <ul className="m-0 list-none p-0 [&>li]:flex [&>li]:items-center [&>li]:gap-2 [&>li]:py-0.5">
             {group.policies.map((name) => {
               const policy = byName.get(name);
               return (

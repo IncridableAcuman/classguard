@@ -2,8 +2,11 @@ package uz.classguard.identity.internal.web;
 
 import jakarta.servlet.http.HttpServletRequest;
 import java.time.Instant;
+import java.util.HashSet;
 import java.util.LinkedHashMap;
+import java.util.List;
 import java.util.Map;
+import java.util.Set;
 import java.util.UUID;
 import org.springframework.http.HttpStatus;
 import org.springframework.http.MediaType;
@@ -36,6 +39,9 @@ import uz.classguard.platform.api.RequestNumber;
  * <li>{@code POST /api/v1/invitations}: 201 with {@code id}, the link (once) and {@code expiresAt}; 409
  * {@code already_exists} for an address already active in this organization.</li>
  * <li>{@code DELETE /api/v1/invitations/{id}}: 204; 404; 409 {@code state_conflict} when no longer open.</li>
+ * <li>Delegation (D-187): the list holds only users within the reader's scope, each with {@code manageable}; a
+ * change or invitation beyond the actor's own permissions or scope answers 403 {@code permission_missing}; a user
+ * outside the actor's scope is not found (404).</li>
  * <li>{@code POST /api/v1/invitations/accept}: link, name and password; {@code nextStep} {@code register_factor};
  * 401 {@code link_refused} for every unusable link; 422 for a name or a password that FR-ORG-002/3 refuses.</li>
  * </ul>
@@ -43,10 +49,14 @@ import uz.classguard.platform.api.RequestNumber;
 @RestController
 class UserController {
 
-    record ChangeBody(String role, String state, Long revision) {
+    /** A scope in a request: {@code organizationWide}, or lists of branch and room identities (D-186). */
+    record ScopeBody(Boolean organizationWide, List<String> branches, List<String> rooms) {
     }
 
-    record InviteBody(String email, String role) {
+    record ChangeBody(String role, String customRoleId, String state, ScopeBody scope, Long revision) {
+    }
+
+    record InviteBody(String email, String role, String customRoleId, ScopeBody scope) {
         @Override
         public String toString() {
             return "InviteBody[values hidden]";
@@ -101,14 +111,16 @@ class UserController {
         if (body == null) {
             return malformed();
         }
-        return switch (users.change(principal, user, body.role(), body.state(), body.revision(),
-                RequestNumber.current(), request.getRemoteAddr())) {
+        UserAdministration.ChangeRequest change = new UserAdministration.ChangeRequest(body.role(),
+                optionalUuid(body.customRoleId(), "customRoleId"), body.state(), scope(body.scope()), body.revision());
+        return switch (users.change(principal, user, change, RequestNumber.current(), request.getRemoteAddr())) {
             case UserAdministration.Change.Changed changed -> ResponseEntity.ok(user(changed.user()));
             case UserAdministration.Change.NotFound n -> notFound();
             case UserAdministration.Change.OldRevision o -> conflict("old_revision", "Changed by someone else.",
                     "revision");
             case UserAdministration.Change.LastOwner l -> conflict("state_conflict",
                     "The last active owner cannot be removed.", null);
+            case UserAdministration.Change.NotPermitted n -> beyondReach();
         };
     }
 
@@ -119,7 +131,8 @@ class UserController {
         if (body == null) {
             return malformed();
         }
-        return switch (users.invite(principal, body.email(), body.role(), RequestNumber.current(),
+        return switch (users.invite(principal, body.email(), body.role(),
+                optionalUuid(body.customRoleId(), "customRoleId"), scope(body.scope()), RequestNumber.current(),
                 request.getRemoteAddr())) {
             case UserAdministration.Invitation.Invited invited -> {
                 Map<String, Object> answer = new LinkedHashMap<>();
@@ -131,6 +144,7 @@ class UserController {
             }
             case UserAdministration.Invitation.AlreadyActive a -> conflict("already_exists",
                     "Address already active.", "email");
+            case UserAdministration.Invitation.NotPermitted n -> beyondReach();
         };
     }
 
@@ -174,9 +188,75 @@ class UserController {
         item.put("name", u.name());
         item.put("email", u.email());
         item.put("role", u.role());
+        item.put("customRoleId", u.customRoleId() == null ? null : u.customRoleId().toString());
+        item.put("customRoleName", u.customRoleName());
+        item.put("scope", scope(u.scope()));
         item.put("state", u.state());
         item.put("revision", u.revision());
+        item.put("manageable", u.manageable());
         return item;
+    }
+
+    static Map<String, Object> scope(UserAdministration.ScopeView v) {
+        Map<String, Object> scope = new LinkedHashMap<>();
+        scope.put("organizationWide", v.organizationWide());
+        scope.put("branches", v.branches().stream().map(e -> entry(e, false)).toList());
+        scope.put("rooms", v.rooms().stream().map(e -> entry(e, true)).toList());
+        return scope;
+    }
+
+    private static Map<String, Object> entry(UserAdministration.ScopeEntry e, boolean room) {
+        Map<String, Object> item = new LinkedHashMap<>();
+        item.put("id", e.id().toString());
+        item.put("name", e.name());
+        if (room) {
+            item.put("branchId", e.branchId().toString());
+        }
+        return item;
+    }
+
+    /** {@code null} for no scope in the body; a malformed identity is a wrong {@code scope}. */
+    static UserAdministration.ScopeRequest scope(ScopeBody body) {
+        if (body == null) {
+            return null;
+        }
+        if (body.organizationWide() == null) {
+            throw new InvalidInput("scope");
+        }
+        return new UserAdministration.ScopeRequest(body.organizationWide(), ids(body.branches()), ids(body.rooms()));
+    }
+
+    private static Set<UUID> ids(List<String> values) {
+        Set<UUID> ids = new HashSet<>();
+        if (values == null) {
+            return ids;
+        }
+        if (values.size() > 50) {
+            throw new InvalidInput("scope");
+        }
+        for (String value : values) {
+            UUID id = value == null ? null : uuid(value);
+            if (id == null || !ids.add(id)) {
+                throw new InvalidInput("scope");
+            }
+        }
+        return ids;
+    }
+
+    private static UUID optionalUuid(String value, String field) {
+        if (value == null) {
+            return null;
+        }
+        UUID id = uuid(value);
+        if (id == null) {
+            throw new InvalidInput(field);
+        }
+        return id;
+    }
+
+    private static ResponseEntity<ApiError> beyondReach() {
+        return ResponseEntity.status(HttpStatus.FORBIDDEN).body(new ApiError("permission_missing",
+                "Beyond your own permissions or scope.", null, RequestNumber.current()));
     }
 
     private static UUID uuid(String value) {

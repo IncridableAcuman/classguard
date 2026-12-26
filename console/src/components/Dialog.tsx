@@ -60,7 +60,7 @@ export function Dialog({
       transition={{ duration: 0.15 }}
     >
       <motion.div
-        className="dialog relative max-h-[90vh] w-full max-w-lg overflow-auto rounded-2xl border bg-card p-6 text-card-foreground shadow-2xl ring-1 ring-black/5"
+        className="relative max-h-[90vh] w-full max-w-lg overflow-auto rounded-2xl border bg-card p-6 text-card-foreground shadow-2xl ring-1 ring-black/5"
         role="dialog"
         aria-modal="true"
         aria-labelledby={titleId}

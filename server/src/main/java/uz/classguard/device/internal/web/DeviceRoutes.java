@@ -35,6 +35,21 @@ class DeviceRoutes implements RouteRules {
                 RouteRule.permission("GET", "/api/v1/rooms/{id}", "device.read"),
                 RouteRule.permission("PATCH", "/api/v1/rooms/{id}", "group.manage"),
                 RouteRule.permission("DELETE", "/api/v1/rooms/{id}", "group.manage"),
-                RouteRule.permission("POST", "/api/v1/rooms/{id}/devices", "group.manage"));
+                RouteRule.permission("POST", "/api/v1/rooms/{id}/devices", "group.manage"),
+                // Map section 3 (D-189, D-190): buildings, floors, the place of a room, departments.
+                RouteRule.permission("POST", "/api/v1/branches/{id}/buildings", "group.manage"),
+                RouteRule.permission("PATCH", "/api/v1/buildings/{id}", "group.manage"),
+                RouteRule.permission("DELETE", "/api/v1/buildings/{id}", "group.manage"),
+                RouteRule.permission("POST", "/api/v1/buildings/{id}/floors", "group.manage"),
+                RouteRule.permission("PATCH", "/api/v1/floors/{id}", "group.manage"),
+                RouteRule.permission("DELETE", "/api/v1/floors/{id}", "group.manage"),
+                RouteRule.permission("PUT", "/api/v1/rooms/{id}/place", "group.manage"),
+                RouteRule.permission("GET", "/api/v1/departments", "device.read"),
+                RouteRule.permission("POST", "/api/v1/departments", "group.manage"),
+                RouteRule.permission("GET", "/api/v1/departments/{id}", "device.read"),
+                RouteRule.permission("PATCH", "/api/v1/departments/{id}", "group.manage"),
+                RouteRule.permission("DELETE", "/api/v1/departments/{id}", "group.manage"),
+                RouteRule.permission("POST", "/api/v1/departments/{id}/rooms", "group.manage"),
+                RouteRule.permission("POST", "/api/v1/departments/{id}/members", "user.manage"));
     }
 }

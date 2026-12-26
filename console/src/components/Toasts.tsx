@@ -59,7 +59,7 @@ export function ToastProvider({ children }: { children: ReactNode }) {
                 <span className="flex-1 leading-snug">{t.text}</span>
                 <button
                   type="button"
-                  className="link rounded-md p-0.5 text-muted-foreground transition-colors hover:text-foreground"
+                  className="cursor-pointer rounded-md border-0 bg-transparent p-0.5 text-muted-foreground transition-colors hover:text-foreground"
                   aria-label="Dismiss notification"
                   onClick={() => dismiss(t.id)}
                 >

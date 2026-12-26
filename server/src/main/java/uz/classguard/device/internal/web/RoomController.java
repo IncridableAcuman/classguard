@@ -157,6 +157,7 @@ class RoomController {
         item.put("id", b.id().toString());
         item.put("name", b.name());
         item.put("rooms", b.rooms().stream().map(RoomController::room).toList());
+        item.put("buildings", b.buildings().stream().map(RoomController::building).toList());
         item.put("revision", b.revision());
         return item;
     }
@@ -166,8 +167,31 @@ class RoomController {
         item.put("id", r.id().toString());
         item.put("branchId", r.branchId().toString());
         item.put("name", r.name());
+        item.put("buildingId", r.buildingId() == null ? null : r.buildingId().toString());
+        item.put("floorId", r.floorId() == null ? null : r.floorId().toString());
+        item.put("departmentId", r.departmentId() == null ? null : r.departmentId().toString());
         item.put("deviceCount", r.deviceCount());
         item.put("revision", r.revision());
+        return item;
+    }
+
+    static Map<String, Object> building(DeviceRooms.Building b) {
+        Map<String, Object> item = new LinkedHashMap<>();
+        item.put("id", b.id().toString());
+        item.put("branchId", b.branchId().toString());
+        item.put("name", b.name());
+        item.put("floors", b.floors().stream().map(RoomController::floor).toList());
+        item.put("revision", b.revision());
+        return item;
+    }
+
+    static Map<String, Object> floor(DeviceRooms.Floor f) {
+        Map<String, Object> item = new LinkedHashMap<>();
+        item.put("id", f.id().toString());
+        item.put("buildingId", f.buildingId().toString());
+        item.put("name", f.name());
+        item.put("level", f.level());
+        item.put("revision", f.revision());
         return item;
     }
 

@@ -75,10 +75,17 @@ export function DeviceHistory({ deviceId, version }: { deviceId: string; version
         <EmptyState title="No history entries" />
       ) : (
         <>
-          <ol className="timeline">
+          <ol className="relative m-0 mb-3 list-none p-0 before:absolute before:top-2 before:bottom-2 before:left-[5px] before:w-px before:bg-border">
             {items.map((e) => (
-              <li key={e.id}>
-                <time dateTime={e.time}>{dateTime(e.time)}</time>
+              <li
+                key={e.id}
+                className="relative grid grid-cols-1 items-center gap-1 py-2.5 pl-6 text-sm sm:grid-cols-[190px_auto_1fr] sm:gap-3"
+              >
+                <span
+                  aria-hidden="true"
+                  className="absolute top-1/2 left-0 size-[11px] -translate-y-1/2 rounded-full border-2 border-card bg-primary/70 ring-1 ring-border"
+                />
+                <time className="text-xs text-muted-foreground tabular-nums" dateTime={e.time}>{dateTime(e.time)}</time>
                 <Badge>{eventTypeLabel(e.type)}</Badge>
                 <span>{e.summary}</span>
               </li>

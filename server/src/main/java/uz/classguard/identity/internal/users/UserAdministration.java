@@ -3,10 +3,15 @@ package uz.classguard.identity.internal.users;
 import java.time.Clock;
 import java.time.Instant;
 import java.time.temporal.ChronoUnit;
+import java.util.ArrayList;
+import java.util.Comparator;
 import java.util.List;
+import java.util.Objects;
 import java.util.Optional;
+import java.util.Set;
 import java.util.TreeMap;
 import java.util.UUID;
+import java.util.stream.Collectors;
 import uz.classguard.audit.api.ActorKind;
 import uz.classguard.audit.api.AuditLog;
 import uz.classguard.audit.api.AuditRecord;
@@ -15,11 +20,13 @@ import uz.classguard.identity.internal.password.PasswordGate;
 import uz.classguard.identity.internal.password.PasswordHashing;
 import uz.classguard.identity.internal.password.PasswordRule;
 import uz.classguard.identity.internal.session.Permissions;
+import uz.classguard.identity.internal.session.UserGrants;
 import uz.classguard.organization.api.EmailAddress;
 import uz.classguard.organization.api.InvalidInput;
 import uz.classguard.organization.api.Invitations;
 import uz.classguard.organization.api.Role;
 import uz.classguard.platform.api.Access;
+import uz.classguard.platform.api.AccessScope;
 import uz.classguard.platform.api.AuditStorageState;
 import uz.classguard.platform.api.ConsoleAuthentication.ConsolePrincipal;
 import uz.classguard.platform.api.OrganizationId;
@@ -44,6 +51,11 @@ import uz.classguard.platform.api.StorageSession;
  * organization with the record {@code user.accepted}. A used, cancelled, expired or unknown link gets the same
  * refusal. The account can sign in with exactly the invited role (criterion 1); the second factor is registered at
  * the first sign-in ({@code register_factor}).</li>
+ * <li><b>Delegation</b> (D-187, {@link UserReach}): a holder of {@code user.manage} sees only the users within its
+ * scope, changes only users whose permissions and scope it covers, and gives no role or scope beyond its own; a user
+ * it sees but does not cover is shown with {@code manageable = false} and a change answers 403.</li>
+ * <li><b>Scope</b> (D-186): the whole organization or up to 12 branches and 12 rooms; an owner always has the whole
+ * organization. A change of scope ends the user's sessions like a change of role.</li>
  * </ul>
  */
 public final class UserAdministration {
@@ -52,11 +64,55 @@ public final class UserAdministration {
     static final int DEFAULT_PAGE = 50;
     static final int MAX_PAGE = 200;
 
-    /** One user of the list or the answer of a change (SRS §6.2). */
-    public record UserView(UUID id, String name, String email, String role, String state, long revision) {
+    /** At most this many branches and this many rooms in one scope (each list fits one audit detail). */
+    static final int MAX_SCOPE_ENTRIES = 12;
+
+    /** A branch or room of a scope, with its name. */
+    public record ScopeEntry(UUID id, String name, UUID branchId) {
+    }
+
+    /** The scope of a user or invitation (D-186). */
+    public record ScopeView(boolean organizationWide, List<ScopeEntry> branches, List<ScopeEntry> rooms) {
+
+        static final ScopeView ORGANIZATION = new ScopeView(true, List.of(), List.of());
+    }
+
+    /**
+     * One user of the list or the answer of a change (SRS §6.2). {@code manageable}: whether the reader may change
+     * this user (D-187).
+     */
+    public record UserView(UUID id, String name, String email, String role, UUID customRoleId, String customRoleName,
+            ScopeView scope, String state, long revision, boolean manageable) {
+
+        public UserView(UUID id, String name, String email, String role, String state, long revision) {
+            this(id, name, email, role, null, null, ScopeView.ORGANIZATION, state, revision, true);
+        }
     }
 
     public record Page(List<UserView> items, UUID nextCursor) {
+    }
+
+    /** A requested scope: the whole organization, or branches and rooms. */
+    public record ScopeRequest(boolean organizationWide, Set<UUID> branches, Set<UUID> rooms) {
+
+        public ScopeRequest {
+            branches = branches == null ? Set.of() : Set.copyOf(branches);
+            rooms = rooms == null ? Set.of() : Set.copyOf(rooms);
+        }
+
+        static final ScopeRequest ORGANIZATION = new ScopeRequest(true, Set.of(), Set.of());
+    }
+
+    /**
+     * A change of one user: exactly one of role (with the custom role for {@code custom}), state and scope.
+     *
+     * @param role API role or {@code null}
+     */
+    public record ChangeRequest(String role, UUID customRoleId, String state, ScopeRequest scope, Long revision) {
+
+        public ChangeRequest(String role, String state, Long revision) {
+            this(role, null, state, null, revision);
+        }
     }
 
     public sealed interface Change {
@@ -71,6 +127,10 @@ public final class UserAdministration {
 
         record LastOwner() implements Change {
         }
+
+        /** The user or the new grant lies beyond the actor's own permissions or scope (D-187): 403. */
+        record NotPermitted() implements Change {
+        }
     }
 
     public sealed interface Invitation {
@@ -78,6 +138,10 @@ public final class UserAdministration {
         }
 
         record AlreadyActive() implements Invitation {
+        }
+
+        /** The grant lies beyond the actor's own permissions or scope (D-187): 403. */
+        record NotPermitted() implements Invitation {
         }
     }
 
@@ -118,17 +182,41 @@ public final class UserAdministration {
 
     // ---------------------------------------------------------------- list
 
+    private static final String USER_COLUMNS = "u.id, u.name, u.email, u.state, u.revision, " + UserGrants.COLUMNS;
+
+    /**
+     * One page of the users the reader reaches: every user for an organization-wide reader; for a limited reader only
+     * limited users whose every scope entry lies within the reader's scope (D-187).
+     */
     public Page list(ConsolePrincipal owner, UUID after, Integer limit) {
         int size = pageSize(limit);
-        List<Row> rows = storage.inOrganization(organization(owner), Access.READ_ONLY, s -> after == null
-                ? s.query("SELECT id, name, email, role, state, revision FROM app.user_account ORDER BY id LIMIT ?",
-                        size + 1)
-                : s.query("SELECT id, name, email, role, state, revision FROM app.user_account WHERE id > ?"
-                        + " ORDER BY id LIMIT ?", after, size + 1));
-        List<UserView> items = rows.subList(0, Math.min(size, rows.size())).stream().map(UserAdministration::view)
-                .toList();
-        UUID next = rows.size() > size ? items.get(items.size() - 1).id() : null;
-        return new Page(items, next);
+        AccessScope reach = owner.scope();
+        StringBuilder sql = new StringBuilder("SELECT " + USER_COLUMNS + UserGrants.JOIN + " WHERE true");
+        List<Object> values = new ArrayList<>();
+        if (!reach.organizationWide()) {
+            sql.append(" AND u.scope = 'limited' AND EXISTS (SELECT 1 FROM app.user_scope x WHERE x.user_id = u.id)"
+                    + " AND NOT EXISTS (SELECT 1 FROM app.user_scope x WHERE x.user_id = u.id"
+                    + " AND NOT (x.branch_id = ANY (string_to_array(?, ',')::uuid[])"
+                    + " OR x.room_id = ANY (string_to_array(?, ',')::uuid[])))");
+            values.add(joined(reach.branches()));
+            values.add(joined(reach.rooms()));
+        }
+        if (after != null) {
+            sql.append(" AND u.id > ?");
+            values.add(after);
+        }
+        sql.append(" ORDER BY u.id LIMIT ?");
+        values.add(size + 1);
+        return storage.inOrganization(organization(owner), Access.READ_ONLY, s -> {
+            List<Row> rows = s.query(sql.toString(), values.toArray());
+            String actorRole = UserReach.actorRole(s, owner);
+            List<UserView> items = new ArrayList<>();
+            for (Row r : rows.subList(0, Math.min(size, rows.size()))) {
+                items.add(view(s, owner, actorRole, r));
+            }
+            UUID next = rows.size() > size ? items.get(items.size() - 1).id() : null;
+            return new Page(List.copyOf(items), next);
+        });
     }
 
     static int pageSize(Integer limit) {
@@ -141,7 +229,7 @@ public final class UserAdministration {
         return limit;
     }
 
-    // ---------------------------------------------------------------- change of role or state
+    // ---------------------------------------------------------------- change of role, state or scope
 
     /**
      * @param role new role in the API form, or {@code null}
@@ -150,13 +238,36 @@ public final class UserAdministration {
      */
     public Change change(ConsolePrincipal owner, UUID userId, String role, String state, Long revision,
             String requestId, String networkAddress) {
-        if ((role == null) == (state == null)) {
-            throw new InvalidInput(role == null ? "role" : "state");
+        return change(owner, userId, new ChangeRequest(role, state, revision), requestId, networkAddress);
+    }
+
+    /**
+     * Changes role, state or scope of a user (FR-ORG-003, D-185 to D-187).
+     *
+     * @throws InvalidInput for a wrong role, custom role, state, scope or revision
+     */
+    public Change change(ConsolePrincipal owner, UUID userId, ChangeRequest request, String requestId,
+            String networkAddress) {
+        int given = (request.role() == null ? 0 : 1) + (request.state() == null ? 0 : 1)
+                + (request.scope() == null ? 0 : 1);
+        if (given != 1) {
+            throw new InvalidInput(request.role() == null ? (request.state() == null ? "role" : "state") : "role");
         }
-        String newRole = role == null ? null : storedRole(role);
+        String newRole = request.role() == null ? null : storedRole(request.role());
+        if (newRole != null && "custom".equals(newRole) != (request.customRoleId() != null)) {
+            throw new InvalidInput("customRoleId");
+        }
+        if (newRole == null && request.customRoleId() != null) {
+            throw new InvalidInput("customRoleId");
+        }
+        String state = request.state();
         if (state != null && !"active".equals(state) && !"disabled".equals(state)) {
             throw new InvalidInput("state");
         }
+        if (request.scope() != null) {
+            checkScopeShape(request.scope());
+        }
+        Long revision = request.revision();
         if (revision == null || revision < 1) {
             throw new InvalidInput("revision");
         }
@@ -166,11 +277,20 @@ public final class UserAdministration {
             storageState.refuseOrdinaryChange();
         }
         return storage.inOrganization(organization(owner), Access.READ_WRITE, s -> {
-            List<Row> locked = s.query("SELECT id, name, email, role, state, revision FROM app.user_account"
-                    + " WHERE id = ? OR (role = 'owner' AND state = 'active') ORDER BY id FOR UPDATE", userId);
+            List<Row> locked = s.query("SELECT id, name, email, role, custom_role_id, scope, state, revision"
+                    + " FROM app.user_account WHERE id = ? OR (role = 'owner' AND state = 'active')"
+                    + " ORDER BY id FOR UPDATE", userId);
             Optional<Row> target = locked.stream().filter(r -> userId.equals(r.getUuid("id"))).findFirst();
             if (target.isEmpty()) {
                 return new Change.NotFound();
+            }
+            UserGrants.Grant before = UserGrants.read(s, userId).orElseThrow();
+            String actorRole = UserReach.actorRole(s, owner);
+            if (!UserReach.within(owner.scope(), before.organizationWide(), before.branches(), before.rooms())) {
+                return new Change.NotFound();
+            }
+            if (!UserReach.covers(owner, actorRole, before)) {
+                return new Change.NotPermitted();
             }
             Row current = target.get();
             if (current.getLong("revision") != revision.longValue()) {
@@ -179,9 +299,39 @@ public final class UserAdministration {
             String roleBefore = current.getString("role");
             String stateBefore = current.getString("state");
             String roleAfter = newRole == null ? roleBefore : newRole;
+            UUID customAfter = newRole == null ? before.customRoleId() : request.customRoleId();
             String stateAfter = state == null ? stateBefore : state;
-            if (roleAfter.equals(roleBefore) && stateAfter.equals(stateBefore)) {
-                return new Change.Changed(view(current));
+            ScopeRequest scopeAfter = request.scope() != null ? request.scope()
+                    : "owner".equals(roleAfter) ? ScopeRequest.ORGANIZATION
+                    : new ScopeRequest(before.organizationWide(), before.branches(), before.rooms());
+            if ("owner".equals(roleAfter) && !scopeAfter.organizationWide()) {
+                throw new InvalidInput("scope");
+            }
+            Set<String> permissionsAfter;
+            String customNameAfter = null;
+            if ("custom".equals(roleAfter)) {
+                Optional<Row> custom = s.queryOne("SELECT name, array_to_string(permissions, ',') AS p"
+                        + " FROM app.custom_role WHERE id = ?", customAfter);
+                if (custom.isEmpty()) {
+                    throw new InvalidInput("customRoleId");
+                }
+                customNameAfter = custom.get().getString("name");
+                permissionsAfter = Permissions.of("custom", custom.get().getString("p"));
+            } else {
+                permissionsAfter = Permissions.of(roleAfter);
+            }
+            if (request.scope() != null) {
+                checkScopeExists(s, request.scope());
+            }
+            if (!UserReach.grantable(owner, actorRole, roleAfter, permissionsAfter, scopeAfter.organizationWide(),
+                    scopeAfter.branches(), scopeAfter.rooms())) {
+                return new Change.NotPermitted();
+            }
+            boolean scopeChanged = scopeAfter.organizationWide() != before.organizationWide()
+                    || !scopeAfter.branches().equals(before.branches()) || !scopeAfter.rooms().equals(before.rooms());
+            if (roleAfter.equals(roleBefore) && Objects.equals(customAfter, before.customRoleId())
+                    && stateAfter.equals(stateBefore) && !scopeChanged) {
+                return new Change.Changed(view(s, owner, actorRole, userId));
             }
             long activeOwners = locked.stream()
                     .filter(r -> "owner".equals(r.getString("role")) && "active".equals(r.getString("state"))).count();
@@ -189,27 +339,41 @@ public final class UserAdministration {
                 return new Change.LastOwner();
             }
             Instant now = now();
-            int changed = s.update("UPDATE app.user_account SET role = ?, state = ?, disabled_at = ?,"
-                    + " revision = revision + 1 WHERE id = ? AND revision = ?", roleAfter, stateAfter,
+            int changed = s.update("UPDATE app.user_account SET role = ?, custom_role_id = ?, scope = ?, state = ?,"
+                    + " disabled_at = ?, revision = revision + 1 WHERE id = ? AND revision = ?", roleAfter,
+                    customAfter, scopeAfter.organizationWide() ? "organization" : "limited", stateAfter,
                     "disabled".equals(stateAfter) ? now : null, userId, revision);
             if (changed != 1) {
                 throw new IllegalStateException("user change: " + changed + " rows changed");
+            }
+            if (scopeChanged) {
+                writeScope(s, owner.organization(), userId, scopeAfter);
             }
             int ended = s.update("UPDATE app.user_session SET ended_at = greatest(?, started_at), end_reason = ?"
                     + " WHERE user_id = ? AND ended_at IS NULL", now, "account_changed", userId);
             TreeMap<String, String> details = new TreeMap<>();
             details.put("role_before", roleBefore);
             details.put("role_after", roleAfter);
+            if (before.customRoleId() != null) {
+                details.put("custom_role_before", before.customRoleId().toString());
+            }
+            if (customAfter != null) {
+                details.put("custom_role_after", customAfter.toString());
+                details.put("custom_role_name_after", customNameAfter);
+            }
             details.put("state_before", stateBefore);
             details.put("state_after", stateAfter);
+            if (scopeChanged) {
+                putScope(details, "before", before.organizationWide(), before.branches(), before.rooms());
+                putScope(details, "after", scopeAfter.organizationWide(), scopeAfter.branches(), scopeAfter.rooms());
+            }
             details.put("sessions_ended", Integer.toString(ended));
             String action = "disabled".equals(stateAfter) && !"disabled".equals(stateBefore) ? "user.disabled"
                     : "user.changed";
             audit.recordInOrganization(s, new AuditRecord(requestId, ActorKind.USER, owner.actor(),
                     owner.actorName(), networkAddress, action, AuditResult.SUCCESS, "user", userId,
                     current.getString("email"), details));
-            return new Change.Changed(new UserView(userId, current.getString("name"), current.getString("email"),
-                    Permissions.apiRole(roleAfter), stateAfter, revision + 1));
+            return new Change.Changed(view(s, owner, actorRole, userId));
         });
     }
 
@@ -226,19 +390,62 @@ public final class UserAdministration {
     /** @throws InvalidInput for a wrong address (field {@code email}) or role (field {@code role}) */
     public Invitation invite(ConsolePrincipal owner, String email, String role, String requestId,
             String networkAddress) {
+        return invite(owner, email, role, null, null, requestId, networkAddress);
+    }
+
+    /**
+     * Invites a user with a role and scope (FR-ORG-002, D-185 to D-187). A limited actor must give a limited scope.
+     *
+     * @param scope the scope, or {@code null}: the whole organization for an organization-wide actor, else refused
+     * @throws InvalidInput for a wrong address, role, custom role or scope
+     */
+    public Invitation invite(ConsolePrincipal owner, String email, String role, UUID customRoleId,
+            ScopeRequest scope, String requestId, String networkAddress) {
         EmailAddress address = EmailAddress.parse(email, "email");
-        Role invited = Role.valueOf(storedRole(role).toUpperCase(java.util.Locale.ROOT));
+        String stored = storedRole(role);
+        if ("custom".equals(stored) != (customRoleId != null)) {
+            throw new InvalidInput("customRoleId");
+        }
+        ScopeRequest wanted = scope == null ? ScopeRequest.ORGANIZATION : scope;
+        checkScopeShape(wanted);
+        if ("owner".equals(stored) && !wanted.organizationWide()) {
+            throw new InvalidInput("scope");
+        }
+        Role invited = Role.valueOf(stored.toUpperCase(java.util.Locale.ROOT));
         storageState.refuseOrdinaryChange();
         return storage.inOrganization(organization(owner), Access.READ_WRITE, s -> {
+            Set<String> permissions;
+            if (customRoleId != null) {
+                Optional<Row> custom = s.queryOne("SELECT array_to_string(permissions, ',') AS p"
+                        + " FROM app.custom_role WHERE id = ?", customRoleId);
+                if (custom.isEmpty()) {
+                    throw new InvalidInput("customRoleId");
+                }
+                permissions = Permissions.of("custom", custom.get().getString("p"));
+            } else {
+                permissions = Permissions.of(stored);
+            }
+            checkScopeExists(s, wanted);
+            if (!UserReach.grantable(owner, UserReach.actorRole(s, owner), stored, permissions,
+                    wanted.organizationWide(), wanted.branches(), wanted.rooms())) {
+                return new Invitation.NotPermitted();
+            }
             if (s.queryOne("SELECT id FROM app.user_account WHERE email = ? AND state = 'active'", address.value())
                     .isPresent()) {
                 return new Invitation.AlreadyActive();
             }
-            Invitations.Issued issued = invitations.issue(s, address, invited, now());
+            Invitations.Issued issued = invitations.issue(s, address, new Invitations.Grant(invited, customRoleId,
+                    wanted.organizationWide(), wanted.branches(), wanted.rooms()), now());
             TreeMap<String, String> details = new TreeMap<>();
             details.put("invitation_id", issued.id().toString());
             details.put("invitation_email", address.value());
             details.put("invitation_role", invited.code());
+            if (customRoleId != null) {
+                details.put("invitation_custom_role", customRoleId.toString());
+            }
+            if (!wanted.organizationWide()) {
+                putScope(details, "invitation", false, wanted.branches(), wanted.rooms());
+            }
             details.put("invitation_expires_at", issued.expiresAt().toString());
             audit.recordInOrganization(s, new AuditRecord(requestId, ActorKind.USER, owner.actor(),
                     owner.actorName(), networkAddress, "user.invited", AuditResult.SUCCESS, "invitation",
@@ -247,11 +454,16 @@ public final class UserAdministration {
         });
     }
 
+    /** Cancels an invitation; one beyond the actor's permissions or scope is not found (D-187). */
     public Invitations.Cancellation cancelInvitation(ConsolePrincipal owner, UUID id, String requestId,
             String networkAddress) {
         organization(owner);
         storageState.refuseOrdinaryChange();
         return storage.inOrganization(organization(owner), Access.READ_WRITE, s -> {
+            Optional<Invitations.Grant> grant = invitations.grant(s, id);
+            if (grant.isEmpty() || !invitationReachable(s, owner, grant.get())) {
+                return Invitations.Cancellation.NOT_FOUND;
+            }
             Invitations.Cancellation result = invitations.cancel(s, id);
             if (result == Invitations.Cancellation.CANCELLED) {
                 TreeMap<String, String> details = new TreeMap<>();
@@ -262,6 +474,91 @@ public final class UserAdministration {
             }
             return result;
         });
+    }
+
+    private static boolean invitationReachable(StorageSession s, ConsolePrincipal owner, Invitations.Grant grant) {
+        Set<String> permissions;
+        if (grant.customRoleId() != null) {
+            permissions = s.queryOne("SELECT array_to_string(permissions, ',') AS p FROM app.custom_role WHERE id = ?",
+                    grant.customRoleId()).map(r -> Permissions.of("custom", r.getString("p"))).orElse(Set.of());
+        } else {
+            permissions = Permissions.of(grant.role().code());
+        }
+        return UserReach.grantable(owner, UserReach.actorRole(s, owner), grant.role().code(), permissions,
+                grant.organizationWide(), grant.branches(), grant.rooms());
+    }
+
+    // ---------------------------------------------------------------- scope helpers
+
+    private static void checkScopeShape(ScopeRequest scope) {
+        if (scope.organizationWide() && (!scope.branches().isEmpty() || !scope.rooms().isEmpty())) {
+            throw new InvalidInput("scope");
+        }
+        if (!scope.organizationWide() && scope.branches().isEmpty() && scope.rooms().isEmpty()) {
+            throw new InvalidInput("scope");
+        }
+        if (scope.branches().size() > MAX_SCOPE_ENTRIES || scope.rooms().size() > MAX_SCOPE_ENTRIES) {
+            throw new InvalidInput("scope");
+        }
+    }
+
+    /** Every named branch and room exists in the organization (a foreign identifier is simply not found). */
+    private static void checkScopeExists(StorageSession s, ScopeRequest scope) {
+        for (UUID branch : scope.branches()) {
+            if (s.queryOne("SELECT id FROM app.branch WHERE id = ?", branch).isEmpty()) {
+                throw new InvalidInput("scope");
+            }
+        }
+        for (UUID room : scope.rooms()) {
+            if (s.queryOne("SELECT id FROM app.room WHERE id = ?", room).isEmpty()) {
+                throw new InvalidInput("scope");
+            }
+        }
+    }
+
+    static void writeScope(StorageSession s, OrganizationId organization, UUID user, ScopeRequest scope) {
+        s.update("DELETE FROM app.user_scope WHERE user_id = ?", user);
+        for (UUID branch : scope.branches()) {
+            s.update("INSERT INTO app.user_scope (organization_id, id, user_id, branch_id) VALUES (?, ?, ?, ?)",
+                    organization, UUID.randomUUID(), user, branch);
+        }
+        for (UUID room : scope.rooms()) {
+            s.update("INSERT INTO app.user_scope (organization_id, id, user_id, room_id) VALUES (?, ?, ?, ?)",
+                    organization, UUID.randomUUID(), user, room);
+        }
+    }
+
+    private static void putScope(TreeMap<String, String> details, String suffix, boolean whole, Set<UUID> branches,
+            Set<UUID> rooms) {
+        String prefix = suffix.equals("invitation") ? "invitation_scope" : "scope_" + suffix;
+        details.put(prefix, whole ? "organization" : "limited");
+        if (!whole) {
+            details.put(prefix + "_branches", joined(branches));
+            details.put(prefix + "_rooms", joined(rooms));
+        }
+    }
+
+    static String joined(Set<UUID> ids) {
+        return ids.stream().map(UUID::toString).sorted().collect(Collectors.joining(","));
+    }
+
+    private static ScopeView scopeView(StorageSession s, UserGrants.Grant g) {
+        if (g.organizationWide()) {
+            return ScopeView.ORGANIZATION;
+        }
+        List<ScopeEntry> branches = new ArrayList<>();
+        for (UUID b : g.branches()) {
+            s.queryOne("SELECT name FROM app.branch WHERE id = ?", b)
+                    .ifPresent(r -> branches.add(new ScopeEntry(b, r.getString("name"), b)));
+        }
+        List<ScopeEntry> rooms = new ArrayList<>();
+        for (UUID room : g.rooms()) {
+            s.queryOne("SELECT name, branch_id FROM app.room WHERE id = ?", room)
+                    .ifPresent(r -> rooms.add(new ScopeEntry(room, r.getString("name"), r.getUuid("branch_id"))));
+        }
+        branches.sort(Comparator.comparing(ScopeEntry::name, String.CASE_INSENSITIVE_ORDER));
+        rooms.sort(Comparator.comparing(ScopeEntry::name, String.CASE_INSENSITIVE_ORDER));
+        return new ScopeView(false, List.copyOf(branches), List.copyOf(rooms));
     }
 
     /**
@@ -298,20 +595,47 @@ public final class UserAdministration {
                     // Rolls the claim back: the invitation stays open, nothing is stored.
                     throw new AccountExists();
                 }
+                Invitations.Grant grant = claimed.get().grant();
+                if (grant.customRoleId() != null && s.queryOne("SELECT id FROM app.custom_role WHERE id = ?",
+                        grant.customRoleId()).isEmpty()) {
+                    // The custom role was deleted after the invitation: the link can no longer give it.
+                    throw new RoleGone();
+                }
                 UUID user = UUID.randomUUID();
-                s.update("INSERT INTO app.user_account (organization_id, id, email, name, role, state,"
-                        + " password_hash, created_at, revision) VALUES (?, ?, ?, ?, ?, 'active', ?, ?, 1)",
-                        invitation.organization(), user, address, checkedName, claimed.get().role().code(), hash,
-                        now);
+                s.update("INSERT INTO app.user_account (organization_id, id, email, name, role, custom_role_id, scope,"
+                        + " state, password_hash, created_at, revision) VALUES (?, ?, ?, ?, ?, ?, ?, 'active', ?, ?, 1)",
+                        invitation.organization(), user, address, checkedName, grant.role().code(),
+                        grant.customRoleId(), grant.organizationWide() ? "organization" : "limited", hash, now);
+                if (!grant.organizationWide()) {
+                    writeScope(s, invitation.organization(), user, new ScopeRequest(false, grant.branches(),
+                            grant.rooms()));
+                }
                 TreeMap<String, String> details = new TreeMap<>();
                 details.put("invitation_id", invitation.id().toString());
-                details.put("role", claimed.get().role().code());
+                details.put("role", grant.role().code());
+                if (grant.customRoleId() != null) {
+                    details.put("custom_role", grant.customRoleId().toString());
+                }
+                if (!grant.organizationWide()) {
+                    putScope(details, "invitation", false, grant.branches(), grant.rooms());
+                }
                 audit.recordInOrganization(s, new AuditRecord(requestId, ActorKind.USER, user, checkedName,
                         networkAddress, "user.accepted", AuditResult.SUCCESS, "user", user, address, details));
                 return new Acceptance.Accepted(user);
             });
         } catch (AccountExists e) {
             return new Acceptance.AlreadyExists();
+        } catch (RoleGone e) {
+            return new Acceptance.LinkRefused();
+        }
+    }
+
+    /** The invitation's custom role no longer exists; ends the transaction, the invitation stays open. */
+    static final class RoleGone extends IllegalStateException {
+        private static final long serialVersionUID = 1L;
+
+        RoleGone() {
+            super("custom role gone");
         }
     }
 
@@ -335,6 +659,7 @@ public final class UserAdministration {
             case "owner" -> "owner";
             case "it_administrator" -> "it_administrator";
             case "read_only_operator" -> "read_only";
+            case "custom" -> "custom";
             default -> throw new InvalidInput("role");
         };
     }
@@ -360,9 +685,17 @@ public final class UserAdministration {
         return owner.organization();
     }
 
-    private static UserView view(Row r) {
-        return new UserView(r.getUuid("id"), r.getString("name"), r.getString("email"),
-                Permissions.apiRole(r.getString("role")), r.getString("state"), r.getLong("revision"));
+    private static UserView view(StorageSession s, ConsolePrincipal reader, String readerRole, Row r) {
+        UUID id = r.getUuid("id");
+        UserGrants.Grant grant = UserGrants.fromRow(s, id, r);
+        return new UserView(id, r.getString("name"), r.getString("email"), Permissions.apiRole(grant.role()),
+                grant.customRoleId(), grant.customRoleName(), scopeView(s, grant), r.getString("state"),
+                r.getLong("revision"), UserReach.covers(reader, readerRole, grant));
+    }
+
+    private static UserView view(StorageSession s, ConsolePrincipal reader, String readerRole, UUID id) {
+        Row r = s.queryOne("SELECT " + USER_COLUMNS + UserGrants.JOIN + " WHERE u.id = ?", id).orElseThrow();
+        return view(s, reader, readerRole, r);
     }
 
     private Instant now() {

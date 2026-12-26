@@ -169,7 +169,7 @@ function TimetableDialog({ timetable, onClose, onDone }: {
       ) : published.length === 0 ? (
         <p>Publish a website rule set first; a lesson applies one.</p>
       ) : (
-        <table className="table">
+        <Table wrapClassName="shadow-none">
           <TableHeader>
             <TableRow>
               <TableHead scope="col">Day</TableHead>
@@ -210,7 +210,7 @@ function TimetableDialog({ timetable, onClose, onDone }: {
               </TableRow>
             ))}
           </TableBody>
-        </table>
+        </Table>
       )}
       <PageActions>
         <Button variant="outline" onClick={add} disabled={busy || published.length === 0}>Add lesson</Button>

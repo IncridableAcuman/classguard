@@ -140,9 +140,9 @@ export function LifecycleDialog({
           <Button variant="outline" onClick={onClose} disabled={busy}>
             Cancel
           </Button>
-          <button type="submit" className={`button ${kind === 'revoke' ? 'button-danger' : 'button-primary'}`} disabled={busy}>
+          <Button type="submit" variant={kind === 'revoke' ? 'destructive' : 'default'} disabled={busy}>
             {busy ? 'Working…' : text.action}
-          </button>
+          </Button>
         </div>
       </form>
     </Dialog>

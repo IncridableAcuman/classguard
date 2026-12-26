@@ -5,15 +5,23 @@ import static org.assertj.core.api.Assertions.assertThatThrownBy;
 
 import java.time.Clock;
 import java.time.Instant;
+import java.util.ArrayList;
 import java.util.List;
 import java.util.Set;
 import java.util.UUID;
+import java.util.concurrent.CyclicBarrier;
+import java.util.concurrent.ExecutorService;
+import java.util.concurrent.Executors;
+import java.util.concurrent.Future;
+import java.util.concurrent.TimeUnit;
+import java.util.function.IntFunction;
 import org.junit.jupiter.api.AfterAll;
 import org.junit.jupiter.api.BeforeAll;
 import org.junit.jupiter.api.Test;
 import uz.classguard.audit.api.AuditLog;
 import uz.classguard.audit.internal.TestAuditLogs;
 import uz.classguard.device.internal.DeviceRoomReach;
+import uz.classguard.device.internal.DeviceRooms;
 import uz.classguard.organization.api.CreationResult;
 import uz.classguard.organization.api.NewOrganization;
 import uz.classguard.organization.api.OperatorActor;
@@ -205,5 +213,78 @@ class TimetablesDatabaseTest {
         assertThatThrownBy(() -> storage.inOrganization(a, Access.READ_WRITE, s -> s.update(
                 "UPDATE app.room_lesson SET weekday = 5 WHERE room_id = ?", room)))
                 .isInstanceOf(StorageException.NotPermitted.class);
+    }
+
+    // ---------------------------------------------------------------- audit of 0e2e99c (C-3 LOW)
+
+    private static String detail(String action, UUID target, String key) {
+        return sql("SELECT coalesce(string_agg(details->>'" + key + "', '|' ORDER BY stored_at), '')"
+                + " FROM audit.organization_record WHERE action = '" + action + "' AND target_id = '" + target + "';");
+    }
+
+    @Test
+    void aReplacementRecordNamesTheLessonsAddedAndRemoved() {
+        String name = "Audit " + UUID.randomUUID().toString().substring(0, 8);
+        UUID set = published(a, name);
+        UUID room = room(a, "Room 16");
+        replace(a, room, 0, new Timetables.NewLesson(1, "08:30", "09:15", set),
+                new Timetables.NewLesson(2, "08:30", "09:15", set));
+        replace(a, room, 1, new Timetables.NewLesson(1, "08:30", "09:15", set),
+                new Timetables.NewLesson(3, "10:00", "10:45", set));
+        assertThat(detail("timetable.changed", room, "lessons_removed")).isEqualTo("Tue 08:30-09:15 " + name);
+        assertThat(detail("timetable.changed", room, "lessons_added"))
+                .isEqualTo("Mon 08:30-09:15 " + name + ", Tue 08:30-09:15 " + name + "|Wed 10:00-10:45 " + name);
+    }
+
+    @Test
+    void parallelFirstTimeZoneSettingsGiveOneChangeAndOldRevisionsNeverAConflict() throws Exception {
+        OrganizationId c = organization("times-zone-" + UUID.randomUUID().toString().substring(0, 8));
+        String[] zones = {"Asia/Samarkand", "Europe/Berlin", "Asia/Dubai", "UTC", "Asia/Almaty", "Europe/Moscow",
+            "Asia/Tokyo", "Europe/Paris"};
+        List<Timetables.Result> results = parallel(zones.length,
+                i -> timetables.changeZone(user(c, ADMIN), zones[i], 0L, "r", "192.0.2.1"));
+        assertThat(results).filteredOn(Timetables.Result.ZoneDone.class::isInstance).hasSize(1);
+        assertThat(results).filteredOn(Timetables.Result.OldRevision.class::isInstance).hasSize(zones.length - 1);
+        assertThat(timetables.zone(user(c, READER)).revision()).isEqualTo(1);
+    }
+
+    @Test
+    void deletingARoomRecordsTheLessonsThatEndWithIt() {
+        DeviceRooms deviceRooms = new DeviceRooms(storage, audit, () -> false, rules, Clock.systemUTC());
+        String name = "Gone " + UUID.randomUUID().toString().substring(0, 8);
+        UUID set = published(a, name);
+        UUID room = room(a, "Room 17");
+        replace(a, room, 0, new Timetables.NewLesson(5, "11:00", "11:45", set),
+                new Timetables.NewLesson(1, "08:30", "09:15", set));
+        ConsolePrincipal admin = new ConsolePrincipal(a, UUID.randomUUID(), "Admin", UUID.randomUUID(),
+                Set.of("group.manage"), Instant.now().plusSeconds(600), Instant.now());
+        assertThat(deviceRooms.deleteRoom(admin, room, "r", "192.0.2.1")).isInstanceOf(DeviceRooms.Result.Deleted.class);
+        assertThat(detail("room.deleted", room, "lessons_ended")).isEqualTo("2");
+        assertThat(detail("room.deleted", room, "lessons"))
+                .isEqualTo("Mon 08:30-09:15 " + name + ", Fri 11:00-11:45 " + name);
+        assertThat(sql("SELECT count(*) FROM app.room_lesson WHERE room_id = '" + room + "';")).isEqualTo("0");
+    }
+
+    /** Runs the work n times at once (all start together); any exception fails the test. */
+    private static List<Timetables.Result> parallel(int n, IntFunction<Timetables.Result> work) throws Exception {
+        ExecutorService pool = Executors.newFixedThreadPool(n);
+        try {
+            CyclicBarrier start = new CyclicBarrier(n);
+            List<Future<Timetables.Result>> futures = new ArrayList<>();
+            for (int i = 0; i < n; i++) {
+                int index = i;
+                futures.add(pool.submit(() -> {
+                    start.await();
+                    return work.apply(index);
+                }));
+            }
+            List<Timetables.Result> results = new ArrayList<>();
+            for (Future<Timetables.Result> f : futures) {
+                results.add(f.get(60, TimeUnit.SECONDS));
+            }
+            return results;
+        } finally {
+            pool.shutdownNow();
+        }
     }
 }

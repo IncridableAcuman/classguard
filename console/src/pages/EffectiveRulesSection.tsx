@@ -5,6 +5,7 @@ import { useLoad } from '../components/useLoad';
 import { ErrorState, Loading } from '../components/States';
 import { MODE_LABEL } from './SiteRulesPage';
 import { WEEKDAYS } from './TimetableSection';
+import { Card } from '../components/ui/card';
 
 /**
  * The website rules this computer gets (classroom track C-4): the same content the agent receives signed from
@@ -15,7 +16,7 @@ export function EffectiveRulesSection({ deviceId }: { deviceId: string }) {
   const r = rules.data;
 
   return (
-    <section className="card section" aria-labelledby="effective-rules-title">
+    <Card as="section" className="mt-5" aria-labelledby="effective-rules-title">
       <h2 id="effective-rules-title">Website rules on this computer</h2>
       {rules.loading && !r ? (
         <Loading label="Loading website rules" />
@@ -24,7 +25,7 @@ export function EffectiveRulesSection({ deviceId }: { deviceId: string }) {
       ) : r ? (
         <>
           {r.content.room === null ? (
-            <p className="muted">This computer is in no room, so it gets no website rules.</p>
+            <p className="text-muted-foreground">This computer is in no room, so it gets no website rules.</p>
           ) : (
             <dl className="details">
               <dt>Room</dt>
@@ -45,14 +46,14 @@ export function EffectiveRulesSection({ deviceId }: { deviceId: string }) {
               <dd>{r.content.timeZone}</dd>
             </dl>
           )}
-          <p className="muted" data-testid="rules-signature">
+          <p className="text-muted-foreground" data-testid="rules-signature">
             {r.signed
               ? `Signed with key ${r.keyId} · checksum ${r.checksum.slice(0, 12)}`
               : `Not signed: this server has no signing key yet, so computers do not receive rules · checksum ${r.checksum.slice(0, 12)}`}
           </p>
         </>
       ) : null}
-    </section>
+    </Card>
   );
 }
 

@@ -18,6 +18,14 @@ import { Input } from '../components/ui/input';
 import { NativeSelect } from '../components/ui/native-select';
 import { PageHeader } from '../components/ui/page-header';
 import { Table, TableBody, TableCell, TableHead, TableHeader, TableRow } from '../components/ui/table';
+import { Badge } from '../components/ui/badge';
+
+const STATE_TONE: Record<EnrollmentTokenState, 'success' | 'neutral' | 'info' | 'danger'> = {
+  open: 'success',
+  expired: 'neutral',
+  used: 'info',
+  cancelled: 'danger',
+};
 
 const STATE_LABELS: Record<EnrollmentTokenState, string> = {
   open: 'Open',
@@ -117,7 +125,7 @@ export function EnrollmentTokensPage() {
                 <TableRow key={t.id}>
                   <TableCell>{t.label ?? <span className="text-muted-foreground">No label</span>}</TableCell>
                   <TableCell>
-                    <span className={`badge badge-token-${t.state}`}>{STATE_LABELS[t.state]}</span>
+                    <Badge variant={STATE_TONE[t.state]}>{STATE_LABELS[t.state]}</Badge>
                     {t.state === 'cancelled' && t.cancelledAt && (
                       <div className="text-muted-foreground text-xs">
                         {dateTime(t.cancelledAt)}{t.cancelledByName ? ` by ${t.cancelledByName}` : ''}
@@ -230,17 +238,17 @@ function Reveal({ tokens, onDone }: { tokens: CreatedEnrollmentToken[]; onDone: 
   }
 
   return (
-    <Card as="section" className="reveal" aria-labelledby="reveal-title">
+    <Card as="section" className="border-warning/40 ring-4 ring-warning/10" aria-labelledby="reveal-title">
       <h2 id="reveal-title">{tokens.length === 1 ? 'New enrollment token' : `${tokens.length} new enrollment tokens`}</h2>
       <Alert as="p" variant="warning" role="alert">
         Copy {tokens.length === 1 ? 'this token' : 'these tokens'} now. {tokens.length === 1 ? 'It is' : 'They are'} shown
         only this once and cannot be viewed again; ClassGuard stores only a fingerprint. Treat each token like a
         password: whoever has it can enroll one device into this organization until it ends or is cancelled.
       </Alert>
-      <ul className="token-list">
+      <ul className="my-4 grid list-none gap-2 p-0">
         {tokens.map((t, index) => (
-          <li key={t.id}>
-            <code className="token-value" aria-label={`Token ${index + 1}`}>{t.token}</code>
+          <li key={t.id} className="flex flex-wrap items-center gap-2.5 rounded-lg border bg-muted/40 p-2">
+            <code className="rounded-md border bg-card px-3 py-1.5 font-mono text-sm break-all select-all" aria-label={`Token ${index + 1}`}>{t.token}</code>
             <span className="text-muted-foreground text-xs">ends {dateTime(t.expiresAt)}</span>
             <Button variant="outline" size="sm" onClick={() => copy(t.id, t.token)}>
               {copied.has(t.id) ? 'Copied' : `Copy token ${index + 1}`}

@@ -60,11 +60,34 @@ public class DeviceRooms {
             + " ON v.organization_id = d.organization_id AND v.id = d.device_id WHERE d.organization_id = r.organization_id"
             + " AND d.room_id = r.id AND v.state NOT IN ('revoked', 'retired')) AS device_count";
 
-    public record Room(UUID id, UUID branchId, String name, long deviceCount, long revision) {
+    /** A room; building, floor and department are {@code null} when not set (D-189, D-190). */
+    public record Room(UUID id, UUID branchId, String name, long deviceCount, long revision, UUID buildingId,
+            UUID floorId, UUID departmentId) {
+
+        public Room(UUID id, UUID branchId, String name, long deviceCount, long revision) {
+            this(id, branchId, name, deviceCount, revision, null, null, null);
+        }
     }
 
-    public record Branch(UUID id, String name, List<Room> rooms, long revision) {
+    /** A floor of a building; {@code level} orders the floors (0 ground floor, negative below ground). */
+    public record Floor(UUID id, UUID buildingId, String name, int level, long revision) {
     }
+
+    /** A building of a branch with its floors by level, then name (D-189). */
+    public record Building(UUID id, UUID branchId, String name, List<Floor> floors, long revision) {
+    }
+
+    public record Branch(UUID id, String name, List<Room> rooms, long revision, List<Building> buildings) {
+
+        public Branch(UUID id, String name, List<Room> rooms, long revision) {
+            this(id, name, rooms, revision, List.of());
+        }
+    }
+
+    /** The columns of a room row {@code r} that {@link #room(Row)} reads. */
+    static final String ROOM_COLUMNS = "r.id, r.branch_id, r.name, r.revision, r.building_id, r.floor_id,"
+            + " (SELECT dr.department_id FROM app.department_room dr WHERE dr.organization_id = r.organization_id"
+            + " AND dr.room_id = r.id) AS department_id, ";
 
     public sealed interface Result {
         record BranchDone(Branch branch) implements Result {
@@ -117,14 +140,16 @@ public class DeviceRooms {
         OrganizationId organization = organization(reader, "device.read");
         return storage.inOrganization(organization, Access.READ_ONLY, s -> {
             Map<UUID, List<Room>> rooms = new HashMap<>();
-            for (Row r : s.query("SELECT r.id, r.branch_id, r.name, r.revision, " + DEVICE_COUNT
+            for (Row r : s.query("SELECT " + ROOM_COLUMNS + DEVICE_COUNT
                     + " FROM app.room r ORDER BY lower(r.name), r.id LIMIT ?", MAX_ROOMS)) {
                 rooms.computeIfAbsent(r.getUuid("branch_id"), k -> new ArrayList<>()).add(room(r));
             }
+            Map<UUID, List<Building>> buildings = buildings(s, null);
             List<Branch> branches = new ArrayList<>();
             for (Row b : s.query("SELECT id, name, revision FROM app.branch ORDER BY lower(name), id")) {
                 branches.add(new Branch(b.getUuid("id"), b.getString("name"),
-                        List.copyOf(rooms.getOrDefault(b.getUuid("id"), List.of())), b.getLong("revision")));
+                        List.copyOf(rooms.getOrDefault(b.getUuid("id"), List.of())), b.getLong("revision"),
+                        List.copyOf(buildings.getOrDefault(b.getUuid("id"), List.of()))));
             }
             return List.copyOf(branches);
         });
@@ -177,11 +202,12 @@ public class DeviceRooms {
                 record(s, admin, requestId, address, "branch.changed", "branch", id, checked, renamed(before, checked));
             }
             List<Room> rooms = new ArrayList<>();
-            for (Row r : s.query("SELECT r.id, r.branch_id, r.name, r.revision, " + DEVICE_COUNT
+            for (Row r : s.query("SELECT " + ROOM_COLUMNS + DEVICE_COUNT
                     + " FROM app.room r WHERE r.branch_id = ? ORDER BY lower(r.name), r.id", id)) {
                 rooms.add(room(r));
             }
-            return new Result.BranchDone(new Branch(id, checked, List.copyOf(rooms), after));
+            return new Result.BranchDone(new Branch(id, checked, List.copyOf(rooms), after,
+                    List.copyOf(buildings(s, id).getOrDefault(id, List.of()))));
         }));
     }
 
@@ -198,6 +224,9 @@ public class DeviceRooms {
             if (rooms > 0) {
                 return new Result.HasRooms((int) rooms);
             }
+            // D-189: buildings without rooms go with their branch, with their floors.
+            s.update("DELETE FROM app.floor WHERE building_id IN (SELECT id FROM app.building WHERE branch_id = ?)", id);
+            s.update("DELETE FROM app.building WHERE branch_id = ?", id);
             if (s.update("DELETE FROM app.branch WHERE id = ?", id) != 1) {
                 throw new IllegalStateException("branch delete: branch not deleted");
             }
@@ -255,7 +284,8 @@ public class DeviceRooms {
             long after = revision + 1;
             s.update("UPDATE app.room SET name = ?, revision = ? WHERE id = ?", checked, after, id);
             record(s, admin, requestId, address, "room.changed", "room", id, checked, renamed(room.name(), checked));
-            return new Result.RoomDone(new Room(id, room.branchId(), checked, room.deviceCount(), after));
+            return new Result.RoomDone(new Room(id, room.branchId(), checked, room.deviceCount(), after,
+                    room.buildingId(), room.floorId(), room.departmentId()));
         }));
     }
 
@@ -415,13 +445,42 @@ public class DeviceRooms {
     // ---------------------------------------------------------------- helpers
 
     private static Optional<Room> findRoom(StorageSession s, UUID id, boolean lock) {
-        return s.queryOne("SELECT r.id, r.branch_id, r.name, r.revision, " + DEVICE_COUNT
+        return s.queryOne("SELECT " + ROOM_COLUMNS + DEVICE_COUNT
                 + " FROM app.room r WHERE r.id = ?" + (lock ? " FOR UPDATE OF r" : ""), id).map(DeviceRooms::room);
     }
 
-    private static Room room(Row r) {
+    static Optional<Room> findRoomIn(StorageSession s, UUID id, boolean lock) {
+        return findRoom(s, id, lock);
+    }
+
+    static Room room(Row r) {
         return new Room(r.getUuid("id"), r.getUuid("branch_id"), r.getString("name"), r.getLong("device_count"),
-                r.getLong("revision"));
+                r.getLong("revision"), r.getUuid("building_id"), r.getUuid("floor_id"), r.getUuid("department_id"));
+    }
+
+    /** Buildings with their floors, by branch; of one branch, or of all when {@code branch} is {@code null}. */
+    static Map<UUID, List<Building>> buildings(StorageSession s, UUID branch) {
+        Map<UUID, List<Floor>> floors = new HashMap<>();
+        for (Row f : s.query("SELECT f.id, f.building_id, f.name, f.level, f.revision FROM app.floor f"
+                + (branch == null ? "" : " JOIN app.building b ON b.organization_id = f.organization_id"
+                        + " AND b.id = f.building_id WHERE b.branch_id = ?")
+                + " ORDER BY f.level, lower(f.name), f.id", branch == null ? new Object[0] : new Object[] {branch})) {
+            floors.computeIfAbsent(f.getUuid("building_id"), k -> new ArrayList<>()).add(floor(f));
+        }
+        Map<UUID, List<Building>> result = new HashMap<>();
+        for (Row b : s.query("SELECT id, branch_id, name, revision FROM app.building"
+                + (branch == null ? "" : " WHERE branch_id = ?") + " ORDER BY lower(name), id",
+                branch == null ? new Object[0] : new Object[] {branch})) {
+            result.computeIfAbsent(b.getUuid("branch_id"), k -> new ArrayList<>()).add(new Building(b.getUuid("id"),
+                    b.getUuid("branch_id"), b.getString("name"),
+                    List.copyOf(floors.getOrDefault(b.getUuid("id"), List.of())), b.getLong("revision")));
+        }
+        return result;
+    }
+
+    static Floor floor(Row f) {
+        return new Floor(f.getUuid("id"), f.getUuid("building_id"), f.getString("name"), f.getInteger("level"),
+                f.getLong("revision"));
     }
 
     private static boolean branchNameUsed(StorageSession s, String name, UUID except) {

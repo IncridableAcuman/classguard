@@ -62,10 +62,10 @@ export function OwnershipDialog({
   return (
     <Dialog title="Ownership type" onClose={onClose} busy={busy}>
       <form onSubmit={onSubmit} noValidate>
-        <fieldset className="radios">
+        <fieldset className="m-0 mb-3 flex flex-col gap-2 border-0 p-0 [&_legend]:mb-2 [&_legend]:text-sm [&_legend]:font-medium [&>label]:inline-flex [&>label]:items-center [&>label]:gap-2 [&>label]:text-sm">
           <legend>Ownership type of {device.name}</legend>
           {TYPES.map((t) => (
-            <label key={t} className={t !== 'corporate' ? 'disabled' : undefined}>
+            <label key={t} className={t !== 'corporate' ? 'text-muted-foreground' : undefined}>
               <Checkbox
                 type="radio"
                 name="ownership"

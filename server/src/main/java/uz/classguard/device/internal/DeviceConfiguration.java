@@ -27,6 +27,18 @@ class DeviceConfiguration {
         return new DeviceGroups(storage, audit, storageState, policies, Clock.systemUTC());
     }
 
+    /** Buildings, floors and the place of a room (map section 3, D-189). */
+    @Bean
+    DeviceBuildings deviceBuildings(Storage storage, AuditLog audit, AuditStorageState storageState) {
+        return new DeviceBuildings(storage, audit, storageState, Clock.systemUTC());
+    }
+
+    /** Departments (map item 3.10, D-190). */
+    @Bean
+    DeviceDepartments deviceDepartments(Storage storage, AuditLog audit, AuditStorageState storageState) {
+        return new DeviceDepartments(storage, audit, storageState, Clock.systemUTC());
+    }
+
     /** Branches and rooms (classroom track C-1, D-165). */
     @Bean
     DeviceRooms deviceRooms(Storage storage, AuditLog audit, AuditStorageState storageState,

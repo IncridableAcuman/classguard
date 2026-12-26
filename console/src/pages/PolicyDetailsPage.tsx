@@ -20,6 +20,14 @@ import { Field } from '../components/ui/field';
 import { Input } from '../components/ui/input';
 import { Breadcrumb, PageActions, PageHeader } from '../components/ui/page-header';
 import { Table, TableBody, TableCell, TableHead, TableHeader, TableRow } from '../components/ui/table';
+import { Circle, CircleCheck, CircleDashed } from 'lucide-react';
+import { cn } from '../lib/utils';
+
+const STEP_TONE: Record<string, string> = {
+  done: 'border-success/25 bg-success/5',
+  open: 'bg-muted/40',
+  unavailable: 'border-dashed bg-muted/60 text-muted-foreground',
+};
 
 type Open = null | 'publish' | 'archive' | 'assign' | { restore: PolicyVersion };
 
@@ -162,10 +170,19 @@ function StatusCard({ policy }: { policy: Policy }) {
   return (
     <Card as="section" className="mt-5" aria-labelledby="status-title">
       <h2 id="status-title">Where this policy stands</h2>
-      <ol className="steps">
+      <ol className="m-0 mb-3 grid list-none grid-cols-[repeat(auto-fit,minmax(170px,1fr))] gap-2 p-0">
         {steps.map((s) => (
-          <li key={s.label} className={`step step-${s.state}`}>
-            <strong>{s.label}</strong>
+          <li key={s.label} className={cn('flex flex-col gap-0.5 rounded-lg border px-3 py-2.5 text-sm', STEP_TONE[s.state])}>
+            <strong className="flex items-center gap-1.5">
+              {s.state === 'done' ? (
+                <CircleCheck className="size-4 text-success" aria-hidden="true" />
+              ) : s.state === 'open' ? (
+                <Circle className="size-4 text-muted-foreground" aria-hidden="true" />
+              ) : (
+                <CircleDashed className="size-4 text-muted-foreground" aria-hidden="true" />
+              )}
+              {s.label}
+            </strong>
             <span>{s.text}</span>
           </li>
         ))}
@@ -251,7 +268,7 @@ function DraftCard({
           <span>Name</span>
           <Input value={name} maxLength={100} onChange={(e) => setName(e.target.value)} />
         </Field>
-        <fieldset className="radios">
+        <fieldset className="m-0 mb-3 flex flex-col gap-2 border-0 p-0 [&_legend]:mb-2 [&_legend]:text-sm [&_legend]:font-medium [&>label]:inline-flex [&>label]:items-center [&>label]:gap-2 [&>label]:text-sm">
           <legend>Settings</legend>
           <label>
             <Checkbox type="checkbox" checked={firewall} onChange={(e) => setFirewall(e.target.checked)} />

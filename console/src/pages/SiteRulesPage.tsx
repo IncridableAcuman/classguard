@@ -11,6 +11,7 @@ import { groupNameProblem } from '../groupName';
 import { FormError } from '../components/ui/alert';
 import { Button } from '../components/ui/button';
 import { Card } from '../components/ui/card';
+import { Table, TableBody, TableCell, TableHead, TableHeader, TableRow } from '../components/ui/table';
 import { Input } from '../components/ui/input';
 import { NativeSelect } from '../components/ui/native-select';
 import { PageHeader } from '../components/ui/page-header';
@@ -48,30 +49,28 @@ export function SiteRulesPage() {
           {manage ? 'Create a rule set, add sites, publish it and choose its rooms.' : null}
         </EmptyState>
       ) : (
-        <Card className="table-wrap mt-5">
-          <table className="table">
-            <thead>
-              <tr>
-                <th scope="col">Name</th>
-                <th scope="col">Mode</th>
-                <th scope="col">Sites</th>
-                <th scope="col">Published</th>
-                <th scope="col">Rooms</th>
-              </tr>
-            </thead>
-            <tbody>
-              {list.data?.items.map((s) => (
-                <tr key={s.id}>
-                  <td><Link to={`/site-rules/${s.id}`}>{s.name}</Link></td>
-                  <td>{MODE_LABEL[s.mode]}</td>
-                  <td>{s.entries}</td>
-                  <td>{s.currentVersion ? `Version ${s.currentVersion}` : 'Not published'}</td>
-                  <td>{s.rooms.length === 0 ? '—' : s.rooms.map((r) => r.name).join(', ')}</td>
-                </tr>
-              ))}
-            </tbody>
-          </table>
-        </Card>
+        <Table wrapClassName="mt-5">
+          <TableHeader>
+            <TableRow>
+              <TableHead scope="col">Name</TableHead>
+              <TableHead scope="col">Mode</TableHead>
+              <TableHead scope="col">Sites</TableHead>
+              <TableHead scope="col">Published</TableHead>
+              <TableHead scope="col">Rooms</TableHead>
+            </TableRow>
+          </TableHeader>
+          <TableBody>
+            {list.data?.items.map((s) => (
+              <TableRow key={s.id}>
+                <TableCell><Link to={`/site-rules/${s.id}`}>{s.name}</Link></TableCell>
+                <TableCell>{MODE_LABEL[s.mode]}</TableCell>
+                <TableCell>{s.entries}</TableCell>
+                <TableCell>{s.currentVersion ? `Version ${s.currentVersion}` : 'Not published'}</TableCell>
+                <TableCell>{s.rooms.length === 0 ? '—' : s.rooms.map((r) => r.name).join(', ')}</TableCell>
+              </TableRow>
+            ))}
+          </TableBody>
+      </Table>
       )}
     </section>
   );

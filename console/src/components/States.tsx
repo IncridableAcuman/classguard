@@ -1,9 +1,10 @@
 import type { ReactNode } from 'react';
 import { CircleAlert, Inbox, LoaderCircle, RotateCw } from 'lucide-react';
+import { Button } from './ui/button';
 
 export function Loading({ label = 'Loading' }: { label?: string }) {
   return (
-    <div className="state" role="status" aria-live="polite">
+    <div className="flex items-center justify-center gap-2 py-10 text-sm text-muted-foreground" role="status" aria-live="polite">
       <LoaderCircle className="size-4 animate-spin text-primary" aria-hidden="true" />
       <span>{label}…</span>
     </div>
@@ -20,17 +21,17 @@ export function ErrorState({
   onRetry?: () => void;
 }) {
   return (
-    <div className="state state-error" role="alert">
+    <div className="flex flex-col items-center gap-2 rounded-xl border px-6 py-12 text-center text-sm [&_p]:m-0 [&_p]:max-w-xl [&_strong]:text-base [&_strong]:font-semibold border-destructive/30 bg-destructive/5" role="alert">
       <span className="mb-1 inline-grid size-11 place-items-center rounded-full bg-destructive/10 text-destructive ring-8 ring-destructive/5">
         <CircleAlert className="size-5" aria-hidden="true" />
       </span>
       <strong>{title}</strong>
-      <p className="muted">{message}</p>
+      <p className="text-muted-foreground">{message}</p>
       {onRetry && (
-        <button type="button" className="button mt-2" onClick={onRetry}>
+        <Button variant="outline" className="mt-2" onClick={onRetry}>
           <RotateCw aria-hidden="true" />
           Try again
-        </button>
+        </Button>
       )}
     </div>
   );
@@ -38,12 +39,12 @@ export function ErrorState({
 
 export function EmptyState({ title, children }: { title: string; children?: ReactNode }) {
   return (
-    <div className="state state-empty">
+    <div className="flex flex-col items-center gap-2 rounded-xl border px-6 py-12 text-center text-sm [&_p]:m-0 [&_p]:max-w-xl [&_strong]:text-base [&_strong]:font-semibold border-dashed bg-card/50">
       <span className="mb-1 inline-grid size-11 place-items-center rounded-full bg-muted text-muted-foreground ring-8 ring-muted/40">
         <Inbox className="size-5" aria-hidden="true" />
       </span>
       <strong>{title}</strong>
-      {children && <div className="muted max-w-md">{children}</div>}
+      {children && <div className="max-w-md text-muted-foreground">{children}</div>}
     </div>
   );
 }

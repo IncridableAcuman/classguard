@@ -22,6 +22,7 @@ import { cn } from '../lib/utils';
 import { Logo } from './Logo';
 import { Avatar } from './ui/avatar';
 import { useTheme } from './Theme';
+import { Button } from './ui/button';
 
 const ROLE: Record<string, string> = {
   owner: 'Owner',
@@ -86,7 +87,10 @@ export function Layout() {
 
   return (
     <div className="flex min-h-screen bg-background">
-      <a className="skip" href="#main">
+      <a
+        className="sr-only z-50 rounded-lg bg-card px-3 py-2 text-sm font-medium shadow-lg ring-1 ring-border focus:not-sr-only focus:absolute focus:top-3 focus:left-3"
+        href="#main"
+      >
         Skip to content
       </a>
 
@@ -112,14 +116,15 @@ export function Layout() {
       >
         <div className="flex h-16 items-center justify-between px-5">
           <Logo />
-          <button
-            type="button"
-            className="button button-quiet button-small lg:hidden"
+          <Button
+            variant="ghost"
+            size="icon"
+            className="size-8 lg:hidden"
             aria-label="Close menu"
             onClick={() => setMenuOpen(false)}
           >
             <X aria-hidden="true" />
-          </button>
+          </Button>
         </div>
 
         {me?.organization && (
@@ -142,7 +147,7 @@ export function Layout() {
               <p className="mb-1.5 px-3 text-[0.68rem] font-semibold uppercase tracking-[0.12em] text-muted-foreground/80">
                 {section.title}
               </p>
-              <ul className="plain flex flex-col gap-0.5">
+              <ul className="m-0 flex list-none flex-col gap-0.5 p-0">
                 {section.items.map((item) => (
                   <li key={item.to}>
                     <NavLink
@@ -191,23 +196,24 @@ export function Layout() {
               </span>
             </div>
             <div className="mt-1 flex gap-1.5">
-              <button
-                type="button"
-                className="button button-quiet flex-1 justify-start text-muted-foreground"
+              <Button
+                variant="ghost"
+                className="flex-1 justify-start text-muted-foreground"
                 onClick={onSignOut}
               >
                 <LogOut aria-hidden="true" />
                 Sign out
-              </button>
-              <button
-                type="button"
-                className="button button-quiet text-muted-foreground"
+              </Button>
+              <Button
+                variant="ghost"
+                size="icon"
+                className="text-muted-foreground"
                 onClick={toggle}
                 aria-label={theme === 'dark' ? 'Use light theme' : 'Use dark theme'}
                 title={theme === 'dark' ? 'Light theme' : 'Dark theme'}
               >
                 {theme === 'dark' ? <Sun aria-hidden="true" /> : <Moon aria-hidden="true" />}
-              </button>
+              </Button>
             </div>
           </div>
         )}
@@ -215,15 +221,16 @@ export function Layout() {
 
       <div className="flex min-w-0 flex-1 flex-col">
         <header className="sticky top-0 z-20 flex h-16 items-center gap-3 border-b bg-background/75 px-4 backdrop-blur-xl sm:px-8">
-          <button
-            type="button"
-            className="button button-quiet button-small lg:hidden"
+          <Button
+            variant="ghost"
+            size="icon"
+            className="size-8 lg:hidden"
             aria-label="Open menu"
             aria-expanded={menuOpen}
             onClick={() => setMenuOpen(true)}
           >
             <Menu aria-hidden="true" />
-          </button>
+          </Button>
           <div className="flex min-w-0 items-center gap-1.5 text-sm text-muted-foreground" aria-hidden="true">
             <span className="hidden sm:inline">{me?.organization?.name ?? 'ClassGuard'}</span>
             {current && (
