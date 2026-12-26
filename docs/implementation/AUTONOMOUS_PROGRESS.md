@@ -335,3 +335,13 @@ and the console slice. Record: `M4_1_DEVICE_ENROLLMENT.md`. Backend 509 non-Dock
 Playwright 29/29 PASS on native PostgreSQL with real TLS device keys. **Deferred:** 34 Docker classes, VM. **Still
 open:** PA-11 (its proposed rule is built), PA-16, D-157 (heartbeat, activation), D-161 (`agentAddress`); for M4-2 also
 the agent part of ADR-002 and ADR-016 to ADR-021. M4-1 is not accepted.
+
+### Time-zone independent lifetimes (2026-12-26)
+
+Fix for the HIGH finding of the M4-1 audit: change file 0019 (structure version 19) writes the 90-day checks of
+device credentials (0018) and known browsers (0005, older than M4-1) as 2160 hours, so they no longer depend on the
+session time zone. Before: with the JVM in `America/New_York`, enrollment gave 500 and sign-in 503. After: all 19
+change files apply on a fresh native PostgreSQL 18.1 database, and 0019 applies on two databases with existing rows
+(7 credentials, 93 known browsers); no calendar-interval check remains. Backend 509 non-Docker tests PASS; Playwright
+29/29 PASS against a server with the JVM in `America/New_York` (a stored credential spans `-05` to `-04` and is exactly
+2160 hours). `TimeZoneIndependentChecksTest` is written and DEFERRED (Docker).

@@ -19,6 +19,14 @@ Built on 2026-12-26 after the answer "D-110 A, D-158 A, D-159 and D-160 approved
 | Console | Used tokens link to their device; device details have a Credential card (status valid, expired, ended or none; key protection; fingerprint in groups of four; issued and valid until) and a "waiting for the first heartbeat" notice for pending devices; empty states no longer say enrollment is unavailable |
 | Contract | `api/openapi.yaml`: agent server, `/agent/v1/enroll`, `deviceKey` mutual-TLS scheme, 429 on token routes, `EnrollmentToken.deviceId`, credential fields of `DeviceDetails` |
 
+**Time-zone fix (2026-12-26, change file 0019, structure version 19).** The audit found that `+ interval '90 days'`
+in a table check depends on the session time zone, which the JDBC driver takes from the JVM: across a change of
+daylight saving time it is 2159 or 2161 hours, while the server writes exactly 2160. With the JVM in
+`America/New_York`, enrollment failed with 500 (`device_credential_lifetime`) and sign-in with 503
+(`user_known_browser_check`, from 0005, older than M4-1). 0019 rewrites the three 90-day checks in hours
+(`device_credential_lifetime`, `user_known_browser_lifetime`, `operator_known_browser_lifetime`); no row or right
+changes. `TimeZoneIndependentChecksTest` (Docker, DEFERRED) refuses any check with a day, month or year interval.
+
 Not built (open decisions): heartbeat and activation (D-157), `agentAddress` (D-161), the second-record rule PA-16, any other agent route, the Go agent (M4-2).
 
 ## 2. Checks
