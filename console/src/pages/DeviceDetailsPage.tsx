@@ -21,6 +21,7 @@ import { EffectiveRulesSection } from './EffectiveRulesSection';
 import { InventorySection } from './InventorySection';
 import { MetricsSection } from './MetricsSection';
 import { SoftwareSection } from './SoftwareSection';
+import { RemoteActionsSection } from './RemoteActionsSection';
 import { Alert } from '../components/ui/alert';
 import { Badge } from '../components/ui/badge';
 import { Button } from '../components/ui/button';
@@ -215,6 +216,8 @@ export function DeviceDetailsPage() {
 
       {d.state === 'active' && <MetricsSection deviceId={d.id} />}
       <SoftwareSection deviceId={d.id} />
+      <RemoteActionsSection deviceId={d.id} deviceName={d.name} manage={can('device.manage')}
+        active={d.state === 'active' && !d.suspectedCopy} />
       <DeviceHistory deviceId={d.id} version={historyVersion} />
       {can('policy.read') && <EffectiveRulesSection deviceId={d.id} />}
       {can('audit.read') && <AuditTrail targetId={d.id} version={historyVersion} subject="device" />}

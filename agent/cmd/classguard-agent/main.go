@@ -41,6 +41,7 @@ import (
 	"uz.classguard/agent/internal/rules"
 	"uz.classguard/agent/internal/state"
 	"uz.classguard/agent/internal/sysinfo"
+	"uz.classguard/agent/internal/tasks"
 	"uz.classguard/agent/internal/winsvc"
 )
 
@@ -286,6 +287,7 @@ type agent struct {
 	rules     *apply.Loop
 	inventory *inventory.Loop
 	metrics   *metrics.Loop
+	tasks     *tasks.Loop
 }
 
 func (a *agent) Run(ctx context.Context) {
@@ -298,6 +300,9 @@ func (a *agent) Run(ctx context.Context) {
 	}
 	if a.metrics != nil {
 		wg.Go(func() { a.metrics.Run(ctx) })
+	}
+	if a.tasks != nil {
+		wg.Go(func() { a.tasks.Run(ctx) })
 	}
 	a.beat.Run(ctx)
 	wg.Wait()
@@ -339,6 +344,9 @@ func prepare(dir string, log *slog.Logger) (*agent, error) {
 	if a.rules != nil {
 		a.metrics.RulesFailing = a.rules.Failing
 	}
+	// Remote actions of map section 11 (D-200, D-201): typed tasks only, never a free command.
+	a.tasks = &tasks.Loop{Source: c, Runner: &tasks.System{Server: s.Server, Address: s.Address, Version: Version},
+		Dir: dir, Log: log.With("part", "tasks")}
 	a.beat = &beat.Loop{Sender: c, Log: log, Answered: func(answer client.BeatAnswer) {
 		if answer.PolicyChanged && a.rules != nil {
 			a.rules.Refresh()

@@ -25,6 +25,7 @@ import { Field } from '../components/ui/field';
 import { Input } from '../components/ui/input';
 import { Breadcrumb, PageActions, PageHeader } from '../components/ui/page-header';
 import { Table, TableBody, TableCell, TableHead, TableHeader, TableRow } from '../components/ui/table';
+import { RoomActionsSection } from './RemoteActionsSection';
 
 type Open = null | 'rename' | 'delete' | 'add';
 
@@ -101,6 +102,8 @@ export function RoomDetailsPage() {
         onChange={() => { room.reload(); branches.reload(); departments.reload(); }} />
 
       {readRules && <TimetableSection roomId={r.id} manage={can('policy.manage')} />}
+
+      {can('device.manage') && <RoomActionsSection roomId={r.id} roomName={r.name} />}
 
       {can('device.enroll') && <RoomEnrollmentCodesSection roomId={r.id} roomName={r.name} onUsed={refresh} />}
 

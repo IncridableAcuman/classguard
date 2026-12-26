@@ -23,6 +23,7 @@ function serve(device: DeviceDetails | (() => unknown), permissions = IT_ADMIN, 
     'GET /api/v1/devices/d-1/inventory': { status: 200, body: { inventory: null } },
     'GET /api/v1/devices/d-1/software': { status: 200, body: { software: null } },
     'GET /api/v1/unwanted-software': { status: 200, body: { items: [] } },
+    'GET /api/v1/devices/d-1/tasks': { status: 200, body: { items: [], catalog: [] } },
     'GET /api/v1/devices/d-1/effective-rules': { status: 200, body: { checksum: 'c'.repeat(64), keyId: null, signed: false, content: { room: null, timeZone: 'Asia/Tashkent', outsideLessons: null, lessons: [], ruleSets: {} } } },
     ...extra,
   });
