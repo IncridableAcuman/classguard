@@ -1,0 +1,239 @@
+// Command classguard-agent is the ClassGuard endpoint agent, first step C-5a (D-169): it enrolls the computer with
+// an enrollment token, then sends a heartbeat every 30 s (D-157) with the system version and the account signed in
+// now (D-173, D-174). On Windows it runs as the service ClassGuardAgent under LocalSystem.
+//
+//	classguard-agent enroll -server NAME[:PORT] -ca FILE -token-file FILE|- [-data DIR] [-name NAME]
+//	classguard-agent run [-data DIR]
+//	classguard-agent install [-data DIR]      (Windows, administrator)
+//	classguard-agent uninstall                (Windows, administrator)
+//	classguard-agent version
+package main
+
+import (
+	"bufio"
+	"context"
+	"errors"
+	"flag"
+	"fmt"
+	"io"
+	"log/slog"
+	"os"
+	"os/signal"
+	"path/filepath"
+	"strings"
+	"syscall"
+	"time"
+
+	"uz.classguard/agent/internal/beat"
+	"uz.classguard/agent/internal/client"
+	"uz.classguard/agent/internal/devicekey"
+	"uz.classguard/agent/internal/state"
+	"uz.classguard/agent/internal/sysinfo"
+	"uz.classguard/agent/internal/winsvc"
+)
+
+// Version is set at build time with -ldflags "-X main.Version=...".
+var Version = "0.1.0"
+
+func main() {
+	if len(os.Args) < 2 {
+		usage()
+	}
+	var err error
+	switch os.Args[1] {
+	case "enroll":
+		err = enroll(os.Args[2:])
+	case "run":
+		err = run(os.Args[2:])
+	case "install":
+		err = install(os.Args[2:])
+	case "uninstall":
+		err = winsvc.Uninstall()
+	case "version":
+		fmt.Println(Version)
+	default:
+		usage()
+	}
+	if err != nil {
+		fmt.Fprintln(os.Stderr, "classguard-agent:", err)
+		os.Exit(1)
+	}
+}
+
+func usage() {
+	fmt.Fprintln(os.Stderr, "usage: classguard-agent enroll|run|install|uninstall|version [options]")
+	os.Exit(2)
+}
+
+func enroll(args []string) error {
+	fs := flag.NewFlagSet("enroll", flag.ExitOnError)
+	server := fs.String("server", "", "agent TLS name of the server, optionally with :port (agentAddress)")
+	ca := fs.String("ca", "", "file with the certificate authority that signed the server certificate")
+	tokenFile := fs.String("token-file", "", `file with the enrollment token, or "-" for standard input`)
+	dir := fs.String("data", state.DefaultDir, "data directory")
+	name := fs.String("name", "", "device name (default: the computer name)")
+	_ = fs.Parse(args)
+	if *server == "" || *ca == "" || *tokenFile == "" {
+		return errors.New("enroll needs -server, -ca and -token-file")
+	}
+	token, err := readToken(*tokenFile)
+	if err != nil {
+		return err
+	}
+	authority, err := os.ReadFile(*ca)
+	if err != nil {
+		return err
+	}
+	if *name == "" {
+		if *name, err = os.Hostname(); err != nil {
+			return err
+		}
+	}
+	if err := state.Prepare(*dir); err != nil {
+		return fmt.Errorf("data directory: %w", err)
+	}
+	protector := devicekey.Default()
+	key, err := devicekey.Load(*dir, protector)
+	if errors.Is(err, devicekey.ErrNoKey) {
+		if key, err = devicekey.Generate(); err == nil {
+			err = key.Save(*dir, protector)
+		}
+	}
+	if err != nil {
+		return fmt.Errorf("device key: %w", err)
+	}
+	c, err := client.New(*server, authority, key.TLSCertificate())
+	if err != nil {
+		return err
+	}
+	ctx, cancel := context.WithTimeout(context.Background(), time.Minute)
+	defer cancel()
+	enrolled, err := c.Enroll(ctx, client.EnrollRequest{
+		Token: token, PublicKey: key.PublicKeyBase64(), Name: *name, OS: sysinfo.OS,
+		OSVersion: sysinfo.OSVersion(), AgentVersion: Version, KeyProtection: protector.Kind(),
+	})
+	if err != nil {
+		return fmt.Errorf("enrollment: %w", err)
+	}
+	if enrolled.Fingerprint != key.Fingerprint() {
+		return errors.New("enrollment: the server named another key")
+	}
+	if err := state.SaveAuthority(*dir, authority); err != nil {
+		return err
+	}
+	if err := state.Save(*dir, state.State{Server: *server, DeviceID: enrolled.DeviceID, EnrolledAt: time.Now().UTC()}); err != nil {
+		return err
+	}
+	fmt.Printf("enrolled: device %s, credential valid until %s\n", enrolled.DeviceID, enrolled.ExpiresAt.Format(time.DateOnly))
+	return nil
+}
+
+// readToken reads the first line; the token is never printed or logged.
+func readToken(path string) (string, error) {
+	var r io.Reader = os.Stdin
+	if path != "-" {
+		f, err := os.Open(path)
+		if err != nil {
+			return "", err
+		}
+		defer f.Close()
+		r = f
+	}
+	line, err := bufio.NewReader(io.LimitReader(r, 1024)).ReadString('\n')
+	if err != nil && !errors.Is(err, io.EOF) {
+		return "", err
+	}
+	token := strings.TrimSpace(line)
+	if token == "" {
+		return "", errors.New("no enrollment token given")
+	}
+	return token, nil
+}
+
+func run(args []string) error {
+	fs := flag.NewFlagSet("run", flag.ExitOnError)
+	dir := fs.String("data", state.DefaultDir, "data directory")
+	_ = fs.Parse(args)
+	asService, err := winsvc.IsService()
+	if err != nil {
+		return err
+	}
+	log, closeLog := logger(*dir, asService)
+	defer closeLog()
+	agent, err := prepare(*dir, log)
+	if err != nil {
+		log.Error("cannot start", "error", err)
+		return err
+	}
+	if asService {
+		return winsvc.Run(agent.Run)
+	}
+	ctx, stop := signal.NotifyContext(context.Background(), os.Interrupt, syscall.SIGTERM)
+	defer stop()
+	agent.Run(ctx)
+	return nil
+}
+
+func prepare(dir string, log *slog.Logger) (*beat.Loop, error) {
+	s, err := state.Load(dir)
+	if err != nil {
+		return nil, fmt.Errorf("%w: run enroll first", err)
+	}
+	protector := devicekey.Default()
+	key, err := devicekey.Load(dir, protector)
+	if err != nil {
+		return nil, err
+	}
+	authority, err := state.Authority(dir)
+	if err != nil {
+		return nil, err
+	}
+	c, err := client.New(s.Server, authority, key.TLSCertificate())
+	if err != nil {
+		return nil, err
+	}
+	log.Info("agent started", "version", Version, "device", s.DeviceID, "server", s.Server)
+	return &beat.Loop{Sender: c, Log: log, Report: func() client.Beat {
+		b := client.Beat{AgentVersion: Version, OSVersion: sysinfo.OSVersion(), KeyProtection: protector.Kind()}
+		session, err := sysinfo.CurrentSession()
+		if err != nil {
+			log.Warn("signed-in account unknown", "error", err)
+		} else if session != nil {
+			admin := session.Administrator
+			b.SessionAccount, b.SessionAccountAdmin = session.Account, &admin
+		}
+		return b
+	}}, nil
+}
+
+func install(args []string) error {
+	fs := flag.NewFlagSet("install", flag.ExitOnError)
+	dir := fs.String("data", state.DefaultDir, "data directory")
+	_ = fs.Parse(args)
+	exe, err := os.Executable()
+	if err != nil {
+		return err
+	}
+	if _, err := state.Load(*dir); err != nil {
+		return fmt.Errorf("%w: run enroll first", err)
+	}
+	return winsvc.Install(exe, *dir)
+}
+
+const maxLog = 1 << 20
+
+// logger writes to agent.log in the data directory for the service (no console there), else to standard error.
+func logger(dir string, asService bool) (*slog.Logger, func()) {
+	if !asService {
+		return slog.New(slog.NewTextHandler(os.Stderr, nil)), func() {}
+	}
+	path := filepath.Join(dir, "agent.log")
+	if info, err := os.Stat(path); err == nil && info.Size() > maxLog {
+		_ = os.Rename(path, path+".1")
+	}
+	f, err := os.OpenFile(path, os.O_CREATE|os.O_APPEND|os.O_WRONLY, 0o600)
+	if err != nil {
+		return slog.New(slog.NewTextHandler(io.Discard, nil)), func() {}
+	}
+	return slog.New(slog.NewTextHandler(f, nil)), func() { f.Close() }
+}

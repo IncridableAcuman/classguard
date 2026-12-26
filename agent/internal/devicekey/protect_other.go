@@ -8,6 +8,6 @@ func Default() Protector { return plainFile{} }
 
 type plainFile struct{}
 
-func (plainFile) Kind() string                        { return "file" }
-func (plainFile) Seal(plain []byte) ([]byte, error)   { return append([]byte(nil), plain...), nil }
-func (plainFile) Open(sealed []byte) ([]byte, error)  { return append([]byte(nil), sealed...), nil }
+func (plainFile) Kind() string                       { return "file" }
+func (plainFile) Seal(plain []byte) ([]byte, error)  { return append([]byte(nil), plain...), nil }
+func (plainFile) Open(sealed []byte) ([]byte, error) { return append([]byte(nil), sealed...), nil }

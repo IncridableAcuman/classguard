@@ -1,0 +1,18 @@
+//go:build !windows
+
+package winsvc
+
+import (
+	"context"
+	"errors"
+)
+
+// Name is the service name.
+const Name = "ClassGuardAgent"
+
+var errWindowsOnly = errors.New("only on Windows")
+
+func IsService() (bool, error)            { return false, nil }
+func Run(func(ctx context.Context)) error { return errWindowsOnly }
+func Install(string, string) error        { return errWindowsOnly }
+func Uninstall() error                    { return errWindowsOnly }

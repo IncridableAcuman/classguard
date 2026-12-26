@@ -1,0 +1,99 @@
+package beat
+
+import (
+	"context"
+	"errors"
+	"io"
+	"log/slog"
+	"testing"
+	"time"
+
+	"uz.classguard/agent/internal/client"
+)
+
+type script struct {
+	answers []error
+	sent    int
+}
+
+func (s *script) Heartbeat(context.Context, client.Beat) (client.BeatAnswer, error) {
+	err := s.answers[s.sent]
+	s.sent++
+	if err != nil {
+		return client.BeatAnswer{}, err
+	}
+	return client.BeatAnswer{IntervalSeconds: 30}, nil
+}
+
+func TestVaryStaysWithinTenPercent(t *testing.T) {
+	if got := Vary(30*time.Second, 0); got != 27*time.Second {
+		t.Fatalf("lowest %v", got)
+	}
+	if got := Vary(30*time.Second, 0.999999); got < 32900*time.Millisecond || got > 33*time.Second {
+		t.Fatalf("highest %v", got)
+	}
+}
+
+// D-157 / FR-MON-001/1: 18 to 22 heartbeats in 10 minutes for any variation.
+func TestTenMinutesHoldEighteenToTwentyTwoHeartbeats(t *testing.T) {
+	for _, j := range []float64{0, 0.5, 0.999} {
+		count := 0
+		var elapsed time.Duration
+		ctx, cancel := context.WithCancel(context.Background())
+		l := &Loop{
+			Sender: senderFunc(func() { count++ }),
+			Report: func() client.Beat { return client.Beat{AgentVersion: "0.1.0"} },
+			Log:    slog.New(slog.NewTextHandler(io.Discard, nil)),
+			Jitter: func() float64 { return j },
+			Wait: func(_ context.Context, d time.Duration) bool {
+				elapsed += d
+				if elapsed >= 10*time.Minute {
+					cancel()
+					return false
+				}
+				return true
+			},
+		}
+		l.Run(ctx)
+		if count < 18 || count > 22 {
+			t.Fatalf("jitter %v: %d heartbeats", j, count)
+		}
+	}
+}
+
+func TestErrorsBackOffFromFiveSecondsToTwoMinutesAndHonourRetryAfter(t *testing.T) {
+	fail := errors.New("network down")
+	s := &script{answers: []error{fail, fail, fail, fail, fail, fail, fail,
+		&client.Error{Status: 503, Code: "overloaded", RetryAfter: 10 * time.Minute}, nil}}
+	var waits []time.Duration
+	ctx, cancel := context.WithCancel(context.Background())
+	l := &Loop{
+		Sender: s,
+		Report: func() client.Beat { return client.Beat{} },
+		Log:    slog.New(slog.NewTextHandler(io.Discard, nil)),
+		Jitter: func() float64 { return 0.5 },
+		Wait: func(_ context.Context, d time.Duration) bool {
+			waits = append(waits, d)
+			if len(waits) == len(s.answers) {
+				cancel()
+				return false
+			}
+			return true
+		},
+	}
+	l.Run(ctx)
+	want := []time.Duration{5 * time.Second, 10 * time.Second, 20 * time.Second, 40 * time.Second, 80 * time.Second,
+		2 * time.Minute, 2 * time.Minute, 10 * time.Minute, 30 * time.Second}
+	for i := range want {
+		if waits[i] != want[i] {
+			t.Fatalf("wait %d: got %v, want %v (all %v)", i, waits[i], want[i], waits)
+		}
+	}
+}
+
+type senderFunc func()
+
+func (f senderFunc) Heartbeat(context.Context, client.Beat) (client.BeatAnswer, error) {
+	f()
+	return client.BeatAnswer{IntervalSeconds: 30}, nil
+}

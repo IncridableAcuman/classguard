@@ -205,4 +205,66 @@ class SiteRulesDatabaseTest {
         assertThat(rules.assign(user(a, ADMIN), set.id(), List.of(foreign), "r", "192.0.2.1"))
                 .isInstanceOf(SiteRules.Result.NotFound.class);
     }
+
+    @Test
+    void aDraftChangeRecordsTheAddedAndRemovedEntries() {
+        SiteRules.Details set = create(a, "Traced", "block");
+        set = change(set, List.of("one.example", "two.example"), List.of());
+        change(set, List.of("two.example", "three.example"), List.of("three.example/page"));
+        String details = sql("SELECT details::text FROM audit.organization_record WHERE action = 'siterules.changed'"
+                + " AND target_id = '" + set.id() + "' ORDER BY position DESC LIMIT 1;");
+        assertThat(details).contains("\"domains_added\": \"three.example\"", "\"domains_removed\": \"one.example\"",
+                "\"pages_added\": \"three.example/page\"");
+    }
+
+    @Test
+    void deletingARoomEndsItsAssignmentWithARecordOnTheRuleSet() {
+        SiteRules.Details set = create(a, "Room ends", "block");
+        set = change(set, List.of("games.example"), List.of());
+        rules.publish(user(a, ADMIN), set.id(), set.revision(), "r", "192.0.2.1");
+        UUID room = room(a, "Room 9");
+        rules.assign(user(a, ADMIN), set.id(), List.of(room), "r", "192.0.2.1");
+        ConsolePrincipal admin = user(a, Set.of("group.manage", "device.read"));
+        new uz.classguard.device.internal.DeviceRooms(storage, audit, () -> false, rules, Clock.systemUTC())
+                .deleteRoom(admin, room, "r", "192.0.2.1");
+        assertThat(rules.details(user(a, READER), set.id()).orElseThrow().rooms()).isEmpty();
+        assertThat(records("siterules.assignment_changed", set.id())).isEqualTo(2);
+        assertThat(sql("SELECT details->>'site_rules_ended' FROM audit.organization_record WHERE action ="
+                + " 'room.deleted' AND target_id = '" + room + "';")).isEqualTo("Room ends");
+        // Without rooms the set can now be archived.
+        assertThat(rules.archive(user(a, ADMIN), set.id(), "r", "192.0.2.1")).isInstanceOf(SiteRules.Result.Done.class);
+    }
+
+    @Test
+    void theTablesRefuseEntriesTheApplicationWouldNeverWrite() {
+        SiteRules.Details set = create(a, "Bounds", "block");
+        for (String bad : new String[] {"'{\"Upper.example\"}'", "'{\"a b.example\"}'", "'{\"\"}'", "ARRAY[NULL]::text[]",
+                "ARRAY['a.example' || chr(10) || 'b.example']", "ARRAY[repeat('a', 254)]"}) {
+            assertThatThrownBy(() -> storage.inOrganization(a, Access.READ_WRITE, s -> s.update(
+                    "UPDATE app.site_rule_set SET draft_domains = " + bad + " WHERE id = ?", set.id())))
+                    .as(bad).isInstanceOf(StorageException.class);
+        }
+        assertThatThrownBy(() -> storage.inOrganization(a, Access.READ_WRITE, s -> s.update(
+                "UPDATE app.site_rule_set SET draft_pages = ARRAY['a.example/' || repeat('x', 2000)] WHERE id = ?",
+                set.id()))).isInstanceOf(StorageException.class);
+        // A page of 2,000 characters fits; a current version must exist.
+        storage.inOrganization(a, Access.READ_WRITE, s -> s.update(
+                "UPDATE app.site_rule_set SET draft_pages = ARRAY['a.example/' || repeat('x', 1990)] WHERE id = ?",
+                set.id()));
+        assertThatThrownBy(() -> storage.inOrganization(a, Access.READ_WRITE, s -> s.update(
+                "UPDATE app.site_rule_set SET current_version = 7 WHERE id = ?", set.id())))
+                .isInstanceOf(StorageException.class);
+    }
+
+    @Test
+    void longAuditListsAreCutWithTheNumberLeftOut() {
+        List<String> many = new java.util.ArrayList<>();
+        for (int i = 0; i < 100; i++) {
+            many.add("site-number-" + i + ".example");
+        }
+        String text = SiteRules.list(many);
+        assertThat(text.length()).isLessThanOrEqualTo(500);
+        assertThat(text).startsWith("site-number-0.example, site-number-1.example").matches(".* \\(\\+\\d+ more\\)");
+        assertThat(SiteRules.list(List.of("a.example", "b.example"))).isEqualTo("a.example, b.example");
+    }
 }
