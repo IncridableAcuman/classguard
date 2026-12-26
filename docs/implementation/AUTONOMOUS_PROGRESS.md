@@ -469,3 +469,12 @@ NFR-DEPLOY-003; PA-12), ADR table and records (ADR-002, ADR-007), `CLASSROOM_TRA
 **Follow-up in code:** `device.internal.Connection.ONLINE_LIMIT` is still 180 s and the device page says 180 seconds;
 to be changed to 90 s with its tests after the C-2 work of the parallel session is committed (no agent sends
 heartbeats yet, so nothing shows a difference today). W7 to W13 open.
+
+### Windows agent answers W7, W8, W11 (2026-12-26)
+
+Register §1.28: D-173 (students sign in as standard users; the agent reports an administrator account, the console
+shows it), D-174 (only the account name of the session now, latest value, no display name or history; refines D-166),
+D-161 `APPROVED` A (`agentAddress` = the agent TLS name in the token answer; test authority certificate for the
+installer until D-35). SRS §7.3 now lists the account name and the administrator flag as collected data; §6.3 names
+`agentAddress`. C-5a (Windows agent first step) has every decision it needs; the end-to-end check needs a Windows
+computer (W12). Open: W9 (room code), W10 (installer, signing), W12 (test computer), W13 (agent updates).

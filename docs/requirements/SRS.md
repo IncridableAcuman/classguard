@@ -960,7 +960,7 @@ The conversion does not depend on the language settings of server or browser. Th
 
 | Method and route | Actor | Auth | Permission | Request | Response | Additional errors | Requirement |
 |---|---|---|---|---|---|---|---|
-| POST `/api/v1/enrollment-tokens` | Owner, IT Administrator | Session | `device.enroll` | `count` (1–50), `label` | `id`, `token` (once), `expiresAt` for each; `agentAddress` | 409 more than 200 open | FR-DEV-001 |
+| POST `/api/v1/enrollment-tokens` | Owner, IT Administrator | Session | `device.enroll` | `count` (1–50), `label` | `id`, `token` (once), `expiresAt` for each; `agentAddress` (the server's agent TLS name, D-161) | 409 more than 200 open | FR-DEV-001 |
 | GET `/api/v1/enrollment-tokens` | Owner, IT Administrator | Session | `device.enroll` | `state`, `cursor` | `id`, `label`, `state`, `expiresAt`; never the token | — | FR-DEV-001 |
 | DELETE `/api/v1/enrollment-tokens/{id}` | Owner, IT Administrator | Session | `device.enroll` | — | — | 409 already used | FR-DEV-001 |
 | GET `/api/v1/devices` | Owner, IT Administrator, Read-only Operator | Session | `device.read` | `search`, `state`, `connection`, `os`, `groupId`, `sort`, `cursor` | `id`, `name`, `os`, `connection` (`online`, `offline`, `never_connected`, `checking`), `stale`, `lastSeen`, `state`, `agentVersion` | — | FR-ADM-001, FR-MON-002 |
@@ -1063,8 +1063,9 @@ The last column of §7.1 is the rule for FR-ORG-005. Backups and the log archive
 | Number of missing updates and time of check (SHOULD) | Protection state | No |
 | Network address of the connection | Security and audit | Yes |
 | Heartbeat, task, and policy results | Operation | No |
+| Account name of the interactive session now (for example `PC12\student`), only the latest value, and whether it is an administrator (D-166, D-173, D-174) | Who uses the computer now; administrator accounts can stop the agent | Yes |
 
-**Everything else is not collected**, including user names on the device, files, browsing, location, keystrokes, and screen content.
+**Everything else is not collected**, including display names, a history of sign-ins, other user names on the device, files, browsing, location, keystrokes, and screen content.
 
 ### 7.4 Events to record
 
