@@ -52,7 +52,7 @@ console Vitest 99/99; Playwright 37/37 (5 new in `e2e/rooms.spec.ts`). Known LOW
 to two rooms or a parallel create of one name gives the generic 409; a move counts in the target room's revision and
 record only; revoked and retired devices stay counted in their room.
 
-C-1 to C-4 need no open decision and can be built now. Windows agent answers: register §1.27 and §1.28; C-5a is decided and can be built; its end-to-end check runs on the Product Owner's own Windows computer after DK-A (D-175); C-7 needs W9, W10; agent updates W13.
+C-1 to C-4 need no open decision and can be built now. Windows agent answers: register §1.27 and §1.28; C-5a is decided and can be built; its end-to-end check runs on the Product Owner's own Windows computer after DK-A (D-175); C-7 is decided (room code D-176, MSI and signing D-177); no agent self-update in C-5 (D-178).
 
 ## 4. Open points (not decided by §1.26)
 
@@ -62,5 +62,5 @@ C-1 to C-4 need no open decision and can be built now. Windows agent answers: re
 | CT-2 | Windows versions (D-28) | **Decided** (D-28): Windows 10 22H2 and Windows 11, 64-bit |
 | CT-3 | Delivery time of a rule change | **Decided** (D-157): polling every 30 s, a change arrives within about 30 s |
 | CT-4 | Enforcement in browsers | **Decided** (D-172): Chrome, Edge and Firefox managed policies; other browsers stopped |
-| CT-5 | Room code reusable for many computers (Guardo) against single-use tokens (D-155) | A room token usable up to N times within 24 hours, each use recorded |
+| CT-5 | Room code reusable for many computers (Guardo) against single-use tokens (D-155) | **Decided** (D-176): room enrollment code, up to N uses (default 50, at most 500) within 7 days, each use recorded |
 | CT-6 | Android app, billing | Later; not part of C-1 to C-7 |

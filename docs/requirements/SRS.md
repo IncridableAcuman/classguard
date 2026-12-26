@@ -271,10 +271,10 @@ This document does not name a technology and contains no physical database desig
 | Description | An administrator creates one or more enrollment tokens. |
 | Preconditions | The user has the permission `device.enroll`. |
 | Main flow | 1. The administrator chooses a number from 1 to 50 and an optional label.<br>2. The system shows each token once. |
-| Alternative flow | An unused token can be cancelled. More than 200 open tokens: 409. |
-| Acceptance criteria | 1. A token is shown once and is stored only as a hash. [AC-05.1]<br>2. A token is refused after one successful use, after 24 hours, and after cancellation. [AC-05.1]<br>3. A token has at least 128 bits of randomness. |
+| Alternative flow | An unused token can be cancelled. More than 200 open tokens: 409. **Room enrollment code (D-176):** instead of single-use tokens, the administrator creates a code for one room; it can be used up to N times (default 50, at most 500) within 7 days, each use is recorded, it can be cancelled, and each enrolled device is placed in that room. |
+| Acceptance criteria | 1. A token is shown once and is stored only as a hash. [AC-05.1]<br>2. A token is refused after one successful use, after 24 hours, and after cancellation. [AC-05.1]<br>3. A token has at least 128 bits of randomness.<br>4. A room enrollment code is refused after N uses, after 7 days, and after cancellation; it is shown once, stored only as a hash, and has at least 128 bits of randomness (D-176). |
 | Dependencies | FR-IAM-007 |
-| Security | A stolen token allows one unwanted device. Short validity and the audit record limit this. |
+| Security | A stolen token allows one unwanted device. Short validity and the audit record limit this. A stolen room code allows up to its remaining uses within its 7 days; N, the records and cancellation limit this (D-176). |
 | Verification | AT-022, AT-023 |
 
 #### FR-DEV-002 — Enroll a device

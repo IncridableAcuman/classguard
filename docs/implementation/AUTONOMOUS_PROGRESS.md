@@ -485,3 +485,11 @@ Register §1.29, D-175: the C-5a end-to-end check runs on the Product Owner's ow
 development and unit tests stay on the Linux machine. Before that run the server needs DK-A (own user
 `classguard-server`, systemd, no Docker or sudo rights) and a test certificate for its LAN name; the Product Owner runs
 the `sudo` and Windows administrator steps. No VM. Open: W9, W10, W13.
+
+### Windows agent answers W9, W10, W13: sheet complete (2026-12-26)
+
+Register §1.30: D-176 (room enrollment code: one room, up to N uses, default 50, at most 500, within 7 days, each use
+recorded, cancellable; an exception to D-155 for this kind of code only; SRS FR-DEV-001 alternative flow, criterion 4,
+security), D-177 (signed MSI with silent mode; code-signing certificate before the pilot, test signature until then),
+D-178 (no agent self-update in C-5; signed rule sets from the first agent version; self-update before the pilot ends).
+Every question of `WINDOWS_AGENT_DECISION_REQUESTS.md` is answered. Nothing of the agent is built yet.
