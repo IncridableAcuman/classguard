@@ -28,9 +28,37 @@ const (
 // ErrNotEnrolled means that the agent has no stored enrollment yet.
 var ErrNotEnrolled = errors.New("not enrolled")
 
-// Prepare makes the data directory private (Windows: only SYSTEM; elsewhere 0700) if it does not exist.
+// ErrUntrustedDir means that the data directory is controlled by someone other than the service account or the
+// administrators (for example a student made it before the agent was installed); the agent then refuses to keep its
+// key there. An administrator removes the directory and enrolls again.
+var ErrUntrustedDir = errors.New("data directory is not private")
+
+// Prepare is called by enroll and install, which an administrator runs: it makes the data directory if needed,
+// refuses one that someone else controls (ErrUntrustedDir), and opens it to the administrators for the moment
+// (Windows: SYSTEM and Administrators; elsewhere 0700 of the owner). Close must follow.
 func Prepare(dir string) error {
-	return makePrivateDir(dir)
+	if err := makeDir(dir); err != nil {
+		return err
+	}
+	if err := checkDir(dir); err != nil {
+		return err
+	}
+	return openDir(dir)
+}
+
+// Close leaves the data directory and its files to the service account only (D-171, Windows: SYSTEM only; the
+// files inherit it).
+func Close(dir string) error {
+	return closeDir(dir)
+}
+
+// Secure is called when the service starts: the directory must exist and be controlled by nobody else
+// (ErrUntrustedDir); it is then closed to the service account again.
+func Secure(dir string) error {
+	if err := checkDir(dir); err != nil {
+		return err
+	}
+	return closeDir(dir)
 }
 
 // Load reads state.json.

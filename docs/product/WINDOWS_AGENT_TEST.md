@@ -33,7 +33,11 @@ Start-Service ClassGuardAgent
 ```
 
 `-address` is needed only while the name is not in the network's DNS; the certificate is still checked against the
-name. The key and state are in `C:\ProgramData\ClassGuard`, readable only by SYSTEM.
+name. The key and state are in `C:\ProgramData\ClassGuard`, readable only by SYSTEM. `enroll` and `install` open the
+folder to the administrators while they run and close it to SYSTEM again at the end; the service closes it again at
+every start. A folder that someone else made in advance (every user may make folders in `C:\ProgramData`), a link or
+junction in its place, or a folder whose access list lets anyone other than SYSTEM or Administrators in is refused
+("data directory is not private"): remove it and enroll again.
 
 ## 3. What to look at
 
@@ -44,6 +48,8 @@ name. The key and state are in `C:\ProgramData\ClassGuard`, readable only by SYS
 | Sign out (sign-in screen) | After the next heartbeat: "Nobody reported" |
 | `Stop-Service ClassGuardAgent` | The device is offline after 90 s |
 | Revoke the device in the console | The agent is refused (401); nothing else changes on the computer |
+| Before enrolling, as an ordinary (student) account: `New-Item -ItemType Directory C:\ProgramData\ClassGuard`; then `enroll` as administrator | Refused with "data directory is not private"; no `device.key` written; works after the folder is removed |
+| `Get-Acl C:\ProgramData\ClassGuard \| Format-List` after `install` and after the service started | Only `NT AUTHORITY\SYSTEM` with full control, inheritance off |
 
 ## 4. Remove after the test
 

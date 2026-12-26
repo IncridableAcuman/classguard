@@ -539,3 +539,17 @@ go vet Linux and Windows, go test green, Windows amd64 build. Real run: Linux ag
 on native PostgreSQL (structure version 25): enroll → pending, heartbeats → active, `device.enrolled` and
 `device.activated`, revoked → 401 with backoff, 0 token occurrences in the server log and agent files, 0 ERROR lines.
 Windows test steps in `docs/product/WINDOWS_AGENT_TEST.md`; needs DK-A (own server user) first.
+
+### Windows agent: data folder risks of the C-5a audit fixed (2026-12-26)
+
+Found in the audit of the C-5a commits: (1) an existing `C:\ProgramData\ClassGuard` was used without a check, so a
+student could make it before the installation, own it and read `device.key` (machine DPAPI opens for every local
+user); (2) the folder was made for SYSTEM only by the administrator who runs `enroll`, who then could not write the key
+(and `install` could not read `state.json`). Now package `state` refuses a link or junction, something that is not a
+directory, and a folder whose owner or access list lets anyone other than SYSTEM or Administrators in
+(`ErrUntrustedDir`); `enroll` and `install` open it to SYSTEM and Administrators and close it to SYSTEM only at the
+end (D-171), the service closes it at every start before it writes its log. Elsewhere the same checks with the owner's
+uid and 0700. Checks: go vet Linux and Windows, go test (new state tests; the Windows access-list test compiles but
+needs a Windows computer), Windows amd64 build; real Linux agent against the insecure-test server: a link in place of
+the folder is refused with nothing written, a 0777 folder of the same user is tightened to 0700, enroll and heartbeat
+→ active. **Not run on Windows** (D-175 test steps updated). Not accepted.

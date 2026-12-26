@@ -93,6 +93,8 @@ func enroll(args []string) error {
 	if err := state.Prepare(*dir); err != nil {
 		return fmt.Errorf("data directory: %w", err)
 	}
+	// Whatever happens next, the directory is left to the service account only (D-171).
+	defer closeDir(*dir)
 	protector := devicekey.Default()
 	key, err := devicekey.Load(*dir, protector)
 	if errors.Is(err, devicekey.ErrNoKey) {
@@ -159,6 +161,10 @@ func run(args []string) error {
 	if err != nil {
 		return err
 	}
+	// Before anything is written there (the service log too): a directory someone else controls is refused.
+	if err := state.Secure(*dir); err != nil {
+		return fmt.Errorf("data directory: %w", err)
+	}
 	log, closeLog := logger(*dir, asService)
 	defer closeLog()
 	agent, err := prepare(*dir, log)
@@ -215,10 +221,22 @@ func install(args []string) error {
 	if err != nil {
 		return err
 	}
+	if err := state.Prepare(*dir); err != nil {
+		return fmt.Errorf("data directory: %w", err)
+	}
+	defer closeDir(*dir)
 	if _, err := state.Load(*dir); err != nil {
 		return fmt.Errorf("%w: run enroll first", err)
 	}
 	return winsvc.Install(exe, *dir)
+}
+
+// closeDir leaves the data directory to the service account only; a failure is reported, the directory may then
+// still be open to the administrators.
+func closeDir(dir string) {
+	if err := state.Close(dir); err != nil {
+		fmt.Fprintln(os.Stderr, "classguard-agent: could not close the data directory:", err)
+	}
 }
 
 const maxLog = 1 << 20
