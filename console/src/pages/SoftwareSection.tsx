@@ -4,6 +4,7 @@ import { describeError } from '../api/client';
 import { useLoad } from '../components/useLoad';
 import { ErrorState, Loading } from '../components/States';
 import { dateTime } from '../format';
+import { Badge } from '../components/ui/badge';
 import { Card } from '../components/ui/card';
 import { Input } from '../components/ui/input';
 import { Table, TableBody, TableCell, TableHead, TableHeader, TableRow } from '../components/ui/table';
@@ -18,6 +19,7 @@ const SHOWN = 300;
  */
 export function SoftwareSection({ deviceId }: { deviceId: string }) {
   const load = useLoad((signal) => api.deviceSoftware(deviceId, signal), [deviceId]);
+  const patterns = useLoad((signal) => api.unwantedSoftware(signal).catch(() => ({ items: [] })), []);
   const [search, setSearch] = useState('');
   const software = load.data?.software;
   const found = useMemo(() => {
@@ -25,6 +27,11 @@ export function SoftwareSection({ deviceId }: { deviceId: string }) {
     const items = software?.items ?? [];
     return term ? items.filter((p) => p.name.toLowerCase().includes(term)) : items;
   }, [software, search]);
+  const unwanted = useMemo(() => {
+    const list = (patterns.data?.items ?? []).map((p) => p.pattern.toLowerCase());
+    return (name: string) => list.some((p) => name.toLowerCase().includes(p));
+  }, [patterns.data]);
+  const unwantedCount = (software?.items ?? []).filter((p) => unwanted(p.name)).length;
 
   return (
     <Card as="section" aria-labelledby="software-title" className="mt-5">
@@ -48,6 +55,11 @@ export function SoftwareSection({ deviceId }: { deviceId: string }) {
               {search.trim() ? `${found.length} of ${software.total} programs` : `${software.total} programs`} ·
               collected {dateTime(software.collectedAt)} (computer clock)
             </p>
+            {unwantedCount > 0 && (
+              <Badge variant="warning" data-testid="software-unwanted">
+                {unwantedCount} on the unwanted list
+              </Badge>
+            )}
           </div>
           {found.length === 0 ? (
             <p className="text-muted-foreground">No program matches.</p>
@@ -63,7 +75,10 @@ export function SoftwareSection({ deviceId }: { deviceId: string }) {
               <TableBody>
                 {found.slice(0, SHOWN).map((p) => (
                   <TableRow key={`${p.name}\u0000${p.version ?? ''}`}>
-                    <TableCell>{p.name}</TableCell>
+                    <TableCell>
+                      {p.name}
+                      {unwanted(p.name) && <Badge variant="warning" className="ml-2">Unwanted</Badge>}
+                    </TableCell>
                     <TableCell>{p.version ?? '—'}</TableCell>
                     <TableCell>{p.publisher ?? '—'}</TableCell>
                   </TableRow>

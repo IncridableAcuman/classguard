@@ -22,6 +22,7 @@ function serve(device: DeviceDetails | (() => unknown), permissions = IT_ADMIN, 
     'GET /api/v1/groups': page([group()]),
     'GET /api/v1/devices/d-1/inventory': { status: 200, body: { inventory: null } },
     'GET /api/v1/devices/d-1/software': { status: 200, body: { software: null } },
+    'GET /api/v1/unwanted-software': { status: 200, body: { items: [] } },
     'GET /api/v1/devices/d-1/effective-rules': { status: 200, body: { checksum: 'c'.repeat(64), keyId: null, signed: false, content: { room: null, timeZone: 'Asia/Tashkent', outsideLessons: null, lessons: [], ruleSets: {} } } },
     ...extra,
   });
@@ -285,6 +286,9 @@ describe('device details', () => {
 
   it('lists the installed software and narrows it by a search (FR-INV-001 AC-07.2)', async () => {
     serve(details(), IT_ADMIN, {
+      'GET /api/v1/unwanted-software': { status: 200, body: { items: [
+        { id: 'u-1', pattern: 'roblox', note: null, createdAt: '2026-12-26T10:00:00Z', createdByName: 'A', devices: 1 },
+      ] } },
       'GET /api/v1/devices/d-1/software': {
         status: 200,
         body: {
@@ -305,6 +309,8 @@ describe('device details', () => {
     // Device values are plain text.
     expect(within(section).getByText('<i>Roblox Player</i>')).toBeInTheDocument();
     expect(within(section).getByTestId('software-count')).toHaveTextContent('3 programs');
+    expect(within(section).getByTestId('software-unwanted')).toHaveTextContent('1 on the unwanted list');
+    expect(within(section).getByText('Unwanted')).toBeInTheDocument();
     await userEvent.setup().type(within(section).getByLabelText('Search programs'), 'zip');
     expect(within(section).getByTestId('software-count')).toHaveTextContent('1 of 3 programs');
     expect(within(section).queryByText('Zoom Workplace')).not.toBeInTheDocument();

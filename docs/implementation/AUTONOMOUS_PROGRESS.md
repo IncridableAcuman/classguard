@@ -654,7 +654,7 @@ A-1, FR-INV-001 AC-07.2 (map 9.1, 9.5): change file 0035 `app.device_software` (
 it; at most 3000; name and version unique); history `software_received`, then `software_changed` naming installs,
 version changes and removals (500 characters, rest counted); `GET /api/v1/devices/{id}/software` (`device.read`, room
 reach, `search`). Agent: Windows "Apps and features" registry lists of the computer (64 and 32 bit; system
-components, updates and child entries left out; per-user installs not read), Linux dpkg status; sent with the
+components, updates and child entries left out; per-user lists of the loaded user hives), Linux dpkg status; sent with the
 inventory. Console: "Installed software" on the device page with a search.
 
 A-2, APP-01 (map 9.3, 9.4, 9.6 as detection): change file 0037 `app.unwanted_software` (name contains, case
