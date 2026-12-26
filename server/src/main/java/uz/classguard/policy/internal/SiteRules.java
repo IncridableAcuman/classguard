@@ -18,6 +18,7 @@ import uz.classguard.audit.api.AuditLog;
 import uz.classguard.audit.api.AuditRecord;
 import uz.classguard.audit.api.AuditResult;
 import uz.classguard.device.api.RoomReach;
+import uz.classguard.device.api.RoomRules;
 import uz.classguard.platform.api.Access;
 import uz.classguard.platform.api.AuditStorageState;
 import uz.classguard.platform.api.ConsoleAuthentication.ConsolePrincipal;
@@ -44,7 +45,7 @@ import uz.classguard.platform.api.StorageSession;
  * Every change locks the rule set row and writes one audit record in the same transaction; changes are refused in
  * the storage state.
  */
-public class SiteRules {
+public class SiteRules implements RoomRules {
 
     public static final int MAX_ROOMS = 200;
     static final String MODE_BLOCK = "block";
@@ -216,6 +217,8 @@ public class SiteRules {
             if (!draft.equals(before.draft())) {
                 details.put("draft_before", before.draft().describe());
                 details.put("draft_after", draft.describe());
+                changes(details, "domains", before.draft().domains(), draft.domains());
+                changes(details, "pages", before.draft().pages(), draft.pages());
             }
             record(s, admin, requestId, address, "siterules.changed", id, newName, details);
             return new Result.Done(load(s, id, false));
@@ -366,6 +369,23 @@ public class SiteRules {
         });
     }
 
+    @Override
+    public Optional<String> endForDeletedRoom(StorageSession s, UUID room, String roomName, ConsolePrincipal actor,
+            String requestId, String address) {
+        Optional<Row> ended = s.queryOne("DELETE FROM app.room_site_rules a USING app.site_rule_set r"
+                + " WHERE a.room_id = ? AND r.organization_id = a.organization_id AND r.id = a.rule_set_id"
+                + " RETURNING r.id, r.name", room);
+        ended.ifPresent(r -> {
+            TreeMap<String, String> details = new TreeMap<>();
+            details.put("rooms_removed", "1");
+            details.put("rooms", roomName);
+            details.put("reason", "room_deleted");
+            record(s, actor, requestId, address, "siterules.assignment_changed", r.getUuid("id"), r.getString("name"),
+                    details);
+        });
+        return ended.map(r -> r.getString("name"));
+    }
+
     // ---------------------------------------------------------------- helpers
 
     private Details load(StorageSession s, UUID id, boolean lock) {
@@ -400,6 +420,37 @@ public class SiteRules {
         return new Details(r.getUuid("id"), r.getString("name"), draft, published, r.getInstant("draft_changed_at"),
                 r.getString("draft_changed_by_name"), r.getInteger("current_version"), List.copyOf(versions), named,
                 r.getInstant("created_at"), r.getInstant("archived_at"), r.getLong("revision"));
+    }
+
+    /**
+     * Which entries a draft change added and removed, so an unpublished draft is traceable too; each list is cut to
+     * the 500 characters of an audit value, with the number of entries left out.
+     */
+    static void changes(TreeMap<String, String> details, String field, List<String> before, List<String> after) {
+        Set<String> was = new LinkedHashSet<>(before);
+        Set<String> now = new LinkedHashSet<>(after);
+        List<String> added = after.stream().filter(e -> !was.contains(e)).toList();
+        List<String> removed = before.stream().filter(e -> !now.contains(e)).toList();
+        if (!added.isEmpty()) {
+            details.put(field + "_added", list(added));
+        }
+        if (!removed.isEmpty()) {
+            details.put(field + "_removed", list(removed));
+        }
+    }
+
+    static String list(List<String> entries) {
+        StringBuilder text = new StringBuilder();
+        for (int i = 0; i < entries.size(); i++) {
+            String next = (i == 0 ? "" : ", ") + entries.get(i);
+            String rest = " (+" + (entries.size() - i) + " more)";
+            boolean last = i == entries.size() - 1;
+            if (text.length() + next.length() + (last ? 0 : " (+9999 more)".length()) > 500) {
+                return text + rest;
+            }
+            text.append(next);
+        }
+        return text.toString();
     }
 
     private static List<String> lines(String joined) {

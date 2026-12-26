@@ -50,7 +50,8 @@ class DeviceRoomsDatabaseTest {
         testStorage = new TestStorage(database, material);
         storage = testStorage.storage();
         audit = TestAuditLogs.real();
-        rooms = new DeviceRooms(storage, audit, () -> false, Clock.systemUTC());
+        rooms = new DeviceRooms(storage, audit, () -> false,
+                (s, room, name, actor, request, address) -> java.util.Optional.empty(), Clock.systemUTC());
         directory = new DeviceDirectory(storage, Clock.systemUTC());
         a = organization("rooms-a");
         b = organization("rooms-b");

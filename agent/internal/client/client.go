@@ -1,0 +1,158 @@
+// Package client speaks the agent API of the server (SRS §6.3) over TLS with the device key (ADR-009).
+// The agent always starts the connection and checks the server certificate and name before sending anything
+// (FR-AGENT-003/1); no setting switches that check off (FR-AGENT-003/2).
+package client
+
+import (
+	"bytes"
+	"context"
+	"crypto/tls"
+	"crypto/x509"
+	"encoding/json"
+	"errors"
+	"fmt"
+	"io"
+	"net"
+	"net/http"
+	"strconv"
+	"time"
+)
+
+// Client talks to one server.
+type Client struct {
+	base string
+	http *http.Client
+}
+
+// New builds a client for server ("name" or "name:port") that trusts only the given authorities and presents
+// the device certificate. TLS 1.2 is the minimum; Go prefers TLS 1.3 (D-161).
+func New(server string, authorities []byte, device tls.Certificate) (*Client, error) {
+	pool := x509.NewCertPool()
+	if !pool.AppendCertsFromPEM(authorities) {
+		return nil, errors.New("no certificate authority in the given file")
+	}
+	host := server
+	if h, _, err := net.SplitHostPort(server); err == nil {
+		host = h
+	}
+	config := &tls.Config{
+		RootCAs:    pool,
+		ServerName: host,
+		MinVersion: tls.VersionTLS12,
+		GetClientCertificate: func(*tls.CertificateRequestInfo) (*tls.Certificate, error) {
+			return &device, nil
+		},
+	}
+	transport := &http.Transport{
+		TLSClientConfig:     config,
+		ForceAttemptHTTP2:   true,
+		TLSHandshakeTimeout: 15 * time.Second,
+		IdleConnTimeout:     90 * time.Second,
+		MaxIdleConns:        2,
+		Proxy:               nil, // a school proxy that breaks TLS would fail the name check anyway
+	}
+	return &Client{base: "https://" + server, http: &http.Client{Transport: transport, Timeout: 30 * time.Second}}, nil
+}
+
+// Error is an answer other than success.
+type Error struct {
+	Status     int
+	Code       string // the "code" of the error body, for example credential_refused
+	Field      string
+	RetryAfter time.Duration
+}
+
+func (e *Error) Error() string {
+	if e.Field != "" {
+		return fmt.Sprintf("server answered %d %s (%s)", e.Status, e.Code, e.Field)
+	}
+	return fmt.Sprintf("server answered %d %s", e.Status, e.Code)
+}
+
+// EnrollRequest is the body of POST /agent/v1/enroll. Token is never logged.
+type EnrollRequest struct {
+	Token         string `json:"token"`
+	PublicKey     string `json:"publicKey"`
+	Name          string `json:"name"`
+	OS            string `json:"os"`
+	OSVersion     string `json:"osVersion,omitempty"`
+	AgentVersion  string `json:"agentVersion"`
+	KeyProtection string `json:"keyProtection,omitempty"`
+}
+
+// Enrolled is the answer of a successful enrollment.
+type Enrolled struct {
+	DeviceID    string    `json:"deviceId"`
+	Fingerprint string    `json:"fingerprint"`
+	ExpiresAt   time.Time `json:"expiresAt"`
+}
+
+// Enroll redeems the token for the device key of the connection.
+func (c *Client) Enroll(ctx context.Context, r EnrollRequest) (Enrolled, error) {
+	var out Enrolled
+	err := c.post(ctx, "/agent/v1/enroll", r, &out)
+	return out, err
+}
+
+// Beat is the body of POST /agent/v1/heartbeat; the device itself is known only from the TLS key.
+type Beat struct {
+	AgentVersion        string `json:"agentVersion"`
+	OSVersion           string `json:"osVersion,omitempty"`
+	KeyProtection       string `json:"keyProtection,omitempty"`
+	SessionAccount      string `json:"sessionAccount,omitempty"`
+	SessionAccountAdmin *bool  `json:"sessionAccountAdmin,omitempty"`
+}
+
+// BeatAnswer is the answer of an accepted heartbeat.
+type BeatAnswer struct {
+	ServerTime      time.Time         `json:"serverTime"`
+	IntervalSeconds int               `json:"intervalSeconds"`
+	Tasks           []json.RawMessage `json:"tasks"`
+	PolicyChanged   bool              `json:"policyChanged"`
+}
+
+// Heartbeat sends one heartbeat.
+func (c *Client) Heartbeat(ctx context.Context, b Beat) (BeatAnswer, error) {
+	var out BeatAnswer
+	err := c.post(ctx, "/agent/v1/heartbeat", b, &out)
+	return out, err
+}
+
+const maxAnswer = 1 << 20
+
+func (c *Client) post(ctx context.Context, path string, body, out any) error {
+	data, err := json.Marshal(body)
+	if err != nil {
+		return err
+	}
+	req, err := http.NewRequestWithContext(ctx, http.MethodPost, c.base+path, bytes.NewReader(data))
+	if err != nil {
+		return err
+	}
+	req.Header.Set("Content-Type", "application/json")
+	req.Header.Set("Accept", "application/json")
+	resp, err := c.http.Do(req)
+	if err != nil {
+		return err
+	}
+	defer resp.Body.Close()
+	answer, err := io.ReadAll(io.LimitReader(resp.Body, maxAnswer))
+	if err != nil {
+		return err
+	}
+	if resp.StatusCode/100 != 2 {
+		e := &Error{Status: resp.StatusCode}
+		var problem struct {
+			Code  string `json:"code"`
+			Field string `json:"field"`
+		}
+		if json.Unmarshal(answer, &problem) == nil {
+			e.Code, e.Field = problem.Code, problem.Field
+		}
+		if s, err := strconv.Atoi(resp.Header.Get("Retry-After")); err == nil && s > 0 {
+			e.RetryAfter = time.Duration(s) * time.Second
+		}
+		return e
+	}
+	return json.Unmarshal(answer, out)
+}

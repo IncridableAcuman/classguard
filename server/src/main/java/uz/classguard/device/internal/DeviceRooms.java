@@ -97,12 +97,15 @@ public class DeviceRooms {
         }
     }
 
+    private final uz.classguard.device.api.RoomRules roomRules;
     private final Storage storage;
     private final AuditLog audit;
     private final AuditStorageState storageState;
     private final Clock clock;
 
-    public DeviceRooms(Storage storage, AuditLog audit, AuditStorageState storageState, Clock clock) {
+    public DeviceRooms(Storage storage, AuditLog audit, AuditStorageState storageState,
+            uz.classguard.device.api.RoomRules roomRules, Clock clock) {
+        this.roomRules = roomRules;
         this.storage = storage;
         this.audit = audit;
         this.storageState = storageState;
@@ -265,11 +268,14 @@ public class DeviceRooms {
                 return new Result.NotFound();
             }
             int devices = s.update("DELETE FROM app.room_device WHERE room_id = ?", id);
+            Optional<String> siteRules = roomRules.endForDeletedRoom(s, id, found.get().name(), admin, requestId,
+                    address);
             if (s.update("DELETE FROM app.room WHERE id = ?", id) != 1) {
                 throw new IllegalStateException("room delete: room not deleted");
             }
             TreeMap<String, String> details = new TreeMap<>();
             details.put("devices_removed", Integer.toString(devices));
+            siteRules.ifPresent(name -> details.put("site_rules_ended", name.length() > 500 ? name.substring(0, 500) : name));
             record(s, admin, requestId, address, "room.deleted", "room", id, found.get().name(), details);
             return new Result.Deleted();
         });

@@ -29,8 +29,9 @@ class DeviceConfiguration {
 
     /** Branches and rooms (classroom track C-1, D-165). */
     @Bean
-    DeviceRooms deviceRooms(Storage storage, AuditLog audit, AuditStorageState storageState) {
-        return new DeviceRooms(storage, audit, storageState, Clock.systemUTC());
+    DeviceRooms deviceRooms(Storage storage, AuditLog audit, AuditStorageState storageState,
+            uz.classguard.device.api.RoomRules roomRules) {
+        return new DeviceRooms(storage, audit, storageState, roomRules, Clock.systemUTC());
     }
 
     /** Creation of pending devices by enrollment (approved arrow enrollment → device, D-110 option A). */
