@@ -33,4 +33,5 @@
     <include file="0021-rooms.sql" relativeToChangelogFile="true"/>
     <include file="0022-site-rules.sql" relativeToChangelogFile="true"/>
     <include file="0023-agent-heartbeat.sql" relativeToChangelogFile="true"/>
+    <include file="0024-site-rule-bounds.sql" relativeToChangelogFile="true"/>
 </databaseChangeLog>
