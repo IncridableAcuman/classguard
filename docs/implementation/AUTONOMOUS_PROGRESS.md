@@ -300,3 +300,12 @@ D-159. Retention of invitations, password resets and sessions (same SRS §7.1 co
 extended without the PO: invitations also lack an end time for accepted and cancelled rows. **Recommendation:** the PO
 confirms whether the §7.1 times are working values for all retention rows (as for tokens), and decides PA-21.
 Done instead: `RetentionOnlyInTheRetentionProgramTest` (no server class uses a retention class; none is a Spring bean).
+
+### M4-1 decision package, second pass (2026-12-26)
+
+`M4_1_DECISION_REQUESTS.md` Part II (§7–§12): verification of §1–§5, new analyses of D-158 and PA-11, and a numbered
+answer sheet (Q1–Q10). Corrections found: FR-AUD-004/1 limits are written for sign-in failures and the code counts only
+`signin.*`, so enrollment refusals need an own budget decision (Q7); the per-address limit does not bound a distributed
+flood; a shared NAT address can block enrollment for 15 minutes (Q4); the D-120 exception ends when the agent name is
+reachable from the network (before M4-2); ADR-008's status line and COMMUNICATION_ARCHITECTURE §3 are stale. Hard
+blockers to start M4-1: D-110 rest, D-158; needed before the endpoint: D-159, D-160, PA-11. No status changed.
