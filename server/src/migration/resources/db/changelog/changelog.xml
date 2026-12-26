@@ -53,4 +53,5 @@
     <include file="0041-report-schedules.sql" relativeToChangelogFile="true"/>
     <include file="0042-dashboard.sql" relativeToChangelogFile="true"/>
     <include file="0043-audit-chain-check.sql" relativeToChangelogFile="true"/>
+    <include file="0044-audit-retention.sql" relativeToChangelogFile="true"/>
 </databaseChangeLog>

@@ -227,9 +227,9 @@ class At107RightsListTest {
                         "app.user_known_browser classguard_app DELETE,INSERT,SELECT",
                         "app.user_session classguard_app DELETE,INSERT,SELECT",
                         "audit.organization_record classguard_app INSERT,SELECT",
-                        "audit.organization_record classguard_retention INSERT,SELECT",
+                        "audit.organization_record classguard_retention DELETE,INSERT,SELECT",
                         "audit.platform_record classguard_app INSERT,SELECT",
-                        "audit.platform_record classguard_retention INSERT,SELECT")));
+                        "audit.platform_record classguard_retention DELETE,INSERT,SELECT")));
     }
 
     /** UPDATE only on the listed columns: the sign-in name, identities and hashes can never be changed. */

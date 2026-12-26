@@ -27,6 +27,7 @@ class RetentionOnlyInTheRetentionProgramTest {
     void theRetentionClassesExistInTheServerClasses() {
         assertThat(SERVER.contain("uz.classguard.enrollment.internal.retention.EnrollmentTokenRetention")).isTrue();
         assertThat(SERVER.contain("uz.classguard.identity.internal.retention.SignInFailureRetention")).isTrue();
+        assertThat(SERVER.contain("uz.classguard.audit.internal.retention.AuditRetention")).isTrue();
         assertThat(SERVER.contain("uz.classguard.retention.RetentionProgram")).isFalse();
     }
 

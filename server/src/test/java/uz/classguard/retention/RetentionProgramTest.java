@@ -183,16 +183,16 @@ class RetentionProgramTest {
                 .doesNotContain("secret-value");
     }
 
-    /** The retention account has only the rights of its task. */
+    /** The retention account has only the rights of its task: it may remove old audit records, never change one. */
     @Test
     void theAccountHasOnlyTheRightsOfItsTask() {
         for (String statement : List.of("SELECT count(*) FROM app.user_account;",
                 "INSERT INTO app.sign_in_failure (id, key_hash, network, occurred_at, kind)"
                         + " VALUES (gen_random_uuid(), repeat('a', 64), 'x', now(), 'password');",
-                "DELETE FROM audit.platform_record;", "TRUNCATE app.sign_in_failure;",
+                "UPDATE audit.platform_record SET actor_name = 'x';", "TRUNCATE app.sign_in_failure;",
                 "SELECT count(*) FROM app.operator_account;", "SELECT token_hash FROM app.enrollment_token;",
                 "SELECT label FROM app.enrollment_token;", "UPDATE app.enrollment_token SET state = 'cancelled';",
-                "DELETE FROM audit.organization_record;", "SELECT * FROM lookup.organization_list(NULL, 10);",
+                "UPDATE audit.organization_record SET actor_name = 'x';", "SELECT * FROM lookup.organization_list(NULL, 10);",
                 "SELECT count(*) FROM app.device;")) {
             assertThat(database.psql("classguard", "SET ROLE classguard_retention; " + statement).getExitCode())
                     .as(statement).isNotZero();
@@ -207,6 +207,56 @@ class RetentionProgramTest {
             Run run = run(marked.retentionArguments(material));
             assertThat(run.code()).isEqualTo(3);
             assertThat(run.err()).contains("this database has the test mark");
+        }
+    }
+
+    /**
+     * Device map 13.10 (SRS §7.1 AuditEvent: 1 year; FR-AUD-002 main flow 4): records older than one year are removed
+     * from the beginning of the chain with a record of the last removed position, and the rest stays verifiable.
+     */
+    @Test
+    void removesAuditRecordsOlderThanOneYearAndKeepsTheChainVerifiable() {
+        organizations();
+        java.util.UUID orgId = java.util.UUID.fromString(ORG_A);
+        uz.classguard.platform.api.OrganizationId org = new uz.classguard.platform.api.OrganizationId(orgId);
+        try (uz.classguard.support.TestStorage storage = new uz.classguard.support.TestStorage(database, material)) {
+            uz.classguard.audit.api.AuditLog audit = uz.classguard.audit.internal.TestAuditLogs.real();
+            long start = Long.parseLong(sql("SELECT last_position FROM app.organization_chain WHERE organization_id"
+                    + " = '" + ORG_A + "';"));
+            for (int i = 0; i < 5; i++) {
+                storage.storage().inOrganization(org, uz.classguard.platform.api.Access.READ_WRITE,
+                        s -> audit.recordInOrganization(s, new uz.classguard.audit.api.AuditRecord("r",
+                                uz.classguard.audit.api.ActorKind.SYSTEM, null, null, null, "user.changed",
+                                uz.classguard.audit.api.AuditResult.SUCCESS, null, null, null,
+                                new java.util.TreeMap<>())));
+            }
+            // A part for the month 400 days ago, then the first three new records (and every older one) move there.
+            sql("DO $$ DECLARE m date := date_trunc('month', now() - interval '400 days')::date; BEGIN"
+                    + " EXECUTE format('CREATE TABLE IF NOT EXISTS audit.organization_record_old_%s PARTITION OF"
+                    + " audit.organization_record FOR VALUES FROM (%L) TO (%L)', to_char(m, 'YYYY_MM'), m,"
+                    + " (m + interval '1 month')::date); END $$;"
+                    + " UPDATE audit.organization_record SET stored_at = now() - interval '400 days'"
+                    + " WHERE organization_id = '" + ORG_A + "' AND position <= " + (start + 3) + ";");
+
+            Run run = run(database.retentionArguments(material));
+
+            assertThat(run.code()).as(run.err()).isZero();
+            assertThat(run.out()).contains("audit record(s) older than one year removed");
+            assertThat(sql("SELECT min(position) FROM audit.organization_record WHERE organization_id = '" + ORG_A
+                    + "';")).isEqualTo(Long.toString(start + 4));
+            assertThat(sql("SELECT (details ->> 'last_removed_position') || '|' || (details ->> 'removed')"
+                    + " FROM audit.organization_record WHERE organization_id = '" + ORG_A + "' AND action ="
+                    + " 'audit.records_removed' ORDER BY position DESC LIMIT 1;"))
+                    .isEqualTo((start + 3) + "|" + (start + 3));
+            assertThat(new uz.classguard.audit.internal.ChainCheck(storage.storage()).verify(org, List.of())
+                    .problemCount()).isZero();
+
+            // A second run removes nothing more in this chain.
+            String before = sql("SELECT count(*) FROM audit.organization_record WHERE organization_id = '" + ORG_A
+                    + "';");
+            assertThat(run(database.retentionArguments(material)).code()).isZero();
+            assertThat(sql("SELECT count(*) FROM audit.organization_record WHERE organization_id = '" + ORG_A
+                    + "';")).isEqualTo(before);
         }
     }
 }

@@ -40,6 +40,7 @@ const ACTIONS: [string, string][] = [
   ['access.unusual_sign_in', 'Unusual sign-in'],
   ['device.suspected_copy', 'Suspected copy'],
   ['audit.exported', 'Audit log exported'],
+  ['audit.records_removed', 'Records older than one year removed'],
 ];
 
 interface Filter { from?: string; to?: string; action?: string }
@@ -76,7 +77,7 @@ export function AuditPage() {
         <div>
           <h1 id="audit-page-title">Audit log</h1>
           <p className="text-muted-foreground">
-            Every change and sign-in in the organization, newest first. Records are kept unchanged and cannot be deleted.
+            Every change and sign-in in the organization, newest first. Records cannot be changed or deleted; after one year they are removed automatically.
           </p>
         </div>
         <div className="flex gap-2">

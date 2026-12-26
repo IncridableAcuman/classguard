@@ -20,6 +20,7 @@ import java.util.Set;
 import java.util.regex.Pattern;
 import org.springframework.jdbc.datasource.DataSourceTransactionManager;
 import uz.classguard.audit.internal.AuditLogs;
+import uz.classguard.audit.internal.retention.AuditRetention;
 import uz.classguard.enrollment.internal.retention.EnrollmentTokenRetention;
 import uz.classguard.identity.internal.retention.SignInFailureRetention;
 import uz.classguard.platform.api.StorageException;
@@ -124,9 +125,11 @@ public final class RetentionProgram {
             long deleted = new SignInFailureRetention(storage, AuditLogs.jdbc(), Clock.systemUTC()).run();
             EnrollmentTokenRetention.Outcome tokens = new EnrollmentTokenRetention(storage, AuditLogs.jdbc(),
                     Clock.systemUTC()).run();
+            AuditRetention.Outcome records = new AuditRetention(storage, AuditLogs.jdbc(), Clock.systemUTC()).run();
             out.println("retention: done; " + deleted + " failed sign-in(s) deleted; " + tokens.deleted()
                     + " enrollment token(s) deleted in " + tokens.organizationsWithDeletions() + " of "
-                    + tokens.organizations() + " organization(s)");
+                    + tokens.organizations() + " organization(s); " + records.removed() + " audit record(s) older"
+                    + " than one year removed in " + records.chainsWithRemovals() + " chain(s)");
             return 0;
         } catch (StorageException e) {
             err.println("retention: database failure (SQLSTATE " + e.sqlState() + ")");
