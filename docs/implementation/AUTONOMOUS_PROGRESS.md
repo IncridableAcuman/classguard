@@ -300,3 +300,29 @@ D-159. Retention of invitations, password resets and sessions (same SRS §7.1 co
 extended without the PO: invitations also lack an end time for accepted and cancelled rows. **Recommendation:** the PO
 confirms whether the §7.1 times are working values for all retention rows (as for tokens), and decides PA-21.
 Done instead: `RetentionOnlyInTheRetentionProgramTest` (no server class uses a retention class; none is a Spring bean).
+
+### M4-2 prerequisite gate: Linux endpoint agent (2026-12-26)
+
+I checked the M4-2 mission ("first real Linux agent") against the register and the ADR table before writing any code.
+**The gate failed and nothing was implemented.** M4-2 depends on M4-1, and M4-1 is not built: there is no `/agent`
+route and no redemption, device registration or credential issuance. The gate result for M4-1 is recorded on
+`feat/part2` (983d109).
+
+These are the statuses on 2026-12-26.
+
+- **Hard blockers inherited from M4-1:** D-110 (rest) is `OPEN`, D-158 (agent TLS name, agent part of ADR-009) is
+  `OPEN`, D-159 and D-160 are `OPEN`, and PA-11 is still open.
+- **Hard blockers of M4-2 itself:**
+  - D-157 (ADR-007, heartbeat timing and backoff) is `OPEN`. The mission requires a periodic heartbeat.
+  - The agent part of ADR-002 (Go) is not approved. D-83 covers the server only.
+  - ADR-008 still shows `PROPOSED` in the ADR table, but D-156 approves it conditionally and states that it "does not
+    authorize the Linux agent".
+  - ADR-016 to ADR-021 are all `PROPOSED`. ADR-018 covers agent state and credential files, ADR-020 covers installation
+    packages and ADR-021 covers the ban on free commands.
+- **Also needed:** D-161 (`agentAddress`) is `OPEN`, so an installer has no approved server address to point at.
+
+The mission says not to begin while decisions are OPEN or PROPOSED, and not to invent protocol details. No agent
+endpoint contract exists yet (enroll, heartbeat, inventory), so nothing was built ahead of these decisions, including
+Go scaffolding or unit tests against a mocked server. **Next:** the PO answers D-110 (rest), D-158, D-159, D-160 and
+PA-11, which unblocks M4-1. After that, D-157, the agent part of ADR-002, ADR-018, ADR-020 and ADR-021 (and D-161 for
+installation) are needed before M4-2 can start.
