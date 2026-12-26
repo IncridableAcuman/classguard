@@ -15,6 +15,9 @@ import { RoomDetailsPage } from './pages/RoomDetailsPage';
 import { StructurePage } from './pages/StructurePage';
 import { DepartmentsPage } from './pages/DepartmentsPage';
 import { DepartmentDetailsPage } from './pages/DepartmentDetailsPage';
+import { OrganizationSettingsPage } from './pages/OrganizationSettingsPage';
+import { OrganizationsPage } from './pages/OrganizationsPage';
+import { AuditPage } from './pages/AuditPage';
 import { SiteRulesPage } from './pages/SiteRulesPage';
 import { SiteRuleDetailsPage } from './pages/SiteRuleDetailsPage';
 import { ErrorState } from './components/States';
@@ -54,6 +57,9 @@ export function AppRoutes() {
         <Route path="/policies/:id" element={<RequireAuth permission="policy.read"><PolicyDetailsPage /></RequireAuth>} />
         <Route path="/enrollment-tokens" element={<RequireAuth permission="device.enroll"><EnrollmentTokensPage /></RequireAuth>} />
         <Route path="/users" element={<RequireAuth permission="user.manage"><UsersPage /></RequireAuth>} />
+        <Route path="/organization" element={<RequireAuth permission="device.read"><OrganizationSettingsPage /></RequireAuth>} />
+        <Route path="/audit" element={<RequireAuth permission="audit.read"><AuditPage /></RequireAuth>} />
+        <Route path="/organizations" element={<RequireAuth permission="org.manage"><OrganizationsPage /></RequireAuth>} />
         <Route path="/profile" element={<ProfilePage />} />
         <Route path="*" element={<ErrorState title="Page not found" message="This page does not exist." />} />
       </Route>
