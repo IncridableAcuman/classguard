@@ -12,6 +12,7 @@ import {
   Contact,
   ShieldCheck,
   ShieldAlert,
+  Siren,
   FileClock,
   LayoutDashboard,
   FileBarChart,
@@ -97,6 +98,7 @@ const SECTIONS: { title: string; items: Item[] }[] = [
       { to: '/roles', label: 'Roles', icon: ShieldCheck, permission: 'user.manage' },
       { to: '/audit', label: 'Audit log', icon: FileClock, permission: 'audit.read' },
       { to: '/security', label: 'Security events', icon: ShieldAlert, permission: 'audit.read' },
+      { to: '/incidents', label: 'Security incidents', icon: Siren, permission: 'audit.read' },
       // Map section 15: the page shows the reports the user's permissions allow.
       { to: '/reports', label: 'Reports', icon: FileBarChart, permission: ORGANIZATION_MEMBER },
     ],

@@ -92,6 +92,7 @@ export function SecurityPage() {
                     <TableHead scope="col">What</TableHead>
                     <TableHead scope="col">Result</TableHead>
                     <TableHead scope="col">Address</TableHead>
+                    <TableHead scope="col"><span className="sr-only">Incident</span></TableHead>
                   </TableRow>
                 </TableHeader>
                 <TableBody>
@@ -109,6 +110,15 @@ export function SecurityPage() {
                         <Badge variant={e.result === 'success' ? 'success' : 'danger'}>{e.result}</Badge>
                       </TableCell>
                       <TableCell className="font-mono text-xs">{e.address ?? '—'}</TableCell>
+                      <TableCell>
+                        <Link
+                          to={`/incidents?${new URLSearchParams({ event: e.id,
+                            title: `${SECURITY_LABELS[e.action]?.label ?? e.action}: ${e.target.name ?? e.actor.name ?? ''}`.replace(/: $/, '') })}`}
+                          aria-label={`Open an incident from ${SECURITY_LABELS[e.action]?.label ?? e.action} at ${dateTime(e.time)}`}
+                          className="whitespace-nowrap text-sm">
+                          Open incident
+                        </Link>
+                      </TableCell>
                     </TableRow>
                   ))}
                 </TableBody>
