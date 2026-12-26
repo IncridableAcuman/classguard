@@ -190,13 +190,14 @@
           <ul class="channels" id="channels"></ul>
         </div>
         <form class="form" id="form" novalidate>
-          <label><span data-t="contact.form.name"></span><input name="name" autocomplete="name" required></label>
-          <label><span data-t="contact.form.org"></span><input name="org" autocomplete="organization"></label>
+          <label><span data-t="contact.form.name"></span><input name="name" autocomplete="name" maxlength="100" required></label>
+          <label><span data-t="contact.form.org"></span><input name="org" autocomplete="organization" maxlength="150"></label>
           <div class="form__row">
-            <label><span data-t="contact.form.phoneField"></span><input name="phone" type="tel" autocomplete="tel" required></label>
-            <label><span data-t="contact.form.pcs"></span><input name="pcs" type="number" min="1" inputmode="numeric"></label>
+            <label><span data-t="contact.form.phoneField"></span><input name="phone" type="tel" autocomplete="tel" maxlength="32" required></label>
+            <label><span data-t="contact.form.pcs"></span><input name="pcs" type="number" min="1" max="100000" inputmode="numeric"></label>
           </div>
-          <label><span data-t="contact.form.message"></span><textarea name="message" rows="4"></textarea></label>
+          <label><span data-t="contact.form.message"></span><textarea name="message" rows="4" maxlength="2000"></textarea></label>
+          <label class="hp" aria-hidden="true">Website<input name="website" tabindex="-1" autocomplete="off"></label>
           <button class="btn btn--accent" type="submit" data-t="contact.form.send"></button>
           <p class="form__note" id="form-note" role="status" aria-live="polite"></p>
         </form>

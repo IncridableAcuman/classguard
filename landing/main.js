@@ -202,35 +202,58 @@
   addEventListener('scroll', onScroll, { passive: true });
   onScroll();
 
-  // Contact form: no server of its own; it opens the mail app with the filled message.
-  $('#form').addEventListener('submit', (e) => {
+  // Contact form: sent to the ClassGuard server (POST /api/v1/inquiries); the operator sees it under Inquiries.
+  const FIELD_NAMES = { name: 'name', organization: 'org', phone: 'phone', computers: 'pcs', message: 'message' };
+  $('#form').addEventListener('submit', async (e) => {
     e.preventDefault();
     const f = e.target;
     const note = $('#form-note');
+    const button = f.querySelector('button[type="submit"]');
     const F = T.contact.form;
     const v = (n) => f.elements[n].value.trim();
+    const say = (text, kind) => { note.textContent = text; note.className = 'form__note' + (kind ? ' is-' + kind : ''); };
     if (!v('name') || !v('phone')) {
-      note.textContent = F.required;
-      note.className = 'form__note is-error';
+      say(F.required, 'error');
       (v('name') ? f.elements.phone : f.elements.name).focus();
       return;
     }
-    if (!SITE.email) {
-      note.textContent = F.noEmail;
-      note.className = 'form__note is-error';
-      return;
+    const pcs = v('pcs') ? Number(v('pcs')) : null;
+    const body = {
+      name: v('name'),
+      organization: v('org') || null,
+      phone: v('phone'),
+      computers: Number.isInteger(pcs) ? pcs : null,
+      message: v('message') || null,
+      language: lang,
+      website: f.elements.website.value,
+    };
+    button.disabled = true;
+    say(F.sending);
+    try {
+      const response = await fetch((SITE.api || '').replace(/\/$/, '') + '/api/v1/inquiries', {
+        method: 'POST',
+        headers: { 'Content-Type': 'application/json' },
+        body: JSON.stringify(body),
+      });
+      if (response.status === 201) {
+        f.reset();
+        say(F.sent, 'ok');
+      } else if (response.status === 429) {
+        say(F.tooMany, 'error');
+      } else if (response.status === 422) {
+        const answer = await response.json().catch(() => ({}));
+        const input = f.elements[FIELD_NAMES[answer.field]];
+        const label = input && input.closest('label') ? input.closest('label').querySelector('span').textContent : '';
+        say(`${F.invalid} ${label}`.trim(), 'error');
+        if (input) input.focus();
+      } else {
+        say(F.failed, 'error');
+      }
+    } catch (err) {
+      say(F.failed, 'error');
+    } finally {
+      button.disabled = false;
     }
-    const body = [
-      `${F.name}: ${v('name')}`,
-      `${F.org}: ${v('org')}`,
-      `${F.phoneField}: ${v('phone')}`,
-      `${F.pcs}: ${v('pcs')}`,
-      '',
-      v('message'),
-    ].join('\n');
-    location.href = `mailto:${SITE.email}?subject=${encodeURIComponent('ClassGuard — ' + v('name'))}&body=${encodeURIComponent(body)}`;
-    note.textContent = F.sent;
-    note.className = 'form__note is-ok';
   });
 
   $('#year').textContent = new Date().getFullYear();

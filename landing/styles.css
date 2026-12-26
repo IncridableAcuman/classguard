@@ -244,6 +244,9 @@ button { font: inherit; cursor: pointer; }
 .form textarea { resize: vertical; min-height: 100px; }
 .form .btn { justify-self: start; }
 .form__note { font-size: 14px; min-height: 1.4em; }
+.hp { position: absolute !important; left: -10000px; width: 1px; height: 1px; overflow: hidden; }
+.form { position: relative; }
+.form button[disabled] { opacity: .6; cursor: progress; transform: none; }
 .form__note.is-error { color: #c43c3c; }
 .form__note.is-ok { color: #13845f; }
 

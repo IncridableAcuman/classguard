@@ -6,6 +6,7 @@ import { AlertIndicator } from './AlertIndicator';
 import {
   Briefcase,
   DatabaseBackup,
+  Inbox,
   Landmark,
   CircleUser,
   Contact,
@@ -104,6 +105,7 @@ const SECTIONS: { title: string; items: Item[] }[] = [
     title: 'Platform',
     items: [
       { to: '/organizations', label: 'Organizations', icon: Landmark, permission: 'org.manage' },
+      { to: '/inquiries', label: 'Inquiries', icon: Inbox, permission: 'org.manage' },
       { to: '/backup', label: 'Backup', icon: DatabaseBackup, permission: 'service.view' },
     ],
   },

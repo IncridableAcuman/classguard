@@ -19,6 +19,7 @@ import { DepartmentDetailsPage } from './pages/DepartmentDetailsPage';
 import { OrganizationSettingsPage } from './pages/OrganizationSettingsPage';
 import { OrganizationsPage } from './pages/OrganizationsPage';
 import { BackupPage } from './pages/BackupPage';
+import { InquiriesPage } from './pages/InquiriesPage';
 import { AuditPage } from './pages/AuditPage';
 import { SecurityPage } from './pages/SecurityPage';
 import { SiteRulesPage } from './pages/SiteRulesPage';
@@ -82,6 +83,7 @@ export function AppRoutes() {
         <Route path="/security" element={<RequireAuth permission="audit.read"><SecurityPage /></RequireAuth>} />
         <Route path="/organizations" element={<RequireAuth permission="org.manage"><OrganizationsPage /></RequireAuth>} />
         <Route path="/backup" element={<RequireAuth permission="service.view"><BackupPage /></RequireAuth>} />
+        <Route path="/inquiries" element={<RequireAuth permission="org.manage"><InquiriesPage /></RequireAuth>} />
         <Route path="/directory" element={<DirectoryPage />} />
         <Route path="/profile" element={<ProfilePage />} />
         <Route path="*" element={<ErrorState title="Page not found" message="This page does not exist." />} />

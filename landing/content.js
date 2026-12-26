@@ -4,6 +4,10 @@
 // Facts on this page describe what ClassGuard does today; keep them true when you edit.
 
 const SITE = {
+  // Address of the ClassGuard server that receives the contact form (POST /api/v1/inquiries), for example
+  // 'https://console.classguard.uz'. Empty: the same address as this page. The server must list this page's address
+  // in classguard.inquiry.allowed-origins.
+  api: '',
   // Contact details: leave a value empty to show it as "to be added".
   email: 'abdusharipovizzat03@gmail.com',
   phone: '+998 50 702 21 71',
@@ -148,7 +152,7 @@ const TEXT = {
       title: "Pilotni muhokama qilamiz",
       lead: "Kompyuterlar sonini va xonalaringizni yozing — siz uchun pilot rejasini tayyorlaymiz.",
       phone: "Telefon", email: "E-mail", telegram: "Telegram", address: "Manzil", missing: "tez orada",
-      form: { name: "Ismingiz", org: "Tashkilot", phoneField: "Telefon", pcs: "Kompyuterlar soni", message: "Xabar", send: "Yuborish", sent: "Pochta dasturingiz ochildi — xabarni yuboring.", noEmail: "Bog'lanish manzili hali kiritilmagan. Iltimos, telefon yoki Telegram orqali bog'laning.", required: "Ism va telefonni kiriting." },
+      form: { name: "Ismingiz", org: "Tashkilot", phoneField: "Telefon", pcs: "Kompyuterlar soni", message: "Xabar", send: "Yuborish", sent: "Rahmat! Murojaatingiz qabul qilindi, tez orada bog'lanamiz.", sending: "Yuborilmoqda…", failed: "Yuborib bo'lmadi. Iltimos, telefon yoki Telegram orqali bog'laning.", tooMany: "Juda ko'p urinish. Birozdan keyin qayta yuboring yoki telefon qiling.", invalid: "Maydonni tekshiring:", required: "Ism va telefonni kiriting." },
     },
     footer: { rights: "Barcha huquqlar himoyalangan.", top: "Yuqoriga" },
     noscript: "Sahifani to'liq ko'rish uchun JavaScriptni yoqing.",
@@ -287,7 +291,7 @@ const TEXT = {
       title: "Обсудим пилот",
       lead: "Напишите число компьютеров и кабинетов — подготовим план пилота для вас.",
       phone: "Телефон", email: "E-mail", telegram: "Telegram", address: "Адрес", missing: "скоро",
-      form: { name: "Ваше имя", org: "Организация", phoneField: "Телефон", pcs: "Число компьютеров", message: "Сообщение", send: "Отправить", sent: "Открылась почтовая программа — отправьте письмо.", noEmail: "Адрес для связи ещё не добавлен. Пожалуйста, свяжитесь по телефону или в Telegram.", required: "Укажите имя и телефон." },
+      form: { name: "Ваше имя", org: "Организация", phoneField: "Телефон", pcs: "Число компьютеров", message: "Сообщение", send: "Отправить", sent: "Спасибо! Заявка принята, мы скоро свяжемся с вами.", sending: "Отправляем…", failed: "Не удалось отправить. Пожалуйста, свяжитесь по телефону или в Telegram.", tooMany: "Слишком много попыток. Повторите позже или позвоните нам.", invalid: "Проверьте поле:", required: "Укажите имя и телефон." },
     },
     footer: { rights: "Все права защищены.", top: "Наверх" },
     noscript: "Включите JavaScript, чтобы увидеть страницу полностью.",
@@ -426,7 +430,7 @@ const TEXT = {
       title: "Let's talk about a pilot",
       lead: "Tell us how many computers and rooms you have — we will prepare a pilot plan for you.",
       phone: "Phone", email: "E-mail", telegram: "Telegram", address: "Address", missing: "coming soon",
-      form: { name: "Your name", org: "Organization", phoneField: "Phone", pcs: "Number of computers", message: "Message", send: "Send", sent: "Your mail app has opened — send the message.", noEmail: "The contact address is not added yet. Please reach us by phone or Telegram.", required: "Enter your name and phone." },
+      form: { name: "Your name", org: "Organization", phoneField: "Phone", pcs: "Number of computers", message: "Message", send: "Send", sent: "Thank you! Your request is received; we will contact you soon.", sending: "Sending…", failed: "It could not be sent. Please reach us by phone or Telegram.", tooMany: "Too many attempts. Try again later or call us.", invalid: "Check the field:", required: "Enter your name and phone." },
     },
     footer: { rights: "All rights reserved.", top: "Back to top" },
     noscript: "Turn on JavaScript to see the whole page.",
