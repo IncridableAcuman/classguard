@@ -116,6 +116,17 @@ class JdbcAuditLog implements AuditLog {
     @Override
     public java.util.Optional<StoredAuditRecord> recordFailureWithinLimit(StorageSession session,
             AuditRecord record, int perHour, int perDay) {
+        return recordFailureWithinLimit(session, record, uz.classguard.audit.api.FailureFamily.SIGN_IN, perHour,
+                perDay);
+    }
+
+    @Override
+    public java.util.Optional<StoredAuditRecord> recordFailureWithinLimit(StorageSession session,
+            AuditRecord record, uz.classguard.audit.api.FailureFamily family, int perHour, int perDay) {
+        if (!family.contains(record.action())) {
+            throw new IllegalArgumentException("audit: the action does not belong to the failure family");
+        }
+        String failureActions = family.condition();
         Instant now = ChainValue.storedTime(clock.instant());
         Instant hour = now.truncatedTo(java.time.temporal.ChronoUnit.HOURS);
         Instant day = now.truncatedTo(java.time.temporal.ChronoUnit.DAYS);
@@ -126,12 +137,12 @@ class JdbcAuditLog implements AuditLog {
                     organization).orElseThrow(() -> new IllegalStateException("audit: the chain is not started"));
             counts = session.queryOne("SELECT count(*) FILTER (WHERE stored_at >= ?) AS in_hour, count(*) AS in_day"
                     + " FROM audit.organization_record WHERE organization_id = ? AND stored_at >= ? AND "
-                    + FAILURE_ACTIONS, hour, organization, day).orElseThrow();
+                    + failureActions, hour, organization, day).orElseThrow();
         } else {
             session.queryOne("SELECT last_position FROM app.platform_chain FOR UPDATE")
                     .orElseThrow(() -> new IllegalStateException("audit: the platform chain is missing"));
             counts = session.queryOne("SELECT count(*) FILTER (WHERE stored_at >= ?) AS in_hour, count(*) AS in_day"
-                    + " FROM audit.platform_record WHERE stored_at >= ? AND " + FAILURE_ACTIONS, hour, day)
+                    + " FROM audit.platform_record WHERE stored_at >= ? AND " + failureActions, hour, day)
                     .orElseThrow();
         }
         if (counts.getLong("in_hour") >= perHour || counts.getLong("in_day") >= perDay) {

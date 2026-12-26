@@ -12,7 +12,20 @@ public record ClassGuardConfiguration(
         Path tlsPrivateKeyFile,
         DatabaseAccount applicationDatabase,
         Path databaseCaCertificateFile,
-        Path signInFailureKeyFile) {
+        Path signInFailureKeyFile,
+        AgentName agent) {
+
+    /**
+     * The agent TLS name of D-158 (one port, two names) with its own certificate and key files; {@code null} when no
+     * agent name is configured, and then no agent route answers (404).
+     */
+    public record AgentName(String serverName, Path certificateFile, Path privateKeyFile) {
+    }
+
+    /** The agent name, if configured. */
+    public java.util.Optional<String> agentServerName() {
+        return agent == null ? java.util.Optional.empty() : java.util.Optional.of(agent.serverName());
+    }
 
     /** Name of the SSL bundle of the server. */
     static final String SSL_BUNDLE = "classguard";

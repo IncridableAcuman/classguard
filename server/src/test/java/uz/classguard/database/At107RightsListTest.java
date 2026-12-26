@@ -98,8 +98,8 @@ class At107RightsListTest {
                  GROUP BY n.nspname, c.relname, r.rolname;"""))
                 .containsExactlyElementsOf(new TreeSet<>(List.of(
                         "app.context_check classguard_app DELETE,INSERT,SELECT",
-                        "app.device classguard_app SELECT",
-                        "app.device_credential classguard_app SELECT",
+                        "app.device classguard_app INSERT,SELECT",
+                        "app.device_credential classguard_app INSERT,SELECT",
                         "app.device_event classguard_app INSERT,SELECT",
                         "app.device_group classguard_app DELETE,INSERT,SELECT",
                         "app.device_group_member classguard_app DELETE,INSERT,SELECT",
@@ -155,7 +155,7 @@ class At107RightsListTest {
                         "app.device_credential classguard_app UPDATE end_reason,ended_at",
                         "app.device_group classguard_app UPDATE name,revision",
                         "app.invitation classguard_app UPDATE revision,state",
-                        "app.enrollment_token classguard_app UPDATE cancelled_at,cancelled_by_name,state",
+                        "app.enrollment_token classguard_app UPDATE cancelled_at,cancelled_by_name,device_id,state,used_at",
                         "app.policy classguard_app UPDATE archived_at,current_version,draft_changed_at,"
                                 + "draft_changed_by_name,draft_firewall,draft_screen_lock_minutes,name,revision",
                         "app.password_reset classguard_app UPDATE ended_at,state",
@@ -235,6 +235,13 @@ class At107RightsListTest {
                         "lookup column invitation.organization_id", "lookup column invitation.id",
                         "lookup column invitation.token_hash", "lookup column invitation.state",
                         "lookup column invitation.expires_at",
+                        // M4-1 (change file 0018): token by hash, and whether a key is any device's credential.
+                        "function lookup.enrollment_token(text) owner=classguard_lookup_owner definer=true"
+                                + " execute=classguard_app public=false",
+                        "function lookup.device_fingerprint_taken(text) owner=classguard_lookup_owner definer=true"
+                                + " execute=classguard_app public=false",
+                        "lookup column enrollment_token.organization_id", "lookup column enrollment_token.id",
+                        "lookup column enrollment_token.token_hash", "lookup column device_credential.fingerprint",
                         "function lookup.password_reset(text) owner=classguard_lookup_owner definer=true"
                                 + " execute=classguard_app public=false",
                         "lookup column password_reset.organization_id", "lookup column password_reset.id",

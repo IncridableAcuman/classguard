@@ -38,8 +38,8 @@ import uz.classguard.platform.api.StorageSession;
  * used one is refused.</li>
  * </ul>
  * Every change writes its audit record in the same transaction (enrollment → audit, D-155) and is refused in the
- * storage state. Nothing here redeems a token, creates a device or issues a credential (D-110): the database account
- * cannot write the columns of a use.
+ * storage state. Redemption by an agent (the use of a token) is {@link EnrollmentRedemption}; a used token names its
+ * device in the list.
  */
 public class EnrollmentTokens {
 
@@ -62,7 +62,7 @@ public class EnrollmentTokens {
     }
 
     public record Listed(UUID id, String label, String state, Instant createdAt, String createdByName,
-            Instant expiresAt, Instant cancelledAt, String cancelledByName, Instant usedAt) {
+            Instant expiresAt, Instant cancelledAt, String cancelledByName, Instant usedAt, UUID deviceId) {
     }
 
     public record Page(List<Listed> items, String nextCursor) {
@@ -114,7 +114,7 @@ public class EnrollmentTokens {
         Instant now = now();
         StringBuilder sql = new StringBuilder("SELECT id, label, CASE WHEN state = 'open' AND expires_at <= ?"
                 + " THEN 'expired' ELSE state END AS shown_state, created_at, created_by_name, expires_at,"
-                + " cancelled_at, cancelled_by_name, used_at FROM app.enrollment_token WHERE true");
+                + " cancelled_at, cancelled_by_name, used_at, device_id FROM app.enrollment_token WHERE true");
         List<Object> values = new ArrayList<>();
         values.add(now);
         if (state != null) {
@@ -147,7 +147,8 @@ public class EnrollmentTokens {
             for (Row r : rows.subList(0, Math.min(size, rows.size()))) {
                 items.add(new Listed(r.getUuid("id"), r.getString("label"), r.getString("shown_state"),
                         r.getInstant("created_at"), r.getString("created_by_name"), r.getInstant("expires_at"),
-                        r.getInstant("cancelled_at"), r.getString("cancelled_by_name"), r.getInstant("used_at")));
+                        r.getInstant("cancelled_at"), r.getString("cancelled_by_name"), r.getInstant("used_at"),
+                        r.getUuid("device_id")));
             }
             String next = null;
             if (rows.size() > size) {

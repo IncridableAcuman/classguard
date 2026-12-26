@@ -58,7 +58,16 @@ public class DeviceDirectory {
     public record Details(Listed device, String osVersion, String ownership, List<GroupRef> groups,
             String keyProtection, boolean suspectedCopy, UUID possibleEarlierDevice, Instant createdAt,
             Instant activatedAt, Instant revokedAt, Instant retirementRequestedAt, Instant retiredAt,
-            Boolean removalConfirmed, long revision) {
+            Boolean removalConfirmed, long revision, Credential credential) {
+    }
+
+    /**
+     * Metadata of the device's latest credential (SRS §7.1 DeviceCredential: public key, start, first use, end, state,
+     * protection level): the key's fingerprint, never the key; state {@code valid}, {@code expired} (90 days after its
+     * start, FR-AGENT-004) or {@code ended} with the reason.
+     */
+    public record Credential(String fingerprint, String state, Instant startedAt, Instant expiresAt,
+            Instant firstUsedAt, Instant endedAt, String endReason, String keyProtection) {
     }
 
     public record Event(UUID id, Instant time, String type, String summary) {
@@ -112,11 +121,14 @@ public class DeviceDirectory {
             String protection = s.queryOne("SELECT key_protection FROM app.device_credential WHERE device_id = ?"
                     + " AND ended_at IS NULL ORDER BY started_at DESC, id LIMIT 1", id)
                     .map(c -> c.getString("key_protection")).orElse(null);
+            Credential credential = s.queryOne("SELECT fingerprint, key_protection, started_at, first_used_at,"
+                    + " ended_at, end_reason FROM app.device_credential WHERE device_id = ?"
+                    + " ORDER BY started_at DESC, id LIMIT 1", id).map(c -> credential(c, now)).orElse(null);
             return Optional.of(new Details(listed(r, now), r.getString("os_version"), r.getString("ownership"),
                     List.copyOf(groups), protection, Boolean.TRUE.equals(r.getBoolean("suspected_copy")),
                     r.getUuid("earlier_device_id"), r.getInstant("created_at"), r.getInstant("activated_at"),
                     r.getInstant("revoked_at"), r.getInstant("retirement_requested_at"), r.getInstant("retired_at"),
-                    r.getBoolean("removal_confirmed"), r.getLong("revision")));
+                    r.getBoolean("removal_confirmed"), r.getLong("revision"), credential));
         });
     }
 
@@ -285,6 +297,15 @@ public class DeviceDirectory {
         }
         Instant seen = last.getInstant("last_seen_at");
         return DeviceInput.encode("l|" + (seen == null ? "" : seen.toString()) + "|" + last.getUuid("id"));
+    }
+
+    static Credential credential(Row c, Instant now) {
+        Instant started = c.getInstant("started_at");
+        Instant expires = started.plus(uz.classguard.device.api.DeviceRegistration.CREDENTIAL_LIFETIME);
+        Instant ended = c.getInstant("ended_at");
+        String state = ended != null ? "ended" : expires.isAfter(now) ? "valid" : "expired";
+        return new Credential(c.getString("fingerprint"), state, started, expires, c.getInstant("first_used_at"),
+                ended, c.getString("end_reason"), c.getString("key_protection"));
     }
 
     static Listed listed(Row r, Instant now) {

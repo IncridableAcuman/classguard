@@ -45,6 +45,17 @@ public interface AuditLog {
             int perHour, int perDay);
 
     /**
+     * As {@link #recordFailureWithinLimit(StorageSession, AuditRecord, int, int)}, for the records of one
+     * {@link FailureFamily} (the record's action must belong to it). Each family has its own limit per log.
+     *
+     * @throws IllegalArgumentException if the action does not belong to the family
+     */
+    default java.util.Optional<StoredAuditRecord> recordFailureWithinLimit(StorageSession session, AuditRecord record,
+            FailureFamily family, int perHour, int perDay) {
+        throw new UnsupportedOperationException("failure families are not supported by this audit log");
+    }
+
+    /**
      * FR-AUD-004/2, /3: counts one event in the 15-minute UTC window of the session's log. The first event of a
      * window stores its mark. A counter that reaches its highest value stays there and marks the window
      * {@code overflow}. {@code existingAccount} (or {@code null}) is counted once per window.

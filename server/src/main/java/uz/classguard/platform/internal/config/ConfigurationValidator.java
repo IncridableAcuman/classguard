@@ -31,6 +31,14 @@ public final class ConfigurationValidator {
     /** Key of the protected hash of failed sign-ins, outside the database (DATABASE_ARCHITECTURE §4, D-61). */
     public static final String SIGN_IN_FAILURE_KEY_FILE = "classguard.sign-in.failure-key-file";
 
+    /** Agent TLS name of D-158 (optional; all three agent keys together or none). */
+    public static final String AGENT_SERVER_NAME = "classguard.agent.server-name";
+    public static final String AGENT_CERTIFICATE_FILE = "classguard.agent.certificate-file";
+    public static final String AGENT_PRIVATE_KEY_FILE = "classguard.agent.private-key-file";
+    /** A DNS name with at least two labels, lower case (the console name stays {@code localhost} in M1). */
+    private static final Pattern DNS_NAME = Pattern.compile(
+            "(?=.{1,253}$)[a-z0-9]([a-z0-9-]{0,61}[a-z0-9])?(\\.[a-z0-9]([a-z0-9-]{0,61}[a-z0-9])?)+");
+
     /** M1 is local only: the server listens only on a loopback address (D-81, D-91). */
     private static final List<String> LOOPBACK = List.of("127.0.0.1", "::1");
     private static final Pattern DB_USER = Pattern.compile("[a-z_][a-z0-9_]{0,62}");
@@ -70,11 +78,36 @@ public final class ConfigurationValidator {
         Path databaseCa = plainFile(properties, DB_CA_CERTIFICATE_FILE, problems);
         Path failureKey = secretFile(properties, SIGN_IN_FAILURE_KEY_FILE, problems);
 
+        ClassGuardConfiguration.AgentName agent = agent(properties, problems);
+
         if (!problems.isEmpty()) {
             throw new ConfigurationException(problems);
         }
         return new ClassGuardConfiguration(address, port, certificate, privateKey, application, databaseCa,
-                failureKey);
+                failureKey, agent);
+    }
+
+    /** The agent name (D-158): absent when none of its keys is given; all three are needed when one is given. */
+    private ClassGuardConfiguration.AgentName agent(PropertyResolver properties, List<String> problems) {
+        String name = properties.getProperty(AGENT_SERVER_NAME);
+        boolean any = name != null || properties.getProperty(AGENT_CERTIFICATE_FILE) != null
+                || properties.getProperty(AGENT_PRIVATE_KEY_FILE) != null;
+        if (!any) {
+            return null;
+        }
+        int before = problems.size();
+        String checked = required(properties, AGENT_SERVER_NAME, problems);
+        if (checked != null) {
+            checked = checked.toLowerCase(Locale.ROOT);
+            if (!DNS_NAME.matcher(checked).matches()) {
+                problems.add(AGENT_SERVER_NAME + ": not a DNS name with at least two labels");
+            } else if (checked.equals("localhost")) {
+                problems.add(AGENT_SERVER_NAME + ": must differ from the console name");
+            }
+        }
+        Path certificate = plainFile(properties, AGENT_CERTIFICATE_FILE, problems);
+        Path key = secretFile(properties, AGENT_PRIVATE_KEY_FILE, problems);
+        return problems.size() == before ? new ClassGuardConfiguration.AgentName(checked, certificate, key) : null;
     }
 
     private static String required(PropertyResolver properties, String key, List<String> problems) {

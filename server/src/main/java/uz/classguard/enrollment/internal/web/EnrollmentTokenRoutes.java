@@ -7,7 +7,7 @@ import uz.classguard.platform.api.RouteRules;
 
 /**
  * Permission entries of the enrollment-token routes (SRS §6.3, FR-DEV-001): session and {@code device.enroll}, no
- * "V". There is no route for an agent: redemption ({@code POST /agent/v1/enroll}) is not authorized (D-110, D-155).
+ * "V". Redemption by an agent is {@code AgentEnrollmentRoutes}.
  */
 @Component
 class EnrollmentTokenRoutes implements RouteRules {

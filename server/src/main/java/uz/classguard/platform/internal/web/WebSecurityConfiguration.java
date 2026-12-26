@@ -43,14 +43,20 @@ class WebSecurityConfiguration {
 
     @Bean
     SecurityFilterChain securityFilterChain(HttpSecurity http, ConsoleAuthentication authentication,
-            List<RouteRules> modules, RecentVerification verification) throws Exception {
+            List<RouteRules> modules, RecentVerification verification,
+            org.springframework.beans.factory.ObjectProvider<uz.classguard.platform.internal.config.ClassGuardConfiguration>
+                    configuration) throws Exception {
         List<RouteRule> rules = RouteAccess.collect(modules);
+        uz.classguard.platform.internal.config.ClassGuardConfiguration checked = configuration.getIfAvailable();
+        String agentName = checked == null ? null : checked.agentServerName().orElse(null);
         http.csrf(c -> c.disable())
                 .formLogin(f -> f.disable())
                 .httpBasic(b -> b.disable())
                 .logout(l -> l.disable())
                 .requestCache(r -> r.disable())
                 .sessionManagement(s -> s.sessionCreationPolicy(SessionCreationPolicy.STATELESS))
+                // D-158: agent routes only on the agent name, nothing else there (first, before any console check).
+                .addFilterBefore(new AgentNameFilter(agentName), AnonymousAuthenticationFilter.class)
                 .addFilterBefore(new ConsoleRequestFilter(), AnonymousAuthenticationFilter.class)
                 .addFilterBefore(new SessionCookieFilter(authentication), AnonymousAuthenticationFilter.class)
                 .authorizeHttpRequests(a -> {

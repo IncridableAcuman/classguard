@@ -27,4 +27,5 @@
     <include file="0015-policy.sql" relativeToChangelogFile="true"/>
     <include file="0016-enrollment-token.sql" relativeToChangelogFile="true"/>
     <include file="0017-enrollment-token-retention.sql" relativeToChangelogFile="true"/>
+    <include file="0018-enrollment.sql" relativeToChangelogFile="true"/>
 </databaseChangeLog>

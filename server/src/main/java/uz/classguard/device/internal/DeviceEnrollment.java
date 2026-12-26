@@ -1,0 +1,113 @@
+package uz.classguard.device.internal;
+
+import java.time.Instant;
+import java.util.Optional;
+import java.util.Set;
+import java.util.TreeMap;
+import java.util.UUID;
+import java.util.regex.Pattern;
+import uz.classguard.audit.api.ActorKind;
+import uz.classguard.audit.api.AuditLog;
+import uz.classguard.audit.api.AuditRecord;
+import uz.classguard.audit.api.AuditResult;
+import uz.classguard.device.api.DeviceRegistration;
+import uz.classguard.platform.api.OrganizationId;
+import uz.classguard.platform.api.Row;
+import uz.classguard.platform.api.StorageSession;
+
+/**
+ * {@link DeviceRegistration}: the only code of the server that inserts devices and credentials (FR-DEV-002,
+ * D-110 option A). A new device is {@code pending}, {@code corporate} (FR-DEV-006: only organization-owned devices),
+ * not a suspected copy, with revision 1; its credential is the device key's fingerprint (the key itself never leaves
+ * the device, AC-05.2) and ends 90 days after its start. The record {@code device.enrolled} names the device as actor
+ * and the token by its identity; it never contains the token, its hash or the key.
+ */
+class DeviceEnrollment implements DeviceRegistration {
+
+    static final Set<String> SYSTEMS = Set.of("linux", "windows", "macos");
+    private static final Pattern FINGERPRINT = Pattern.compile("[0-9a-f]{64}");
+    private static final Pattern PROTECTION = Pattern.compile("[a-z][a-z0-9_]{0,39}");
+    private static final Pattern VERSION = Pattern.compile("[0-9A-Za-z][0-9A-Za-z.+_~-]{0,39}");
+
+    private final AuditLog audit;
+
+    DeviceEnrollment(AuditLog audit) {
+        this.audit = audit;
+    }
+
+    @Override
+    public NewDevice check(NewDevice f) {
+        String name = f.name() == null ? null : f.name().strip();
+        if (name == null || name.isEmpty() || name.length() > 255 || name.chars().anyMatch(Character::isISOControl)) {
+            throw new InvalidFact("name");
+        }
+        if (f.os() == null || !SYSTEMS.contains(f.os())) {
+            throw new InvalidFact("os");
+        }
+        String osVersion = f.osVersion() == null || f.osVersion().isBlank() ? null : f.osVersion().strip();
+        if (osVersion != null && (osVersion.length() > 100 || osVersion.chars().anyMatch(Character::isISOControl))) {
+            throw new InvalidFact("osVersion");
+        }
+        if (f.agentVersion() == null || !VERSION.matcher(f.agentVersion()).matches()) {
+            throw new InvalidFact("agentVersion");
+        }
+        if (f.keyProtection() != null && !PROTECTION.matcher(f.keyProtection()).matches()) {
+            throw new InvalidFact("keyProtection");
+        }
+        if (f.fingerprint() == null || !FINGERPRINT.matcher(f.fingerprint()).matches()) {
+            throw new InvalidFact("publicKey");
+        }
+        return new NewDevice(name, f.os(), osVersion, f.agentVersion(), f.fingerprint(), f.keyProtection());
+    }
+
+    @Override
+    public boolean keyTaken(StorageSession session, String fingerprint) {
+        return session.queryOne("SELECT lookup.device_fingerprint_taken(?) AS taken", fingerprint)
+                .map(r -> Boolean.TRUE.equals(r.getBoolean("taken"))).orElse(false);
+    }
+
+    @Override
+    public Registered registerPending(StorageSession s, NewDevice facts, Instant now, UUID enrolledWith,
+            String requestId, String address) {
+        NewDevice f = check(facts);
+        OrganizationId organization = s.organization()
+                .orElseThrow(() -> new IllegalStateException("device registration: not in an organization context"));
+        UUID device = UUID.randomUUID();
+        s.update("INSERT INTO app.device (organization_id, id, name, os, os_version, agent_version, state, ownership,"
+                + " created_at, suspected_copy, revision) VALUES (?, ?, ?, ?, ?, ?, 'pending', 'corporate', ?, false, 1)",
+                organization, device, f.name(), f.os(), f.osVersion(), f.agentVersion(), now);
+        s.update("INSERT INTO app.device_credential (organization_id, id, device_id, fingerprint, key_protection,"
+                + " started_at) VALUES (?, ?, ?, ?, ?, ?)",
+                organization, UUID.randomUUID(), device, f.fingerprint(), f.keyProtection(), now);
+        s.update("INSERT INTO app.device_event (organization_id, id, device_id, occurred_at, type, summary)"
+                + " VALUES (?, ?, ?, ?, 'enrolled', ?)",
+                organization, UUID.randomUUID(), device, now,
+                "Enrolled with an enrollment token; waiting for the first contact.");
+        TreeMap<String, String> details = new TreeMap<>();
+        details.put("token_id", enrolledWith.toString());
+        details.put("os", f.os());
+        details.put("state", "pending");
+        details.put("ownership", "corporate");
+        details.put("key_protection", f.keyProtection() == null ? "not_reported" : f.keyProtection());
+        audit.recordInOrganization(s, new AuditRecord(requestId, ActorKind.DEVICE, device, shortName(f.name()),
+                address, "device.enrolled", AuditResult.SUCCESS, "device", device, shortName(f.name()), details));
+        return new Registered(device, f.fingerprint(), now.plus(CREDENTIAL_LIFETIME));
+    }
+
+    @Override
+    public Optional<Present> present(StorageSession s, UUID deviceId, String fingerprint, Instant now) {
+        Optional<Row> device = s.queryOne("SELECT state FROM app.device WHERE id = ?", deviceId);
+        if (device.isEmpty()) {
+            return Optional.empty();
+        }
+        Optional<Row> credential = s.queryOne("SELECT started_at FROM app.device_credential WHERE device_id = ?"
+                + " AND fingerprint = ? AND ended_at IS NULL AND started_at > ?", deviceId, fingerprint,
+                now.minus(CREDENTIAL_LIFETIME));
+        return Optional.of(new Present(deviceId, device.get().getString("state"), credential.isPresent(),
+                credential.map(c -> c.getInstant("started_at").plus(CREDENTIAL_LIFETIME)).orElse(null)));
+    }
+
+    private static String shortName(String name) {
+        return name.length() > 200 ? name.substring(0, 200) : name;
+    }
+}
