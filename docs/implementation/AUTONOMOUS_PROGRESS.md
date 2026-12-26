@@ -693,3 +693,20 @@ model and serial number, older device, in the reader's reach); the device page s
 suspected-copy alert now says what is withheld and what to do. **Not built:** the replaced-key signal (main flow 3)
 waits for credential renewal. Tests: heartbeat, inventory and effective-rules database tests, state counter tests,
 console device page tests. Not run on Windows.
+
+### Map section 10: monitoring and telemetry (D-205 to D-208, 2026-12-26)
+
+PO answers §1.38. Change file 0036: `app.device_metric` (5-minute samples, 7 days) and `app.device_metric_hour`
+(hourly sums, counts and highs, 90 days), forced row rules, a sample is never changed. `PUT /agent/v1/metrics`
+(device key; active and not a suspected copy; 429 with Retry-After under 4 minutes); the device's old rows go in the
+same transaction. Health (D-207) is computed on read: disk free <10 % / <5 %, memory or processor >90 % in the last
+three samples, rules cannot be applied, agent started 3+ times in 24 h, online without metrics for 15 minutes,
+offline over 24 hours. `GET /api/v1/devices/{id}/metrics?range=24h|7d|90d` and `GET /api/v1/monitoring` (device.read,
+scope D-186). Agent: package `metrics` (processor read every 30 s, sample every 5 min ±10 %), `sysinfo.ReadCounters`
+for Linux (/proc, statfs) and Windows (GetSystemTimes, GlobalMemoryStatusEx, GetDiskFreeSpaceEx, GetIfEntry2Ex,
+GetTickCount64). Console: Monitoring page (counts, computers with problems first, branch and room filter) and the
+"Health and performance" section on the device page with line charts (crosshair tooltip, legend for two series,
+table view, palette slots 1 and 2 light and dark). Checks: DeviceMetricsDatabaseTest 5/5, route and OpenAPI contract
+tests, agent `go test`/`go vet` for Linux and Windows, Windows build, console tsc, build and 5 new tests.
+EnrollmentBoundaryTest fails on the uncommitted device task routes of map section 11 (not this work). Charts were
+not looked at in a browser; not run on Windows. Not accepted.
