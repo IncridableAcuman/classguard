@@ -1077,6 +1077,82 @@ paths:
         '404': {$ref: '#/components/responses/Error'}
         '409': {$ref: '#/components/responses/Error'}
         '503': {$ref: '#/components/responses/Error'}
+  /api/v1/me/notices:
+    get:
+      tags: [session]
+      operationId: ownNotices
+      summary: Security notices of the own account (D-182)
+      description: >-
+        The latest 50 notices with the unread count. Kinds unusual_sign_in (D-183, also to every
+        active owner), password_changed, factor_reset, recovery_code_used and sessions_ended. A notice
+        holds no secret; the audit record stays the record. An operator has none.
+      security:
+        - userSession: []
+        - operatorSession: []
+      responses:
+        '200':
+          description: The notices.
+          content:
+            application/json:
+              schema:
+                type: object
+                additionalProperties: false
+                required: [items, unread]
+                properties:
+                  unread: {type: integer, minimum: 0}
+                  items:
+                    type: array
+                    maxItems: 50
+                    items:
+                      type: object
+                      additionalProperties: false
+                      required: [id, kind, details, createdAt, readAt]
+                      properties:
+                        id: {type: string, format: uuid}
+                        kind: {type: string}
+                        details: {type: object}
+                        createdAt: {type: string, format: date-time}
+                        readAt: {type: [string, 'null'], format: date-time}
+        '401': {$ref: '#/components/responses/Error'}
+        '503': {$ref: '#/components/responses/Error'}
+  /api/v1/me/notices/read:
+    post:
+      tags: [session]
+      operationId: markNoticesRead
+      summary: Mark own notices read (D-182)
+      description: Marks the given notices read, or all of them when ids is left out.
+      security:
+        - userSession: []
+        - operatorSession: []
+      parameters:
+        - $ref: '#/components/parameters/Origin'
+      requestBody:
+        required: false
+        content:
+          application/json:
+            schema:
+              type: object
+              additionalProperties: false
+              properties:
+                ids:
+                  type: array
+                  maxItems: 100
+                  items: {type: string, format: uuid}
+      responses:
+        '200':
+          description: How many were marked.
+          content:
+            application/json:
+              schema:
+                type: object
+                additionalProperties: false
+                required: [marked]
+                properties:
+                  marked: {type: integer, minimum: 0}
+        '401': {$ref: '#/components/responses/Error'}
+        '403': {$ref: '#/components/responses/Error'}
+        '422': {$ref: '#/components/responses/Error'}
+        '503': {$ref: '#/components/responses/Error'}
   /api/v1/me/sessions:
     get:
       tags: [session]

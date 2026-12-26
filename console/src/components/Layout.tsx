@@ -1,6 +1,7 @@
 import { useEffect, useState, type ComponentType } from 'react';
 import { NavLink, Outlet, useLocation, useNavigate } from 'react-router';
 import { AnimatePresence, motion } from 'framer-motion';
+import { NoticeBell } from './NoticeBell';
 import {
   Briefcase,
   CircleUser,
@@ -262,6 +263,11 @@ export function Layout() {
               </>
             )}
           </div>
+          {me?.organization && (
+            <div className="ml-auto">
+              <NoticeBell />
+            </div>
+          )}
         </header>
 
         <main id="main" className="w-full max-w-[1400px] flex-1 px-4 py-6 outline-none sm:px-8 sm:py-8" tabIndex={-1}>

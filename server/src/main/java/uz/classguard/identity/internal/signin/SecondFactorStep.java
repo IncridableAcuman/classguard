@@ -9,6 +9,7 @@ import java.util.Optional;
 import java.util.TreeMap;
 import java.util.UUID;
 import java.util.concurrent.ConcurrentHashMap;
+import uz.classguard.identity.internal.notice.SecurityNotices;
 import uz.classguard.audit.api.ActorKind;
 import uz.classguard.audit.api.AuditLog;
 import uz.classguard.audit.api.AuditRecord;
@@ -180,6 +181,11 @@ public final class SecondFactorStep {
                     details.put("recovery_codes_left",
                             Integer.toString(factors.state(s, account).recoveryCodesLeft()));
                     record(s, account, request, "factor.recovery_code_used", AuditResult.SUCCESS, details);
+                    if (account.organization() != null) {
+                        // D-182: the user learns that a recovery code was used, in case it was not them.
+                        SecurityNotices.add(s, account.organization(), List.of(account.id()),
+                                SecurityNotices.RECOVERY_CODE_USED, details, now);
+                    }
                 }
                 SignInService.Attempt attempt = new SignInService.Attempt(c.canonicalSignInName(),
                         c.canonicalEmail(), null, request.networkAddress(), request.requestId(),

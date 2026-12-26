@@ -6,6 +6,7 @@ import java.time.temporal.ChronoUnit;
 import java.util.List;
 import java.util.TreeMap;
 import java.util.UUID;
+import uz.classguard.identity.internal.notice.SecurityNotices;
 import uz.classguard.audit.api.ActorKind;
 import uz.classguard.audit.api.AuditLog;
 import uz.classguard.audit.api.AuditRecord;
@@ -162,6 +163,10 @@ public final class OwnSessions {
             audit.recordInOrganization(s, new AuditRecord(requestId, ActorKind.USER, actor.actor(),
                     actor.actorName(), networkAddress, "user.sessions_ended", AuditResult.SUCCESS, "user", target,
                     user.get().getString("email"), details));
+            if (!self) {
+                SecurityNotices.add(s, actor.organization(), java.util.List.of(target), SecurityNotices.SESSIONS_ENDED,
+                        java.util.Map.of("by", actor.actorName() == null ? "" : actor.actorName()), now());
+            }
             return new ForcedEnd.Ended(ended);
         });
     }

@@ -49,6 +49,7 @@ public final class SessionOpening {
         audit.recordInOrganization(s, new AuditRecord(accepted.attempt().requestId(), ActorKind.USER,
                 accepted.user(), null, accepted.attempt().networkAddress(), "signin.succeeded", AuditResult.SUCCESS,
                 "user", accepted.user(), null, details));
+        UnusualSignIn.check(s, audit, accepted, SessionDetails.browser(accepted), now);
         return new SignInResult.SignedIn(accepted.organization(), accepted.user(), session, token,
                 KnownBrowsers.register(s, accepted, now));
     }

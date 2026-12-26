@@ -566,3 +566,25 @@ certificates for agent.classguard.lan and 192.168.88.241), install (root: user c
 /etc/classguard/server, cluster TLS certificate and hostssl lines, ufw, hardened systemd unit), prepare-database
 (classguard_lan, roles, test mark, migration, test school). A local run of the server on the LAN address was stopped
 by the session's safety check; the real run is the PO's step 2 to 4 in `WINDOWS_AGENT_TEST.md`.
+
+### Identity map section 1: completion (2026-12-26)
+
+PO answers D-181 (MFA = TOTP, B-8 decided), D-182 (notices only in the console), D-183 (unusual = new browser and
+new network), D-184. Done as vertical slices, server and console:
+
+- 0027-identity-completion.sql: session address/browser, second factor and recovery-code tables, pending sign-in
+  step, user notices, sign-in networks.
+- Sessions (D-184): own sessions list/end/end others, sign-in history, owner "sign out everywhere".
+- Second factor (D-181): TOTP (RFC 6238, ±1 step, no replay), 10 Argon2id recovery codes, AES-GCM secret, pending
+  step cookie `__Host-cg_signin_step` (5 min, 5 failures), verification "V" by TOTP only, new recovery codes (V),
+  owner factor reset (user.manage + V, UserReach), real factor check in password reset. NoSecondFactorBypassTest:
+  only SessionOpening writes `signin.succeeded`, only SecondFactorStep calls it.
+- D-192 (peer request): correct password of a suspended organization → 403 `organization_suspended`.
+- Unusual sign-in (D-183) → `access.unusual_sign_in` + notices to the user and active owners; notices also for
+  password changed/reset, factor reset, recovery code used, sessions ended by an owner. `/api/v1/me/notices`.
+- Console: second sign-in step (setup key, otpauth link, recovery codes shown once), `/sign-in?operator`,
+  VerifyDialog (403 verification_required → code → automatic retry), notices bell.
+
+Open / to report: the factor secret key is derived from the failure-key file (HMAC label), not a separate key file;
+no QR image (no QR library offline: setup key and otpauth link instead); FR-IAM-009/4 delayed second reset (24 h)
+is not built: a password reset within 7 days of an owner factor reset is refused (FactorNotAvailable) instead.

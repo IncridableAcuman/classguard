@@ -6,6 +6,7 @@ import java.time.temporal.ChronoUnit;
 import java.util.Optional;
 import java.util.TreeMap;
 import java.util.UUID;
+import uz.classguard.identity.internal.notice.SecurityNotices;
 import uz.classguard.audit.api.ActorKind;
 import uz.classguard.audit.api.AuditLog;
 import uz.classguard.audit.api.AuditRecord;
@@ -133,6 +134,8 @@ public class PasswordChange {
         } else {
             audit.recordInOrganization(s, new AuditRecord(requestId, ActorKind.USER, actor, principal.actorName(),
                     networkAddress, "user.password_changed", AuditResult.SUCCESS, "user", actor, null, details));
+            SecurityNotices.add(s, principal.organization(), java.util.List.of(actor), SecurityNotices.PASSWORD_CHANGED,
+                    java.util.Map.of(), now);
         }
         return new Result.Changed(sessions);
     }

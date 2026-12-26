@@ -188,6 +188,42 @@ class SignInServiceTest {
                 + "', '" + disabled.id().value() + "');")).isEqualTo("0");
     }
 
+    /** D-183: new browser and new network is unusual; the first sign-in and a known network are not. */
+    @Test
+    void anUnusualSignInIsRecordedAndNoticedWithoutRefusingIt() {
+        Org org = organization("active");
+        String unusual = "SELECT count(*) FROM audit.organization_record WHERE organization_id = '" + org.id().value()
+                + "' AND action = 'access.unusual_sign_in';";
+        String notices = "SELECT count(*) FROM app.user_notice WHERE organization_id = '" + org.id().value()
+                + "' AND kind = 'unusual_sign_in';";
+        assertThat(service().signIn(attempt(org.name(), "user@example.org", PASSWORD, "192.0.2.10")))
+                .isInstanceOf(SignInResult.SignedIn.class);
+        assertThat(service().signIn(attempt(org.name(), "user@example.org", PASSWORD, "192.0.2.77")))
+                .isInstanceOf(SignInResult.SignedIn.class);
+        assertThat(sql(unusual)).isEqualTo("0");
+        assertThat(service().signIn(attempt(org.name(), "user@example.org", PASSWORD, "198.51.100.5")))
+                .isInstanceOf(SignInResult.SignedIn.class);
+        assertThat(sql(unusual)).isEqualTo("1");
+        // The user is also the only active owner: one notice, with the network and no secret.
+        assertThat(sql(notices)).isEqualTo("1");
+        assertThat(sql("SELECT details->>'network' FROM app.user_notice WHERE organization_id = '"
+                + org.id().value() + "';")).isEqualTo("198.51.100.0/24");
+        assertThat(service().signIn(attempt(org.name(), "user@example.org", PASSWORD, "198.51.100.6")))
+                .isInstanceOf(SignInResult.SignedIn.class);
+        assertThat(sql(unusual)).isEqualTo("1");
+        assertThat(sql("SELECT string_agg(network, ',' ORDER BY network) FROM app.user_sign_in_network WHERE"
+                + " organization_id = '" + org.id().value() + "';")).isEqualTo("192.0.2.0/24,198.51.100.0/24");
+    }
+
+    @Test
+    void networksAreIpv4Slash24AndIpv6Slash64() {
+        assertThat(UnusualSignIn.network("203.0.113.200")).isEqualTo("203.0.113.0/24");
+        assertThat(UnusualSignIn.network("2001:db8:1:2:3:4:5:6")).isEqualTo("2001:db8:1:2::/64");
+        assertThat(UnusualSignIn.network("::1")).isEqualTo("0:0:0:0::/64");
+        assertThat(UnusualSignIn.network("example.org")).isNull();
+        assertThat(UnusualSignIn.network(null)).isNull();
+    }
+
     @Test
     void suspendedOrganizationIsNamedOnlyAfterTheCorrectPassword() {
         Org org = organization("active");

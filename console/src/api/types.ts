@@ -31,6 +31,15 @@ export interface SecondStepAnswer {
   recoveryCodes?: string[];
 }
 
+/** A security notice of the own account (D-182). */
+export interface SecurityNotice {
+  id: string;
+  kind: string;
+  details: Record<string, unknown>;
+  createdAt: string;
+  readAt: string | null;
+}
+
 export interface OwnFactor {
   registered: boolean;
   confirmedAt: string | null;

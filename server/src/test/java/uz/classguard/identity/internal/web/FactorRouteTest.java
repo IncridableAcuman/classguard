@@ -208,7 +208,16 @@ class FactorRouteTest {
         assertThat(post("/api/v1/users/" + ADMIN + "/factor-reset", boss.session(), "{\"reason\":\"lost phone\"}")
                 .statusCode()).isEqualTo(204);
         assertThat(get("/api/v1/me", admin.session()).statusCode()).isEqualTo(401);
-        password("admin@example.org", "register_factor");
+        // D-182: after registering again the admin sees the notice of the reset, and marks it read.
+        Registered again = register("admin@example.org");
+        JsonNode notices = JSON.readTree(get("/api/v1/me/notices", again.session()).body());
+        assertThat(notices.get("unread").asInt()).isEqualTo(1);
+        assertThat(notices.get("items").get(0).get("kind").asText()).isEqualTo("factor_reset");
+        assertThat(notices.toString()).doesNotContain("secret");
+        HttpResponse<String> read = post("/api/v1/me/notices/read", again.session(), "{}");
+        assertThat(read.body()).isEqualTo("{\"marked\":1}");
+        assertThat(JSON.readTree(get("/api/v1/me/notices", again.session()).body()).get("unread").asInt())
+                .isEqualTo(0);
     }
 
     private static byte[] base32(String text) {

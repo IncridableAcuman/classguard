@@ -7,6 +7,7 @@ import java.time.temporal.ChronoUnit;
 import java.util.Optional;
 import java.util.TreeMap;
 import java.util.UUID;
+import uz.classguard.identity.internal.notice.SecurityNotices;
 import uz.classguard.audit.api.ActorKind;
 import uz.classguard.audit.api.AuditLog;
 import uz.classguard.audit.api.AuditRecord;
@@ -195,6 +196,8 @@ public class PasswordResets {
             audit.recordInOrganization(s, new AuditRecord(requestId, ActorKind.USER, user,
                     account.getString("name"), networkAddress, "user.password_reset_completed", AuditResult.SUCCESS,
                     "user", user, account.getString("email"), details));
+            SecurityNotices.add(s, organization, java.util.List.of(user), SecurityNotices.PASSWORD_CHANGED,
+                    java.util.Map.of("by", "password_reset"), now);
             return new Completion.Completed();
         });
     }

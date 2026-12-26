@@ -37,6 +37,9 @@ public final class SecurityNotices {
     public record Listing(List<Notice> items, int unread) {
     }
 
+    private static final tools.jackson.databind.json.JsonMapper READER =
+            tools.jackson.databind.json.JsonMapper.builder().build();
+
     private final Storage storage;
     private final Clock clock;
 
@@ -136,8 +139,8 @@ public final class SecurityNotices {
     @SuppressWarnings("unchecked")
     private static Map<String, Object> parse(String json) {
         try {
-            return new com.fasterxml.jackson.databind.ObjectMapper().readValue(json, LinkedHashMap.class);
-        } catch (com.fasterxml.jackson.core.JsonProcessingException e) {
+            return READER.readValue(json, LinkedHashMap.class);
+        } catch (tools.jackson.core.JacksonException e) {
             return Map.of();
         }
     }

@@ -39,6 +39,7 @@ import type {
   FactorRegistration,
   SecondStepAnswer,
   OwnFactor,
+  SecurityNotice,
 } from './types';
 
 /** Every route the console uses, once (api/openapi.yaml). */
@@ -56,6 +57,9 @@ export const api = {
   ownFactor: (signal?: AbortSignal) => request<OwnFactor>('/api/v1/me/factor', { signal }),
   newRecoveryCodes: () =>
     request<{ recoveryCodes: string[] }>('/api/v1/me/factor/recovery-codes', { method: 'POST' }),
+  ownNotices: () => request<{ items: SecurityNotice[]; unread: number }>('/api/v1/me/notices'),
+  markNoticesRead: (ids?: string[]) =>
+    request<{ marked: number }>('/api/v1/me/notices/read', { method: 'POST', body: ids ? { ids } : {} }),
   resetUserFactor: (id: string, reason?: string) =>
     request<void>(`/api/v1/users/${encodeURIComponent(id)}/factor-reset`, { method: 'POST', body: { reason } }),
   me: (signal?: AbortSignal) => request<Me>('/api/v1/me', { signal }),

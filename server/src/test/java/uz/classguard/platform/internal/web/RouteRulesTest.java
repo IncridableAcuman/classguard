@@ -96,6 +96,9 @@ class RouteRulesTest {
             Map.entry("GET /api/v1/me/factor", "SESSION"),
             Map.entry("POST /api/v1/me/factor/recovery-codes", "SESSION+V"),
             Map.entry("POST /api/v1/users/{id}/factor-reset", "user.manage+V"),
+            // D-182: security notices.
+            Map.entry("GET /api/v1/me/notices", "SESSION"),
+            Map.entry("POST /api/v1/me/notices/read", "SESSION"),
             // D-184: own sessions, own sign-in history, forced sign-out.
             Map.entry("GET /api/v1/me/sessions", "SESSION"),
             Map.entry("DELETE /api/v1/me/sessions", "SESSION"),
