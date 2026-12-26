@@ -188,10 +188,10 @@ function FilterForm({ onApply }: { onApply: (filter: Filter) => void }) {
       <Field>
         <span>Action</span>
         <Input list="audit-actions" value={action} placeholder="All actions" onChange={(e) => setAction(e.target.value.trim())} />
-        <datalist id="audit-actions">
-          {ACTIONS.map(([code, label]) => <option key={code} value={code}>{label}</option>)}
-        </datalist>
       </Field>
+      <datalist id="audit-actions">
+        {ACTIONS.map(([code, label]) => <option key={code} value={code}>{label}</option>)}
+      </datalist>
       <div className="mb-4 flex gap-2">
         <Button type="submit">Apply</Button>
         <Button variant="outline" onClick={() => { setFrom(''); setTo(''); setAction(''); setProblem(null); onApply({}); }}>

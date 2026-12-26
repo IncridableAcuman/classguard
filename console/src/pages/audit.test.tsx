@@ -20,7 +20,8 @@ describe('audit log page', () => {
         : page([event()], 'next-1'),
     });
     renderAt('/audit');
-    const row = (await screen.findByText('Computer revoked')).closest('tr')!;
+    const row = (await screen.findByText('Lab-PC-01')).closest('tr')!;
+    expect(within(row).getByText('Computer revoked')).toBeInTheDocument();
     expect(within(row).getByText('Aziza Admin')).toBeInTheDocument();
     expect(within(row).getByText('Lab-PC-01')).toBeInTheDocument();
     expect(within(row).getByText('192.0.2.10')).toBeInTheDocument();
@@ -31,7 +32,7 @@ describe('audit log page', () => {
     await user.type(screen.getByLabelText('From'), '2026-12-01');
     await user.type(screen.getByLabelText('To'), '2026-12-25');
     await user.click(screen.getByRole('button', { name: 'Apply' }));
-    expect(await screen.findByText('Sign-in failed')).toBeInTheDocument();
+    expect(await screen.findByRole('cell', { name: /Sign-in failed/ })).toBeInTheDocument();
     const query = server.callsTo('GET /api/v1/audit-events').at(-1)!.query;
     expect(query.get('action')).toBe('signin.failed');
     expect(query.get('from')).toBe(new Date('2026-12-01T00:00:00').toISOString());

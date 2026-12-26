@@ -34,7 +34,7 @@ describe('security events page (map 13.7)', () => {
     const row = screen.getByRole('link', { name: 'PC-12' }).closest('tr')!;
     expect(within(row).getByText('Suspected copies')).toBeInTheDocument();
     expect(screen.getByRole('link', { name: 'PC-12' })).toHaveAttribute('href', '/devices/d-1');
-    expect(server.callsTo('GET /api/v1/security-events')[0].query.get('days')).toBe('7');
+    expect(server.callsTo('GET /api/v1/security-events')[0]!.query.get('days')).toBe('7');
 
     await userEvent.setup().click(screen.getByRole('button', { name: '30 days' }));
     await screen.findByRole('button', { name: '30 days', pressed: true });
