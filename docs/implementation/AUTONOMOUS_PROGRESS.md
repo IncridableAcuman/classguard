@@ -312,3 +312,58 @@ token page already exist; a token → device link and key-fingerprint display ha
 exists (and the token list fields of SRS §6.3 do not include `deviceId`), so they were not built ahead of the decision.
 The general console limit is behind D-159. **Next:** PO answers to the four exact questions in
 `M4_1_DECISION_REQUESTS.md` §1–§4 plus D-158 and PA-11.
+
+### M4-2 prerequisite gate: Linux endpoint agent (2026-12-26)
+
+I checked the M4-2 mission ("first real Linux agent") against the register and the ADR table before writing any code.
+**The gate failed and nothing was implemented.** M4-2 depends on M4-1, and M4-1 is not built: there is no `/agent`
+route and no redemption, device registration or credential issuance. The gate result for M4-1 is recorded on
+`feat/part2` (983d109).
+
+These are the statuses on 2026-12-26.
+
+- **Hard blockers inherited from M4-1:** D-110 (rest) is `OPEN`, D-158 (agent TLS name, agent part of ADR-009) is
+  `OPEN`, D-159 and D-160 are `OPEN`, and PA-11 is still open.
+- **Hard blockers of M4-2 itself:**
+  - D-157 (ADR-007, heartbeat timing and backoff) is `OPEN`. The mission requires a periodic heartbeat.
+  - The agent part of ADR-002 (Go) is not approved. D-83 covers the server only.
+  - ADR-008 still shows `PROPOSED` in the ADR table, but D-156 approves it conditionally and states that it "does not
+    authorize the Linux agent".
+  - ADR-016 to ADR-021 are all `PROPOSED`. ADR-018 covers agent state and credential files, ADR-020 covers installation
+    packages and ADR-021 covers the ban on free commands.
+- **Also needed:** D-161 (`agentAddress`) is `OPEN`, so an installer has no approved server address to point at.
+
+The mission says not to begin while decisions are OPEN or PROPOSED, and not to invent protocol details. No agent
+endpoint contract exists yet (enroll, heartbeat, inventory), so nothing was built ahead of these decisions, including
+Go scaffolding or unit tests against a mocked server. **Next:** the PO answers D-110 (rest), D-158, D-159, D-160 and
+PA-11, which unblocks M4-1. After that, D-157, the agent part of ADR-002, ADR-018, ADR-020 and ADR-021 (and D-161 for
+installation) are needed before M4-2 can start.
+
+### M4-1 decision package, second pass (2026-12-26)
+
+`M4_1_DECISION_REQUESTS.md` Part II (§7–§12): verification of §1–§5, new analyses of D-158 and PA-11, and a numbered
+answer sheet (Q1–Q10). Corrections found: FR-AUD-004/1 limits are written for sign-in failures and the code counts only
+`signin.*`, so enrollment refusals need an own budget decision (Q7); the per-address limit does not bound a distributed
+flood; a shared NAT address can block enrollment for 15 minutes (Q4); the D-120 exception ends when the agent name is
+reachable from the network (before M4-2); ADR-008's status line and COMMUNICATION_ARCHITECTURE §3 are stale. Hard
+blockers to start M4-1: D-110 rest, D-158; needed before the endpoint: D-159, D-160, PA-11. No status changed.
+
+### M4-1: device enrollment on the server (2026-12-26)
+
+PO answer: "D-110 A, D-158 A, D-159 and D-160 approved; build M4-1" (register §1.24). Built `POST /agent/v1/enroll`
+on a second TLS name with the device-key trust manager, pending device and 90-day credential, limits, refusal records
+and the console slice. Record: `M4_1_DEVICE_ENROLLMENT.md`. Backend 509 non-Docker tests PASS; console 88 unit PASS;
+Playwright 29/29 PASS on native PostgreSQL with real TLS device keys. **Deferred:** 34 Docker classes, VM. **Still
+open:** PA-11 (its proposed rule is built), PA-16, D-157 (heartbeat, activation), D-161 (`agentAddress`); for M4-2 also
+the agent part of ADR-002 and ADR-016 to ADR-021. M4-1 is not accepted.
+
+### M4-1: the two builds unified (2026-12-26)
+
+`feat/part1` (merged to `main`) and `feat/part2` built M4-1 twice. Unified on `feat/m4-1-unified` with `feat/part2` as
+the base (closer to `M4_1_IMPLEMENTATION_PLAN.md`): ported from `feat/part1` the `ENROLLMENT` route kind (device key
+required on the route, ADR-009) and the own `ENROLLMENT_REFUSED` counter; closed the §15 gaps (restrictive insert
+policies, no cross-organization credential lookup, only 23505 is "key in use", repeat without audit record, console
+limit on every signed-in route); removed the part1-only classes. `TestDatabase` can run on native PostgreSQL
+(`support/NativeCluster`), which also brought stale Docker-only tests up to date (`MigrationProgramTest`, At019,
+`TenantIsolationTest`). Record: `M4_1_DEVICE_ENROLLMENT.md`. Decision statuses unchanged; PA-11, PA-16, D-157, D-161
+open; the suspended-organization refusal and the repeat-without-record rule need PO confirmation. Not accepted.

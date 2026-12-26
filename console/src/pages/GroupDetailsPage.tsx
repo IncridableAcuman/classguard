@@ -418,7 +418,7 @@ function AddDevicesDialog({ group, onClose, onDone }: { group: Group; onClose: (
         ) : candidates.error ? (
           <p className="form-error" role="alert">{describeError(candidates.error)}</p>
         ) : offered.length === 0 ? (
-          <p className="muted">No pending or active device found. Devices appear after enrollment (D-110).</p>
+          <p className="muted">No pending or active device found. Devices appear after the agent enrolls them.</p>
         ) : (
           offered.map((d) => (
             <label key={d.id} className="pick">
