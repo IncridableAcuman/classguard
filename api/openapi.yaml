@@ -84,6 +84,65 @@ paths:
         '422': {$ref: '#/components/responses/Error'}
         '429': {$ref: '#/components/responses/Error'}
         '503': {$ref: '#/components/responses/Error'}
+  /agent/v1/heartbeat:
+    post:
+      tags: [agent]
+      operationId: agentHeartbeat
+      summary: The regular contact of an agent (FR-MON-001; classroom track C-5a, D-157)
+      description: >-
+        Only on the agent TLS name (D-158); anywhere else 404. The device is known only from the device key of the
+        TLS connection (one self-signed EC P-256 certificate, D-156), never from a field of the body (FR-AGENT-003);
+        the key must be the not ended credential of a pending or active device, younger than 90 days (FR-AGENT-004),
+        checked on every request. Otherwise 401 credential_refused, always the same body. A suspended organization
+        gets 403 organization_suspended. Every 30 s with up to 10 % variation (D-157); the device is offline after
+        90 s without contact. The server stores its own database time (the device clock plays no part). The first
+        accepted heartbeat of a pending device makes it active, with a history entry and the audit record
+        device.activated; no other heartbeat writes an audit record. sessionAccount is the account signed in now
+        (for example PC12\student) and sessionAccountAdmin whether it is an administrator (D-173, D-174); only the
+        latest value is kept, no history. counter, startId, policyChecksum and keyProtection are accepted and not
+        used yet (FR-DEV-003, FR-POL-005). tasks stays empty and policyChanged false until C-4 and C-5b. Bodies
+        above 64 KiB or without a length: 413.
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              type: object
+              additionalProperties: false
+              required: [agentVersion]
+              properties:
+                counter: {type: [integer, 'null'], format: int64}
+                startId: {type: [string, 'null']}
+                agentVersion: {type: string, pattern: '^[0-9A-Za-z][0-9A-Za-z.+_~-]{0,39}$'}
+                osVersion: {type: [string, 'null'], maxLength: 100}
+                policyChecksum: {type: [string, 'null']}
+                keyProtection: {type: [string, 'null']}
+                sessionAccount: {type: [string, 'null'], maxLength: 256, description: 'Account signed in now; no control characters; empty or null when nobody is signed in.'}
+                sessionAccountAdmin: {type: [boolean, 'null'], description: Required with sessionAccount.}
+      responses:
+        '200':
+          description: Accepted.
+          headers:
+            Cache-Control: {schema: {type: string, const: no-store}}
+          content:
+            application/json:
+              schema:
+                type: object
+                additionalProperties: false
+                required: [serverTime, intervalSeconds, tasks, policyChanged]
+                properties:
+                  serverTime: {type: string, format: date-time}
+                  intervalSeconds: {type: integer, const: 30}
+                  tasks: {type: array, maxItems: 0, items: {}}
+                  policyChanged: {type: boolean}
+        '400': {$ref: '#/components/responses/Error'}
+        '401': {$ref: '#/components/responses/Error'}
+        '403': {$ref: '#/components/responses/Error'}
+        '404': {$ref: '#/components/responses/Error'}
+        '413': {$ref: '#/components/responses/Error'}
+        '415': {$ref: '#/components/responses/Error'}
+        '422': {$ref: '#/components/responses/Error'}
+        '503': {$ref: '#/components/responses/Error'}
   /api/v1/session:
     post:
       tags: [session]
@@ -2016,6 +2075,16 @@ components:
                     name: {type: string}
                     branchId: {type: string, format: uuid}
                     branchName: {type: string}
+            session:
+              description: The account signed in now as the last heartbeat reported it (C-5a, D-174), or null.
+              oneOf:
+                - type: 'null'
+                - type: object
+                  additionalProperties: false
+                  required: [account, administrator]
+                  properties:
+                    account: {type: string, maxLength: 256}
+                    administrator: {type: boolean}
     Credential:
       type: object
       additionalProperties: false

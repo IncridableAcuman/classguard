@@ -162,9 +162,12 @@ class At107RightsListTest {
                    AND privilege_type = 'UPDATE'
                  GROUP BY table_schema, table_name, grantee, privilege_type;"""))
                 .containsExactlyElementsOf(new TreeSet<>(List.of(
-                        "app.device classguard_app UPDATE ownership,removal_confirmed,retired_at,"
-                                + "retirement_requested_at,revision,revoked_at,state",
-                        "app.device_credential classguard_app UPDATE end_reason,ended_at",
+                        // C-5a (change file 0023): the heartbeat writes the last contact, the activation and the
+                        // account signed in now; the credential's first use.
+                        "app.device classguard_app UPDATE activated_at,agent_version,last_seen_at,os_version,"
+                                + "ownership,removal_confirmed,retired_at,retirement_requested_at,revision,revoked_at,"
+                                + "session_account,session_account_admin,state",
+                        "app.device_credential classguard_app UPDATE end_reason,ended_at,first_used_at",
                         "app.device_group classguard_app UPDATE name,revision",
                         "app.branch classguard_app UPDATE name,revision",
                         "app.room classguard_app UPDATE name,revision",
@@ -257,6 +260,12 @@ class At107RightsListTest {
                                 + " execute=classguard_app public=false",
                         "lookup column enrollment_token.organization_id", "lookup column enrollment_token.id",
                         "lookup column enrollment_token.token_hash",
+                        // C-5a (change file 0023): the organization and device of a not ended credential by the
+                        // fingerprint of the key proven in TLS (DATABASE_ARCHITECTURE §3.4).
+                        "function lookup.device_credential(text) owner=classguard_lookup_owner definer=true"
+                                + " execute=classguard_app public=false",
+                        "lookup column device_credential.organization_id", "lookup column device_credential.device_id",
+                        "lookup column device_credential.fingerprint", "lookup column device_credential.ended_at",
                         "function lookup.password_reset(text) owner=classguard_lookup_owner definer=true"
                                 + " execute=classguard_app public=false",
                         "lookup column password_reset.organization_id", "lookup column password_reset.id",

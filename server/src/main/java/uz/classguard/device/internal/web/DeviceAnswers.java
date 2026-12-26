@@ -50,6 +50,8 @@ final class DeviceAnswers {
         item.put("credential", d.credential() == null ? null : credential(d.credential()));
         item.put("room", d.room() == null ? null : Map.of("id", d.room().id().toString(), "name", d.room().name(),
                 "branchId", d.room().branchId().toString(), "branchName", d.room().branchName()));
+        item.put("session", d.session() == null ? null : Map.of("account", d.session().account(), "administrator",
+                d.session().administrator()));
         return item;
     }
 

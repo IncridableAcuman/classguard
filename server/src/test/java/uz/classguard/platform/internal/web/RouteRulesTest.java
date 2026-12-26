@@ -117,7 +117,9 @@ class RouteRulesTest {
             Map.entry("DELETE /api/v1/enrollment-tokens/{id}", "device.enroll"),
             // SRS §6.3 agent API: a device key in the TLS connection, then the enrollment token with that key
             // (D-110 option A, D-158, ADR-009: the route checks the kind of sign-in).
-            Map.entry("POST /agent/v1/enroll", "DEVICE_KEY")));
+            Map.entry("POST /agent/v1/enroll", "DEVICE_KEY"),
+            // C-5a (D-157): the heartbeat; the device is known only from the TLS key, checked on every request.
+            Map.entry("POST /agent/v1/heartbeat", "DEVICE_KEY")));
 
     private static final RecentVerification NEVER = p -> false;
     private static final RecentVerification ALWAYS = p -> true;

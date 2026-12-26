@@ -67,7 +67,16 @@ public class DeviceDirectory {
     public record Details(Listed device, String osVersion, String ownership, List<GroupRef> groups,
             String keyProtection, boolean suspectedCopy, UUID possibleEarlierDevice, Instant createdAt,
             Instant activatedAt, Instant revokedAt, Instant retirementRequestedAt, Instant retiredAt,
-            Boolean removalConfirmed, long revision, Credential credential, RoomRef room) {
+            Boolean removalConfirmed, long revision, Credential credential, RoomRef room, Session session) {
+
+        public Details(Listed device, String osVersion, String ownership, List<GroupRef> groups,
+                String keyProtection, boolean suspectedCopy, UUID possibleEarlierDevice, Instant createdAt,
+                Instant activatedAt, Instant revokedAt, Instant retirementRequestedAt, Instant retiredAt,
+                Boolean removalConfirmed, long revision, Credential credential, RoomRef room) {
+            this(device, osVersion, ownership, groups, keyProtection, suspectedCopy, possibleEarlierDevice, createdAt,
+                    activatedAt, revokedAt, retirementRequestedAt, retiredAt, removalConfirmed, revision, credential,
+                    room, null);
+        }
 
         public Details(Listed device, String osVersion, String ownership, List<GroupRef> groups,
                 String keyProtection, boolean suspectedCopy, UUID possibleEarlierDevice, Instant createdAt,
@@ -75,8 +84,15 @@ public class DeviceDirectory {
                 Boolean removalConfirmed, long revision, Credential credential) {
             this(device, osVersion, ownership, groups, keyProtection, suspectedCopy, possibleEarlierDevice, createdAt,
                     activatedAt, revokedAt, retirementRequestedAt, retiredAt, removalConfirmed, revision, credential,
-                    null);
+                    null, null);
         }
+    }
+
+    /**
+     * The account signed in now as the last heartbeat reported it, and whether it is an administrator (C-5a, D-166,
+     * D-173, D-174): only the latest value, no history.
+     */
+    public record Session(String account, boolean administrator) {
     }
 
     /**
@@ -147,11 +163,15 @@ public class DeviceDirectory {
                     + " AND r.id = d.room_id JOIN app.branch b ON b.organization_id = r.organization_id"
                     + " AND b.id = r.branch_id WHERE d.device_id = ?", id).map(x -> new RoomRef(x.getUuid("id"),
                     x.getString("name"), x.getUuid("branch_id"), x.getString("branch_name"))).orElse(null);
+            Session session = s.queryOne("SELECT v.session_account, v.session_account_admin FROM app.device v"
+                    + " WHERE v.id = ? AND v.session_account IS NOT NULL", id).map(x -> new Session(
+                    x.getString("session_account"), Boolean.TRUE.equals(x.getBoolean("session_account_admin"))))
+                    .orElse(null);
             return Optional.of(new Details(listed(r, now), r.getString("os_version"), r.getString("ownership"),
                     List.copyOf(groups), protection, Boolean.TRUE.equals(r.getBoolean("suspected_copy")),
                     r.getUuid("earlier_device_id"), r.getInstant("created_at"), r.getInstant("activated_at"),
                     r.getInstant("revoked_at"), r.getInstant("retirement_requested_at"), r.getInstant("retired_at"),
-                    r.getBoolean("removal_confirmed"), r.getLong("revision"), credential, room));
+                    r.getBoolean("removal_confirmed"), r.getLong("revision"), credential, room, session));
         });
     }
 

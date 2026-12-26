@@ -38,6 +38,24 @@ describe('device details', () => {
     expect(screen.getAllByText('Not reported').length).toBeGreaterThan(0);
   });
 
+  it('shows the account signed in now and warns about an administrator account (D-173, D-174)', async () => {
+    serve(details({ session: { account: 'PC12\\teacher', administrator: true } }));
+    renderAt('/devices/d-1');
+    expect(await screen.findByRole('heading', { name: 'Lab-PC-01', level: 1 })).toBeInTheDocument();
+    const card = screen.getByRole('heading', { name: 'Connection' }).closest('.card') as HTMLElement;
+    expect(within(card).getByText('PC12\\teacher')).toBeInTheDocument();
+    expect(within(card).getByText('Administrator')).toBeInTheDocument();
+    expect(within(card).getByText(/can stop the agent/)).toBeInTheDocument();
+  });
+
+  it('says nobody is reported when no account is signed in', async () => {
+    serve(details({ session: null }));
+    renderAt('/devices/d-1');
+    expect(await screen.findByRole('heading', { name: 'Lab-PC-01', level: 1 })).toBeInTheDocument();
+    expect(screen.getByText('Nobody reported')).toBeInTheDocument();
+    expect(screen.queryByText('Administrator')).not.toBeInTheDocument();
+  });
+
   it('shows a pending device with its credential metadata and never a key', async () => {
     const fingerprint = '9f'.repeat(32);
     serve(details({

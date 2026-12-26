@@ -39,6 +39,12 @@ class DeviceConfiguration {
         return new DeviceEnrollment(audit);
     }
 
+    /** Heartbeat of the agent (classroom track C-5a, D-157). */
+    @Bean
+    DeviceHeartbeat deviceHeartbeat(Storage storage, AuditLog audit, AuditStorageState storageState) {
+        return new DeviceHeartbeat(storage, audit, storageState);
+    }
+
     /** Read access of policy to rooms (classroom track C-2). */
     @Bean
     uz.classguard.device.api.RoomReach roomReach() {

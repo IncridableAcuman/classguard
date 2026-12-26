@@ -123,6 +123,22 @@ export function DeviceDetailsPage() {
           <dl className="facts">
             <dt>State</dt><dd><ConnectionBadge connection={d.connection} stale={d.stale} /></dd>
             <dt>Last seen</dt><dd>{d.lastSeen ? dateTime(d.lastSeen) : 'Never'}</dd>
+            <dt>Signed in now</dt>
+            <dd>
+              {d.session ? (
+                <>
+                  <span className="mono">{d.session.account}</span>
+                  {d.session.administrator && (
+                    <>
+                      {' '}<span className="badge badge-warning">Administrator</span>
+                      <span className="muted small" style={{ display: 'block' }}>An administrator account can stop the agent. Students should use standard accounts.</span>
+                    </>
+                  )}
+                </>
+              ) : (
+                <span className="muted">Nobody reported</span>
+              )}
+            </dd>
           </dl>
           <p className="muted small">Online means a heartbeat within the last 90 seconds of server time.</p>
         </div>

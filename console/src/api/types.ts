@@ -54,6 +54,8 @@ export interface DeviceDetails extends Device {
   credential: Credential | null;
   /** The room of the device and its branch (classroom track C-1), or null. */
   room?: { id: string; name: string; branchId: string; branchName: string } | null;
+  /** The account signed in now, as the last heartbeat reported it (C-5a, D-174); latest value only, no history. */
+  session?: { account: string; administrator: boolean } | null;
 }
 
 /** A room of a branch (classroom track C-1); a device is in at most one room. */
