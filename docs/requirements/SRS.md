@@ -610,7 +610,7 @@ This document does not name a technology and contains no physical database desig
 | Alternative flow | Repeated or old counter: see FR-DEV-003. Server is overloaded: 503 with a waiting time. |
 | Acceptance criteria | 1. Over 10 minutes, an online agent sends between 18 and 22 heartbeats. [AC-06.1]<br>2. The server saves its own time of receipt and ignores the device clock for the state. [AC-06.3] |
 | Dependencies | FR-AGENT-003 |
-| Security | The message contains no personal data. |
+| Security | The message contains no personal data except the account name signed in now and whether it is an administrator (D-173, D-174; SRS §7.3); the server keeps only the latest value. |
 | Verification | AT-057 |
 
 #### FR-MON-002 — Connection state

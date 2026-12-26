@@ -503,3 +503,17 @@ directions cannot deadlock (no retry); a room that a device leaves gets a new re
 record (`moved_to_other_room`, `to_room_id`); `deviceCount` leaves out revoked and retired devices (they stay in the
 room). Four new database tests in `DeviceRoomsDatabaseTest`; all four fail on the old code. Checks without Docker on a
 clean export of `4c6c7a7` with the change: server 762 tests, 0 failed, 3 skipped (need the container). Not accepted.
+
+### C-5a server side: agent heartbeat (2026-12-26)
+
+`POST /agent/v1/heartbeat` (D-157, D-169, D-173, D-174). Change file 0023: `lookup.device_credential(fingerprint)`
+(organization and device of a not ended credential, DATABASE_ARCHITECTURE §3.4), columns `device.session_account`
+(≤256, no control characters) and `session_account_admin`, UPDATE rights for the last contact, activation, versions and
+the credential's first use. `DeviceHeartbeat`: the device only from the TLS key; refused (401) without key, unknown or
+ended credential, older than 90 days, revoked or retired; 403 for a suspended organization; the database time is the
+last contact; the first heartbeat makes a pending device active with `device.activated` and a history entry; account
+signed in now kept as the latest value. Console: device page "Signed in now" with an administrator warning. OpenAPI,
+route list, rights list, architecture boundary (second agent route). Not built: FR-DEV-003 counter comparison, tasks,
+policy checksum (C-4, C-5b), a request limit on the heartbeat. Checks: full server suite 766 tests on native
+PostgreSQL 18, one failure was the boundary test naming enrollment as the only agent route (updated, green); console
+typecheck and device page tests 17/17. Not accepted.
