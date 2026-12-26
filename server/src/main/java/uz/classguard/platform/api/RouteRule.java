@@ -68,7 +68,7 @@ public record RouteRule(String method, String pattern, Access access, String per
     }
 
     /** The same rule for a route that acts on the organization as a whole (D-186). */
-    public RouteRule organizationWide() {
+    public RouteRule wholeOrganization() {
         return new RouteRule(method, pattern, access, permission, verification, true);
     }
 
