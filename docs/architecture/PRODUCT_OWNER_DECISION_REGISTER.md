@@ -542,6 +542,21 @@ D-203.
 | D-207 | What is a problem (map 10.6, 10.9)? | **Fixed rules computed by the server**: system disk free below 10 % (warning) or 5 % (critical); memory or processor above 90 % for 15 minutes; website rules cannot be applied (critical); agent started 3 or more times in 24 hours; online without metrics for 15 minutes; offline more than 24 hours | No disk SMART or battery now | `APPROVED` |
 | D-208 | Where is it shown (map 10.1, 10.7, 10.13)? | **A Monitoring page for the organization** (online/offline counts, computers with problems, branch and room filter) **and charts on the device page** (processor, memory, disk, network for 24 hours, 7 or 90 days) | Problems in the console only, no e-mail; a limited user sees only computers in its rooms (D-186) | `APPROVED` |
 
+### 1.40 Thirty-ninth answer: backup and recovery (map section 16)
+
+Answer of 2026-12-26 to four questions asked when the Product Owner asked to build map section 16 (backup and
+recovery, 16.1 to 16.8): "Papka (NAS/disk) (Tavsiya)", "Ochiq kalit (age) (Tavsiya)", "30 kun (Tavsiya)", "Platform
+operatorga (Tavsiya)". D-06 (continuous archiving with a completeness check) and D-22 (at most 5 minutes of loss)
+stay; this answer chooses where, how and how long. §1.39 is kept free for the dashboard answer (D-209 to D-212).
+
+| ID | Question | Decision | Conditions | Status |
+|---|---|---|---|---|
+| D-213 | Where is the backup kept (map 16.1, 16.2)? | **A folder outside the server's disk** (a second disk or a NAS share mounted on the server); its path is configured. S3-compatible storage is a later addition | A separate program `classguard-backup` on the host under its own system user, through a replication role and slot of the database (the database container stays unchanged); a daily base backup checked with `pg_verifybackup`, and the write-ahead log streamed continuously and written to the folder at least every minute | `APPROVED` |
+| D-214 | How is the backup encrypted (map 16.3)? | **With a public key (age)**: the server holds only the public key; the private key stays offline and is given only for a restore or a restore test | Every file of the folder is encrypted before it is written there; a checksum of every encrypted file is kept in the folder | `APPROVED` |
+| D-215 | How long is the backup kept (map 16.4)? | **30 days**: any point of the last 30 days can be restored; older base backups and the log before the oldest kept base backup are removed automatically | The newest base backup older than 30 days is kept as the start of the window | `APPROVED` |
+| D-216 | Who sees the state of the backup (map 16.6, 16.7)? | **The Platform Operator** (`service.view`) on a "Backup" page: last base backup, last log written, verification, last restore test, configuration backup, free space, warnings | Organization administrators do not see it; the page reads the state file of the backup program and shows no secret | `APPROVED` |
+| D-217 | What does a restore do (map 16.5, 16.7, D-31)? | **Only a complete chain is restored, up to its newest point**; with a gap or a damaged file the restore refuses (D-31 A). After the restore every session, open invitation, enrollment token, room enrollment code, password reset and known browser ends | A consequence of D-06, D-31 and BACKUP_RESTORE_SECURITY_REVIEW §3; the configuration files (16.8) are backed up encrypted with the same key; a restore test is run with the private key and recorded, and the page warns after 35 days without one | `APPROVED` |
+
 ## 2. Not decided
 
 | ID | Question | Recommendation or answer | Latest point | Status |
