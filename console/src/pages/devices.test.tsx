@@ -75,11 +75,11 @@ describe('device list', () => {
     expect(server.callsTo('GET /api/v1/devices').map((c) => c.query.get('cursor'))).toEqual([null, 'c2', null]);
   });
 
-  it('explains the real empty state: devices come only from enrollment (D-110)', async () => {
+  it('explains the real empty state: devices come only from enrollment by the agent', async () => {
     base(page([]));
     renderAt('/devices');
     expect(await screen.findByText('No devices yet')).toBeInTheDocument();
-    expect(screen.getByText(/D-110/)).toBeInTheDocument();
+    expect(screen.getByRole('link', { name: 'enrollment token' })).toHaveAttribute('href', '/enrollment-tokens');
     expect(screen.queryByRole('button', { name: /enrol/i })).not.toBeInTheDocument();
   });
 

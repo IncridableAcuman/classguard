@@ -80,6 +80,13 @@ export function DeviceDetailsPage() {
         )}
       </div>
 
+      {d.state === 'pending' && (
+        <div className="notice" role="status">
+          <strong>Waiting for the first heartbeat.</strong> The agent enrolled this device with an enrollment token. It
+          becomes active when the server accepts its first heartbeat.
+        </div>
+      )}
+
       {d.suspectedCopy && (
         <div className="notice notice-warning" role="alert">
           <strong>Possible copy.</strong> The server saw signs that this device's credential is used by a copied
@@ -98,9 +105,9 @@ export function DeviceDetailsPage() {
             <dt>Device ID</dt><dd className="mono">{d.id}</dd>
             <dt>Operating system</dt><dd>{osLabel(d.os)}{d.osVersion ? ` ${d.osVersion}` : ''}</dd>
             <dt>Agent version</dt><dd>{d.agentVersion ?? <NotReported />}</dd>
-            <dt>Key protection</dt><dd>{d.keyProtection ?? <NotReported />}</dd>
           </dl>
         </div>
+        <CredentialCard device={d} />
         <div className="card">
           <h2>Connection</h2>
           <dl className="facts">
@@ -179,6 +186,42 @@ export function DeviceDetailsPage() {
       )}
       {open === 'group' && <AddToGroupDialog device={d} onClose={() => setOpen(null)} onDone={changed} />}
     </section>
+  );
+}
+
+/** Credential status (FR-AGENT-002/3, FR-AGENT-004): the device's own key, known to the server only by fingerprint. */
+export function credentialStatus(d: DeviceDetails, now: Date = new Date()): { label: string; tone: string } {
+  if (d.state === 'revoked' || d.state === 'retired') return { label: 'Ended', tone: 'badge-muted' };
+  if (!d.keyFingerprint || !d.credentialExpiresAt) return { label: 'None', tone: 'badge-muted' };
+  if (new Date(d.credentialExpiresAt).getTime() <= now.getTime()) return { label: 'Expired', tone: 'badge-warning' };
+  return { label: 'Valid', tone: 'badge-success' };
+}
+
+/** The fingerprint in groups of four, so that it can be compared with the agent's status output. */
+export function groupedFingerprint(fingerprint: string): string {
+  return fingerprint.match(/.{1,4}/g)?.join(' ') ?? fingerprint;
+}
+
+function CredentialCard({ device: d }: { device: DeviceDetails }) {
+  const status = credentialStatus(d);
+  return (
+    <div className="card">
+      <h2>Credential</h2>
+      <dl className="facts">
+        <dt>Status</dt><dd><span className={`badge ${status.tone}`}>{status.label}</span></dd>
+        <dt>Key protection</dt><dd>{d.keyProtection ?? <NotReported />}</dd>
+        <dt>Key fingerprint</dt>
+        <dd className="mono small" aria-label="Key fingerprint">
+          {d.keyFingerprint ? groupedFingerprint(d.keyFingerprint) : <span className="muted">None</span>}
+        </dd>
+        <dt>Issued</dt><dd>{dateTime(d.credentialStartedAt)}</dd>
+        <dt>Valid until</dt><dd>{dateTime(d.credentialExpiresAt)}</dd>
+      </dl>
+      <p className="muted small">
+        The device proves its identity with its own private key, which never leaves the device. The server keeps only
+        the SHA-256 fingerprint of the public key. After the credential ends, the device must enroll again.
+      </p>
+    </div>
   );
 }
 

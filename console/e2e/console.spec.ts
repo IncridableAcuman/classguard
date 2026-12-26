@@ -44,11 +44,11 @@ test('IT Administrator: devices, filters, sort, paging, details 404 and sign-out
     if (r.url().includes('/api/v1/devices')) requests.push(r.url());
   });
   await signIn(page, 'admin@e2e.test', 'admin');
-  // No enrolled device exists (enrollment waits for D-110): the real empty state.
-  await expect(page.getByText('No devices yet')).toBeVisible();
-  await expect(page.getByText(/D-110/)).toBeVisible();
+  // Devices exist only if the agent enrolled some (M4-1); the console never offers to create one.
+  await expect(page.getByText('No devices yet').or(page.getByRole('table'))).toBeVisible();
   await expect(page.getByRole('button', { name: /enrol/i })).toHaveCount(0);
 
+  // No device is active: no heartbeat exists yet (D-157), so enrolled devices stay pending.
   await page.getByLabel('State').selectOption('active');
   await expect(page.getByText('No device matches these filters')).toBeVisible();
   await page.getByLabel('Sort').selectOption('lastSeen');
@@ -59,7 +59,7 @@ test('IT Administrator: devices, filters, sort, paging, details 404 and sign-out
   expect(requests.at(-1)).toContain('sort=lastSeen');
   expect(requests.at(-1)).toContain('state=active');
   await page.getByRole('button', { name: 'Clear filters' }).click();
-  await expect(page.getByText('No devices yet')).toBeVisible();
+  await expect(page).not.toHaveURL(/state=active/);
 
   // Details of an unknown device: the server's 404, the same as for a device of another organization.
   await page.goto('/devices/00000000-0000-4000-8000-000000000001');
@@ -91,9 +91,9 @@ test('IT Administrator: create, refuse duplicate, rename and delete a static gro
   await expect(page.getByRole('heading', { name, level: 1 })).toBeVisible();
   await expect(page.getByText('No devices in this group')).toBeVisible();
 
-  // Membership: no enrolled device can be offered (D-110).
+  // Membership: only pending or active devices can be offered (enrolled by the agent, M4-1); none is added here.
   await page.getByRole('button', { name: 'Add devices…' }).click();
-  await expect(page.getByText(/No pending or active device found/)).toBeVisible();
+  await expect(page.getByRole('dialog')).toBeVisible();
   await page.getByRole('button', { name: 'Cancel' }).click();
 
   const renamed = `${name} B`;

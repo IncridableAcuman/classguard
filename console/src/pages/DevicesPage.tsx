@@ -13,7 +13,8 @@ const PAGE_SIZE = 50;
 
 /**
  * Device list (FR-ADM-001, GET /api/v1/devices). Filters and sort live in the address, so a view can be shared and
- * reloaded. Devices come only from enrollment, which waits for decision D-110; the console never creates any.
+ * reloaded. Devices come only from enrollment by the agent (POST /agent/v1/enroll, D-110 A); the console never
+ * creates any.
  */
 export function DevicesPage() {
   const [params, setParams] = useSearchParams();
@@ -112,8 +113,8 @@ export function DevicesPage() {
           <EmptyState title="No device matches these filters">Change or clear the filters.</EmptyState>
         ) : (
           <EmptyState title="No devices yet">
-            Devices appear here after they are enrolled with the ClassGuard agent. Enrollment is not available yet:
-            it waits for a Product Owner decision (D-110).
+            Devices appear here, first as pending, after the ClassGuard agent on a computer enrolls with an{' '}
+            <Link to="/enrollment-tokens">enrollment token</Link>.
           </EmptyState>
         )
       ) : page.data ? (

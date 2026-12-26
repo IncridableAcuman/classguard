@@ -301,16 +301,6 @@ extended without the PO: invitations also lack an end time for accepted and canc
 confirms whether the §7.1 times are working values for all retention rows (as for tokens), and decides PA-21.
 Done instead: `RetentionOnlyInTheRetentionProgramTest` (no server class uses a retention class; none is a Spring bean).
 
-<<<<<<< HEAD
-### M4-1 decision package, second pass (2026-12-26)
-
-`M4_1_DECISION_REQUESTS.md` Part II (§7–§12): verification of §1–§5, new analyses of D-158 and PA-11, and a numbered
-answer sheet (Q1–Q10). Corrections found: FR-AUD-004/1 limits are written for sign-in failures and the code counts only
-`signin.*`, so enrollment refusals need an own budget decision (Q7); the per-address limit does not bound a distributed
-flood; a shared NAT address can block enrollment for 15 minutes (Q4); the D-120 exception ends when the agent name is
-reachable from the network (before M4-2); ADR-008's status line and COMMUNICATION_ARCHITECTURE §3 are stale. Hard
-blockers to start M4-1: D-110 rest, D-158; needed before the endpoint: D-159, D-160, PA-11. No status changed.
-=======
 ### M4-2 prerequisite gate: Linux endpoint agent (2026-12-26)
 
 I checked the M4-2 mission ("first real Linux agent") against the register and the ADR table before writing any code.
@@ -336,4 +326,21 @@ endpoint contract exists yet (enroll, heartbeat, inventory), so nothing was buil
 Go scaffolding or unit tests against a mocked server. **Next:** the PO answers D-110 (rest), D-158, D-159, D-160 and
 PA-11, which unblocks M4-1. After that, D-157, the agent part of ADR-002, ADR-018, ADR-020 and ADR-021 (and D-161 for
 installation) are needed before M4-2 can start.
->>>>>>> feat/part1
+
+### M4-1 decision package, second pass (2026-12-26)
+
+`M4_1_DECISION_REQUESTS.md` Part II (§7–§12): verification of §1–§5, new analyses of D-158 and PA-11, and a numbered
+answer sheet (Q1–Q10). Corrections found: FR-AUD-004/1 limits are written for sign-in failures and the code counts only
+`signin.*`, so enrollment refusals need an own budget decision (Q7); the per-address limit does not bound a distributed
+flood; a shared NAT address can block enrollment for 15 minutes (Q4); the D-120 exception ends when the agent name is
+reachable from the network (before M4-2); ADR-008's status line and COMMUNICATION_ARCHITECTURE §3 are stale. Hard
+blockers to start M4-1: D-110 rest, D-158; needed before the endpoint: D-159, D-160, PA-11. No status changed.
+
+### M4-1: device enrollment on the server (2026-12-26)
+
+PO answer: "D-110 A, D-158 A, D-159 and D-160 approved; build M4-1" (register §1.24). Built `POST /agent/v1/enroll`
+on a second TLS name with the device-key trust manager, pending device and 90-day credential, limits, refusal records
+and the console slice. Record: `M4_1_DEVICE_ENROLLMENT.md`. Backend 509 non-Docker tests PASS; console 88 unit PASS;
+Playwright 29/29 PASS on native PostgreSQL with real TLS device keys. **Deferred:** 34 Docker classes, VM. **Still
+open:** PA-11 (its proposed rule is built), PA-16, D-157 (heartbeat, activation), D-161 (`agentAddress`); for M4-2 also
+the agent part of ADR-002 and ADR-016 to ADR-021. M4-1 is not accepted.

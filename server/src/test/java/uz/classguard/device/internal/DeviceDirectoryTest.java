@@ -127,11 +127,15 @@ class DeviceDirectoryTest {
         when(session.query(contains("FROM app.device_group_member m JOIN"), eq(id))).thenReturn(List.of(
                 DeviceTestSupport.row("id", group, "name", "Lab")));
         when(session.queryOne(contains("FROM app.device_credential"), eq(id))).thenReturn(Optional.of(
-                DeviceTestSupport.row("key_protection", "tpm")));
+                DeviceTestSupport.row("key_protection", "tpm", "fingerprint", "ab".repeat(32), "started_at",
+                        java.time.Instant.parse("2026-12-26T10:00:00Z"), "expires_at",
+                        java.time.Instant.parse("2027-03-26T10:00:00Z"))));
         DeviceDirectory.Details d = directory.details(DeviceTestSupport.principal(DeviceTestSupport.READ_ONLY), id)
                 .orElseThrow();
         assertThat(d.groups()).containsExactly(new DeviceDirectory.GroupRef(group, "Lab"));
         assertThat(d.keyProtection()).isEqualTo("tpm");
+        assertThat(d.keyFingerprint()).isEqualTo("ab".repeat(32));
+        assertThat(d.credentialExpiresAt()).isEqualTo(java.time.Instant.parse("2027-03-26T10:00:00Z"));
         assertThat(d.ownership()).isEqualTo("corporate");
         assertThat(d.device().connection()).isEqualTo("never_connected");
         // A device of another organization is hidden by the row rules: the same answer as an unknown one.

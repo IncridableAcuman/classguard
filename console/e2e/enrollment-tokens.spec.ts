@@ -2,8 +2,8 @@ import { expect, test, type Page } from '@playwright/test';
 import { readFileSync, writeFileSync } from 'node:fs';
 import { join } from 'node:path';
 
-// Enrollment-token management (FR-DEV-001, M4-0, D-155) against the real server and PostgreSQL. No device is
-// enrolled and no agent route exists (D-110): a token is only created, listed and cancelled here.
+// Enrollment-token management (FR-DEV-001, M4-0, D-155) against the real server and PostgreSQL. A token is only
+// created, listed and cancelled here; enrollment with a token is device-enrollment.spec.ts (M4-1).
 const accounts = process.env.CLASSGUARD_E2E_ACCOUNTS;
 // Optional, outside the repository: the run writes the values it saw there (mode 600), so that the server log and
 // the database can be searched for them afterwards. Every token of the run is cancelled at its end.
@@ -42,7 +42,7 @@ test('IT Administrator: creates tokens, sees each value once, and the list never
   await context.grantPermissions(['clipboard-read', 'clipboard-write']);
   await signIn(page, 'admin@e2e.test', 'admin');
   await expect(page.getByRole('heading', { name: 'Enrollment tokens', level: 1 })).toBeVisible();
-  await expect(page.getByText(/creating a token does not enroll any device/)).toBeVisible();
+  await expect(page.getByText(/the device then appears as pending under Devices/)).toBeVisible();
 
   const form = page.getByRole('form', { name: 'Create enrollment tokens' });
   await form.getByLabel('Number of tokens').fill('2');
@@ -161,10 +161,12 @@ test('IT Administrator: the foreign attempt changed nothing; the run cancels its
   const cancel = await page.request.delete(`/api/v1/enrollment-tokens/${second.id}`, { headers: origin(page) });
   expect(cancel.status()).toBe(204);
   expect((await listed(page)).filter((t) => t.label === label).map((t) => t.state)).toEqual(['cancelled', 'cancelled']);
-  // No route redeems a token or registers a device (D-110).
+  // The console name has no redemption route; redemption exists only on the agent name (D-158 A). The cancelled
+  // tokens of this run enrolled no device.
   for (const path of ['/agent/v1/enroll', '/api/v1/enrollment-tokens/redeem']) {
     const answer = await page.request.post(path, { data: { token: made[0]!.token }, headers: origin(page) });
     expect([401, 403, 404, 405]).toContain(answer.status());
   }
-  expect((await (await page.request.get('/api/v1/devices')).json()).items).toEqual([]);
+  const mine = (await listed(page)).filter((t) => t.label === label) as (Listed & { deviceId: string | null })[];
+  expect(mine.map((t) => t.deviceId)).toEqual([null, null]);
 });

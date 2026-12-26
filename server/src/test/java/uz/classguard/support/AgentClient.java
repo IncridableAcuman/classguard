@@ -30,7 +30,7 @@ import javax.net.ssl.TrustManagerFactory;
 public final class AgentClient {
 
     /** One answer; {@code serverAskedForCertificate} is true if the server's handshake requested a client key. */
-    public record Answer(int status, Map<String, String> headers, String body) {
+    public record Answer(int status, Map<String, String> headers, String body, boolean keyRequested) {
     }
 
     private final Path caCertificate;
@@ -51,7 +51,8 @@ public final class AgentClient {
      */
     public Answer request(String sni, String host, Path keyStore, List<String> protocols, String method, String path,
             String contentType, String body) throws IOException {
-        SSLContext context = context(keyStore);
+        boolean[] requested = {false};
+        SSLContext context = context(keyStore, requested);
         try (SSLSocket socket = (SSLSocket) context.getSocketFactory().createSocket("127.0.0.1", port)) {
             socket.setSoTimeout(10_000);
             SSLParameters parameters = socket.getSSLParameters();
@@ -80,7 +81,7 @@ public final class AgentClient {
             out.write(head.toString().getBytes(StandardCharsets.US_ASCII));
             out.write(payload);
             out.flush();
-            return parse(socket.getInputStream());
+            return parse(socket.getInputStream(), requested[0]);
         }
     }
 
@@ -90,7 +91,7 @@ public final class AgentClient {
                 body == null ? null : "application/json", body);
     }
 
-    private SSLContext context(Path keyStore) {
+    private SSLContext context(Path keyStore, boolean[] requested) {
         try (InputStream in = Files.newInputStream(caCertificate)) {
             KeyStore trust = KeyStore.getInstance(KeyStore.getDefaultType());
             trust.load(null, null);
@@ -104,8 +105,10 @@ public final class AgentClient {
                 keyFactory.init(DeviceKeys.load(keyStore), DeviceKeys.PASSWORD);
             }
             SSLContext context = SSLContext.getInstance("TLS");
-            context.init(keyFactory == null ? null : keyFactory.getKeyManagers(), trustFactory.getTrustManagers(),
-                    null);
+            javax.net.ssl.KeyManager[] keys = keyFactory == null ? null
+                    : new javax.net.ssl.KeyManager[] {recording((javax.net.ssl.X509ExtendedKeyManager)
+                            keyFactory.getKeyManagers()[0], requested)};
+            context.init(keys, trustFactory.getTrustManagers(), null);
             return context;
         } catch (IOException e) {
             throw new UncheckedIOException(e);
@@ -114,7 +117,46 @@ public final class AgentClient {
         }
     }
 
-    private static Answer parse(InputStream in) throws IOException {
+    /** A key manager that notes whether the server asked for a client key (a CertificateRequest). */
+    private static javax.net.ssl.X509ExtendedKeyManager recording(javax.net.ssl.X509ExtendedKeyManager keys,
+            boolean[] requested) {
+        return new javax.net.ssl.X509ExtendedKeyManager() {
+            @Override
+            public String[] getClientAliases(String keyType, java.security.Principal[] issuers) {
+                return keys.getClientAliases(keyType, issuers);
+            }
+
+            @Override
+            public String chooseClientAlias(String[] keyType, java.security.Principal[] issuers,
+                    java.net.Socket socket) {
+                requested[0] = true;
+                return keys.chooseClientAlias(keyType, issuers, socket);
+            }
+
+            @Override
+            public String[] getServerAliases(String keyType, java.security.Principal[] issuers) {
+                return null;
+            }
+
+            @Override
+            public String chooseServerAlias(String keyType, java.security.Principal[] issuers,
+                    java.net.Socket socket) {
+                return null;
+            }
+
+            @Override
+            public java.security.cert.X509Certificate[] getCertificateChain(String alias) {
+                return keys.getCertificateChain(alias);
+            }
+
+            @Override
+            public java.security.PrivateKey getPrivateKey(String alias) {
+                return keys.getPrivateKey(alias);
+            }
+        };
+    }
+
+    private static Answer parse(InputStream in, boolean keyRequested) throws IOException {
         ByteArrayOutputStream all = new ByteArrayOutputStream();
         in.transferTo(all);
         String text = all.toString(StandardCharsets.UTF_8);
@@ -133,7 +175,7 @@ public final class AgentClient {
         if ("chunked".equalsIgnoreCase(headers.get("transfer-encoding"))) {
             body = dechunk(body);
         }
-        return new Answer(status, headers, body);
+        return new Answer(status, headers, body, keyRequested);
     }
 
     private static String dechunk(String body) {

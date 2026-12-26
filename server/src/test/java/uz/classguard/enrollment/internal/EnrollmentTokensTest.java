@@ -302,7 +302,7 @@ class EnrollmentTokensTest {
         for (UUID id : List.of(a, b, c)) {
             rows.add(row("id", id, "label", null, "shown_state", "open", "created_at", NOW.minusSeconds(60),
                     "created_by_name", "Ilhom IT", "expires_at", NOW.plusSeconds(3600), "cancelled_at", null,
-                    "cancelled_by_name", null, "used_at", null));
+                    "cancelled_by_name", null, "used_at", null, "device_id", null));
         }
         ArgumentCaptor<String> sql = ArgumentCaptor.forClass(String.class);
         when(session.query(sql.capture(), any(Object[].class))).thenReturn(rows);

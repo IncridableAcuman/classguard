@@ -104,15 +104,16 @@ class AgentTlsTest {
         assertThat(answer.status()).isEqualTo(404);
     }
 
+    /** D-156 condition 8: browsers are never asked for a key on the console name; agents are on the agent name. */
     @Test
-    void theConsoleNameNeverAsksForAClientKey() throws IOException {
-        // A key is offered, but the console name requests none, so the server sees no certificate: the agent route
-        // filter would answer 401 on the agent name; on the console name the route does not exist at all.
-        AgentClient.Answer withKey = client.request(null, "localhost", key(DeviceKeys.Kind.P256), null, "GET",
-                "/api/v1/me", null, null);
-        AgentClient.Answer withoutKey = client.request(null, "localhost", null, null, "GET", "/api/v1/me", null, null);
-        assertThat(withKey.status()).isEqualTo(withoutKey.status()).isEqualTo(401);
-        assertThat(withKey.body()).contains("\"session_ended\"");
+    void onlyTheAgentNameAsksForAClientKey() throws IOException {
+        Path store = key(DeviceKeys.Kind.P256);
+        AgentClient.Answer console = client.request(null, "localhost", store, null, "GET", "/api/v1/me", null, null);
+        assertThat(console.keyRequested()).isFalse();
+        assertThat(console.status()).isEqualTo(401);
+        assertThat(console.body()).contains("\"session_ended\"");
+        AgentClient.Answer agent = client.agent(store, "POST", "/agent/v1/enroll", NO_NAME);
+        assertThat(agent.keyRequested()).isTrue();
     }
 
     @Test

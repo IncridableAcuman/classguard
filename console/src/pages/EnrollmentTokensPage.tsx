@@ -1,4 +1,5 @@
 import { useState, type FormEvent } from 'react';
+import { Link } from 'react-router';
 import { api } from '../api/endpoints';
 import { ApiError, describeError } from '../api/client';
 import type { CreatedEnrollmentToken, EnrollmentToken, EnrollmentTokenState } from '../api/types';
@@ -34,9 +35,9 @@ export function labelProblem(value: string): string | null {
 }
 
 /**
- * Enrollment tokens (FR-DEV-001, M4-0). A token permits one device to enroll once within 24 hours. Enrollment itself
- * needs the ClassGuard agent, which does not exist yet (D-110): nothing on this page enrolls a device or claims that
- * one enrolled. New token values are kept only in this component's memory and are gone when it is left.
+ * Enrollment tokens (FR-DEV-001, M4-0) and their use (FR-DEV-002, M4-1). A token permits one device to enroll once
+ * within 24 hours; the agent sends it to the server's agent address, and a used token links to the device it created.
+ * New token values are kept only in this component's memory and are gone when it is left.
  */
 export function EnrollmentTokensPage() {
   const { can } = useAuth();
@@ -59,8 +60,9 @@ export function EnrollmentTokensPage() {
         <div>
           <h1 id="tokens-title">Enrollment tokens</h1>
           <p className="muted">
-            A token permits one organization-owned device to enroll, once, within 24 hours. Enrolling a device needs
-            the ClassGuard agent, which is not available yet: creating a token does not enroll any device.
+            A token permits one organization-owned device to enroll, once, within 24 hours. The ClassGuard agent on the
+            computer sends the token to the server; the device then appears as pending under Devices, and the token
+            here shows which device used it.
           </p>
         </div>
       </div>
@@ -114,6 +116,11 @@ export function EnrollmentTokensPage() {
                         </div>
                       )}
                       {t.state === 'used' && t.usedAt && <div className="muted small">{dateTime(t.usedAt)}</div>}
+                      {t.state === 'used' && t.deviceId && (
+                        <div className="small">
+                          <Link to={`/devices/${t.deviceId}`}>View enrolled device</Link>
+                        </div>
+                      )}
                     </td>
                     <td>
                       {dateTime(t.createdAt)}
