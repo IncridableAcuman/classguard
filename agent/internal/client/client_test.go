@@ -71,7 +71,7 @@ func TestEnrollSendsTheKeyInTLSAndTheBodyAndReadsTheAnswer(t *testing.T) {
 		w.WriteHeader(201)
 		_, _ = w.Write([]byte(`{"deviceId":"d-1","fingerprint":"` + key.Fingerprint() + `","expiresAt":"2027-03-26T10:00:00Z"}`))
 	})
-	c, err := New("localhost:"+port, caPEM, key.TLSCertificate())
+	c, err := New("localhost:"+port, "", caPEM, key.TLSCertificate())
 	if err != nil {
 		t.Fatal(err)
 	}
@@ -94,17 +94,30 @@ func TestAnUntrustedServerOrAWrongNameGetsNoRequest(t *testing.T) {
 	var requests atomic.Int32
 	_, port := serve(t, "localhost", func(http.ResponseWriter, *http.Request) { requests.Add(1) })
 	otherCA, _ := authority(t, "localhost")
-	c, _ := New("localhost:"+port, otherCA, key.TLSCertificate())
+	c, _ := New("localhost:"+port, "", otherCA, key.TLSCertificate())
 	if _, err := c.Heartbeat(context.Background(), Beat{AgentVersion: "0.1.0"}); err == nil {
 		t.Fatal("an untrusted server was accepted")
 	}
 	caPEM, port2 := serve(t, "server.school.test", func(http.ResponseWriter, *http.Request) { requests.Add(1) })
-	c2, _ := New("localhost:"+port2, caPEM, key.TLSCertificate())
+	c2, _ := New("localhost:"+port2, "", caPEM, key.TLSCertificate())
 	if _, err := c2.Heartbeat(context.Background(), Beat{AgentVersion: "0.1.0"}); err == nil {
 		t.Fatal("a certificate for another name was accepted")
 	}
 	if requests.Load() != 0 {
 		t.Fatalf("%d requests reached a server that was not trusted", requests.Load())
+	}
+}
+
+// A given address replaces name resolution, the certificate is still checked against the server name.
+func TestAnAddressIsUsedForTheConnectionAndTheNameForTheCertificate(t *testing.T) {
+	key, _ := devicekey.Generate()
+	caPEM, port := serve(t, "agent.school.test", func(w http.ResponseWriter, r *http.Request) {
+		_, _ = w.Write([]byte(`{"serverTime":"2026-12-26T10:00:00Z","intervalSeconds":30,"tasks":[],"policyChanged":false}`))
+	})
+	c, _ := New("agent.school.test:"+port, "127.0.0.1:"+port, caPEM, key.TLSCertificate())
+	out, err := c.Heartbeat(context.Background(), Beat{AgentVersion: "0.1.0"})
+	if err != nil || out.IntervalSeconds != 30 {
+		t.Fatalf("answer %+v, error %v", out, err)
 	}
 }
 
@@ -115,7 +128,7 @@ func TestARefusalCarriesStatusCodeAndRetryAfter(t *testing.T) {
 		w.WriteHeader(503)
 		_, _ = w.Write([]byte(`{"code":"overloaded","message":"busy"}`))
 	})
-	c, _ := New("localhost:"+port, caPEM, key.TLSCertificate())
+	c, _ := New("localhost:"+port, "", caPEM, key.TLSCertificate())
 	_, err := c.Heartbeat(context.Background(), Beat{AgentVersion: "0.1.0"})
 	e, ok := err.(*Error)
 	if !ok || e.Status != 503 || e.Code != "overloaded" || e.RetryAfter != 42*time.Second {

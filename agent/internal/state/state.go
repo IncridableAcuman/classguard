@@ -13,7 +13,9 @@ import (
 // State is stored as state.json. It never contains the enrollment token or the private key.
 type State struct {
 	// Server is the agent TLS name of the server (agentAddress, D-161), with an optional port.
-	Server     string    `json:"server"`
+	Server string `json:"server"`
+	// Address is an optional "host:port" to connect to instead of resolving Server.
+	Address    string    `json:"address,omitempty"`
 	DeviceID   string    `json:"deviceId,omitempty"`
 	EnrolledAt time.Time `json:"enrolledAt,omitzero"`
 }

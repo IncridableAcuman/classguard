@@ -22,7 +22,7 @@ func TestAKeyIsP256SelfSignedAndItsFingerprintIsTheServersConstruction(t *testin
 	if k.Private.Curve != elliptic.P256() {
 		t.Fatal("not P-256")
 	}
-	if err := k.Certificate.CheckSignatureFrom(k.Certificate); err != nil {
+	if err := k.Certificate.CheckSignature(k.Certificate.SignatureAlgorithm, k.Certificate.RawTBSCertificate, k.Certificate.Signature); err != nil {
 		t.Fatalf("not self-signed: %v", err)
 	}
 	der, _ := base64.StdEncoding.DecodeString(k.PublicKeyBase64())

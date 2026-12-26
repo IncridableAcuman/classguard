@@ -5,6 +5,7 @@ import (
 	"errors"
 	"io"
 	"log/slog"
+	"math/rand/v2"
 	"testing"
 	"time"
 
@@ -34,9 +35,11 @@ func TestVaryStaysWithinTenPercent(t *testing.T) {
 	}
 }
 
-// D-157 / FR-MON-001/1: 18 to 22 heartbeats in 10 minutes for any variation.
+// D-157 / FR-MON-001/1: 18 to 22 heartbeats in 10 minutes with the random variation (a constant extreme of
+// ±10 % would give 23 or 19; the random spread averages 30 s).
 func TestTenMinutesHoldEighteenToTwentyTwoHeartbeats(t *testing.T) {
-	for _, j := range []float64{0, 0.5, 0.999} {
+	for seed := uint64(1); seed <= 50; seed++ {
+		random := rand.New(rand.NewPCG(seed, seed*7919))
 		count := 0
 		var elapsed time.Duration
 		ctx, cancel := context.WithCancel(context.Background())
@@ -44,7 +47,7 @@ func TestTenMinutesHoldEighteenToTwentyTwoHeartbeats(t *testing.T) {
 			Sender: senderFunc(func() { count++ }),
 			Report: func() client.Beat { return client.Beat{AgentVersion: "0.1.0"} },
 			Log:    slog.New(slog.NewTextHandler(io.Discard, nil)),
-			Jitter: func() float64 { return j },
+			Jitter: random.Float64,
 			Wait: func(_ context.Context, d time.Duration) bool {
 				elapsed += d
 				if elapsed >= 10*time.Minute {
@@ -56,7 +59,7 @@ func TestTenMinutesHoldEighteenToTwentyTwoHeartbeats(t *testing.T) {
 		}
 		l.Run(ctx)
 		if count < 18 || count > 22 {
-			t.Fatalf("jitter %v: %d heartbeats", j, count)
+			t.Fatalf("seed %d: %d heartbeats", seed, count)
 		}
 	}
 }

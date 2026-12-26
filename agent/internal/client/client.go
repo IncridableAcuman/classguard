@@ -25,8 +25,10 @@ type Client struct {
 }
 
 // New builds a client for server ("name" or "name:port") that trusts only the given authorities and presents
-// the device certificate. TLS 1.2 is the minimum; Go prefers TLS 1.3 (D-161).
-func New(server string, authorities []byte, device tls.Certificate) (*Client, error) {
+// the device certificate. TLS 1.2 is the minimum; Go prefers TLS 1.3 (D-161). address, when not empty, is the
+// "host:port" to connect to instead of resolving the name (a school network without DNS for the server); the
+// certificate is still checked against the server name.
+func New(server, address string, authorities []byte, device tls.Certificate) (*Client, error) {
 	pool := x509.NewCertPool()
 	if !pool.AppendCertsFromPEM(authorities) {
 		return nil, errors.New("no certificate authority in the given file")
@@ -50,6 +52,12 @@ func New(server string, authorities []byte, device tls.Certificate) (*Client, er
 		IdleConnTimeout:     90 * time.Second,
 		MaxIdleConns:        2,
 		Proxy:               nil, // a school proxy that breaks TLS would fail the name check anyway
+	}
+	if address != "" {
+		dialer := &net.Dialer{Timeout: 15 * time.Second}
+		transport.DialContext = func(ctx context.Context, network, _ string) (net.Conn, error) {
+			return dialer.DialContext(ctx, network, address)
+		}
 	}
 	return &Client{base: "https://" + server, http: &http.Client{Transport: transport, Timeout: 30 * time.Second}}, nil
 }

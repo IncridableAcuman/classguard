@@ -2,7 +2,7 @@
 // an enrollment token, then sends a heartbeat every 30 s (D-157) with the system version and the account signed in
 // now (D-173, D-174). On Windows it runs as the service ClassGuardAgent under LocalSystem.
 //
-//	classguard-agent enroll -server NAME[:PORT] -ca FILE -token-file FILE|- [-data DIR] [-name NAME]
+//	classguard-agent enroll -server NAME[:PORT] -ca FILE -token-file FILE|- [-address HOST:PORT] [-data DIR] [-name NAME]
 //	classguard-agent run [-data DIR]
 //	classguard-agent install [-data DIR]      (Windows, administrator)
 //	classguard-agent uninstall                (Windows, administrator)
@@ -68,6 +68,7 @@ func usage() {
 func enroll(args []string) error {
 	fs := flag.NewFlagSet("enroll", flag.ExitOnError)
 	server := fs.String("server", "", "agent TLS name of the server, optionally with :port (agentAddress)")
+	address := fs.String("address", "", "host:port to connect to when the name is not in DNS (the certificate is still checked against -server)")
 	ca := fs.String("ca", "", "file with the certificate authority that signed the server certificate")
 	tokenFile := fs.String("token-file", "", `file with the enrollment token, or "-" for standard input`)
 	dir := fs.String("data", state.DefaultDir, "data directory")
@@ -102,7 +103,7 @@ func enroll(args []string) error {
 	if err != nil {
 		return fmt.Errorf("device key: %w", err)
 	}
-	c, err := client.New(*server, authority, key.TLSCertificate())
+	c, err := client.New(*server, *address, authority, key.TLSCertificate())
 	if err != nil {
 		return err
 	}
@@ -121,7 +122,7 @@ func enroll(args []string) error {
 	if err := state.SaveAuthority(*dir, authority); err != nil {
 		return err
 	}
-	if err := state.Save(*dir, state.State{Server: *server, DeviceID: enrolled.DeviceID, EnrolledAt: time.Now().UTC()}); err != nil {
+	if err := state.Save(*dir, state.State{Server: *server, Address: *address, DeviceID: enrolled.DeviceID, EnrolledAt: time.Now().UTC()}); err != nil {
 		return err
 	}
 	fmt.Printf("enrolled: device %s, credential valid until %s\n", enrolled.DeviceID, enrolled.ExpiresAt.Format(time.DateOnly))
@@ -188,7 +189,7 @@ func prepare(dir string, log *slog.Logger) (*beat.Loop, error) {
 	if err != nil {
 		return nil, err
 	}
-	c, err := client.New(s.Server, authority, key.TLSCertificate())
+	c, err := client.New(s.Server, s.Address, authority, key.TLSCertificate())
 	if err != nil {
 		return nil, err
 	}
