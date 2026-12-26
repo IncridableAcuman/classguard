@@ -329,11 +329,6 @@ func prepare(dir string, log *slog.Logger) (*agent, error) {
 	} else {
 		log.Warn("website rules are not applied", "error", err)
 	}
-	counter, err := state.OpenCounter(dir)
-	if err != nil {
-		// Without a counter the heartbeat goes without copy detection rather than with a value that could repeat.
-		log.Warn("heartbeat counter unavailable", "error", err)
-	}
 	a.inventory = &inventory.Loop{Sender: c, Collect: sysinfo.CollectInventory, Log: log.With("part", "inventory")}
 	a.metrics = &metrics.Loop{Sender: c, Read: sysinfo.ReadCounters, Log: log.With("part", "metrics")}
 	if a.rules != nil {
@@ -345,11 +340,6 @@ func prepare(dir string, log *slog.Logger) (*agent, error) {
 		}
 	}, Report: func() client.Beat {
 		b := client.Beat{AgentVersion: Version, OSVersion: sysinfo.OSVersion(), KeyProtection: protector.Kind()}
-		if counter != nil {
-			if v, ok := counter.Next(); ok {
-				b.Counter, b.StartID = v, counter.StartID
-			}
-		}
 		if a.rules != nil {
 			b.PolicyChecksum = a.rules.Checksum()
 			b.Events = a.rules.TakeEvents()

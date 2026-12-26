@@ -112,9 +112,7 @@ type Beat struct {
 	PolicyChecksum      string  `json:"policyChecksum,omitempty"` // checksum of the rules applied now (C-5b)
 	SessionAccount      string  `json:"sessionAccount,omitempty"`
 	SessionAccountAdmin *bool   `json:"sessionAccountAdmin,omitempty"`
-	Events              []Event `json:"events,omitempty"`  // C-6: at most 10
-	Counter             uint64  `json:"counter,omitempty"` // FR-DEV-003: rises with every heartbeat, also across restarts
-	StartID             string  `json:"startId,omitempty"` // FR-DEV-003: names this start of the agent
+	Events              []Event `json:"events,omitempty"` // C-6: at most 10
 }
 
 // Event is something the agent did or refused (C-6); the server writes the history line itself.
