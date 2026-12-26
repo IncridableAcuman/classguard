@@ -1,0 +1,219 @@
+<!DOCTYPE html>
+<html lang="uz">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <title>ClassGuard — sinf kompyuterlarini boshqarish tizimi</title>
+  <meta name="description" content="Dars jadvali bo'yicha sayt qoidalari, masofaviy boshqaruv, inventar, monitoring va audit — maktab va o'quv markazlari uchun bitta konsolda.">
+  <meta name="theme-color" content="#0b1020">
+  <meta property="og:title" content="ClassGuard">
+  <meta property="og:type" content="website">
+  <link rel="icon" href="assets/favicon.svg" type="image/svg+xml">
+  <link rel="stylesheet" href="styles.css">
+</head>
+<body>
+  <a class="skip" href="#main">↓</a>
+
+  <header class="top" id="top">
+    <div class="wrap top__row">
+      <a class="brand" href="#top" aria-label="ClassGuard">
+        <span class="brand__mark" aria-hidden="true"><svg viewBox="0 0 32 32"><path d="M16 2 4 7v8c0 7.3 5 13.2 12 15 7-1.8 12-7.7 12-15V7L16 2Z" fill="currentColor"/><path d="m10.5 16 4 4 7-8" fill="none" stroke="#0b1020" stroke-width="2.6" stroke-linecap="round" stroke-linejoin="round"/></svg></span>
+        <span class="brand__name">Class<b>Guard</b></span>
+      </a>
+      <nav class="nav" id="nav" aria-label="Main">
+        <a href="#features" data-t="nav.features"></a>
+        <a href="#how" data-t="nav.how"></a>
+        <a href="#setup" data-t="nav.setup"></a>
+        <a href="#pricing" data-t="nav.pricing"></a>
+        <a href="#faq" data-t="nav.faq"></a>
+        <a href="#founders" data-t="nav.founders"></a>
+        <a href="#contact" data-t="nav.contact"></a>
+      </nav>
+      <div class="top__end">
+        <div class="lang" role="group" aria-label="Language">
+          <button type="button" data-lang="uz">UZ</button>
+          <button type="button" data-lang="ru">RU</button>
+          <button type="button" data-lang="en">EN</button>
+        </div>
+        <a class="btn btn--sm btn--accent top__cta" href="#contact" data-t="nav.cta"></a>
+        <button class="burger" type="button" aria-controls="nav" aria-expanded="false" data-t-aria="nav.menu"><span></span><span></span><span></span></button>
+      </div>
+    </div>
+  </header>
+
+  <main id="main">
+    <!-- Hero -->
+    <section class="hero">
+      <div class="hero__glow" aria-hidden="true"></div>
+      <div class="wrap hero__grid">
+        <div class="hero__copy">
+          <p class="pill" data-t="hero.badge"></p>
+          <h1><span data-t="hero.title1"></span><br><em data-t="hero.title2"></em></h1>
+          <p class="lead" data-t="hero.lead"></p>
+          <div class="hero__actions">
+            <a class="btn btn--accent" href="#contact" data-t="hero.primary"></a>
+            <a class="btn btn--ghost" href="#how" data-t="hero.secondary"></a>
+          </div>
+          <ul class="ticks" data-list="hero.points"></ul>
+        </div>
+
+        <div class="demo" aria-hidden="true">
+          <div class="demo__bar"><i></i><i></i><i></i><span>console.classguard</span></div>
+          <div class="demo__head">
+            <div>
+              <strong data-t="demo.room"></strong>
+              <small data-t="demo.lesson"></small>
+            </div>
+            <span class="chip chip--rule" data-t="demo.rule"></span>
+          </div>
+          <div class="demo__grid" id="demo-grid"></div>
+          <div class="demo__foot">
+            <span class="legend"><i class="ok"></i><span data-t="demo.online"></span></span>
+            <span class="legend"><i class="lock"></i><span data-t="demo.locked"></span></span>
+            <span class="legend"><i class="off"></i><span data-t="demo.offline"></span></span>
+            <span class="demo__btn" data-t="demo.lockAll"></span>
+          </div>
+          <div class="toast">
+            <span class="toast__icon">⛔</span>
+            <div><b data-t="demo.blocked"></b><small data-t="demo.blockedSub"></small></div>
+          </div>
+        </div>
+      </div>
+    </section>
+
+    <!-- Trust strip -->
+    <div class="strip"><div class="wrap strip__row" data-list="trust" data-item="span"></div></div>
+
+    <!-- Problems → solutions -->
+    <section class="section" id="problems">
+      <div class="wrap">
+        <div class="head">
+          <p class="eyebrow" data-t="problems.eyebrow"></p>
+          <h2 data-t="problems.title"></h2>
+          <p class="sub" data-t="problems.lead"></p>
+        </div>
+        <div class="problems" id="problems-list"></div>
+      </div>
+    </section>
+
+    <!-- Features -->
+    <section class="section section--tint" id="features">
+      <div class="wrap">
+        <div class="head">
+          <p class="eyebrow" data-t="features.eyebrow"></p>
+          <h2 data-t="features.title"></h2>
+          <p class="sub" data-t="features.lead"></p>
+        </div>
+        <div class="features" id="features-list"></div>
+        <div class="extras">
+          <span class="extras__label" data-t="features.more"></span>
+          <div class="extras__list" data-list="features.extras" data-item="span"></div>
+        </div>
+      </div>
+    </section>
+
+    <!-- How it works -->
+    <section class="section" id="how">
+      <div class="wrap">
+        <div class="head">
+          <p class="eyebrow" data-t="how.eyebrow"></p>
+          <h2 data-t="how.title"></h2>
+          <p class="sub" data-t="how.lead"></p>
+        </div>
+        <div class="flow" id="flow"></div>
+        <ul class="notes" data-list="how.notes"></ul>
+      </div>
+    </section>
+
+    <!-- Setup -->
+    <section class="section section--dark" id="setup">
+      <div class="wrap setup">
+        <div>
+          <div class="head head--left">
+            <p class="eyebrow" data-t="setup.eyebrow"></p>
+            <h2 data-t="setup.title"></h2>
+            <p class="sub" data-t="setup.lead"></p>
+          </div>
+          <div class="req">
+            <h3 data-t="setup.reqTitle"></h3>
+            <ul data-list="setup.req"></ul>
+          </div>
+        </div>
+        <ol class="steps" id="steps"></ol>
+      </div>
+    </section>
+
+    <!-- Pricing -->
+    <section class="section" id="pricing">
+      <div class="wrap">
+        <div class="head">
+          <p class="eyebrow" data-t="pricing.eyebrow"></p>
+          <h2 data-t="pricing.title"></h2>
+          <p class="sub" data-t="pricing.lead"></p>
+        </div>
+        <div class="plans" id="plans"></div>
+      </div>
+    </section>
+
+    <!-- FAQ -->
+    <section class="section section--tint" id="faq">
+      <div class="wrap faq">
+        <div class="head head--left">
+          <p class="eyebrow" data-t="faq.eyebrow"></p>
+          <h2 data-t="faq.title"></h2>
+        </div>
+        <div class="faq__list" id="faq-list"></div>
+      </div>
+    </section>
+
+    <!-- Founders -->
+    <section class="section" id="founders">
+      <div class="wrap">
+        <div class="head">
+          <p class="eyebrow" data-t="founders.eyebrow"></p>
+          <h2 data-t="founders.title"></h2>
+          <p class="sub" data-t="founders.lead"></p>
+        </div>
+        <div class="founders" id="founders-list"></div>
+      </div>
+    </section>
+
+    <!-- Contact -->
+    <section class="section section--dark" id="contact">
+      <div class="wrap contact">
+        <div>
+          <div class="head head--left">
+            <p class="eyebrow" data-t="contact.eyebrow"></p>
+            <h2 data-t="contact.title"></h2>
+            <p class="sub" data-t="contact.lead"></p>
+          </div>
+          <ul class="channels" id="channels"></ul>
+        </div>
+        <form class="form" id="form" novalidate>
+          <label><span data-t="contact.form.name"></span><input name="name" autocomplete="name" required></label>
+          <label><span data-t="contact.form.org"></span><input name="org" autocomplete="organization"></label>
+          <div class="form__row">
+            <label><span data-t="contact.form.phoneField"></span><input name="phone" type="tel" autocomplete="tel" required></label>
+            <label><span data-t="contact.form.pcs"></span><input name="pcs" type="number" min="1" inputmode="numeric"></label>
+          </div>
+          <label><span data-t="contact.form.message"></span><textarea name="message" rows="4"></textarea></label>
+          <button class="btn btn--accent" type="submit" data-t="contact.form.send"></button>
+          <p class="form__note" id="form-note" role="status" aria-live="polite"></p>
+        </form>
+      </div>
+    </section>
+  </main>
+
+  <footer class="foot">
+    <div class="wrap foot__row">
+      <a class="brand brand--small" href="#top"><span class="brand__name">Class<b>Guard</b></span></a>
+      <span>© <span id="year"></span> ClassGuard. <span data-t="footer.rights"></span></span>
+      <a href="#top" data-t="footer.top"></a>
+    </div>
+  </footer>
+
+  <noscript><p class="noscript">Sahifani to'liq ko'rish uchun JavaScriptni yoqing. · Включите JavaScript. · Turn on JavaScript.</p></noscript>
+  <script src="content.js"></script>
+  <script src="main.js"></script>
+</body>
+</html>

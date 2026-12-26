@@ -1,0 +1,437 @@
+// ClassGuard landing page: every text of the page in three languages, and the contact details.
+// Fill in SITE (contacts) and the founders (names, roles, bio) here; nothing else needs to change.
+// Loaded as a plain script, so index.html also opens straight from the disk.
+// Facts on this page describe what ClassGuard does today; keep them true when you edit.
+
+const SITE = {
+  // Contact details: leave a value empty to show it as "to be added".
+  email: '',          // for example 'info@classguard.uz'
+  phone: '',          // for example '+998 90 123 45 67'
+  telegram: '',       // for example 'classguard_uz' (without @)
+  address: '',        // for example 'Toshkent sh., ...'
+};
+
+// Photo per founder, same order as founders.people (file name without extension; .webp and .jpg both exist).
+// Bahrom's photo is a stand-in until his own arrives: add assets/founder-2.webp/.jpg and change the second entry.
+const FOUNDER_PHOTOS = ['assets/founder-1', 'assets/founder-1'];
+
+const TEXT = {
+  uz: {
+    meta: {
+      title: "ClassGuard — sinf kompyuterlarini boshqarish tizimi",
+      description: "Dars jadvali bo'yicha sayt qoidalari, masofaviy boshqaruv, inventar, monitoring va audit — maktab va o'quv markazlari uchun bitta konsolda.",
+    },
+    nav: { features: "Imkoniyatlar", how: "Qanday ishlaydi", setup: "Sozlash", pricing: "Narx", faq: "FAQ", founders: "Asoschilar", contact: "Bog'lanish", cta: "Pilotga yozilish", menu: "Menyu" },
+    hero: {
+      badge: "Maktablar va o'quv markazlari uchun",
+      title1: "Dars vaqtida\u00a0—",
+      title2: "faqat dars.",
+      lead: "ClassGuard sinf kompyuterlarini bitta konsoldan boshqaradi: dars jadvali bo'yicha saytlarni cheklaydi, butun xonani bir bosishda bloklaydi, har bir kompyuterning holati va dasturlarini ko'rsatadi.",
+      primary: "Bepul pilotni boshlash",
+      secondary: "Qanday ishlaydi?",
+      points: ["Ekran kuzatilmaydi", "Imzolangan qoidalar", "Uch tilda"],
+    },
+    demo: {
+      room: "Informatika xonasi 204",
+      lesson: "2-dars · 09:00–09:45",
+      rule: "Faqat ta'lim saytlari",
+      online: "onlayn", locked: "bloklangan", offline: "oflayn",
+      blocked: "youtube.com bloklandi",
+      blockedSub: "PC-07 · dars qoidasi",
+      lockAll: "Xonani bloklash",
+    },
+    trust: ["TLS 1.3 shifrlash", "Raqamli imzoli qoidalar", "O'zgartirib bo'lmaydigan audit", "Shifrlangan zaxira nusxa", "Ekran va klaviatura kuzatilmaydi"],
+    problems: {
+      eyebrow: "Muammo → yechim",
+      title: "Kompyuter xonasidagi kundalik muammolar",
+      lead: "O'qituvchi darsga, IT xodimi esa muhimroq ishga vaqt topishi uchun.",
+      items: [
+        { p: "Darsda o'yinlar, YouTube va ijtimoiy tarmoqlar ochiladi", s: "Dars jadvali bo'yicha faqat kerakli saytlar ochiladi, tanaffusda cheklov yo'q." },
+        { p: "IT xodimi har bir xonani aylanib chiqadi", s: "Barcha kompyuterlar bitta konsolda: bloklash, qayta yoqish, o'chirish — butun xonaga bir bosishda." },
+        { p: "Qaysi kompyuterda nima borligi noma'lum", s: "Uskuna, tizim va o'rnatilgan dasturlar avtomatik yig'iladi, o'zgarishlar tarixda qoladi." },
+        { p: "Buzilgan kompyuter dars boshlanganda bilinadi", s: "Oflayn qolgan, diski to'lgan yoki ortiqcha yuklangan kompyuterlar haqida ogohlantirish." },
+        { p: "O'quvchilar cheklovni boshqa brauzer yoki maxfiy oyna bilan chetlab o'tadi", s: "Maxfiy oynalar o'chiriladi, qoida vaqtida boshqa brauzerlar to'xtatiladi." },
+        { p: "Kim, qachon, nimani o'zgartirgani aniq emas", s: "Har bir amal audit jurnaliga yoziladi; yozuvlarni sezdirmay o'zgartirib bo'lmaydi." },
+      ],
+    },
+    features: {
+      eyebrow: "Imkoniyatlar",
+      title: "Sinf uchun kerak bo'lgan hamma narsa — bitta tizimda",
+      lead: "Har bir imkoniyat maktab va o'quv markazining haqiqiy ish kuni uchun qurilgan.",
+      items: [
+        { icon: "calendar", t: "Dars jadvali bo'yicha qoidalar", d: "Har bir xona uchun darslar jadvali: darsda tanlangan qoida, tanaffusda erkin. Vaqt mintaqasi hisobga olinadi." },
+        { icon: "globe", t: "Saytlarni cheklash", d: "Ro'yxatdagilarni bloklash yoki faqat ruxsat etilganlarni ochish. Chrome, Edge va Firefox boshqariladi." },
+        { icon: "list", t: "Tayyor ro'yxatlar", d: "O'yinlar, ijtimoiy tarmoqlar va boshqa toifalar uchun tayyor ro'yxatlar — qo'lda yozish shart emas." },
+        { icon: "power", t: "Masofaviy boshqaruv", d: "Bloklash, tizimdan chiqarish, qayta yoqish va o'chirish — bitta kompyuter yoki butun xona. O'quvchiga 60 soniya oldin ogohlantirish." },
+        { icon: "pulse", t: "Monitoring va ogohlantirishlar", d: "Protsessor, xotira, disk va tarmoq. Oflayn qolgan yoki muammoli kompyuterlar ro'yxat boshida." },
+        { icon: "chip", t: "Inventar va dasturlar", d: "Model, seriya raqami, protsessor, xotira, tizim versiyasi va o'rnatilgan dasturlar — avtomatik." },
+        { icon: "shield", t: "Rollar va kirish doirasi", d: "Ega, IT administrator, faqat ko'ruvchi va o'z rollaringiz. Har kimga faqat o'z filial yoki xonalari." },
+        { icon: "doc", t: "Audit va hisobotlar", d: "Har bir amal jurnalda. Qurilmalar, xavfsizlik, qoidalarga muvofiqlik bo'yicha hisobotlar va CSV eksport." },
+        { icon: "building", t: "Filiallar, binolar, xonalar", d: "Tashkilot tuzilmasi: filial, bino, qavat, xona va bo'limlar. Bir nechta filialli tarmoqlar uchun qulay." },
+      ],
+      more: "Va yana:",
+      extras: ["Xonaga kod bilan ulash", "Keraksiz dasturlarni aniqlash", "Diagnostika buyruqlari", "Nusxalangan kompyuterni aniqlash", "Shifrlangan zaxira nusxa", "Ikki bosqichli tasdiqlash", "Xodimlar katalogi", "Dashboard", "Administrator hisobini aniqlash"],
+    },
+    how: {
+      eyebrow: "Qanday ishlaydi",
+      title: "Uch qism, bitta oqim",
+      lead: "Siz konsolda qoida belgilaysiz, server uni imzolaydi, har bir kompyuterdagi agent imzoni tekshirib qo'llaydi.",
+      nodes: [
+        { t: "Konsol", d: "Brauzerda ochiladi. Xonalar, qoidalar, jadval va hisobotlar shu yerda." },
+        { t: "ClassGuard server", d: "Qoidalarni raqamli imzolaydi, har bir tashkilot ma'lumotini alohida saqlaydi." },
+        { t: "Agent", d: "Har bir kompyuterda. Har 30 soniyada bog'lanadi, qoidani qo'llaydi, holatni yuboradi." },
+      ],
+      notes: [
+        "Internet uzilsa ham oxirgi qabul qilingan qoidalar ishlashda davom etadi.",
+        "Agent faqat o'z kaliti bilan tanilgan kompyuterdan ulanadi; nusxalangan kompyuter aniqlanadi.",
+        "Ekran, klaviatura va shaxsiy fayllar o'qilmaydi — faqat hozir tizimga kirgan hisob nomi ko'rinadi.",
+      ],
+    },
+    setup: {
+      eyebrow: "Sozlash",
+      title: "Bir kunda ishga tushadi",
+      lead: "Murakkab infratuzilma kerak emas: xona kodi bilan kompyuterlar o'z xonasiga o'zi tushadi.",
+      steps: [
+        { t: "Tashkilot ochiladi", d: "Biz tashkilotingizni yaratamiz, egasiga taklif havolasi keladi." },
+        { t: "Xonalarni kiriting", d: "Filial, bino va xonalar — tuzilma bir necha daqiqada." },
+        { t: "Xona kodini yarating", d: "Har bir xona uchun ulash kodi: bir kod — butun xona." },
+        { t: "Agentni o'rnating", d: "Har bir kompyuterga o'rnatuvchi va kod — kompyuter avtomatik xonaga tushadi." },
+        { t: "Qoida va jadvalni belgilang", d: "Sayt qoidalari va dars jadvali — shundan keyin tizim o'zi ishlaydi." },
+      ],
+      reqTitle: "Talablar",
+      req: [
+        "Kompyuterlar: Windows 10 yoki 11 (agent Linux uchun ham bor)",
+        "Konsol: istalgan zamonaviy brauzer",
+        "O'quvchilar uchun administrator bo'lmagan hisoblar tavsiya etiladi",
+        "Server: bizda yoki tashkilotingiz serverida — kelishuv bo'yicha",
+      ],
+    },
+    pricing: {
+      eyebrow: "Narx",
+      title: "Pilotdan boshlang, keyin o'sing",
+      lead: "Narx kompyuterlar va filiallar soniga qarab kelishiladi. Pilot — bepul.",
+      contact: "Narx kelishiladi",
+      free: "Bepul",
+      popular: "Ko'p tanlanadi",
+      plans: [
+        { n: "Pilot", d: "Tizimni o'z xonangizda sinab ko'rish uchun", f: ["Bir filial, cheklangan muddat", "Sayt qoidalari va dars jadvali", "Masofaviy boshqaruv", "O'rnatishda yordam"], cta: "Pilotga yozilish" },
+        { n: "Maktab", d: "Bitta maktab yoki o'quv markazi uchun", f: ["Barcha imkoniyatlar", "Cheklanmagan xonalar", "Monitoring va ogohlantirishlar", "Hisobotlar va audit", "Ustuvor yordam"], cta: "Taklif so'rash" },
+        { n: "Tarmoq", d: "Bir nechta filialli tashkilotlar uchun", f: ["Bir nechta filial va bino", "Filial va xona bo'yicha rollar", "Shifrlangan zaxira nusxa", "Xodimlarni o'qitish", "Shaxsiy menejer"], cta: "Bog'lanish" },
+      ],
+    },
+    faq: {
+      eyebrow: "Ko'p so'raladigan savollar",
+      title: "Savollaringizga javoblar",
+      items: [
+        { q: "O'quvchining ekranini yoki yozganlarini ko'rasizmi?", a: "Yo'q. ClassGuard ekran tasvirini, klaviaturani va shaxsiy fayllarni o'qimaydi. Faqat hozir tizimga kirgan hisob nomi ko'rsatiladi, uning tarixi saqlanmaydi." },
+        { q: "Qaysi operatsion tizimlarda ishlaydi?", a: "Sinf kompyuterlari uchun Windows 10 va 11. Agentning Linux versiyasi ham bor. Konsol istalgan zamonaviy brauzerda ochiladi." },
+        { q: "Internet uzilib qolsa nima bo'ladi?", a: "Kompyuter oxirgi qabul qilgan imzolangan qoidalar bilan ishlashda davom etadi. Aloqa tiklanganda holat va hisobotlar yuboriladi." },
+        { q: "O'quvchilar cheklovni chetlab o'ta oladimi?", a: "Chrome, Edge va Firefox siyosat orqali boshqariladi, maxfiy oynalar o'chiriladi, qoida vaqtida boshqa brauzerlar to'xtatiladi. O'quvchilar administrator bo'lmagan hisobda ishlashi kerak; administrator hisob ishlatilsa, konsol buni ko'rsatadi." },
+        { q: "Dars jadvali qanday ishlaydi?", a: "Har bir xona uchun darslar vaqti kiritiladi. Darsda tanlangan qoida (masalan, faqat ta'lim saytlari) amal qiladi, tanaffusda va darsdan keyin esa erkin rejim." },
+        { q: "O'rnatish qancha vaqt oladi?", a: "Tuzilma bir necha daqiqada kiritiladi. Har bir kompyuterga agent o'rnatish va xona kodini kiritish bir necha daqiqa; odatda bir xona bir soat ichida tayyor bo'ladi." },
+        { q: "O'qituvchilar ham foydalana oladimi?", a: "Ha. Rollar orqali o'qituvchiga faqat o'z xonalari yoki faqat ko'rish huquqi beriladi. Muhim amallar uchun ikki bosqichli tasdiqlash so'raladi." },
+        { q: "Kompyuter masofadan o'chirilsa, o'quvchi ogohlantiriladimi?", a: "Ha. Qayta yoqish yoki o'chirishdan 60 soniya oldin ekranda ogohlantirish chiqadi, ishni saqlashga vaqt qoladi." },
+        { q: "Ma'lumotlarimiz xavfsizmi?", a: "Ulanishlar TLS bilan shifrlanadi, qoidalar raqamli imzolanadi, har bir tashkilot ma'lumoti ma'lumotlar bazasi darajasida ajratilgan. Zaxira nusxalar shifrlanadi, audit jurnalini sezdirmay o'zgartirib bo'lmaydi." },
+        { q: "Narxi qancha?", a: "Pilot bepul. Keyin narx kompyuterlar va filiallar soniga qarab kelishiladi — bog'laning, taklif tayyorlaymiz." },
+      ],
+    },
+    founders: {
+      eyebrow: "Asoschilar",
+      title: "Loyiha ortidagi jamoa",
+      lead: "ClassGuard O'zbekistondagi maktab va o'quv markazlari uchun ishlab chiqilmoqda.",
+      people: [
+        { n: "Izzatbek Abdusharipov", r: "Asoschi", b: "" },
+        { n: "Bahrom Reyimberganov", r: "Asoschi", b: "" },
+      ],
+    },
+    contact: {
+      eyebrow: "Bog'lanish",
+      title: "Pilotni muhokama qilamiz",
+      lead: "Kompyuterlar sonini va xonalaringizni yozing — siz uchun pilot rejasini tayyorlaymiz.",
+      phone: "Telefon", email: "E-mail", telegram: "Telegram", address: "Manzil", missing: "tez orada",
+      form: { name: "Ismingiz", org: "Tashkilot", phoneField: "Telefon", pcs: "Kompyuterlar soni", message: "Xabar", send: "Yuborish", sent: "Pochta dasturingiz ochildi — xabarni yuboring.", noEmail: "Bog'lanish manzili hali kiritilmagan. Iltimos, telefon yoki Telegram orqali bog'laning.", required: "Ism va telefonni kiriting." },
+    },
+    footer: { rights: "Barcha huquqlar himoyalangan.", top: "Yuqoriga" },
+    noscript: "Sahifani to'liq ko'rish uchun JavaScriptni yoqing.",
+  },
+
+  ru: {
+    meta: {
+      title: "ClassGuard — система управления компьютерами в классах",
+      description: "Правила сайтов по расписанию уроков, удалённое управление, инвентаризация, мониторинг и аудит — для школ и учебных центров в одной консоли.",
+    },
+    nav: { features: "Возможности", how: "Как работает", setup: "Настройка", pricing: "Цены", faq: "FAQ", founders: "Основатели", contact: "Контакты", cta: "Записаться на пилот", menu: "Меню" },
+    hero: {
+      badge: "Для школ и учебных центров",
+      title1: "На уроке\u00a0—",
+      title2: "только урок.",
+      lead: "ClassGuard управляет компьютерами классов из одной консоли: ограничивает сайты по расписанию уроков, блокирует весь класс одним нажатием и показывает состояние и программы каждого компьютера.",
+      primary: "Начать бесплатный пилот",
+      secondary: "Как это работает?",
+      points: ["Экран не просматривается", "Подписанные правила", "На трёх языках"],
+    },
+    demo: {
+      room: "Кабинет информатики 204",
+      lesson: "2-й урок · 09:00–09:45",
+      rule: "Только учебные сайты",
+      online: "онлайн", locked: "заблокирован", offline: "офлайн",
+      blocked: "youtube.com заблокирован",
+      blockedSub: "PC-07 · правило урока",
+      lockAll: "Заблокировать класс",
+    },
+    trust: ["Шифрование TLS 1.3", "Правила с цифровой подписью", "Неизменяемый аудит", "Зашифрованные резервные копии", "Без слежки за экраном и клавиатурой"],
+    problems: {
+      eyebrow: "Проблема → решение",
+      title: "Ежедневные проблемы компьютерного класса",
+      lead: "Чтобы учитель занимался уроком, а IT-специалист — более важными задачами.",
+      items: [
+        { p: "На уроке открывают игры, YouTube и соцсети", s: "По расписанию уроков открываются только нужные сайты, на перемене ограничений нет." },
+        { p: "IT-специалист обходит каждый кабинет", s: "Все компьютеры в одной консоли: блокировка, перезагрузка, выключение — всему классу одним нажатием." },
+        { p: "Неизвестно, что стоит на каком компьютере", s: "Оборудование, система и установленные программы собираются автоматически, изменения сохраняются в истории." },
+        { p: "Сломанный компьютер обнаруживают в начале урока", s: "Оповещения о компьютерах офлайн, с заполненным диском или перегрузкой." },
+        { p: "Ученики обходят ограничения через другой браузер или режим инкогнито", s: "Режим инкогнито отключается, другие браузеры останавливаются во время действия правила." },
+        { p: "Непонятно, кто, когда и что изменил", s: "Каждое действие записывается в журнал аудита; незаметно изменить записи нельзя." },
+      ],
+    },
+    features: {
+      eyebrow: "Возможности",
+      title: "Всё, что нужно классу, — в одной системе",
+      lead: "Каждая возможность создана для реального рабочего дня школы и учебного центра.",
+      items: [
+        { icon: "calendar", t: "Правила по расписанию уроков", d: "Расписание для каждого кабинета: на уроке — выбранное правило, на перемене — свободно. Учитывается часовой пояс." },
+        { icon: "globe", t: "Ограничение сайтов", d: "Блокировка по списку или открытие только разрешённых. Управляются Chrome, Edge и Firefox." },
+        { icon: "list", t: "Готовые списки", d: "Готовые списки для игр, соцсетей и других категорий — не нужно вписывать вручную." },
+        { icon: "power", t: "Удалённое управление", d: "Блокировка, выход из системы, перезагрузка и выключение — одного компьютера или всего класса. Предупреждение ученику за 60 секунд." },
+        { icon: "pulse", t: "Мониторинг и оповещения", d: "Процессор, память, диск и сеть. Компьютеры офлайн и с проблемами — в начале списка." },
+        { icon: "chip", t: "Инвентаризация и программы", d: "Модель, серийный номер, процессор, память, версия системы и установленные программы — автоматически." },
+        { icon: "shield", t: "Роли и зоны доступа", d: "Владелец, IT-администратор, наблюдатель и свои роли. Каждому — только свои филиалы или кабинеты." },
+        { icon: "doc", t: "Аудит и отчёты", d: "Каждое действие в журнале. Отчёты по устройствам, безопасности и соблюдению правил, экспорт в CSV." },
+        { icon: "building", t: "Филиалы, здания, кабинеты", d: "Структура организации: филиал, здание, этаж, кабинет и отделы. Удобно для сетей с несколькими филиалами." },
+      ],
+      more: "А также:",
+      extras: ["Подключение к кабинету по коду", "Поиск нежелательных программ", "Команды диагностики", "Обнаружение клонированных компьютеров", "Зашифрованные резервные копии", "Двухэтапное подтверждение", "Справочник сотрудников", "Дашборд", "Обнаружение учётной записи администратора"],
+    },
+    how: {
+      eyebrow: "Как работает",
+      title: "Три части, один поток",
+      lead: "Вы задаёте правило в консоли, сервер подписывает его, агент на каждом компьютере проверяет подпись и применяет.",
+      nodes: [
+        { t: "Консоль", d: "Открывается в браузере. Кабинеты, правила, расписание и отчёты — здесь." },
+        { t: "Сервер ClassGuard", d: "Подписывает правила цифровой подписью, хранит данные каждой организации отдельно." },
+        { t: "Агент", d: "На каждом компьютере. Связывается каждые 30 секунд, применяет правило, отправляет состояние." },
+      ],
+      notes: [
+        "Даже без интернета продолжают действовать последние полученные правила.",
+        "Агент подключается только с компьютера, опознанного по его ключу; клонированный компьютер обнаруживается.",
+        "Экран, клавиатура и личные файлы не читаются — видно только имя учётной записи, вошедшей сейчас.",
+      ],
+    },
+    setup: {
+      eyebrow: "Настройка",
+      title: "Запуск за один день",
+      lead: "Сложная инфраструктура не нужна: по коду кабинета компьютеры сами попадают в свой кабинет.",
+      steps: [
+        { t: "Создаём организацию", d: "Мы создаём вашу организацию, владелец получает ссылку-приглашение." },
+        { t: "Добавьте кабинеты", d: "Филиалы, здания и кабинеты — структура за несколько минут." },
+        { t: "Создайте код кабинета", d: "Код подключения для каждого кабинета: один код — весь кабинет." },
+        { t: "Установите агент", d: "Установщик и код на каждый компьютер — компьютер автоматически попадает в кабинет." },
+        { t: "Задайте правила и расписание", d: "Правила сайтов и расписание уроков — дальше система работает сама." },
+      ],
+      reqTitle: "Требования",
+      req: [
+        "Компьютеры: Windows 10 или 11 (агент есть и для Linux)",
+        "Консоль: любой современный браузер",
+        "Для учеников рекомендуются учётные записи без прав администратора",
+        "Сервер: у нас или на сервере вашей организации — по договорённости",
+      ],
+    },
+    pricing: {
+      eyebrow: "Цены",
+      title: "Начните с пилота, затем растите",
+      lead: "Цена согласуется в зависимости от числа компьютеров и филиалов. Пилот — бесплатно.",
+      contact: "Цена по запросу",
+      free: "Бесплатно",
+      popular: "Чаще выбирают",
+      plans: [
+        { n: "Пилот", d: "Чтобы попробовать систему в своём кабинете", f: ["Один филиал, ограниченный срок", "Правила сайтов и расписание", "Удалённое управление", "Помощь при установке"], cta: "Записаться на пилот" },
+        { n: "Школа", d: "Для одной школы или учебного центра", f: ["Все возможности", "Без ограничения кабинетов", "Мониторинг и оповещения", "Отчёты и аудит", "Приоритетная поддержка"], cta: "Запросить предложение" },
+        { n: "Сеть", d: "Для организаций с несколькими филиалами", f: ["Несколько филиалов и зданий", "Роли по филиалам и кабинетам", "Зашифрованные резервные копии", "Обучение сотрудников", "Персональный менеджер"], cta: "Связаться" },
+      ],
+    },
+    faq: {
+      eyebrow: "Часто задаваемые вопросы",
+      title: "Ответы на ваши вопросы",
+      items: [
+        { q: "Вы видите экран ученика или то, что он печатает?", a: "Нет. ClassGuard не читает изображение экрана, клавиатуру и личные файлы. Показывается только имя учётной записи, вошедшей сейчас; его история не хранится." },
+        { q: "В каких операционных системах работает?", a: "Для компьютеров классов — Windows 10 и 11. Есть и версия агента для Linux. Консоль открывается в любом современном браузере." },
+        { q: "Что будет, если пропадёт интернет?", a: "Компьютер продолжает работать с последними полученными подписанными правилами. Когда связь восстановится, состояние и отчёты будут отправлены." },
+        { q: "Смогут ли ученики обойти ограничения?", a: "Chrome, Edge и Firefox управляются через политики, режим инкогнито отключается, во время правила другие браузеры останавливаются. Ученики должны работать под учётной записью без прав администратора; если используется учётная запись администратора, консоль это покажет." },
+        { q: "Как работает расписание уроков?", a: "Для каждого кабинета вводится время уроков. На уроке действует выбранное правило (например, только учебные сайты), на перемене и после уроков — свободный режим." },
+        { q: "Сколько времени занимает установка?", a: "Структура вводится за несколько минут. Установка агента и ввод кода кабинета — несколько минут на компьютер; обычно кабинет готов в течение часа." },
+        { q: "Могут ли пользоваться учителя?", a: "Да. Через роли учителю даются только его кабинеты или только право просмотра. Для важных действий запрашивается двухэтапное подтверждение." },
+        { q: "Предупреждается ли ученик при удалённом выключении?", a: "Да. За 60 секунд до перезагрузки или выключения на экране появляется предупреждение, чтобы успеть сохранить работу." },
+        { q: "Безопасны ли наши данные?", a: "Соединения шифруются TLS, правила подписываются цифровой подписью, данные каждой организации разделены на уровне базы данных. Резервные копии шифруются, журнал аудита нельзя незаметно изменить." },
+        { q: "Сколько это стоит?", a: "Пилот бесплатный. Далее цена согласуется в зависимости от числа компьютеров и филиалов — свяжитесь с нами, мы подготовим предложение." },
+      ],
+    },
+    founders: {
+      eyebrow: "Основатели",
+      title: "Команда проекта",
+      lead: "ClassGuard создаётся для школ и учебных центров Узбекистана.",
+      people: [
+        { n: "Иззатбек Абдушарипов", r: "Основатель", b: "" },
+        { n: "Бахром Рейимберганов", r: "Основатель", b: "" },
+      ],
+    },
+    contact: {
+      eyebrow: "Контакты",
+      title: "Обсудим пилот",
+      lead: "Напишите число компьютеров и кабинетов — подготовим план пилота для вас.",
+      phone: "Телефон", email: "E-mail", telegram: "Telegram", address: "Адрес", missing: "скоро",
+      form: { name: "Ваше имя", org: "Организация", phoneField: "Телефон", pcs: "Число компьютеров", message: "Сообщение", send: "Отправить", sent: "Открылась почтовая программа — отправьте письмо.", noEmail: "Адрес для связи ещё не добавлен. Пожалуйста, свяжитесь по телефону или в Telegram.", required: "Укажите имя и телефон." },
+    },
+    footer: { rights: "Все права защищены.", top: "Наверх" },
+    noscript: "Включите JavaScript, чтобы увидеть страницу полностью.",
+  },
+
+  en: {
+    meta: {
+      title: "ClassGuard — classroom computer management",
+      description: "Website rules by lesson timetable, remote control, inventory, monitoring and audit — for schools and learning centres, in one console.",
+    },
+    nav: { features: "Features", how: "How it works", setup: "Setup", pricing: "Pricing", faq: "FAQ", founders: "Founders", contact: "Contact", cta: "Join the pilot", menu: "Menu" },
+    hero: {
+      badge: "For schools and learning centres",
+      title1: "During the lesson\u00a0—",
+      title2: "only the lesson.",
+      lead: "ClassGuard manages classroom computers from one console: it limits websites by the lesson timetable, locks a whole room in one click and shows the state and software of every computer.",
+      primary: "Start a free pilot",
+      secondary: "How does it work?",
+      points: ["No screen watching", "Signed rules", "Three languages"],
+    },
+    demo: {
+      room: "Computer lab 204",
+      lesson: "Lesson 2 · 09:00–09:45",
+      rule: "Learning sites only",
+      online: "online", locked: "locked", offline: "offline",
+      blocked: "youtube.com blocked",
+      blockedSub: "PC-07 · lesson rule",
+      lockAll: "Lock the room",
+    },
+    trust: ["TLS 1.3 encryption", "Digitally signed rules", "Tamper-evident audit", "Encrypted backups", "No screen or keyboard tracking"],
+    problems: {
+      eyebrow: "Problem → solution",
+      title: "Everyday problems of a computer lab",
+      lead: "So teachers can teach and IT staff can focus on what matters.",
+      items: [
+        { p: "Games, YouTube and social networks open during lessons", s: "Only the needed sites open, following the lesson timetable; breaks stay free." },
+        { p: "IT staff walk from room to room", s: "Every computer in one console: lock, restart, shut down — a whole room in one click." },
+        { p: "Nobody knows what is on which computer", s: "Hardware, system and installed software are collected automatically; changes stay in the history." },
+        { p: "A broken computer is noticed when the lesson starts", s: "Alerts for computers that are offline, out of disk space or overloaded." },
+        { p: "Students get around limits with another browser or a private window", s: "Private windows are turned off and other browsers are stopped while a rule is active." },
+        { p: "It is unclear who changed what, and when", s: "Every action goes to the audit log; records cannot be changed unnoticed." },
+      ],
+    },
+    features: {
+      eyebrow: "Features",
+      title: "Everything a classroom needs — in one system",
+      lead: "Every feature is built for the real working day of a school and a learning centre.",
+      items: [
+        { icon: "calendar", t: "Rules by lesson timetable", d: "A timetable per room: the chosen rule during lessons, free during breaks. Time zones are respected." },
+        { icon: "globe", t: "Website limits", d: "Block listed sites or allow only approved ones. Chrome, Edge and Firefox are managed." },
+        { icon: "list", t: "Ready-made lists", d: "Ready lists for games, social networks and other categories — no typing by hand." },
+        { icon: "power", t: "Remote control", d: "Lock, sign out, restart and shut down — one computer or a whole room. Students are warned 60 seconds before." },
+        { icon: "pulse", t: "Monitoring and alerts", d: "Processor, memory, disk and network. Offline or troubled computers come first." },
+        { icon: "chip", t: "Inventory and software", d: "Model, serial number, processor, memory, system version and installed software — automatically." },
+        { icon: "shield", t: "Roles and access scope", d: "Owner, IT administrator, read-only and your own roles. Everyone sees only their branches or rooms." },
+        { icon: "doc", t: "Audit and reports", d: "Every action is logged. Reports on devices, security and rule compliance, with CSV export." },
+        { icon: "building", t: "Branches, buildings, rooms", d: "Your structure: branch, building, floor, room and departments. Made for networks with many branches." },
+      ],
+      more: "And also:",
+      extras: ["Join a room with a code", "Unwanted software detection", "Diagnostic commands", "Cloned computer detection", "Encrypted backups", "Two-step verification", "Staff directory", "Dashboard", "Administrator account detection"],
+    },
+    how: {
+      eyebrow: "How it works",
+      title: "Three parts, one flow",
+      lead: "You set a rule in the console, the server signs it, and the agent on every computer checks the signature and applies it.",
+      nodes: [
+        { t: "Console", d: "Opens in the browser. Rooms, rules, timetables and reports live here." },
+        { t: "ClassGuard server", d: "Signs the rules digitally and keeps each organization's data apart." },
+        { t: "Agent", d: "On every computer. Checks in every 30 seconds, applies the rule, reports its state." },
+      ],
+      notes: [
+        "Without internet, the last rules received keep working.",
+        "The agent connects only from the computer known by its key; a cloned computer is detected.",
+        "Screens, keystrokes and personal files are never read — only the name of the account signed in now is shown.",
+      ],
+    },
+    setup: {
+      eyebrow: "Setup",
+      title: "Up and running in a day",
+      lead: "No complex infrastructure: with a room code, computers place themselves in their room.",
+      steps: [
+        { t: "We open your organization", d: "We create your organization; the owner receives an invitation link." },
+        { t: "Add your rooms", d: "Branches, buildings and rooms — the structure in minutes." },
+        { t: "Create a room code", d: "A join code per room: one code — the whole room." },
+        { t: "Install the agent", d: "The installer and the code on each computer — it lands in its room automatically." },
+        { t: "Set rules and timetable", d: "Website rules and the lesson timetable — then the system runs by itself." },
+      ],
+      reqTitle: "Requirements",
+      req: [
+        "Computers: Windows 10 or 11 (an agent for Linux exists too)",
+        "Console: any modern browser",
+        "Standard (non-administrator) accounts are recommended for students",
+        "Server: hosted by us or on your organization's server — by agreement",
+      ],
+    },
+    pricing: {
+      eyebrow: "Pricing",
+      title: "Start with a pilot, then grow",
+      lead: "The price depends on the number of computers and branches. The pilot is free.",
+      contact: "Price on request",
+      free: "Free",
+      popular: "Most chosen",
+      plans: [
+        { n: "Pilot", d: "Try the system in your own room", f: ["One branch, limited time", "Website rules and timetable", "Remote control", "Help with installation"], cta: "Join the pilot" },
+        { n: "School", d: "For one school or learning centre", f: ["Every feature", "Unlimited rooms", "Monitoring and alerts", "Reports and audit", "Priority support"], cta: "Request an offer" },
+        { n: "Network", d: "For organizations with several branches", f: ["Several branches and buildings", "Roles per branch and room", "Encrypted backups", "Staff training", "Personal manager"], cta: "Contact us" },
+      ],
+    },
+    faq: {
+      eyebrow: "Frequently asked questions",
+      title: "Answers to your questions",
+      items: [
+        { q: "Do you see a student's screen or what they type?", a: "No. ClassGuard does not read the screen, the keyboard or personal files. Only the name of the account signed in now is shown, and its history is not kept." },
+        { q: "Which operating systems are supported?", a: "Windows 10 and 11 for classroom computers. There is a Linux version of the agent too. The console opens in any modern browser." },
+        { q: "What happens if the internet goes down?", a: "The computer keeps working with the last signed rules it received. When the connection returns, its state and reports are sent." },
+        { q: "Can students get around the limits?", a: "Chrome, Edge and Firefox are managed through policies, private windows are turned off, and other browsers are stopped while a rule is active. Students should use standard accounts; if an administrator account is used, the console shows it." },
+        { q: "How does the lesson timetable work?", a: "You enter the lesson times for each room. During a lesson the chosen rule applies (for example, learning sites only); during breaks and after lessons the computer is free." },
+        { q: "How long does installation take?", a: "The structure takes minutes. Installing the agent and entering the room code takes a few minutes per computer; a room is usually ready within an hour." },
+        { q: "Can teachers use it?", a: "Yes. With roles, a teacher gets only their own rooms or read-only access. Important actions ask for two-step verification." },
+        { q: "Is a student warned before a remote shutdown?", a: "Yes. A warning appears on the screen 60 seconds before a restart or shutdown, so work can be saved." },
+        { q: "Is our data safe?", a: "Connections are encrypted with TLS, rules are digitally signed, and each organization's data is separated at the database level. Backups are encrypted, and the audit log cannot be changed unnoticed." },
+        { q: "How much does it cost?", a: "The pilot is free. After that the price depends on the number of computers and branches — contact us and we will prepare an offer." },
+      ],
+    },
+    founders: {
+      eyebrow: "Founders",
+      title: "The team behind the project",
+      lead: "ClassGuard is built for schools and learning centres in Uzbekistan.",
+      people: [
+        { n: "Izzatbek Abdusharipov", r: "Founder", b: "" },
+        { n: "Bahrom Reyimberganov", r: "Founder", b: "" },
+      ],
+    },
+    contact: {
+      eyebrow: "Contact",
+      title: "Let's talk about a pilot",
+      lead: "Tell us how many computers and rooms you have — we will prepare a pilot plan for you.",
+      phone: "Phone", email: "E-mail", telegram: "Telegram", address: "Address", missing: "coming soon",
+      form: { name: "Your name", org: "Organization", phoneField: "Phone", pcs: "Number of computers", message: "Message", send: "Send", sent: "Your mail app has opened — send the message.", noEmail: "The contact address is not added yet. Please reach us by phone or Telegram.", required: "Enter your name and phone." },
+    },
+    footer: { rights: "All rights reserved.", top: "Back to top" },
+    noscript: "Turn on JavaScript to see the whole page.",
+  },
+};
+
+window.CLASSGUARD = { SITE, FOUNDER_PHOTOS, TEXT };
