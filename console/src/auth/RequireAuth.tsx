@@ -4,8 +4,15 @@ import { useAuth } from './AuthContext';
 import { ErrorState, Loading } from '../components/States';
 import { describeError } from '../api/client';
 
+const OPERATOR_PERMISSIONS = ['org.manage', 'service.view', 'release.manage'];
+
 /** A page only for a signed-in user of an organization, optionally with one permission. */
-export function RequireAuth({ children, permission }: { children: ReactNode; permission?: string }) {
+export function RequireAuth({ children, permission, signedInOnly = false }: {
+  children: ReactNode;
+  permission?: string;
+  /** Only a session is needed (the frame around all pages); each page guards itself. */
+  signedInOnly?: boolean;
+}) {
   const { me, can, loadError, reload } = useAuth();
   const location = useLocation();
   if (me === undefined) return <Loading label="Loading your session" />;
@@ -13,7 +20,9 @@ export function RequireAuth({ children, permission }: { children: ReactNode; per
   if (me === null) {
     return <Navigate to="/sign-in" replace state={{ from: location.pathname + location.search }} />;
   }
-  if (!me.organization) {
+  if (signedInOnly) return <>{children}</>;
+  // Pages of the Platform Operator (SRS §5: org.manage, service.view, release.manage) need no organization.
+  if (!me.organization && !(permission && OPERATOR_PERMISSIONS.includes(permission) && can(permission))) {
     return (
       <ErrorState
         title="Not available for Platform Operators"

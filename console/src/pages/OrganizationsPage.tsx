@@ -15,6 +15,8 @@ import { Field } from '../components/ui/field';
 import { Input } from '../components/ui/input';
 import { Textarea } from '../components/ui/textarea';
 import { PageHeader } from '../components/ui/page-header';
+import { useAuth } from '../auth/AuthContext';
+import { AuditCheckCard } from '../components/AuditChain';
 import { Table, TableBody, TableCell, TableHead, TableHeader, TableRow } from '../components/ui/table';
 
 const SIGN_IN_NAME = /^[a-z0-9-]{3,40}$/;
@@ -30,6 +32,7 @@ export function OrganizationsPage() {
   const list = useLoad((signal) => api.organizations(cursor, signal), [cursor]);
   const [changing, setChanging] = useState<ListedOrganization | null>(null);
   const items = list.data?.items ?? [];
+  const { can } = useAuth();
 
   return (
     <section aria-labelledby="organizations-title">
@@ -41,6 +44,7 @@ export function OrganizationsPage() {
           </p>
         </div>
       </PageHeader>
+      {can('service.view') && <AuditCheckCard />}
       <CreateOrganization onDone={list.reload} />
       {list.loading && !list.data ? (
         <Loading label="Loading organizations" />

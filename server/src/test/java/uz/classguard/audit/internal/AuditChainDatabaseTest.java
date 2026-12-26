@@ -125,7 +125,7 @@ class AuditChainDatabaseTest {
         assertThat(kinds(check.verify(last, List.of()))).containsExactly("records_missing");
 
         OrganizationId inserted = organization(3);
-        sql("INSERT INTO audit.organization_record SELECT organization_id, position, gen_random_uuid(), stored_at,"
+        sql("INSERT INTO audit.organization_record SELECT organization_id, position, gen_random_uuid(), stored_at + interval '1 microsecond',"
                 + " request_id, actor_kind, actor_id, actor_name, network_address, action, result, target_kind,"
                 + " target_id, target_name, details, previous_value, chain_value FROM audit.organization_record"
                 + " WHERE organization_id = '" + inserted.value() + "' AND position = 2;");

@@ -4520,6 +4520,64 @@ paths:
         '404': {$ref: '#/components/responses/Error'}
         '429': {$ref: '#/components/responses/Error'}
         '503': {$ref: '#/components/responses/Error'}
+  /api/v1/audit-chain:
+    get:
+      tags: [audit]
+      operationId: getAuditChain
+      summary: The present value of the own audit chain (FR-AUD-002 main flow 5)
+      description: >-
+        organization.manage (owners), whole organization. The position and value of the newest record of the chain of
+        the organization. An owner copies it and keeps it outside ClassGuard; a later comparison with that copy is
+        independent of the operator.
+      security:
+        - userSession: []
+      responses:
+        '200':
+          description: The end of the chain.
+          content:
+            application/json:
+              schema:
+                type: object
+                additionalProperties: false
+                required: [position, value, lastRecordAt]
+                properties:
+                  position: {type: integer, format: int64}
+                  value: {type: string, pattern: '^[0-9a-f]{64}$'}
+                  lastRecordAt: {type: [string, 'null'], format: date-time}
+        '401': {$ref: '#/components/responses/Error'}
+        '403': {$ref: '#/components/responses/Error'}
+        '503': {$ref: '#/components/responses/Error'}
+  /api/v1/platform/audit-check:
+    get:
+      tags: [audit]
+      operationId: getAuditCheck
+      summary: The last daily check of the audit chains (FR-AUD-002 alternative flow)
+      description: >-
+        service.view (Platform Operator). The result of the last daily check (record audit.chain_checked of the
+        platform log) with its details, the last save of the chain values outside the database, and warnings:
+        check_missing (no check in 48 hours), check_failed, outside_not_configured, outside_save_failed.
+      security:
+        - userSession: []
+      responses:
+        '200':
+          description: The last check.
+          content:
+            application/json:
+              schema:
+                type: object
+                additionalProperties: false
+                required: [checkedAt, result, details, lastOutsideSaveAt, lastOutsideSaveResult, warnings]
+                properties:
+                  checkedAt: {type: [string, 'null'], format: date-time}
+                  result: {type: [string, 'null'], enum: [success, failed, null]}
+                  details: {type: object, additionalProperties: {type: string}}
+                  lastOutsideSaveAt: {type: [string, 'null'], format: date-time}
+                  lastOutsideSaveResult: {type: [string, 'null'], enum: [success, failed, null]}
+                  warnings:
+                    type: array
+                    items: {type: string, enum: [check_missing, check_failed, outside_not_configured, outside_save_failed]}
+        '401': {$ref: '#/components/responses/Error'}
+        '403': {$ref: '#/components/responses/Error'}
   /api/v1/audit-export:
     get:
       tags: [audit]

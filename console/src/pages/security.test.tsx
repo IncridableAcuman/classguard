@@ -73,3 +73,32 @@ describe('audit export (map 13.9)', () => {
     expect(screen.queryByRole('button', { name: 'Export CSV' })).not.toBeInTheDocument();
   });
 });
+
+describe('audit chain (FR-AUD-002)', () => {
+  it('shows owners the present chain value to copy', async () => {
+    fakeServer({
+      'GET /api/v1/me': { status: 200, body: me([...IT_ADMIN, 'organization.manage', 'data.export'], 'owner') },
+      'GET /api/v1/audit-events': page([]),
+      'GET /api/v1/audit-chain': { status: 200, body: { position: 42, value: 'a'.repeat(64), lastRecordAt: '2026-12-26T09:00:00Z' } },
+    });
+    renderAt('/audit');
+    expect(await screen.findByTestId('chain-value')).toHaveTextContent('a'.repeat(64));
+    expect(screen.getByTestId('chain-position')).toHaveTextContent('42');
+    expect(screen.getByRole('button', { name: 'Copy value' })).toBeInTheDocument();
+  });
+
+  it('shows the operator the last check with its warnings', async () => {
+    fakeServer({
+      'GET /api/v1/me': { status: 200, body: { ...me(['org.manage', 'service.view', 'release.manage'], 'platform_operator'), organization: null } },
+      'GET /api/v1/organizations': page([]),
+      'GET /api/v1/platform/audit-check': { status: 200, body: {
+        checkedAt: '2026-12-26T03:00:00Z', result: 'failed',
+        details: { chains: '3', records: '120', outside_compared: '5', problems: '1', problem_1: 'organization:o-1 17 value_changed' },
+        lastOutsideSaveAt: '2026-12-26T09:00:00Z', lastOutsideSaveResult: 'success', warnings: ['check_failed'],
+      } },
+    });
+    renderAt('/organizations');
+    expect(await screen.findByText(/found a problem in the audit records/)).toBeInTheDocument();
+    expect(screen.getByRole('list', { name: 'Problems found' })).toHaveTextContent('organization:o-1 17 value_changed');
+  });
+});

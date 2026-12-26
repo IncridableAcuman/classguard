@@ -2,6 +2,7 @@ import { useState, type FormEvent } from 'react';
 import { api } from '../api/endpoints';
 import { describeError, download } from '../api/client';
 import { useAuth } from '../auth/AuthContext';
+import { AuditChainCard } from '../components/AuditChain';
 import { Link } from 'react-router';
 import type { AuditEvent } from '../api/types';
 import { useLoad } from '../components/useLoad';
@@ -88,6 +89,7 @@ export function AuditPage() {
         </div>
       </PageHeader>
       {exportProblem && <p role="alert" className="mb-4 text-sm text-destructive">{exportProblem}</p>}
+      {can('organization.manage') && <AuditChainCard />}
       <FilterForm onApply={(f) => { setFilter(f); setCursors([undefined]); }} />
       {events.loading && !events.data ? (
         <Loading label="Loading audit records" />

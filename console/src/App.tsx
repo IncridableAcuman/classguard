@@ -45,7 +45,7 @@ export function AppRoutes() {
       <Route path="/password-reset" element={<PasswordResetPage />} />
       <Route
         element={
-          <RequireAuth>
+          <RequireAuth signedInOnly>
             <Layout />
           </RequireAuth>
         }
