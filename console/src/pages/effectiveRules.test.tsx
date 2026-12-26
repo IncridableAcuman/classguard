@@ -109,7 +109,7 @@ describe('website rules on a computer', () => {
     await userEvent.selectOptions(select, 's-9');
     await userEvent.click(within(screen.getByRole('form', { name: 'Exception rule set of this computer' })).getByRole('button', { name: 'Save' }));
     await waitFor(() => expect(server.callsTo('PUT /api/v1/devices/d-1/site-rules')).toHaveLength(1));
-    expect(server.callsTo('PUT /api/v1/devices/d-1/site-rules')[0].body).toEqual({ ruleSetId: 's-9' });
+    expect(server.callsTo('PUT /api/v1/devices/d-1/site-rules').at(0)?.body).toEqual({ ruleSetId: 's-9' });
   });
 
   it('offers no exception control to a reader', async () => {

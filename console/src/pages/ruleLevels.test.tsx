@@ -61,13 +61,13 @@ describe('where website rules apply (map section 7)', () => {
     await userEvent.selectOptions(within(main).getByRole('combobox'), 's-2');
     await userEvent.click(within(main).getByRole('button', { name: 'Save' }));
     await waitFor(() => expect(server.callsTo('PUT /api/v1/branches/b-1/site-rules')).toHaveLength(1));
-    expect(server.callsTo('PUT /api/v1/branches/b-1/site-rules')[0].body).toEqual({ ruleSetId: 's-2' });
+    expect(server.callsTo('PUT /api/v1/branches/b-1/site-rules').at(0)?.body).toEqual({ ruleSetId: 's-2' });
 
     const org = screen.getByRole('form', { name: 'Rule set of the organization' });
     await userEvent.selectOptions(within(org).getByRole('combobox'), '');
     await userEvent.click(within(org).getByRole('button', { name: 'Save' }));
     await waitFor(() => expect(server.callsTo('PUT /api/v1/site-rule-levels/organization')).toHaveLength(1));
-    expect(server.callsTo('PUT /api/v1/site-rule-levels/organization')[0].body).toEqual({ ruleSetId: null });
+    expect(server.callsTo('PUT /api/v1/site-rule-levels/organization').at(0)?.body).toEqual({ ruleSetId: null });
   });
 
   it('gives a group a rule set with a priority and explains a priority in use', async () => {
@@ -85,7 +85,7 @@ describe('where website rules apply (map section 7)', () => {
     await userEvent.type(within(form).getByRole('spinbutton', { name: 'Priority (1–100)' }), '40');
     await userEvent.click(within(form).getByRole('button', { name: 'Save group rule set' }));
     expect(await screen.findByText('Group Grade 9 has this priority. Choose another priority (1–100).')).toBeInTheDocument();
-    expect(server.callsTo('PUT /api/v1/groups/g-2/site-rules')[0].body).toEqual({ ruleSetId: 's-1', priority: 40 });
+    expect(server.callsTo('PUT /api/v1/groups/g-2/site-rules').at(0)?.body).toEqual({ ruleSetId: 's-1', priority: 40 });
   });
 
   it('removes a group rule set', async () => {
@@ -93,7 +93,7 @@ describe('where website rules apply (map section 7)', () => {
     renderAt('/site-rule-levels');
     await userEvent.click(await screen.findByRole('button', { name: 'Remove rule set of group Grade 9' }));
     await waitFor(() => expect(server.callsTo('PUT /api/v1/groups/g-1/site-rules')).toHaveLength(1));
-    expect(server.callsTo('PUT /api/v1/groups/g-1/site-rules')[0].body).toEqual({ ruleSetId: null, priority: null });
+    expect(server.callsTo('PUT /api/v1/groups/g-1/site-rules').at(0)?.body).toEqual({ ruleSetId: null, priority: null });
   });
 
   it('is read-only for a reader and hides groups from a limited user', async () => {

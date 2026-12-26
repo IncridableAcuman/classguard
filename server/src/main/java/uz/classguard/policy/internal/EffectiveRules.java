@@ -38,7 +38,7 @@ import uz.classguard.platform.api.StorageSession;
  * </ul>
  * Rule versions never change (0022), so a version key {@code <set id>/<version>} names one content forever.
  * <p>
- * Map section 7 (D-193 to D-196): the set outside lessons comes from the nearest level ({@link RuleLevels}): the
+ * Map section 7 (D-196 to D-199): the set outside lessons comes from the nearest level ({@link RuleLevels}): the
  * device's exception, its group with the highest priority, its room, its branch, the organization; {@code source}
  * names that level. A device exception gets no lessons (it wins also during lessons).
  */

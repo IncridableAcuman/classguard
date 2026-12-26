@@ -30,7 +30,7 @@ import uz.classguard.support.TestStorage;
 
 /**
  * Website rule sets on the organization, branch, group and device levels against PostgreSQL as the application
- * account (map section 7, D-193 to D-196): inheritance, group priority, device exception over lessons, scope,
+ * account (map section 7, D-196 to D-199): inheritance, group priority, device exception over lessons, scope,
  * archive guard, group and branch deletion, compliance. Nothing is mocked.
  */
 class RuleLevelsDatabaseTest {

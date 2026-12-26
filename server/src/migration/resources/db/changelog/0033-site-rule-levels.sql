@@ -1,7 +1,7 @@
 --liquibase formatted sql
 
 --changeset classguard:0033-site-rule-levels splitStatements:false
---comment: Map section 7 (D-193 to D-196): website rule sets on more levels than the room. The organization has at most one rule set, a branch at most one, a static group at most one with a priority (1 to 100, unique in the organization, so two groups of one device never tie), and a device at most one (an exception). The nearest level wins: device, then the group with the highest priority, room, branch, organization; a device exception also wins during lessons. Rows of a branch, group or device that is deleted go with it (the application ends them first and records it).
+--comment: Map section 7 (D-196 to D-199): website rule sets on more levels than the room. The organization has at most one rule set, a branch at most one, a static group at most one with a priority (1 to 100, unique in the organization, so two groups of one device never tie), and a device at most one (an exception). The nearest level wins: device, then the group with the highest priority, room, branch, organization; a device exception also wins during lessons. Rows of a branch, group or device that is deleted go with it (the application ends them first and records it).
 CREATE TABLE app.organization_site_rules (
     organization_id uuid NOT NULL REFERENCES app.organization (id),
     rule_set_id uuid NOT NULL,

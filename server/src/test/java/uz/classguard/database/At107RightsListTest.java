@@ -148,7 +148,7 @@ class At107RightsListTest {
                         "app.room_device classguard_app DELETE,INSERT,SELECT",
                         "app.room_lesson classguard_app DELETE,INSERT,SELECT",
                         "app.room_site_rules classguard_app DELETE,INSERT,SELECT",
-                        // Map section 7 (change file 0033, D-193 to D-196): rule sets on the other levels.
+                        // Map section 7 (change file 0033, D-196 to D-199): rule sets on the other levels.
                         "app.organization_site_rules classguard_app DELETE,INSERT,SELECT",
                         "app.branch_site_rules classguard_app DELETE,INSERT,SELECT",
                         "app.group_site_rules classguard_app DELETE,INSERT,SELECT",

@@ -32,7 +32,7 @@ import uz.classguard.policy.internal.RuleLevels;
 
 /**
  * Website rule sets on the organization, branch, group and device levels and the compliance view (map section 7,
- * D-193 to D-196). A change answers 200 with the assignment, or 204 when the target has no set afterwards or nothing
+ * D-196 to D-199). A change answers 200 with the assignment, or 204 when the target has no set afterwards or nothing
  * changed. 409 {@code state_conflict} (field {@code ruleSetId}) for an archived or unpublished set, 409
  * {@code priority_taken} (field {@code priority}) when another group has the priority.
  */

@@ -500,6 +500,19 @@ Department, Branch / room", "No, active only (Tavsiya)".
 | D-194 | Which work details does a person have in it? | **Name, e-mail, role, department (D-190), branches and rooms of the scope (D-186), job title, work phone** | Job title and work phone are new optional fields, set by the person in the profile or by user.manage; built after the department and scope part | `APPROVED` |
 | D-195 | Are disabled users in the directory? | **No, active people only** | Disabled users stay visible on the Users page for user.manage | `APPROVED` |
 
+### 1.36 Thirty-fifth answer: policy management levels (map section 7)
+
+Answer of 2026-12-26 to four questions asked when the Product Owner asked to continue with map section 7 (policy
+management, 7.1 to 7.19): "Eng yaqini yutadi (Tavsiya)", "Ha, ustuvorlik bilan (Tavsiya)", "Qurilma istisnosi > dars >
+qolgani (Tavsiya)", "Hozircha yo'q (Tavsiya)".
+
+| ID | Question | Decision | Conditions | Status |
+|---|---|---|---|---|
+| D-196 | Which website rule set does a computer follow when several levels have one (map 7.5 to 7.10)? | **The nearest level wins**: computer exception, group, room, branch, organization; the console names the level and lists every level that reaches the computer | A level replaces the farther ones completely (no merging of lists) | `APPROVED` |
+| D-197 | Do static groups get website rule sets, and what if a computer is in several (map 7.8, 7.11, 7.12)? | **Yes, with a priority 1 to 100** between room and computer; the highest priority wins | Priorities are unique in the organization: a second group with a priority in use is refused (409 `priority_taken`), so no tie can arise | `APPROVED` |
+| D-198 | Which rules apply during a lesson? | **Computer exception > lesson of the room > the nearest other level** | A computer with an exception gets no lessons (for example the teacher's computer) | `APPROVED` |
+| D-199 | Do the generic policies (screen lock, firewall) get the same levels? | **Not now**: they stay assigned to groups; levels, priority and compliance are built for website rules | The agent does not apply generic settings yet (B-11) | `APPROVED` |
+
 ## 2. Not decided
 
 | ID | Question | Recommendation or answer | Latest point | Status |

@@ -45,7 +45,7 @@ function published(sets: ListedSiteRules[] | undefined): ListedSiteRules[] {
 }
 
 /**
- * Where website rules apply (map section 7, D-193 to D-196): the organization, its branches, groups with a priority
+ * Where website rules apply (map section 7, D-196 to D-199): the organization, its branches, groups with a priority
  * and computer exceptions. Rooms and lessons are set on the rule set and room pages. The nearest level wins.
  */
 export function RuleLevelsPage() {
@@ -191,7 +191,7 @@ export function LevelPicker({ level, target, current, choices, disabled, onDone,
   );
 }
 
-/** Groups with a rule set and a priority (D-194): the highest priority wins; priorities are unique. */
+/** Groups with a rule set and a priority (D-197): the highest priority wins; priorities are unique. */
 function GroupsCard({ groups, choices, manage, onDone }: {
   groups: RuleLevelAssignment[];
   choices: ListedSiteRules[];

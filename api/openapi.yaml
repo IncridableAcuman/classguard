@@ -3003,8 +3003,8 @@ paths:
       operationId: listSiteRuleLevels
       summary: Website rule sets of the organization, branches, groups and devices (map section 7)
       description: >-
-        The nearest level wins on a device (D-193): its own set (exception), the group with the highest priority,
-        its room, its branch, the organization; a device exception wins also during lessons (D-195). Rooms are on
+        The nearest level wins on a device (D-196): its own set (exception), the group with the highest priority,
+        its room, its branch, the organization; a device exception wins also during lessons (D-198). Rooms are on
         the rule set pages. A limited reader (D-186) sees its branches and devices in its rooms, and no groups.
       security:
         - userSession: []

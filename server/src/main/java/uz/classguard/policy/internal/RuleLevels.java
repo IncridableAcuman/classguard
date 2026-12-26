@@ -31,13 +31,13 @@ import uz.classguard.platform.api.StorageException;
 import uz.classguard.platform.api.StorageSession;
 
 /**
- * Website rule sets on every level (map section 7, D-193 to D-196): the organization, a branch, a room (C-2, in
+ * Website rule sets on every level (map section 7, D-196 to D-199): the organization, a branch, a room (C-2, in
  * {@link SiteRules}), a static group with a priority, and a single device as an exception.
  * <p>
- * <b>Which set a device follows</b> (D-193, D-195): the nearest level wins, in this order: the device's own
+ * <b>Which set a device follows</b> (D-196, D-198): the nearest level wins, in this order: the device's own
  * exception, the group with the highest priority among the device's groups, its room, its room's branch, the
  * organization. A device exception wins also during lessons; otherwise a lesson of the room (C-3) wins while it runs.
- * Group priorities are unique in the organization (D-194), so two groups of one device never tie; a second group with
+ * Group priorities are unique in the organization (D-197), so two groups of one device never tie; a second group with
  * a priority in use is refused (409 {@code priority_taken}).
  * <p>
  * Reading needs {@code policy.read}, every change {@code policy.manage}. The organization and group levels need the
@@ -454,7 +454,7 @@ public class RuleLevels {
             return resolve(p, member);
         }
 
-        /** D-193 to D-195: the nearest level wins; every level that reaches the device is listed, nearest first. */
+        /** D-196 to D-198: the nearest level wins; every level that reaches the device is listed, nearest first. */
         Resolution resolve(RoomReach.Placement p, Set<UUID> memberOf) {
             List<Assignment> reaching = new ArrayList<>();
             SetRef own = device.get(p.device());

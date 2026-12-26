@@ -156,7 +156,7 @@ class RouteRulesTest {
             Map.entry("DELETE /api/v1/site-rules/{id}", "policy.manage+W"),
             Map.entry("POST /api/v1/site-rules/{id}/versions", "policy.manage+V+W"),
             Map.entry("PUT /api/v1/site-rules/{id}/rooms", "policy.manage"),
-            // Map section 7 (D-193 to D-196): rule sets on the other levels and the compliance view.
+            // Map section 7 (D-196 to D-199): rule sets on the other levels and the compliance view.
             Map.entry("GET /api/v1/site-rule-levels", "policy.read"),
             Map.entry("PUT /api/v1/site-rule-levels/organization", "policy.manage+W"),
             Map.entry("PUT /api/v1/branches/{id}/site-rules", "policy.manage"),

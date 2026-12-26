@@ -171,7 +171,7 @@ export interface ListedSiteRules {
   rooms: RoomRef[];
 }
 
-/** Map section 7 (D-193 to D-196): the levels a website rule set can be given to, nearest first. */
+/** Map section 7 (D-196 to D-199): the levels a website rule set can be given to, nearest first. */
 export type RuleLevel = 'device' | 'group' | 'room' | 'branch' | 'organization';
 
 export interface RuleSetRef {

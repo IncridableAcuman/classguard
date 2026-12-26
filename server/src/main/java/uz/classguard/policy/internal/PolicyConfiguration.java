@@ -23,7 +23,7 @@ class PolicyConfiguration {
         return new EffectiveRules(storage, rooms, groups, agents, key, Clock.systemUTC());
     }
 
-    /** Website rule sets of the organization, branches, groups and devices (map section 7, D-193 to D-196). */
+    /** Website rule sets of the organization, branches, groups and devices (map section 7, D-196 to D-199). */
     @Bean
     RuleLevels ruleLevels(Storage storage, AuditLog audit, AuditStorageState storageState,
             uz.classguard.device.api.RoomReach rooms, GroupReach groups) {

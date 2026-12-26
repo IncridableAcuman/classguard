@@ -612,3 +612,23 @@ D-176 as a vertical slice: change file 0032, room codes service and routes (scop
 room page. Checks: server RoomEnrollmentCodesDatabaseTest 5/5, RoomCodeSecretsTest 3/3, enrollment tests green; Go
 tests and vet (Linux, Windows); Vitest roomCodes 5/5 and the room pages. Details: `CLASSROOM_TRACK.md` (C-7a).
 Not accepted; not run on Windows.
+
+### Map section 7: policy levels, priority, conflicts and compliance (2026-12-26)
+
+PO answers D-196 to D-199 (register §1.36). Already there before: creation, editing, archive, versions and restore
+(7.1 to 7.3, 7.13, 7.14), room and group assignment (7.4, 7.7), signed delivery with ETag (7.15, 7.17), applied
+checksum reported by the agent (7.16), the agent's offline store (7.18). Built now as a vertical slice: change file
+0033 (organization, branch, group with unique priority 1 to 100, computer exception; row rules, column rights),
+`RuleLevels` (assign with scope D-186, set locked FOR SHARE so archive waits, records on the set that starts and
+the one that ends, resolution nearest first with the reason of each level), `EffectiveRules` from the resolution
+(`source` in the signed content; an exception drops lessons; a computer in no room now gets organization and group
+rules), archive refused while any level holds the set, group and branch deletion end their assignment with a
+record, compliance (`GET /api/v1/site-rule-compliance`, pending and active computers, per state, filter by branch
+or room). Routes: `GET /api/v1/site-rule-levels`, `PUT .../site-rule-levels/organization` and `/groups/{id}/site-rules`
+(whole organization), `PUT /branches/{id}/site-rules`, `PUT /devices/{id}/site-rules`. Console: "Rule levels" and
+"Compliance" pages, "Rules come from" with the explanation and the computer exception on the device page, "Also
+used on" on the rule set page. Agent unchanged (reads `outsideLessons` and `lessons` as before).
+Checks: RuleLevelsDatabaseTest 9/9, policy tests, TenantIsolation, At107 (own lines), RouteRules, OpenApiContract
+green; Vitest ruleLevels 6/6 and effectiveRules 9/9; console type check and build. Most of it was committed by the
+owner in 4732e72. Not accepted. Open: 7.17 the key is one server key (no rotation yet).
+
