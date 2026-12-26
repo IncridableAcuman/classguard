@@ -1,4 +1,3 @@
-import { Link } from 'react-router';
 import { api } from '../api/endpoints';
 import { describeError } from '../api/client';
 import { useLoad } from '../components/useLoad';
@@ -29,7 +28,8 @@ export function EffectiveRulesSection({ deviceId }: { deviceId: string }) {
           ) : (
             <dl className="details">
               <dt>Room</dt>
-              <dd><Link to={`/rooms/${r.content.room.id}`}>{r.content.room.name}</Link></dd>
+              {/* Plain text: the device details above already link to the room. */}
+              <dd data-testid="rules-room">{r.content.room.name}</dd>
               <dt>Outside lessons</dt>
               <dd>{r.content.outsideLessons ? describe(r, r.content.outsideLessons) : 'No website rules'}</dd>
               <dt>Lessons</dt>

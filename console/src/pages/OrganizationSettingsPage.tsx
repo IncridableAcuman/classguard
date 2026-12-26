@@ -1,0 +1,115 @@
+import { useState, type FormEvent } from 'react';
+import { Link } from 'react-router';
+import { api } from '../api/endpoints';
+import { ApiError, describeError } from '../api/client';
+import type { OrganizationSettings } from '../api/types';
+import { useAuth } from '../auth/AuthContext';
+import { useLoad } from '../components/useLoad';
+import { ErrorState, Loading } from '../components/States';
+import { useToast } from '../components/Toasts';
+import { dateTime } from '../format';
+import { Alert, FormError } from '../components/ui/alert';
+import { Badge } from '../components/ui/badge';
+import { Button } from '../components/ui/button';
+import { Card, CardHeader } from '../components/ui/card';
+import { Field } from '../components/ui/field';
+import { Input } from '../components/ui/input';
+import { PageHeader } from '../components/ui/page-header';
+
+/**
+ * Settings of the own organization (map item 3.5): every user sees them; only the Owner (organization.manage) changes
+ * the display name. The sign-in name never changes (D-37). The time zone of the lesson timetables is set on the
+ * website rules page.
+ */
+export function OrganizationSettingsPage() {
+  const { can } = useAuth();
+  const owner = can('organization.manage');
+  const settings = useLoad((signal) => api.organization(signal), []);
+  const zone = useLoad((signal) => can('policy.read') ? api.timetableSettings(signal) : Promise.resolve(null), []);
+
+  if (settings.loading && !settings.data) return <Loading label="Loading organization" />;
+  if (settings.error) return <ErrorState message={describeError(settings.error)} onRetry={settings.reload} />;
+  const s = settings.data!;
+
+  return (
+    <section aria-labelledby="organization-title">
+      <PageHeader>
+        <div>
+          <h1 id="organization-title">Organization</h1>
+          <p className="text-muted-foreground">Name and sign-in details of your organization.</p>
+        </div>
+      </PageHeader>
+      {s.state === 'suspended' && (
+        <Alert as="p" variant="warning" role="status" className="mb-5">
+          This organization is suspended by the platform operator. Its users cannot sign in until it is reactivated.
+        </Alert>
+      )}
+      <Card as="section" aria-labelledby="organization-details-title">
+        <CardHeader><h2 id="organization-details-title">Details</h2></CardHeader>
+        <dl className="grid grid-cols-[auto_1fr] gap-x-6 gap-y-2 text-sm">
+          <dt className="text-muted-foreground">Name</dt>
+          <dd>{s.name}</dd>
+          <dt className="text-muted-foreground">Sign-in name</dt>
+          <dd><code>{s.signInName}</code> <span className="text-muted-foreground">— users type it when they sign in; it never changes</span></dd>
+          <dt className="text-muted-foreground">State</dt>
+          <dd><Badge variant={s.state === 'active' ? 'success' : 'warning'}>{s.state}</Badge></dd>
+          <dt className="text-muted-foreground">Created</dt>
+          <dd>{dateTime(s.createdAt)}</dd>
+          {zone.data && (
+            <>
+              <dt className="text-muted-foreground">Time zone</dt>
+              <dd>{zone.data.timeZone} <Link to="/site-rules" className="ml-1">change on Website rules</Link></dd>
+            </>
+          )}
+        </dl>
+      </Card>
+      {owner && <RenameForm settings={s} onDone={settings.replace} onStale={settings.reload} />}
+    </section>
+  );
+}
+
+function RenameForm({ settings, onDone, onStale }: {
+  settings: OrganizationSettings; onDone: (s: OrganizationSettings) => void; onStale: () => void;
+}) {
+  const toast = useToast();
+  const [name, setName] = useState(settings.name);
+  const [problem, setProblem] = useState<string | null>(null);
+  const [busy, setBusy] = useState(false);
+
+  async function onSubmit(event: FormEvent) {
+    event.preventDefault();
+    if (!name.trim() || name !== name.trim() || name.length > 200 || /\p{Cc}/u.test(name)) {
+      setProblem('The name has 1 to 200 characters, no control characters and no spaces at its start or end.');
+      return;
+    }
+    setProblem(null);
+    setBusy(true);
+    try {
+      onDone(await api.renameOrganization(name, settings.revision));
+      toast('success', 'Organization name saved.');
+    } catch (failure) {
+      if (failure instanceof ApiError && failure.code === 'old_revision') {
+        setProblem('Someone else changed the organization in the meantime. The page shows the new name.');
+        onStale();
+      } else {
+        setProblem(describeError(failure));
+      }
+    } finally {
+      setBusy(false);
+    }
+  }
+
+  return (
+    <Card as="form" className="mt-5" onSubmit={onSubmit} noValidate aria-label="Rename organization">
+      <CardHeader><h2>Change the name</h2></CardHeader>
+      <Field>
+        <span>Organization name</span>
+        <Input value={name} maxLength={200} onChange={(e) => setName(e.target.value)} aria-invalid={!!problem} />
+      </Field>
+      {problem && <FormError>{problem}</FormError>}
+      <div className="flex justify-end">
+        <Button type="submit" disabled={busy || name === settings.name}>{busy ? 'Saving…' : 'Save name'}</Button>
+      </div>
+    </Card>
+  );
+}

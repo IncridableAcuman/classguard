@@ -39,6 +39,7 @@ describe('website rules on a computer', () => {
     expect(await screen.findByText('No games (version 3, block listed sites, 1 domain(s), 1 page(s))')).toBeInTheDocument();
     expect(screen.getByText('Monday 08:30–09:15: Lessons only (version 1, allow only listed sites, 2 domain(s), 0 page(s))')).toBeInTheDocument();
     expect(screen.getByTestId('rules-signature')).toHaveTextContent('Signed with key 0123456789abcdef · checksum ab12cd34ef56');
+    expect(screen.getByTestId('rules-room')).toHaveTextContent('Room 3');
   });
 
   it('says when the computer is in no room and when the server cannot sign', async () => {

@@ -148,7 +148,7 @@ test('the device page shows what the computer gets, signed', async ({ page }) =>
   await signIn(page);
   await page.goto(`/devices/${run.device}`);
   const section = page.getByRole('region', { name: 'Website rules on this computer' });
-  await expect(section.getByRole('link', { name: roomName })).toBeVisible();
+  await expect(section.getByTestId('rules-room')).toHaveText(roomName);
   await expect(section).toContainText(`Breaks ${tag} (version 1, block`);
   await expect(section.getByTestId('rules-signature')).toContainText(`checksum ${run.checksum!.slice(0, 12)}`);
   await expect(section.getByTestId('rules-signature')).toContainText('Signed with key');

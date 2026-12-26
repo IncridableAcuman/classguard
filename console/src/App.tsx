@@ -4,6 +4,7 @@ import { ThemeProvider } from './components/Theme';
 import { AuthProvider } from './auth/AuthContext';
 import { RequireAuth } from './auth/RequireAuth';
 import { ToastProvider } from './components/Toasts';
+import { VerifyProvider } from './components/VerifyDialog';
 import { Layout } from './components/Layout';
 import { SignInPage } from './pages/SignInPage';
 import { DevicesPage } from './pages/DevicesPage';
@@ -73,7 +74,9 @@ export function App() {
       <ThemeProvider>
         <ToastProvider>
           <AuthProvider>
-            <AppRoutes />
+            <VerifyProvider>
+              <AppRoutes />
+            </VerifyProvider>
           </AuthProvider>
         </ToastProvider>
       </ThemeProvider>
