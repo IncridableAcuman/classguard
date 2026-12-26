@@ -42,6 +42,33 @@ class AgentNameFilterTest {
         }
     }
 
+    /** One request as the container presents it: the raw URI and the decoded, normalized servlet path. */
+    private static int statusDecoded(String host, String rawUri, String decodedPath) throws Exception {
+        MockHttpServletRequest request = new MockHttpServletRequest("POST", rawUri);
+        request.setServletPath(decodedPath);
+        request.setServerName(host);
+        request.setContent(new byte[10]);
+        MockHttpServletResponse response = new MockHttpServletResponse();
+        MockFilterChain chain = new MockFilterChain();
+        new AgentNameFilter(AGENT).doFilter(request, response, chain);
+        return chain.getRequest() == null ? response.getStatus() : 200;
+    }
+
+    /** Audit 2026-12-26: encoded, parameterized or dotted paths never cross the boundary in either direction. */
+    @Test
+    void encodedAndNormalizedPathsCannotCrossTheBoundary() throws Exception {
+        // Found live: on the console name these reached the agent controller although the raw URI is not /agent/.
+        assertThat(statusDecoded("localhost", "/%61gent/v1/enroll", "/agent/v1/enroll")).isEqualTo(404);
+        assertThat(statusDecoded("localhost", "/agent;x=1/v1/enroll", "/agent/v1/enroll")).isEqualTo(404);
+        assertThat(statusDecoded("localhost", "//agent/v1/enroll", "/agent/v1/enroll")).isEqualTo(404);
+        // On the agent name a raw /agent/ path that normalizes elsewhere never reaches a console route.
+        assertThat(statusDecoded(AGENT, "/agent/../api/v1/me", "/api/v1/me")).isEqualTo(404);
+        assertThat(statusDecoded(AGENT, "/%61pi/v1/me", "/api/v1/me")).isEqualTo(404);
+        // The plain forms still work.
+        assertThat(statusDecoded(AGENT, "/agent/v1/enroll", "/agent/v1/enroll")).isEqualTo(200);
+        assertThat(statusDecoded("localhost", "/api/v1/me", "/api/v1/me")).isEqualTo(200);
+    }
+
     @Test
     void largeAgentBodiesAreRefusedBeforeReading() throws Exception {
         assertThat(status(AGENT, AGENT, "POST", "/agent/v1/enroll", AgentNameFilter.MAX_AGENT_BODY)).isEqualTo(200);

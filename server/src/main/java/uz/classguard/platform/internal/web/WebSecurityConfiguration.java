@@ -65,7 +65,7 @@ class WebSecurityConfiguration {
                 .authorizeHttpRequests(a -> {
                     for (RouteRule rule : rules) {
                         a.requestMatchers(HttpMethod.valueOf(rule.method()), rule.pattern())
-                                .access(manager(rule, verification));
+                                .access(manager(rule, verification, agentName));
                     }
                     a.anyRequest().denyAll();
                 })
@@ -107,14 +107,16 @@ class WebSecurityConfiguration {
      * a signed-in caller without the permission or the verification is denied with 403.
      */
     private static AuthorizationManager<RequestAuthorizationContext> manager(RouteRule rule,
-            RecentVerification verification) {
+            RecentVerification verification, String agentName) {
         return (authentication, context) -> {
             Object principal = authentication.get() == null ? null : authentication.get().getPrincipal();
             ConsolePrincipal console = principal instanceof ConsolePrincipal p ? p : null;
             boolean deviceKey = uz.classguard.platform.api.DeviceKeys.fromConnection(
                     context.getRequest().getAttribute(uz.classguard.platform.api.DeviceKeys.CERTIFICATE_ATTRIBUTE))
                     .isPresent();
-            RouteAccess.Decision decision = RouteAccess.decide(rule, console, deviceKey, verification);
+            String host = context.getRequest().getServerName();
+            boolean onAgentName = agentName != null && host != null && agentName.equalsIgnoreCase(host);
+            RouteAccess.Decision decision = RouteAccess.decide(rule, console, deviceKey, onAgentName, verification);
             if (decision == RouteAccess.Decision.CREDENTIAL_REFUSED) {
                 context.getRequest().setAttribute(CREDENTIAL_MISSING, Boolean.TRUE);
             }

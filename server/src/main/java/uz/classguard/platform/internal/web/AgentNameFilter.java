@@ -31,10 +31,17 @@ final class AgentNameFilter extends OncePerRequestFilter {
     @Override
     protected void doFilterInternal(HttpServletRequest request, HttpServletResponse response, FilterChain chain)
             throws ServletException, IOException {
-        boolean agentRoute = request.getRequestURI().startsWith(AGENT_PREFIX);
+        // Audit 2026-12-26: the raw URI alone let "/%61gent/..." and "/agent;x/..." pass on the console name while
+        // Spring matched the decoded path. Both forms must agree: the raw URI and the path the container decoded and
+        // normalized (servlet path plus path info), so encoded, dotted or parameterized forms never cross the boundary.
+        String raw = request.getRequestURI() == null ? "" : request.getRequestURI();
+        boolean rawAgent = raw.startsWith(AGENT_PREFIX);
+        boolean decodedAgent = decodedPath(request).startsWith(AGENT_PREFIX);
         String host = request.getServerName() == null ? "" : request.getServerName().toLowerCase(Locale.ROOT);
         boolean agentHost = agentName != null && agentName.equals(host);
-        if (agentRoute != agentHost) {
+        boolean agentRoute = rawAgent && decodedAgent;
+        boolean consoleRoute = !rawAgent && !decodedAgent;
+        if (agentHost ? !agentRoute : !consoleRoute) {
             ApiErrorWriter.write(response, 404, "not_found", "Not found.");
             return;
         }
@@ -48,5 +55,13 @@ final class AgentNameFilter extends OncePerRequestFilter {
             }
         }
         chain.doFilter(request, response);
+    }
+
+    /** The path as the container decoded and normalized it; the raw URI where no servlet path is set (tests). */
+    private static String decodedPath(HttpServletRequest request) {
+        String servletPath = request.getServletPath() == null ? "" : request.getServletPath();
+        String pathInfo = request.getPathInfo() == null ? "" : request.getPathInfo();
+        String path = servletPath + pathInfo;
+        return path.isEmpty() ? (request.getRequestURI() == null ? "" : request.getRequestURI()) : path;
     }
 }

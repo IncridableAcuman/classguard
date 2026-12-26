@@ -98,6 +98,14 @@ class AgentEnrollmentControllerTest {
     }
 
     @Test
+    void aFullLimitTableIs503WithTheWaitingTime() throws Exception {
+        when(redemption.redeem(any(), any(), any(), any())).thenReturn(
+                new EnrollmentRedemption.Outcome.Overloaded(Duration.ofMinutes(15)));
+        enroll(BODY).andExpect(status().isServiceUnavailable()).andExpect(header().string("Retry-After", "900"))
+                .andExpect(jsonPath("$.code").value("overloaded"));
+    }
+
+    @Test
     void anInvalidFactNamesItsField() throws Exception {
         when(redemption.redeem(any(), any(), any(), any())).thenReturn(
                 new EnrollmentRedemption.Outcome.Invalid("os"));

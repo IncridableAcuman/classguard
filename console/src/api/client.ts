@@ -11,14 +11,17 @@ export class ApiError extends Error {
   readonly code: string;
   readonly field: string | null;
   readonly requestId: string | null;
+  /** Seconds from the Retry-After header of a 429 or 503 answer (D-159), else null. */
+  readonly retryAfter: number | null;
 
-  constructor(status: number, body: Partial<ErrorBody> | null) {
+  constructor(status: number, body: Partial<ErrorBody> | null, retryAfter: number | null = null) {
     super(body?.message ?? `Request failed (${status})`);
     this.name = 'ApiError';
     this.status = status;
     this.code = body?.code ?? (status === 0 ? 'network' : 'unexpected');
     this.field = body?.field ?? null;
     this.requestId = body?.requestId ?? null;
+    this.retryAfter = retryAfter;
   }
 }
 
@@ -77,7 +80,9 @@ export async function request<T>(path: string, options: RequestOptions = {}): Pr
     }
   }
   if (!response.ok) {
-    const error = new ApiError(response.status, body as Partial<ErrorBody> | null);
+    const wait = Number(response.headers.get('Retry-After'));
+    const error = new ApiError(response.status, body as Partial<ErrorBody> | null,
+      Number.isInteger(wait) && wait > 0 ? wait : null);
     if (response.status === 401 && error.code === 'session_ended' && !path.endsWith('/session')) {
       sessionEndedListener?.();
     }
@@ -108,6 +113,10 @@ export function describeError(error: unknown): string {
       return 'This name is already used.';
     case 'invalid_value':
       return error.field ? `Invalid value: ${error.field}.` : 'Invalid value.';
+    case 'limit_reached':
+      return error.retryAfter
+        ? `Too many requests. Try again in ${error.retryAfter} seconds.`
+        : 'Too many requests. Try again later.';
     case 'overloaded':
       return 'The server is busy or storage is full. Nothing was changed. Try again later.';
     case 'origin_refused':

@@ -408,3 +408,15 @@ the unified build (main): their end is computed in Java (`started_at` + 90 days)
 `device_credential_lifetime` part of the first version of 0019 (written on `feat/part1`, where `expires_at` was stored)
 was dropped when `main` was merged into `feat/part1`. `TimeZoneIndependentChecksTest` refuses any check with a day,
 month or year interval; it runs on native PostgreSQL (`-Pclassguard.test.native-postgres`).
+
+### M4-1 audit fixes (2026-12-26)
+
+Taken over from the unfinished `fix/m4-1-audit` work: `AgentNameFilter` checks the raw and the decoded path, so
+`/%61gent/…` or `/agent;x/…` never cross between the console and agent names; the agent route opens only on the agent
+name and without a console session, and a request without a device key reaches enrollment and is recorded as
+`key_not_proven` (plan §8, D-160); attempts refused by the address limit are counted in the platform window (D-160 Q7);
+a full limit table answers 503 `overloaded`, not 429 (plan §6), with at most one table scan per second; the console
+shows the `Retry-After` wait. Change file 0020 (structure version 20): the restrictive insert policies of 0018 also
+require a start within 5 minutes of the database time (no backdated device, no already expired credential); a new
+file, because 0018 is already applied. Checks without Docker: server 737 tests, 0 failed, 3 skipped (need the
+container); console Vitest 91/91; Playwright 32/32 after migrating a database with rows from 18 to 20. Not accepted.

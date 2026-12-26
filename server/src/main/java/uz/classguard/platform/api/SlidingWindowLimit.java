@@ -29,6 +29,7 @@ public final class SlidingWindowLimit {
     private final int maxKeys;
     private final Clock clock;
     private final Map<String, ArrayDeque<Instant>> events = new HashMap<>();
+    private Instant lastPurge;
 
     public SlidingWindowLimit(int max, Duration window, int maxKeys, Clock clock) {
         if (max < 1 || window.isNegative() || window.isZero() || maxKeys < 1) {
@@ -47,14 +48,30 @@ public final class SlidingWindowLimit {
      *     (at least one second)
      */
     public synchronized Optional<Duration> tryAcquire(String key) {
+        return admit(key).map(Refusal::waitingTime);
+    }
+
+    /**
+     * Why a request was not admitted: the key used up its allowance ({@code full} false), or the table holds
+     * {@code maxKeys} keys with live events and no room for a new one ({@code full} true; plan §6: 503, not 429).
+     */
+    public record Refusal(Duration waitingTime, boolean full) {
+    }
+
+    /** As {@link #tryAcquire}, but tells a full table apart from a used-up key. Check and count in one step. */
+    public synchronized Optional<Refusal> admit(String key) {
         Objects.requireNonNull(key, "key");
         Instant now = clock.instant();
         ArrayDeque<Instant> times = events.get(key);
         if (times == null) {
             if (events.size() >= maxKeys) {
-                purge(now);
+                // A full scan at most once a second: a flood of new keys cannot hold the lock with scans.
+                if (lastPurge == null || !now.isBefore(lastPurge.plusSeconds(1))) {
+                    lastPurge = now;
+                    purge(now);
+                }
                 if (events.size() >= maxKeys) {
-                    return Optional.of(window);
+                    return Optional.of(new Refusal(window, true));
                 }
             }
             times = new ArrayDeque<>();
@@ -63,8 +80,8 @@ public final class SlidingWindowLimit {
         drop(times, now);
         if (times.size() >= max) {
             Duration wait = Duration.between(now, times.peekFirst().plus(window));
-            return Optional.of(wait.compareTo(Duration.ofSeconds(1)) < 0 ? Duration.ofSeconds(1)
-                    : wait.plusMillis(999).withNanos(0));
+            return Optional.of(new Refusal(wait.compareTo(Duration.ofSeconds(1)) < 0 ? Duration.ofSeconds(1)
+                    : wait.plusMillis(999).withNanos(0), false));
         }
         times.addLast(now);
         return Optional.empty();

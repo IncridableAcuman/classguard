@@ -184,19 +184,26 @@ class RouteRulesTest {
 
     /** ADR-009, D-158: the kind of sign-in is checked on every route, also after a resumed TLS session. */
     @Test
-    void agentRoutesNeedADeviceKeyAndConsoleRoutesNeverAcceptOne() {
+    void agentRoutesOnlyOnTheAgentNameWithoutSessionAndConsoleRoutesNeverThere() {
         RouteRule agent = RouteRule.enrollment("POST", "/agent/v1/enroll");
         RouteRule open = RouteRule.open("POST", "/api/v1/session");
         RouteRule session = RouteRule.session("GET", "/api/v1/me");
         ConsolePrincipal owner = principal(Permissions.of("owner"), false);
 
-        assertThat(RouteAccess.decide(agent, null, true, NEVER)).isEqualTo(RouteAccess.Decision.ALLOW);
-        assertThat(RouteAccess.decide(agent, null, false, NEVER)).isEqualTo(RouteAccess.Decision.CREDENTIAL_REFUSED);
-        assertThat(RouteAccess.decide(agent, owner, false, ALWAYS))
+        // On the agent name, with or without a key: the service checks the key and records a missing one (D-160).
+        assertThat(RouteAccess.decide(agent, null, true, true, NEVER)).isEqualTo(RouteAccess.Decision.ALLOW);
+        assertThat(RouteAccess.decide(agent, null, false, true, NEVER)).isEqualTo(RouteAccess.Decision.ALLOW);
+        // Never on the console name (also an encoded path that got past the name filter), never with a session.
+        assertThat(RouteAccess.decide(agent, null, false, false, NEVER))
                 .isEqualTo(RouteAccess.Decision.CREDENTIAL_REFUSED);
-        assertThat(RouteAccess.decide(open, null, true, NEVER)).isEqualTo(RouteAccess.Decision.SESSION_ENDED);
-        assertThat(RouteAccess.decide(session, owner, true, ALWAYS)).isEqualTo(RouteAccess.Decision.SESSION_ENDED);
-        assertThat(RouteAccess.decide(session, owner, false, ALWAYS)).isEqualTo(RouteAccess.Decision.ALLOW);
+        assertThat(RouteAccess.decide(agent, owner, true, true, ALWAYS))
+                .isEqualTo(RouteAccess.Decision.CREDENTIAL_REFUSED);
+        // Console routes never with a device key or on the agent name.
+        assertThat(RouteAccess.decide(open, null, true, false, NEVER)).isEqualTo(RouteAccess.Decision.SESSION_ENDED);
+        assertThat(RouteAccess.decide(open, null, false, true, NEVER)).isEqualTo(RouteAccess.Decision.SESSION_ENDED);
+        assertThat(RouteAccess.decide(session, owner, true, false, ALWAYS))
+                .isEqualTo(RouteAccess.Decision.SESSION_ENDED);
+        assertThat(RouteAccess.decide(session, owner, false, false, ALWAYS)).isEqualTo(RouteAccess.Decision.ALLOW);
     }
 
     @Test

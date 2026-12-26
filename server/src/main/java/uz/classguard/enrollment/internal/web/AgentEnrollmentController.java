@@ -69,6 +69,9 @@ class AgentEnrollmentController {
             case EnrollmentRedemption.Outcome.Limited l -> ResponseEntity.status(HttpStatus.TOO_MANY_REQUESTS)
                     .header(HttpHeaders.RETRY_AFTER, Long.toString(Math.max(1, l.waitingTime().toSeconds())))
                     .body(ApiError.of("limit_reached", "Too many attempts. Try again later."));
+            case EnrollmentRedemption.Outcome.Overloaded o -> ResponseEntity.status(HttpStatus.SERVICE_UNAVAILABLE)
+                    .header(HttpHeaders.RETRY_AFTER, Long.toString(Math.max(1, o.waitingTime().toSeconds())))
+                    .body(ApiError.of("overloaded", "The server is busy. Try again later."));
             case EnrollmentRedemption.Outcome.Invalid i -> ResponseEntity.unprocessableContent()
                     .body(new ApiError("invalid_value", "Invalid value.", i.field(), RequestNumber.current()));
         };

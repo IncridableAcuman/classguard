@@ -34,6 +34,15 @@ describe('api client', () => {
     expect((failure as ApiError).code).toBe('network');
   });
 
+  it('reads Retry-After of 429 limit_reached and names the waiting time (D-159)', async () => {
+    vi.stubGlobal('fetch', vi.fn(async () => new Response(
+      JSON.stringify({ code: 'limit_reached', message: 'x' }), { status: 429, headers: { 'Retry-After': '17' } })));
+    const failure = await request('/x').catch((e: unknown) => e);
+    expect((failure as ApiError).retryAfter).toBe(17);
+    expect(describeError(failure)).toBe('Too many requests. Try again in 17 seconds.');
+    expect(describeError(new ApiError(429, { code: 'limit_reached' }))).toBe('Too many requests. Try again later.');
+  });
+
   it('explains verification_required as a refusal', () => {
     expect(describeError(new ApiError(403, { code: 'verification_required' }))).toMatch(/refuses the action/);
   });

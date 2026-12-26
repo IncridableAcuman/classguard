@@ -82,6 +82,27 @@ class SlidingWindowLimitTest {
         assertThat(limit.keys()).isEqualTo(1);
     }
 
+    /** Audit 2026-12-26: a full table is told apart (503, plan §6) and scanned at most once a second. */
+    @Test
+    void aFullTableIsReportedAsFullAndScannedAtMostOnceASecond() {
+        Instant start = clock.now;
+        limit.admit("a");
+        clock.now = start.plus(Duration.ofMinutes(15)).minusMillis(500);
+        limit.admit("b");
+        limit.admit("c");
+        assertThat(limit.admit("d")).contains(new SlidingWindowLimit.Refusal(Duration.ofMinutes(15), true));
+        // "a" has ended, but the last scan was 600 ms ago: no new scan yet.
+        clock.now = start.plus(Duration.ofMinutes(15)).plusMillis(100);
+        assertThat(limit.admit("d")).hasValueSatisfying(r -> assertThat(r.full()).isTrue());
+        clock.now = start.plus(Duration.ofMinutes(15)).plusMillis(600);
+        assertThat(limit.admit("d")).isEmpty();
+        // A used-up key is not "full".
+        for (int i = 0; i < 9; i++) {
+            limit.admit("d");
+        }
+        assertThat(limit.admit("d")).hasValueSatisfying(r -> assertThat(r.full()).isFalse());
+    }
+
     @Test
     void parallelRequestsNeverPassTheLimitTogether() throws Exception {
         SlidingWindowLimit shared = new SlidingWindowLimit(10, Duration.ofMinutes(15), 10, Clock.systemUTC());

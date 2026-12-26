@@ -189,6 +189,19 @@ class EnrollmentRedemptionDatabaseTest {
                 "INSERT INTO app.device_credential (organization_id, id, device_id, fingerprint, started_at,"
                         + " first_used_at) VALUES (?, gen_random_uuid(), ?, ?, now(), now())", a, device,
                 "c".repeat(64)))).isInstanceOf(StorageException.NotPermitted.class);
+        // Audit 2026-12-26: a backdated credential (already expired) or device is refused as well.
+        assertThatThrownBy(() -> storage.inOrganization(a, Access.READ_WRITE, s -> s.update(
+                "INSERT INTO app.device_credential (organization_id, id, device_id, fingerprint, started_at)"
+                        + " VALUES (?, gen_random_uuid(), ?, ?, now() - interval '100 days')", a, device,
+                "d".repeat(64)))).isInstanceOf(StorageException.NotPermitted.class);
+        assertThatThrownBy(() -> storage.inOrganization(a, Access.READ_WRITE, s -> s.update(
+                "INSERT INTO app.device (organization_id, id, name, os, state, ownership, created_at,"
+                        + " suspected_copy, revision) VALUES (?, gen_random_uuid(), 'Z', 'linux', 'pending',"
+                        + " 'corporate', now() - interval '1 day', false, 1)", a)))
+                .isInstanceOf(StorageException.NotPermitted.class);
+        storage.inOrganization(a, Access.READ_WRITE, s -> s.update("INSERT INTO app.device_credential"
+                + " (organization_id, id, device_id, fingerprint, started_at) VALUES (?, gen_random_uuid(), ?, ?, now())",
+                a, device, "e".repeat(64)));
     }
 
     /** D-160, FR-AUD-004/1-2: 200 single refusal records per hour and log, then the own counter (not sign-in's). */

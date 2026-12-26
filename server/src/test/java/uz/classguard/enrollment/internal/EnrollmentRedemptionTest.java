@@ -308,9 +308,25 @@ class EnrollmentRedemptionTest {
         assertThat(((EnrollmentRedemption.Outcome.Limited) limited).waitingTime()).isEqualTo(Duration.ofMinutes(15));
         assertThat(failures).hasSize(EnrollmentRedemption.FAILURES);
         verify(devices, never()).registerPending(any(), any(), any(), any(), any(), any());
+        // D-160 Q7: the limited attempt is only counted, in the platform window (audit 2026-12-26).
+        verify(audit).count(platform, CountedKind.ENROLLMENT_REFUSED, null);
         // Another network is not affected.
         assertThat(redemption.redeem(request(TOKEN, key), new X509Certificate[] {key.certificate()}, "198.51.100.1",
                 "r-2")).isInstanceOf(EnrollmentRedemption.Outcome.Enrolled.class);
+    }
+
+    /** Plan §6 (audit 2026-12-26): a full limit table answers 503 before any lookup or record. */
+    @Test
+    void aFullLimitTableIsOverloadedNotLimited() {
+        EnrollmentRedemption small = new EnrollmentRedemption(storage, audit, () -> storageState, devices,
+                new SlidingWindowLimit(EnrollmentRedemption.FAILURES, EnrollmentRedemption.FAILURE_WINDOW, 1,
+                        Clock.fixed(NOW, ZoneOffset.UTC)), Clock.fixed(NOW, ZoneOffset.UTC));
+        assertThat(small.redeem(request("y".repeat(43), key), new X509Certificate[] {key.certificate()}, ADDRESS,
+                "r-1")).isInstanceOf(EnrollmentRedemption.Outcome.Refused.class);
+        EnrollmentRedemption.Outcome full = small.redeem(request(TOKEN, key), new X509Certificate[] {
+            key.certificate()}, "198.51.100.7", "r-2");
+        assertThat(full).isEqualTo(new EnrollmentRedemption.Outcome.Overloaded(EnrollmentRedemption.FAILURE_WINDOW));
+        verify(devices, never()).registerPending(any(), any(), any(), any(), any(), any());
     }
 
     @Test

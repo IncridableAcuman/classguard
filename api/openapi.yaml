@@ -43,8 +43,9 @@ paths:
         device or a suspended organization gets the same 401 credential_refused; each refusal is recorded as
         enrollment.refused with its reason (D-160), never with the token or key; refusals above 200 per hour or 2,000
         per day and log are counted instead (own counter, apart from sign-in). A connection without a device key is
-        refused by the route before any work (401 credential_refused, no record). 10 failed attempts per network
-        address (IPv6 /64) in 15 minutes give 429 limit_reached with Retry-After (D-159). 503 in the storage state.
+        refused and recorded as key_not_proven. A console session never reaches this route. 10 failed attempts per
+        network address (IPv6 /64) in 15 minutes give 429 limit_reached with Retry-After (D-159), counted in the
+        platform window without a single record; a full limit table gives 503 overloaded. 503 in the storage state.
         Bodies above 64 KiB or without a length: 413.
       requestBody:
         required: true

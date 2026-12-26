@@ -175,8 +175,8 @@ test('refusals: the same neutral 401 for a used token with another key, an unkno
   await refused(facts(cancelled.token, other), other);
   // A key that already belongs to a device, with a fresh token.
   await refused(facts(run.tokens[2]!.token, run.key!), run.key);
-  // A key in the body that the connection did not prove: no client certificate (refused by the route itself,
-  // ADR-009, before any work), then another certificate (refused and recorded as key_not_proven).
+  // A key in the body that the connection did not prove: no client certificate, then another certificate (both
+  // refused and recorded as key_not_proven, D-160).
   await refused(facts(run.tokens[2]!.token, other));
   await refused(facts(run.tokens[2]!.token, other), run.key);
   // None of these used the fresh token.
