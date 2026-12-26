@@ -280,4 +280,72 @@ class EffectiveRulesDatabaseTest {
         assertThat(effective.preview(user(b, READER), device)).isEmpty();
         assertThat(effective.preview(user(a, READER), UUID.randomUUID())).isEmpty();
     }
+
+    private static final Set<String> DEVICES = Set.of("device.read");
+
+    /** C-6: a room's computers with online, account and whether their applied rules are current. */
+    @Test
+    void theLiveViewComparesTheAppliedRulesWithTheCurrentOnes() {
+        UUID set = published(a, "Live " + UUID.randomUUID(), List.of("games.example"));
+        UUID room = room(a, "Room live");
+        rules.assign(user(a, ADMIN), set, List.of(room), "r", "192.0.2.1");
+        UUID seen = device(a, keys.p256(), "active");
+        UUID never = device(a, keys.p256(), "pending");
+        inRoom(a, seen, room);
+        inRoom(a, never, room);
+        String checksum = storage.inOrganization(a, uz.classguard.platform.api.Access.READ_ONLY,
+                s -> effective.current(s, a, seen)).orElseThrow();
+        assertThat(checksum).hasSize(64).isEqualTo(effective.preview(user(a, READER), seen).orElseThrow().checksum());
+        sql("UPDATE app.device SET last_seen_at = now(), session_account = 'PC\\student', session_account_admin = false,"
+                + " applied_rules_checksum = '" + checksum + "', applied_rules_at = now() WHERE id = '" + seen + "';");
+
+        EffectiveRules.Live live = effective.live(user(a, DEVICES), room).orElseThrow();
+        assertThat(live.devices()).extracting(EffectiveRules.LiveDevice::device).containsExactlyInAnyOrder(seen, never);
+        EffectiveRules.LiveDevice first = live.devices().stream().filter(d -> d.device().equals(seen)).findFirst()
+                .orElseThrow();
+        assertThat(first.online()).isTrue();
+        assertThat(first.sessionAccount()).isEqualTo("PC\\student");
+        assertThat(first.rules()).isEqualTo(EffectiveRules.RulesState.CURRENT);
+        EffectiveRules.LiveDevice second = live.devices().stream().filter(d -> d.device().equals(never)).findFirst()
+                .orElseThrow();
+        assertThat(second.online()).isFalse();
+        assertThat(second.rules()).isEqualTo(EffectiveRules.RulesState.WAITING);
+        assertThat(effective.preview(user(a, READER), seen).orElseThrow().appliedChecksum()).isEqualTo(checksum);
+
+        // A new version: the applied rules are outdated, and the heartbeat's checksum moves.
+        SiteRules.Details d = rules.details(user(a, READER), set).orElseThrow();
+        d = ((SiteRules.Result.Done) rules.change(user(a, ADMIN), set, null, null, List.of("games.example", "x.example"),
+                null, d.revision(), "r", "192.0.2.1")).rules();
+        rules.publish(user(a, ADMIN), set, d.revision(), "r", "192.0.2.1");
+        assertThat(effective.live(user(a, DEVICES), room).orElseThrow().devices()).filteredOn(x -> x.device().equals(seen))
+                .extracting(EffectiveRules.LiveDevice::rules).containsExactly(EffectiveRules.RulesState.OUTDATED);
+        assertThat(storage.inOrganization(a, uz.classguard.platform.api.Access.READ_ONLY,
+                s -> effective.current(s, a, seen)).orElseThrow()).isNotEqualTo(checksum);
+        sql("UPDATE app.device SET last_seen_at = now() - interval '91 seconds' WHERE id = '" + seen + "';");
+        assertThat(effective.live(user(a, DEVICES), room).orElseThrow().devices()).filteredOn(x -> x.device().equals(seen))
+                .extracting(EffectiveRules.LiveDevice::online).containsExactly(false);
+    }
+
+    @Test
+    void theLiveViewIsLimitedToRoomsTheReaderReachesAndUnsignedWithoutAKey() {
+        UUID room = room(a, "Room scope");
+        UUID other = room(a, "Room other");
+        UUID device = device(a, keys.p256(), "active");
+        inRoom(a, device, room);
+        ConsolePrincipal limited = new ConsolePrincipal(a, UUID.randomUUID(), "Teacher", UUID.randomUUID(), DEVICES,
+                Instant.now().plusSeconds(600), Instant.now(),
+                uz.classguard.platform.api.AccessScope.limited(Set.of(), Set.of(room)));
+        assertThat(effective.live(limited, room)).isPresent();
+        assertThat(effective.live(limited, other)).isEmpty();
+        assertThat(effective.live(user(b, DEVICES), room)).isEmpty();
+        assertThat(effective.live(user(a, DEVICES), UUID.randomUUID())).isEmpty();
+        EffectiveRules unsigned = new EffectiveRules(storage, new DeviceRoomReach(),
+                new uz.classguard.device.internal.DeviceAgentIdentity(storage),
+                uz.classguard.platform.api.RulesSigningKey.NONE, Clock.systemUTC());
+        assertThat(unsigned.live(user(a, DEVICES), room).orElseThrow().devices())
+                .extracting(EffectiveRules.LiveDevice::rules).containsExactly(EffectiveRules.RulesState.UNSIGNED);
+        java.util.Optional<String> none = storage.inOrganization(a, uz.classguard.platform.api.Access.READ_ONLY,
+                s -> unsigned.current(s, a, device));
+        assertThat(none).isEmpty();
+    }
 }

@@ -54,8 +54,9 @@ class DeviceConfiguration {
 
     /** Heartbeat of the agent (classroom track C-5a, D-157). */
     @Bean
-    DeviceHeartbeat deviceHeartbeat(Storage storage, AuditLog audit, AuditStorageState storageState) {
-        return new DeviceHeartbeat(storage, audit, storageState);
+    DeviceHeartbeat deviceHeartbeat(Storage storage, AuditLog audit, AuditStorageState storageState,
+            uz.classguard.device.api.RulesChecksum rules) {
+        return new DeviceHeartbeat(storage, audit, storageState, rules);
     }
 
     /** Who an agent is, for agent routes of other modules (classroom track C-4). */

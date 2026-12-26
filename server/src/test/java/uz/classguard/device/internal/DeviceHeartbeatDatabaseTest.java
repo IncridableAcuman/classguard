@@ -199,4 +199,81 @@ class DeviceHeartbeatDatabaseTest {
         assertThat(heartbeat.beat(new DeviceHeartbeat.Beat("0.1.0", null, "  ", true), chain, ADDRESS, "r"))
                 .isInstanceOf(DeviceHeartbeat.Outcome.Accepted.class);
     }
+
+    private static final String CURRENT = "a".repeat(64);
+
+    /** C-6: the applied checksum is stored, policyChanged says when it differs, agent events become history. */
+    @Test
+    void theAppliedRulesAreStoredPolicyChangedComparesAndEventsBecomeHistory() {
+        DeviceHeartbeat withRules = new DeviceHeartbeat(storage, audit, () -> false,
+                (session, org, id) -> java.util.Optional.of(CURRENT));
+        DeviceKeyMaterial.Key key = keys.p256();
+        UUID id = device(a, key, "active", "1 day");
+        java.util.function.Function<DeviceHeartbeat.Beat, DeviceHeartbeat.Outcome> send = b -> withRules.beat(b,
+                new X509Certificate[] {key.certificate()}, ADDRESS, "r-c6");
+        DeviceHeartbeat.Outcome.Accepted none = (DeviceHeartbeat.Outcome.Accepted) send.apply(
+                new DeviceHeartbeat.Beat("0.1.0", null, null, null, null, java.util.List.of()));
+        assertThat(none.policyChanged()).isTrue();
+        assertThat(sql("SELECT coalesce(applied_rules_checksum, '-') FROM app.device WHERE id = '" + id + "';"))
+                .isEqualTo("-");
+
+        DeviceHeartbeat.Outcome.Accepted old = (DeviceHeartbeat.Outcome.Accepted) send.apply(
+                new DeviceHeartbeat.Beat("0.1.0", null, null, null, "b".repeat(64), java.util.List.of()));
+        assertThat(old.policyChanged()).isTrue();
+        DeviceHeartbeat.Outcome.Accepted current = (DeviceHeartbeat.Outcome.Accepted) send.apply(
+                new DeviceHeartbeat.Beat("0.1.0", null, null, null, CURRENT, java.util.List.of()));
+        assertThat(current.policyChanged()).isFalse();
+        String at = sql("SELECT applied_rules_at FROM app.device WHERE id = '" + id + "';");
+        send.apply(new DeviceHeartbeat.Beat("0.1.0", null, null, null, CURRENT, java.util.List.of()));
+        assertThat(sql("SELECT applied_rules_checksum || ' ' || applied_rules_at FROM app.device WHERE id = '" + id
+                + "';")).isEqualTo(CURRENT + " " + at);
+        // No checksum reported (for example right after a restart): the stored one stays.
+        send.apply(new DeviceHeartbeat.Beat("0.1.0", null, null, null, null, java.util.List.of()));
+        assertThat(sql("SELECT applied_rules_checksum FROM app.device WHERE id = '" + id + "';")).isEqualTo(CURRENT);
+
+        send.apply(new DeviceHeartbeat.Beat("0.1.0", null, null, null, CURRENT, java.util.List.of(
+                new DeviceHeartbeat.Event("browsers_stopped", java.util.List.of("opera.exe", "brave.exe"), null),
+                new DeviceHeartbeat.Event("rules_refused", null, "older"),
+                new DeviceHeartbeat.Event("policies_failed", null, null))));
+        assertThat(sql("SELECT string_agg(type || ': ' || summary, ' | ' ORDER BY type) FROM app.device_event"
+                + " WHERE device_id = '" + id + "' AND type <> 'activated';")).isEqualTo(
+                "browsers_stopped: Other browsers stopped while website rules are active: brave.exe, opera.exe. | "
+                + "policies_failed: The computer could not write the browser policies; it will try again. | "
+                + "rules_refused: The computer refused new website rules: they are older than the rules applied.");
+    }
+
+    @Test
+    void badChecksumsAndEventsAreRefusedAndTooManyEventsAreDropped() {
+        DeviceKeyMaterial.Key key = keys.p256();
+        UUID id = device(a, key, "active", "1 day");
+        java.util.function.Function<DeviceHeartbeat.Beat, DeviceHeartbeat.Outcome> send = b -> heartbeat.beat(b,
+                new X509Certificate[] {key.certificate()}, ADDRESS, "r-c6");
+        assertThat(send.apply(new DeviceHeartbeat.Beat("0.1.0", null, null, null, "ABC", java.util.List.of())))
+                .isEqualTo(new DeviceHeartbeat.Outcome.Invalid("policyChecksum"));
+        for (DeviceHeartbeat.Event bad : new DeviceHeartbeat.Event[] {
+            new DeviceHeartbeat.Event("anything", null, null),
+            new DeviceHeartbeat.Event("browsers_stopped", java.util.List.of(), null),
+            new DeviceHeartbeat.Event("browsers_stopped", java.util.List.of("evil\nline"), null),
+            new DeviceHeartbeat.Event("rules_refused", null, "because"),
+            null}) {
+            assertThat(send.apply(new DeviceHeartbeat.Beat("0.1.0", null, null, null, null,
+                    java.util.Arrays.asList(bad)))).as(String.valueOf(bad))
+                    .isEqualTo(new DeviceHeartbeat.Outcome.Invalid("events[1]"));
+        }
+        java.util.List<DeviceHeartbeat.Event> eleven = java.util.Collections.nCopies(11,
+                new DeviceHeartbeat.Event("policies_failed", null, null));
+        assertThat(send.apply(new DeviceHeartbeat.Beat("0.1.0", null, null, null, null, eleven)))
+                .isEqualTo(new DeviceHeartbeat.Outcome.Invalid("events"));
+        // Without a rules module the answer never says policyChanged.
+        assertThat(((DeviceHeartbeat.Outcome.Accepted) send.apply(new DeviceHeartbeat.Beat("0.1.0", null, null, null,
+                null, java.util.List.of()))).policyChanged()).isFalse();
+
+        sql("INSERT INTO app.device_event (organization_id, id, device_id, occurred_at, type, summary)"
+                + " SELECT '" + a.value() + "', gen_random_uuid(), '" + id + "', now(), 'policies_failed', 'x'"
+                + " FROM generate_series(1, " + (DeviceHeartbeat.MAX_EVENTS_PER_HOUR - 1) + ");");
+        send.apply(new DeviceHeartbeat.Beat("0.1.0", null, null, null, null, java.util.Collections.nCopies(3,
+                new DeviceHeartbeat.Event("policies_failed", null, null))));
+        assertThat(sql("SELECT count(*) FROM app.device_event WHERE device_id = '" + id
+                + "' AND type = 'policies_failed';")).isEqualTo(String.valueOf(DeviceHeartbeat.MAX_EVENTS_PER_HOUR));
+    }
 }

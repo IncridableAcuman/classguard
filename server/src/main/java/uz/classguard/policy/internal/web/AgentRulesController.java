@@ -87,8 +87,50 @@ class AgentRulesController {
             answer.put("keyId", p.keyId());
             answer.put("signed", p.keyId() != null);
             answer.put("content", p.content());
+            // C-6: what the agent last reported as applied, and whether it is this content.
+            answer.put("applied", p.appliedChecksum() == null ? null
+                    : Map.of("checksum", p.appliedChecksum(), "at", p.appliedAt().toString(),
+                            "current", p.appliedChecksum().equals(p.checksum())));
             return ResponseEntity.ok(answer);
         }).orElseGet(() -> ResponseEntity.status(HttpStatus.NOT_FOUND).body(ApiError.of("not_found", "Not found.")));
+    }
+
+    /** The computers of a room now (C-6): online, account signed in, rules applied; the console polls it. */
+    @GetMapping(path = "/api/v1/rooms/{id}/live", produces = MediaType.APPLICATION_JSON_VALUE)
+    ResponseEntity<?> live(@PathVariable("id") String id, @AuthenticationPrincipal ConsolePrincipal principal) {
+        UUID room = uuid(id);
+        if (room == null) {
+            return ResponseEntity.status(HttpStatus.NOT_FOUND).body(ApiError.of("not_found", "Not found."));
+        }
+        return rules.live(principal, room).<ResponseEntity<?>>map(live -> {
+            List<Map<String, Object>> items = live.devices().stream().map(d -> {
+                Map<String, Object> item = new LinkedHashMap<>();
+                item.put("id", d.device().toString());
+                item.put("name", d.name());
+                item.put("state", d.state());
+                item.put("online", d.online());
+                item.put("lastSeen", d.lastSeen() == null ? null : d.lastSeen().toString());
+                item.put("session", d.sessionAccount() == null ? null
+                        : Map.of("account", d.sessionAccount(), "administrator", Boolean.TRUE.equals(
+                                d.sessionAccountAdmin())));
+                item.put("rules", d.rules().name().toLowerCase(java.util.Locale.ROOT));
+                item.put("appliedAt", d.appliedAt() == null ? null : d.appliedAt().toString());
+                return item;
+            }).toList();
+            Map<String, Object> answer = new LinkedHashMap<>();
+            answer.put("serverTime", live.serverTime().toString());
+            answer.put("items", items);
+            return ResponseEntity.ok().cacheControl(CacheControl.noStore()).body(answer);
+        }).orElseGet(() -> ResponseEntity.status(HttpStatus.NOT_FOUND).body(ApiError.of("not_found", "Not found.")));
+    }
+
+    private static UUID uuid(String id) {
+        try {
+            UUID value = UUID.fromString(id);
+            return value.toString().equals(id.toLowerCase(java.util.Locale.ROOT)) ? value : null;
+        } catch (IllegalArgumentException e) {
+            return null;
+        }
     }
 
     /** Route rules of this controller. */
@@ -97,7 +139,8 @@ class AgentRulesController {
         @Override
         public List<RouteRule> rules() {
             return List.of(RouteRule.enrollment("GET", "/agent/v1/rules"),
-                    RouteRule.permission("GET", "/api/v1/devices/{id}/effective-rules", "policy.read"));
+                    RouteRule.permission("GET", "/api/v1/devices/{id}/effective-rules", "policy.read"),
+                    RouteRule.permission("GET", "/api/v1/rooms/{id}/live", "device.read"));
         }
     }
 }

@@ -174,7 +174,9 @@ class RouteRulesTest {
             Map.entry("POST /agent/v1/heartbeat", "DEVICE_KEY"),
             // C-4: the signed effective rules of the device of the TLS key, and their preview in the console.
             Map.entry("GET /agent/v1/rules", "DEVICE_KEY"),
-            Map.entry("GET /api/v1/devices/{id}/effective-rules", "policy.read")));
+            Map.entry("GET /api/v1/devices/{id}/effective-rules", "policy.read"),
+            // C-6: the live status of a room's computers (the console polls it).
+            Map.entry("GET /api/v1/rooms/{id}/live", "device.read")));
 
     private static final RecentVerification NEVER = p -> false;
     private static final RecentVerification ALWAYS = p -> true;

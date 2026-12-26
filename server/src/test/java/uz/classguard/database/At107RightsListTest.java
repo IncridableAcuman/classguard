@@ -201,8 +201,9 @@ class At107RightsListTest {
                  GROUP BY table_schema, table_name, grantee, privilege_type;"""))
                 .containsExactlyElementsOf(new TreeSet<>(List.of(
                         // C-5a (change file 0023): the heartbeat writes the last contact, the activation and the
-                        // account signed in now; the credential's first use.
-                        "app.device classguard_app UPDATE activated_at,agent_version,last_seen_at,os_version,"
+                        // account signed in now; the credential's first use. C-6 (0030): the applied rules.
+                        "app.device classguard_app UPDATE activated_at,agent_version,applied_rules_at,"
+                                + "applied_rules_checksum,last_seen_at,os_version,"
                                 + "ownership,removal_confirmed,retired_at,retirement_requested_at,revision,revoked_at,"
                                 + "session_account,session_account_admin,state",
                         "app.device_credential classguard_app UPDATE end_reason,ended_at,first_used_at",

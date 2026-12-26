@@ -28,11 +28,12 @@ import uz.classguard.platform.api.RequestNumber;
 class AgentHeartbeatController {
 
     /**
-     * What the agent sends. {@code counter}, {@code startId}, {@code policyChecksum} and {@code keyProtection} of SRS
-     * §6.3 are accepted and not used yet (FR-DEV-003, FR-POL-005).
+     * What the agent sends. {@code counter}, {@code startId} and {@code keyProtection} of SRS §6.3 are accepted and
+     * not used yet (FR-DEV-003); {@code policyChecksum} and {@code events} since C-6.
      */
     record HeartbeatBody(Long counter, String startId, String agentVersion, String osVersion, String policyChecksum,
-            String keyProtection, String sessionAccount, Boolean sessionAccountAdmin) {
+            String keyProtection, String sessionAccount, Boolean sessionAccountAdmin,
+            List<DeviceHeartbeat.Event> events) {
     }
 
     private final DeviceHeartbeat heartbeat;
@@ -48,7 +49,8 @@ class AgentHeartbeatController {
             return malformed();
         }
         DeviceHeartbeat.Outcome outcome = heartbeat.beat(new DeviceHeartbeat.Beat(body.agentVersion(),
-                body.osVersion(), body.sessionAccount(), body.sessionAccountAdmin()),
+                body.osVersion(), body.sessionAccount(), body.sessionAccountAdmin(), body.policyChecksum(),
+                body.events()),
                 request.getAttribute(DeviceKeys.CERTIFICATE_ATTRIBUTE), request.getRemoteAddr(),
                 RequestNumber.current());
         return switch (outcome) {
@@ -57,7 +59,7 @@ class AgentHeartbeatController {
                 answer.put("serverTime", a.serverTime().toString());
                 answer.put("intervalSeconds", a.interval().toSeconds());
                 answer.put("tasks", List.of());
-                answer.put("policyChanged", false);
+                answer.put("policyChanged", a.policyChanged());
                 yield ResponseEntity.ok().cacheControl(CacheControl.noStore()).body(answer);
             }
             case DeviceHeartbeat.Outcome.Refused r -> ResponseEntity.status(HttpStatus.UNAUTHORIZED)

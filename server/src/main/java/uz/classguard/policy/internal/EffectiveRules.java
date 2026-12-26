@@ -38,13 +38,41 @@ import uz.classguard.platform.api.StorageSession;
  * </ul>
  * Rule versions never change (0022), so a version key {@code <set id>/<version>} names one content forever.
  */
-public class EffectiveRules {
+public class EffectiveRules implements uz.classguard.device.api.RulesChecksum {
 
     public static final int FORMAT = 1;
 
-    /** The console's view: the content, its checksum, and the key the agent would see, if one is configured. */
-    public record Preview(Map<String, Object> content, String checksum, String keyId) {
+    /**
+     * The console's view: the content, its checksum, the key the agent would see (null without one), and what the
+     * agent last reported as applied (null before it did).
+     */
+    public record Preview(Map<String, Object> content, String checksum, String keyId, String appliedChecksum,
+            java.time.Instant appliedAt) {
     }
+
+    /** How far a computer's applied rules are (C-6). */
+    public enum RulesState {
+        /** The applied checksum is the current one. */
+        CURRENT,
+        /** The computer applies older rules. */
+        OUTDATED,
+        /** The computer has reported no applied rules yet. */
+        WAITING,
+        /** The server signs no rules (no key): nothing is delivered. */
+        UNSIGNED
+    }
+
+    /** One computer of a room as the live view shows it. */
+    public record LiveDevice(UUID device, String name, String state, java.time.Instant lastSeen, boolean online,
+            String sessionAccount, Boolean sessionAccountAdmin, RulesState rules, java.time.Instant appliedAt) {
+    }
+
+    /** A room's computers now, with the database time they were judged at. */
+    public record Live(java.time.Instant serverTime, List<LiveDevice> devices) {
+    }
+
+    /** A device counts as online up to 90 s after its last heartbeat (D-157, as the device list). */
+    static final java.time.Duration ONLINE_LIMIT = java.time.Duration.ofSeconds(90);
 
     public sealed interface Delivery {
         record Signed(byte[] document, byte[] signature, String keyId, String checksum) implements Delivery {
@@ -89,8 +117,55 @@ public class EffectiveRules {
                 .filter(p -> reader.scope().organizationWide() || (p.room() != null
                         && reader.scope().reachesRoom(p.room()))).map(p -> {
             Map<String, Object> content = content(s, organization, p);
-            return new Preview(content, checksum(content), key.available() ? key.keyId() : null);
+            return new Preview(content, checksum(content), key.available() ? key.keyId() : null,
+                    p.appliedChecksum(), p.appliedAt());
         }));
+    }
+
+    /**
+     * The computers of a room now (C-6, {@code device.read}): online, account signed in and whether the rules they
+     * apply are the current ones. Empty for a room that does not exist or that a limited reader does not reach (D-186).
+     */
+    public Optional<Live> live(ConsolePrincipal reader, UUID room) {
+        if (reader == null || reader.organization() == null || !reader.permissions().contains("device.read")) {
+            throw new IllegalStateException("effective rules: not a user with device.read");
+        }
+        if (!reader.scope().organizationWide() && !reader.scope().reachesRoom(room)) {
+            return Optional.empty();
+        }
+        OrganizationId organization = reader.organization();
+        return storage.inOrganization(organization, Access.READ_ONLY, s -> {
+            if (rooms.names(s, List.of(room)).isEmpty()) {
+                return Optional.<Live>empty();
+            }
+            java.time.Instant now = s.queryOne("SELECT now() AS now").map(r -> r.getInstant("now"))
+                    .orElseThrow(() -> new IllegalStateException("live: no database time"));
+            List<LiveDevice> devices = new ArrayList<>();
+            for (RoomReach.Placement p : rooms.inRoom(s, room)) {
+                RulesState state;
+                if (!key.available()) {
+                    state = RulesState.UNSIGNED;
+                } else if (p.appliedChecksum() == null) {
+                    state = RulesState.WAITING;
+                } else {
+                    state = p.appliedChecksum().equals(checksum(content(s, organization, p))) ? RulesState.CURRENT
+                            : RulesState.OUTDATED;
+                }
+                boolean online = p.lastSeen() != null && !p.lastSeen().plus(ONLINE_LIMIT).isBefore(now);
+                devices.add(new LiveDevice(p.device(), p.deviceName(), p.state(), p.lastSeen(), online,
+                        p.sessionAccount(), p.sessionAccountAdmin(), state, p.appliedAt()));
+            }
+            return Optional.of(new Live(now, devices));
+        });
+    }
+
+    /** For the heartbeat: the checksum the device would get now, or empty while no signing key is configured. */
+    @Override
+    public Optional<String> current(StorageSession s, OrganizationId organization, UUID device) {
+        if (!key.available()) {
+            return Optional.empty();
+        }
+        return rooms.placement(s, device).map(p -> checksum(content(s, organization, p)));
     }
 
     /**

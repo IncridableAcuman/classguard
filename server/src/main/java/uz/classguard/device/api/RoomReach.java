@@ -22,8 +22,13 @@ public interface RoomReach {
     Map<UUID, String> names(StorageSession session, Collection<UUID> rooms);
 
     /** A device and the room it is in (C-4): {@code room} and {@code roomName} are null when it is in none. */
-    record Placement(UUID device, String deviceName, String state, UUID room, String roomName) {
+    record Placement(UUID device, String deviceName, String state, UUID room, String roomName,
+            java.time.Instant lastSeen, String sessionAccount, Boolean sessionAccountAdmin, String appliedChecksum,
+            java.time.Instant appliedAt) {
     }
+
+    /** The devices of a room with their latest contact, account and applied rules (C-6), by name. */
+    java.util.List<Placement> inRoom(StorageSession session, UUID room);
 
     /** Where a device of the organization is, or empty when there is no such device. */
     java.util.Optional<Placement> placement(StorageSession session, UUID device);

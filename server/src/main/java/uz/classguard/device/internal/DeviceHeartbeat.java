@@ -3,6 +3,7 @@ package uz.classguard.device.internal;
 import java.security.PublicKey;
 import java.time.Duration;
 import java.time.Instant;
+import java.util.List;
 import java.util.Optional;
 import java.util.Set;
 import java.util.TreeMap;
@@ -13,6 +14,7 @@ import uz.classguard.audit.api.AuditLog;
 import uz.classguard.audit.api.AuditRecord;
 import uz.classguard.audit.api.AuditResult;
 import uz.classguard.device.api.DeviceRegistration;
+import uz.classguard.device.api.RulesChecksum;
 import uz.classguard.platform.api.Access;
 import uz.classguard.platform.api.AuditStorageState;
 import uz.classguard.platform.api.DeviceKeys;
@@ -37,9 +39,15 @@ import uz.classguard.platform.api.StorageSession;
  * record {@code device.activated}; the credential's first use is set once; agent and system version are updated; the
  * account signed in now and whether it is an administrator are kept as the latest value only (D-173, D-174).</li>
  * </ol>
+ * <b>Rules and events</b> (classroom track C-6): {@code policyChecksum} is the checksum of the rules the agent applies
+ * now; a new value is stored with the database time ({@code applied_rules_*}), an absent one changes nothing. The
+ * answer's {@code policyChanged} is true when the rules the device would get now ({@link RulesChecksum}) have another
+ * checksum, so the agent fetches them at once. Up to {@value #MAX_EVENTS} events of the agent (other browsers stopped,
+ * rules refused, browser policies not written) become history entries with a summary written by the server; a device
+ * with {@value #MAX_EVENTS_PER_HOUR} such entries in the last hour gets no more (they are dropped, not refused).
  * <b>Not built:</b> the counter and start identifier of FR-DEV-003 (copy detection) are accepted but not compared;
- * tasks (FR-AGENT-006) and the policy checksum (FR-POL-005) come with C-4 and C-5b, so the answer has no task and
- * {@code policyChanged} is false. A heartbeat writes no audit record except the activation.
+ * tasks (FR-AGENT-006) come later, so the answer has no task. A heartbeat writes no audit record except the
+ * activation.
  */
 public class DeviceHeartbeat {
 
@@ -48,14 +56,38 @@ public class DeviceHeartbeat {
     static final int MAX_ACCOUNT = 256;
     private static final Pattern VERSION = Pattern.compile("[0-9A-Za-z][0-9A-Za-z.+_~-]{0,39}");
     private static final Set<String> LIVE = Set.of("pending", "active");
+    static final int MAX_EVENTS = 10;
+    static final int MAX_EVENTS_PER_HOUR = 120;
+    static final int MAX_PROCESSES = 10;
+    private static final Pattern CHECKSUM = Pattern.compile("[0-9a-f]{64}");
+    private static final Pattern PROCESS = Pattern.compile("[A-Za-z0-9._ ()-]{1,64}");
+    /** Event types of the agent and the history type each is stored as. */
+    static final Set<String> EVENT_TYPES = Set.of("browsers_stopped", "rules_refused", "policies_failed");
+    /** Why the agent refused rules, and how the history says it. */
+    private static final java.util.Map<String, String> REFUSALS = java.util.Map.of(
+            "signature", "the signature does not verify with the installed key",
+            "device", "they are for another device",
+            "older", "they are older than the rules applied",
+            "format", "the computer does not understand them",
+            "other", "they are not valid");
+
+    /** One event the agent reports: {@code processes} for browsers_stopped, {@code reason} for rules_refused. */
+    public record Event(String type, List<String> processes, String reason) {
+    }
 
     /** What the agent reports; the device itself comes only from the TLS key. */
-    public record Beat(String agentVersion, String osVersion, String sessionAccount, Boolean sessionAccountAdmin) {
+    public record Beat(String agentVersion, String osVersion, String sessionAccount, Boolean sessionAccountAdmin,
+            String policyChecksum, List<Event> events) {
+
+        public Beat(String agentVersion, String osVersion, String sessionAccount, Boolean sessionAccountAdmin) {
+            this(agentVersion, osVersion, sessionAccount, sessionAccountAdmin, null, List.of());
+        }
     }
 
     public sealed interface Outcome {
-        /** 200: the server's time, the interval and whether the device just became active. */
-        record Accepted(UUID deviceId, Instant serverTime, Duration interval, boolean activated) implements Outcome {
+        /** 200: the server's time, the interval, whether the device just became active, whether its rules changed. */
+        record Accepted(UUID deviceId, Instant serverTime, Duration interval, boolean activated, boolean policyChanged)
+                implements Outcome {
         }
 
         /** 401 {@code credential_refused}. */
@@ -74,11 +106,17 @@ public class DeviceHeartbeat {
     private final Storage storage;
     private final AuditLog audit;
     private final AuditStorageState storageState;
+    private final RulesChecksum rules;
 
     public DeviceHeartbeat(Storage storage, AuditLog audit, AuditStorageState storageState) {
+        this(storage, audit, storageState, RulesChecksum.NONE);
+    }
+
+    public DeviceHeartbeat(Storage storage, AuditLog audit, AuditStorageState storageState, RulesChecksum rules) {
         this.storage = storage;
         this.audit = audit;
         this.storageState = storageState;
+        this.rules = rules;
     }
 
     /**
@@ -151,7 +189,27 @@ public class DeviceHeartbeat {
             s.update("UPDATE app.device_credential SET first_used_at = ? WHERE id = ?", now,
                     credential.get().getUuid("id"));
         }
-        return new Outcome.Accepted(device, now, INTERVAL, activate);
+        if (beat.policyChecksum() != null) {
+            s.update("UPDATE app.device SET applied_rules_checksum = ?, applied_rules_at = ? WHERE id = ?"
+                    + " AND applied_rules_checksum IS DISTINCT FROM ?", beat.policyChecksum(), now, device,
+                    beat.policyChecksum());
+        }
+        if (!beat.events().isEmpty()) {
+            long recent = s.queryOne("SELECT count(*) AS n FROM app.device_event WHERE device_id = ?"
+                    + " AND occurred_at > ? AND type IN ('browsers_stopped', 'rules_refused', 'policies_failed')",
+                    device, now.minus(Duration.ofHours(1))).map(r -> r.getLong("n")).orElse(0L);
+            for (Event e : beat.events()) {
+                if (recent++ >= MAX_EVENTS_PER_HOUR) {
+                    break;
+                }
+                s.update("INSERT INTO app.device_event (organization_id, id, device_id, occurred_at, type, summary)"
+                        + " VALUES (?, ?, ?, ?, ?, ?)", organization, UUID.randomUUID(), device, now, e.type(),
+                        summary(e));
+            }
+        }
+        boolean changed = rules.current(s, organization, device)
+                .map(current -> !current.equals(beat.policyChecksum())).orElse(false);
+        return new Outcome.Accepted(device, now, INTERVAL, activate, changed);
     }
 
     /**
@@ -174,7 +232,40 @@ public class DeviceHeartbeat {
         if (account != null && b.sessionAccountAdmin() == null) {
             throw new DeviceRegistration.InvalidFact("sessionAccountAdmin");
         }
-        return new Beat(b.agentVersion(), osVersion, account, account == null ? null : b.sessionAccountAdmin());
+        String checksum = b.policyChecksum() == null || b.policyChecksum().isEmpty() ? null : b.policyChecksum();
+        if (checksum != null && !CHECKSUM.matcher(checksum).matches()) {
+            throw new DeviceRegistration.InvalidFact("policyChecksum");
+        }
+        List<Event> events = b.events() == null ? List.of() : b.events();
+        if (events.size() > MAX_EVENTS) {
+            throw new DeviceRegistration.InvalidFact("events");
+        }
+        for (int i = 0; i < events.size(); i++) {
+            Event e = events.get(i);
+            boolean valid = e != null && e.type() != null && EVENT_TYPES.contains(e.type());
+            if (valid && "browsers_stopped".equals(e.type())) {
+                valid = e.processes() != null && !e.processes().isEmpty() && e.processes().size() <= MAX_PROCESSES
+                        && e.processes().stream().allMatch(p -> p != null && PROCESS.matcher(p).matches());
+            }
+            if (valid && "rules_refused".equals(e.type())) {
+                valid = e.reason() != null && REFUSALS.containsKey(e.reason());
+            }
+            if (!valid) {
+                throw new DeviceRegistration.InvalidFact("events[" + (i + 1) + "]");
+            }
+        }
+        return new Beat(b.agentVersion(), osVersion, account, account == null ? null : b.sessionAccountAdmin(),
+                checksum, List.copyOf(events));
+    }
+
+    /** The history line of an agent event, written by the server from checked values only. */
+    static String summary(Event e) {
+        return switch (e.type()) {
+            case "browsers_stopped" -> "Other browsers stopped while website rules are active: "
+                    + String.join(", ", new java.util.TreeSet<>(e.processes())) + ".";
+            case "rules_refused" -> "The computer refused new website rules: " + REFUSALS.get(e.reason()) + ".";
+            default -> "The computer could not write the browser policies; it will try again.";
+        };
     }
 
     private static String shortName(String name) {
