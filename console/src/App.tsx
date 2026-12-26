@@ -26,6 +26,7 @@ import { EnrollmentTokensPage } from './pages/EnrollmentTokensPage';
 import { PoliciesPage } from './pages/PoliciesPage';
 import { PolicyDetailsPage } from './pages/PolicyDetailsPage';
 import { UsersPage } from './pages/UsersPage';
+import { RolesPage } from './pages/RolesPage';
 import { ProfilePage } from './pages/ProfilePage';
 import { InvitationPage, PasswordResetPage } from './pages/AccountLinkPages';
 
@@ -58,6 +59,7 @@ export function AppRoutes() {
         <Route path="/policies/:id" element={<RequireAuth permission="policy.read"><PolicyDetailsPage /></RequireAuth>} />
         <Route path="/enrollment-tokens" element={<RequireAuth permission="device.enroll"><EnrollmentTokensPage /></RequireAuth>} />
         <Route path="/users" element={<RequireAuth permission="user.manage"><UsersPage /></RequireAuth>} />
+        <Route path="/roles" element={<RequireAuth permission="user.manage"><RolesPage /></RequireAuth>} />
         <Route path="/organization" element={<RequireAuth permission="device.read"><OrganizationSettingsPage /></RequireAuth>} />
         <Route path="/audit" element={<RequireAuth permission="audit.read"><AuditPage /></RequireAuth>} />
         <Route path="/organizations" element={<RequireAuth permission="org.manage"><OrganizationsPage /></RequireAuth>} />
