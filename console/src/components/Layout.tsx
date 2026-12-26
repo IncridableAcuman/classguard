@@ -2,7 +2,9 @@ import { useEffect, useState, type ComponentType } from 'react';
 import { NavLink, Outlet, useLocation, useNavigate } from 'react-router';
 import { AnimatePresence, motion } from 'framer-motion';
 import {
+  Briefcase,
   Building2,
+  Network,
   ChevronRight,
   Globe,
   KeyRound,
@@ -42,7 +44,9 @@ const SECTIONS: { title: string; items: Item[] }[] = [
     title: 'Fleet',
     items: [
       { to: '/devices', label: 'Devices', icon: Monitor, permission: 'device.read' },
+      { to: '/structure', label: 'Structure', icon: Network, permission: 'device.read' },
       { to: '/rooms', label: 'Rooms', icon: Building2, permission: 'device.read' },
+      { to: '/departments', label: 'Departments', icon: Briefcase, permission: 'device.read' },
       { to: '/groups', label: 'Groups', icon: Users, permission: 'device.read' },
     ],
   },

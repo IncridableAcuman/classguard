@@ -104,6 +104,21 @@ class ConsoleFiles {
         return page();
     }
 
+    @GetMapping("/structure")
+    ResponseEntity<?> structure() {
+        return page();
+    }
+
+    @GetMapping("/departments")
+    ResponseEntity<?> departments() {
+        return page();
+    }
+
+    @GetMapping("/departments/{id}")
+    ResponseEntity<?> department() {
+        return page();
+    }
+
     @GetMapping("/site-rules")
     ResponseEntity<?> siteRules() {
         return page();
