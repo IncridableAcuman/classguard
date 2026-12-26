@@ -1,15 +1,14 @@
 package uz.classguard.identity.internal.web;
 
-import static org.assertj.core.api.Assertions.assertThat;
 import static org.mockito.ArgumentMatchers.any;
 import static org.mockito.ArgumentMatchers.eq;
 import static org.mockito.Mockito.mock;
 import static org.mockito.Mockito.verifyNoInteractions;
 import static org.mockito.Mockito.when;
-import static org.springframework.test.web.servlet.request.MockMvcRequestBuilders.delete;
 import static org.springframework.test.web.servlet.request.MockMvcRequestBuilders.get;
 import static org.springframework.test.web.servlet.request.MockMvcRequestBuilders.patch;
 import static org.springframework.test.web.servlet.request.MockMvcRequestBuilders.post;
+import static org.springframework.test.web.servlet.result.MockMvcResultMatchers.header;
 import static org.springframework.test.web.servlet.result.MockMvcResultMatchers.jsonPath;
 import static org.springframework.test.web.servlet.result.MockMvcResultMatchers.status;
 
@@ -28,8 +27,6 @@ import org.springframework.test.web.servlet.setup.MockMvcBuilders;
 import uz.classguard.identity.internal.session.Permissions;
 import uz.classguard.identity.internal.users.UserAdministration;
 import uz.classguard.organization.api.InvalidInput;
-import uz.classguard.organization.api.InvitationToken;
-import uz.classguard.organization.api.Invitations;
 import uz.classguard.platform.api.ConsoleAuthentication.ConsolePrincipal;
 import uz.classguard.platform.api.OrganizationId;
 
@@ -116,59 +113,36 @@ class UserControllerTest {
     }
 
     @Test
-    void invitationShowsTheLinkOnceAndRefusesAnActiveAddress() throws Exception {
+    void aNewAccountShowsItsOneTimePasswordOnceAndNamesEveryRefusal() throws Exception {
         UUID id = UUID.randomUUID();
-        when(users.invite(eq(owner), eq("p@x.org"), eq("owner"), eq(null), eq(null), any(), any())).thenReturn(
-                new UserAdministration.Invitation.Invited(new Invitations.Issued(id, new InvitationToken("tok-1"),
-                        Instant.parse("2026-12-28T10:00:00Z"))));
-        String body = mvc.perform(post("/api/v1/invitations").contentType(MediaType.APPLICATION_JSON)
-                .content("{\"email\":\"p@x.org\",\"role\":\"owner\"}"))
-                .andExpect(status().isCreated()).andExpect(jsonPath("$.id").value(id.toString()))
-                .andExpect(jsonPath("$.expiresAt").value("2026-12-28T10:00:00Z"))
-                .andReturn().getResponse().getContentAsString();
-        assertThat(body).contains("/invitation#tok-1");
-        when(users.invite(eq(owner), eq("q@x.org"), eq("owner"), eq(null), eq(null), any(), any()))
-                .thenReturn(new UserAdministration.Invitation.AlreadyActive());
-        mvc.perform(post("/api/v1/invitations").contentType(MediaType.APPLICATION_JSON)
-                .content("{\"email\":\"q@x.org\",\"role\":\"owner\"}"))
-                .andExpect(status().isConflict()).andExpect(jsonPath("$.code").value("already_exists"));
-    }
-
-    @Test
-    void cancellationAnswers() throws Exception {
-        UUID id = UUID.randomUUID();
-        when(users.cancelInvitation(eq(owner), eq(id), any(), any())).thenReturn(Invitations.Cancellation.CANCELLED);
-        mvc.perform(delete("/api/v1/invitations/" + id)).andExpect(status().isNoContent());
-        UUID used = UUID.randomUUID();
-        when(users.cancelInvitation(eq(owner), eq(used), any(), any())).thenReturn(Invitations.Cancellation.NOT_OPEN);
-        mvc.perform(delete("/api/v1/invitations/" + used)).andExpect(status().isConflict());
-        UUID foreign = UUID.randomUUID();
-        when(users.cancelInvitation(eq(owner), eq(foreign), any(), any()))
-                .thenReturn(Invitations.Cancellation.NOT_FOUND);
-        mvc.perform(delete("/api/v1/invitations/" + foreign)).andExpect(status().isNotFound());
-    }
-
-    @Test
-    void acceptanceAnswers() throws Exception {
-        when(users.accept(eq("good"), eq("N"), eq("Tashkent-river-42"), any(), any()))
-                .thenReturn(new UserAdministration.Acceptance.Accepted(UUID.randomUUID()));
-        mvc.perform(post("/api/v1/invitations/accept").contentType(MediaType.APPLICATION_JSON)
-                .content("{\"token\":\"good\",\"name\":\"N\",\"password\":\"Tashkent-river-42\"}"))
-                .andExpect(status().isOk()).andExpect(jsonPath("$.nextStep").value("register_factor"));
-        when(users.accept(eq("used"), any(), any(), any(), any()))
-                .thenReturn(new UserAdministration.Acceptance.LinkRefused());
-        mvc.perform(post("/api/v1/invitations/accept").contentType(MediaType.APPLICATION_JSON)
-                .content("{\"token\":\"used\",\"name\":\"N\",\"password\":\"Tashkent-river-42\"}"))
-                .andExpect(status().isUnauthorized()).andExpect(jsonPath("$.code").value("link_refused"));
-        when(users.accept(eq("weak"), any(), eq("password1234"), any(), any())).thenThrow(new InvalidInput("password"));
-        mvc.perform(post("/api/v1/invitations/accept").contentType(MediaType.APPLICATION_JSON)
-                .content("{\"token\":\"weak\",\"name\":\"N\",\"password\":\"password1234\"}"))
-                .andExpect(status().isUnprocessableContent()).andExpect(jsonPath("$.field").value("password"));
+        when(users.create(eq(owner), eq("p@x.org"), eq("Pupil Teacher"), eq("owner"), eq(null), eq(null), any(),
+                any())).thenReturn(new UserAdministration.Creation.Created(new UserAdministration.UserView(id,
+                        "Pupil Teacher", "p@x.org", "owner", "active", 1), "k7Rm-xP3d-Ws9q-HtZ4"),
+                new UserAdministration.Creation.AlreadyExists(), new UserAdministration.Creation.NotPermitted(),
+                new UserAdministration.Creation.Busy());
+        String request = "{\"email\":\"p@x.org\",\"name\":\"Pupil Teacher\",\"role\":\"owner\"}";
+        mvc.perform(post("/api/v1/users").contentType(MediaType.APPLICATION_JSON).content(request))
+                .andExpect(status().isCreated()).andExpect(header().string("Cache-Control", "no-store"))
+                .andExpect(jsonPath("$.user.id").value(id.toString()))
+                .andExpect(jsonPath("$.user.name").value("Pupil Teacher"))
+                .andExpect(jsonPath("$.temporaryPassword").value("k7Rm-xP3d-Ws9q-HtZ4"));
+        mvc.perform(post("/api/v1/users").contentType(MediaType.APPLICATION_JSON).content(request))
+                .andExpect(status().isConflict()).andExpect(jsonPath("$.code").value("already_exists"))
+                .andExpect(jsonPath("$.field").value("email"));
+        mvc.perform(post("/api/v1/users").contentType(MediaType.APPLICATION_JSON).content(request))
+                .andExpect(status().isForbidden());
+        mvc.perform(post("/api/v1/users").contentType(MediaType.APPLICATION_JSON).content(request))
+                .andExpect(status().isServiceUnavailable());
+        when(users.create(eq(owner), eq("bad"), any(), any(), any(), any(), any(), any()))
+                .thenThrow(new InvalidInput("email"));
+        mvc.perform(post("/api/v1/users").contentType(MediaType.APPLICATION_JSON)
+                .content("{\"email\":\"bad\",\"name\":\"N\",\"role\":\"owner\"}"))
+                .andExpect(status().isUnprocessableContent()).andExpect(jsonPath("$.field").value("email"));
     }
 
     @Test
     void anUnreadableBodyIs400() throws Exception {
-        mvc.perform(post("/api/v1/invitations/accept").contentType(MediaType.APPLICATION_JSON).content("[1"))
+        mvc.perform(post("/api/v1/users").contentType(MediaType.APPLICATION_JSON).content("[1"))
                 .andExpect(status().isBadRequest());
         verifyNoInteractions(users);
     }

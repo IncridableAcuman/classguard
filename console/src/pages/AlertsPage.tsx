@@ -15,10 +15,21 @@ import { Checkbox } from '../components/ui/checkbox';
 import { PageHeader } from '../components/ui/page-header';
 import { Table, TableBody, TableCell, TableHead, TableHeader, TableRow } from '../components/ui/table';
 import { ALERT_KINDS, alertText } from './alertKinds';
+import { EmailSettingsCard } from './EmailSettings';
+import { NativeSelect } from '../components/ui/native-select';
+
+const ESCALATION_CHOICES = [0, 15, 30, 60, 120, 240, 480, 1440];
+
+function minutesText(m: number): string {
+  if (m === 0) return 'Never';
+  if (m % 60 === 0) return m === 60 ? '1 hour' : `${m / 60} hours`;
+  return `${m} minutes`;
+}
 
 /**
- * Device alerts (map section 12): what is wrong now, what was wrong (90 days), which kinds the organization raises
- * and which ones the user does not want counted as new. The server checks every minute; nothing is e-mailed.
+ * Device alerts (map section 12): what is wrong now, what was wrong (90 days), which kinds the organization raises,
+ * when unhandled alerts escalate to the owners (12.10), which kinds the user does not want counted or e-mailed, and
+ * the organization's SMTP server (12.7). The server checks every minute.
  */
 export function AlertsPage() {
   const { can } = useAuth();
@@ -58,6 +69,7 @@ export function AlertsPage() {
         <OrganizationKinds manage={can('policy.manage')} />
         <OwnKinds />
       </div>
+      {can('policy.manage') && <EmailSettingsCard />}
     </section>
   );
 }
@@ -100,9 +112,14 @@ function AlertTable({ items, closed, manage, onChanged }: { items: DeviceAlert[]
             <TableCell><Link to={`/devices/${a.deviceId}`}>{a.deviceName}</Link></TableCell>
             <TableCell>{alertText(a.kind)}</TableCell>
             <TableCell>
-              <Badge variant={a.level === 'critical' ? 'danger' : 'warning'}>
-                {a.level === 'critical' ? 'Critical' : 'Warning'}
-              </Badge>
+              <span className="inline-flex flex-wrap gap-1">
+                <Badge variant={a.level === 'critical' ? 'danger' : 'warning'}>
+                  {a.level === 'critical' ? 'Critical' : 'Warning'}
+                </Badge>
+                {a.escalatedAt && !a.acknowledgedAt && !closed && (
+                  <Badge variant="danger" title={`Escalated to the owners ${dateTime(a.escalatedAt)}`}>Escalated</Badge>
+                )}
+              </span>
             </TableCell>
             <TableCell>{dateTime(a.openedAt)}</TableCell>
             {closed && <TableCell>{a.closedAt ? dateTime(a.closedAt) : '—'}</TableCell>}
@@ -128,19 +145,24 @@ function OrganizationKinds({ manage }: { manage: boolean }) {
   const toast = useToast();
   const settings = useLoad((signal) => api.alertSettings(signal), []);
   const [disabled, setDisabled] = useState<AlertKind[] | null>(null);
+  const [escalation, setEscalation] = useState<number | null>(null);
   const [busy, setBusy] = useState(false);
   const [error, setError] = useState<string | null>(null);
   const s = settings.data;
   if (!s) return null;
   const shown = disabled ?? s.disabledKinds;
+  const minutes = escalation ?? s.escalateAfterMinutes;
+  const choices = ESCALATION_CHOICES.includes(s.escalateAfterMinutes) ? ESCALATION_CHOICES
+    : [...ESCALATION_CHOICES, s.escalateAfterMinutes].sort((x, y) => x - y);
 
   async function save() {
     setBusy(true);
     setError(null);
     try {
-      settings.replace(await api.changeAlertSettings(shown, s!.revision));
+      settings.replace(await api.changeAlertSettings(shown, minutes, s!.revision));
       setDisabled(null);
-      toast('success', 'Alert kinds saved.');
+      setEscalation(null);
+      toast('success', 'Alert settings saved.');
     } catch (failure) {
       setError(failure instanceof ApiError && failure.code === 'old_revision'
         ? 'Someone else changed the alert kinds. Reload the page.' : describeError(failure));
@@ -163,8 +185,19 @@ function OrganizationKinds({ manage }: { manage: boolean }) {
           </li>
         ))}
       </ul>
+      <label className="mt-4 flex flex-col gap-1.5 text-sm">
+        <span className="font-medium">Escalate to the owners when nobody acknowledges an alert within</span>
+        <NativeSelect value={String(minutes)} disabled={!manage || busy}
+          onChange={(e) => setEscalation(Number(e.target.value))}>
+          {choices.map((m) => <option key={m} value={m}>{minutesText(m)}</option>)}
+        </NativeSelect>
+        <span className="text-muted-foreground">
+          The owners get a notice in the console, and an e-mail when e-mail is on.
+        </span>
+      </label>
       {manage && (
-        <Button className="mt-3" variant="outline" disabled={busy || disabled === null} onClick={save}>
+        <Button className="mt-3" variant="outline" disabled={busy || (disabled === null && escalation === null)}
+          onClick={save}>
           Save alert kinds
         </Button>
       )}
@@ -178,16 +211,19 @@ function OwnKinds() {
   const toast = useToast();
   const prefs = useLoad((signal) => api.alertPreferences(signal), []);
   const [muted, setMuted] = useState<AlertKind[] | null>(null);
+  const [email, setEmail] = useState<boolean | null>(null);
   const [busy, setBusy] = useState(false);
   const p = prefs.data;
   if (!p) return null;
   const shown = muted ?? p.mutedKinds;
+  const mailed = email ?? p.email;
 
   async function save() {
     setBusy(true);
     try {
-      prefs.replace(await api.changeAlertPreferences(shown));
+      prefs.replace(await api.changeAlertPreferences(shown, mailed));
       setMuted(null);
+      setEmail(null);
       toast('success', 'Your notification choices are saved.');
     } catch (failure) {
       toast('error', describeError(failure));
@@ -200,8 +236,16 @@ function OwnKinds() {
     <Card as="section" aria-labelledby="own-kinds-title">
       <h2 id="own-kinds-title">My notifications</h2>
       <p className="text-muted-foreground text-sm">
-        Unticked kinds stay in the list but are not counted in the header for you.
+        Unticked kinds stay in the list but are not counted in the header or e-mailed to you.
       </p>
+      <label className="mt-2 flex items-center gap-2 text-sm">
+        <Checkbox checked={mailed} disabled={busy || (!p.emailAvailable && !mailed)}
+          onChange={(e) => setEmail(e.target.checked)} />
+        E-mail me new alerts of computers I can see
+      </label>
+      {!p.emailAvailable && (
+        <p className="text-muted-foreground m-0 mt-1 text-xs">The organization does not send e-mail yet.</p>
+      )}
       <ul className="m-0 mt-2 flex list-none flex-col gap-1.5 p-0">
         {ALERT_KINDS.map((k) => (
           <li key={k.kind}>
@@ -213,7 +257,7 @@ function OwnKinds() {
           </li>
         ))}
       </ul>
-      <Button className="mt-3" variant="outline" disabled={busy || muted === null} onClick={save}>
+      <Button className="mt-3" variant="outline" disabled={busy || (muted === null && email === null)} onClick={save}>
         Save my choices
       </Button>
     </Card>

@@ -23,7 +23,7 @@ import javax.net.ssl.SSLSocket;
 import javax.net.ssl.SSLSocketFactory;
 
 /**
- * A small SMTP client for alert e-mails (D-218), on the JDK only. Every connection is encrypted: {@code tls} opens
+ * A small SMTP client for alert e-mails (D-225), on the JDK only. Every connection is encrypted: {@code tls} opens
  * TLS at once (port 465), {@code starttls} upgrades before anything else is said and stops if the server does not
  * offer it. The server certificate and its name are checked (HTTPS rules). Authentication is AUTH PLAIN, only over
  * TLS. The connection goes only to the ports of {@link #PORTS} and never to a loopback, link-local, wildcard or

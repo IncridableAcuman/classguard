@@ -19,7 +19,7 @@ import uz.classguard.platform.api.ConsoleAuthentication.ConsolePrincipal;
 import uz.classguard.platform.api.RequestNumber;
 
 /**
- * Alert e-mail routes (map 12.7, D-218), all {@code policy.manage} with the whole organization:
+ * Alert e-mail routes (map 12.7, D-225), all {@code policy.manage} with the whole organization:
  * {@code GET/PUT /api/v1/email-settings} (the password is never answered, only {@code passwordSet}; 409
  * {@code old_revision}), {@code POST /api/v1/email-settings/test} (a test e-mail to the asking user now; 409
  * {@code email_not_configured}), {@code GET /api/v1/email-messages} (the last 100 e-mails).

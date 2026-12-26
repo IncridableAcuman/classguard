@@ -26,27 +26,18 @@ import uz.classguard.platform.api.RequestNumber;
 import uz.classguard.platform.api.SessionCookies;
 
 /**
- * FR-IAM-009 routes (SRS §6.2).
+ * Password routes (SRS §6.1, §6.2; one-time passwords by the administrator, PO decision 2026-12-26).
  * <ul>
- * <li>{@code POST /api/v1/users/{id}/password-reset}: {@code reason}; 201 with the link (once) and {@code expiresAt};
- * 404 for an unknown or foreign account; 409 {@code state_conflict} for the own account.</li>
- * <li>{@code POST /api/v1/password-resets/complete}: {@code token}, {@code newPassword}, {@code factorCode}; 204; 401
- * {@code link_refused} for every unusable link; 401 {@code code_refused} for a wrong code; 403
- * {@code verification_required} while the factor step does not exist (B-8); 422 for a refused password.</li>
+ * <li>{@code POST /api/v1/users/{id}/password-reset}: {@code reason}; 201 with a new one-time password (once); every
+ * session of the user ends; 404 for an unknown or foreign account; 409 {@code state_conflict} for the own account.</li>
+ * <li>{@code PUT /api/v1/me/initial-password}: the first own password after a one-time password.</li>
+ * <li>{@code PUT /api/v1/me/password}: a later change of the own password.</li>
  * </ul>
- * The link has the form of M2-C1: the value after {@code #} never reaches a server log.
  */
 @RestController
 class PasswordResetController {
 
     record StartBody(String reason) {
-    }
-
-    record CompleteBody(String token, String newPassword, String factorCode) {
-        @Override
-        public String toString() {
-            return "CompleteBody[values hidden]";
-        }
     }
 
     record ChangeBody(String currentPassword, String newPassword) {
@@ -131,36 +122,18 @@ class PasswordResetController {
         return switch (resets.start(principal, user, body.reason(), RequestNumber.current(),
                 request.getRemoteAddr())) {
             case PasswordResets.Start.Started started -> {
+                // PO 2026-12-26: a new one-time password, shown once; the user replaces it at the next sign-in.
                 Map<String, Object> answer = new LinkedHashMap<>();
-                answer.put("id", started.id().toString());
-                answer.put("link", "https://localhost:" + request.getLocalPort() + "/password-reset#"
-                        + started.token().reveal());
-                answer.put("expiresAt", started.expiresAt().toString());
-                yield ResponseEntity.status(HttpStatus.CREATED).body(answer);
+                answer.put("userId", started.user().toString());
+                answer.put("temporaryPassword", started.temporaryPassword());
+                yield ResponseEntity.status(HttpStatus.CREATED).header(HttpHeaders.CACHE_CONTROL, "no-store")
+                        .body(answer);
             }
+            case PasswordResets.Start.Busy b -> ResponseEntity.status(HttpStatus.SERVICE_UNAVAILABLE)
+                    .header("Retry-After", "5").body(ApiError.of("overloaded", "Service unavailable."));
             case PasswordResets.Start.NotFound n -> error(HttpStatus.NOT_FOUND, "not_found", "Not found.", null);
             case PasswordResets.Start.OwnAccount o -> error(HttpStatus.CONFLICT, "state_conflict",
                     "The own password cannot be reset here.", null);
-        };
-    }
-
-    @PostMapping(path = "/api/v1/password-resets/complete", consumes = MediaType.APPLICATION_JSON_VALUE,
-            produces = MediaType.APPLICATION_JSON_VALUE)
-    ResponseEntity<?> complete(@RequestBody CompleteBody body, HttpServletRequest request) {
-        if (body == null) {
-            return malformed();
-        }
-        return switch (resets.complete(body.token(), body.newPassword(), body.factorCode(), RequestNumber.current(),
-                request.getRemoteAddr())) {
-            case PasswordResets.Completion.Completed c -> ResponseEntity.noContent().build();
-            case PasswordResets.Completion.LinkRefused r -> error(HttpStatus.UNAUTHORIZED, "link_refused",
-                    "Link refused.", null);
-            case PasswordResets.Completion.FactorRefused f -> error(HttpStatus.UNAUTHORIZED, "code_refused",
-                    "Code refused.", "factorCode");
-            case PasswordResets.Completion.FactorNotAvailable f -> error(HttpStatus.FORBIDDEN,
-                    "verification_required", "Second factor required.", null);
-            case PasswordResets.Completion.Busy b -> ResponseEntity.status(HttpStatus.SERVICE_UNAVAILABLE)
-                    .header("Retry-After", "5").body(ApiError.of("overloaded", "Service unavailable."));
         };
     }
 

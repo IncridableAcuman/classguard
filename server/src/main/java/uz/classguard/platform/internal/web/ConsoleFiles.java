@@ -184,6 +184,12 @@ class ConsoleFiles {
         return page();
     }
 
+    /** Map section 17: the organization's own subscription and the operator's subscriptions. */
+    @GetMapping({"/subscription", "/subscriptions", "/subscriptions/{id}"})
+    ResponseEntity<?> subscriptions() {
+        return page();
+    }
+
     @GetMapping("/audit")
     ResponseEntity<?> audit() {
         return page();
@@ -206,16 +212,6 @@ class ConsoleFiles {
 
     @GetMapping("/profile")
     ResponseEntity<?> profile() {
-        return page();
-    }
-
-    @GetMapping("/invitation")
-    ResponseEntity<?> invitation() {
-        return page();
-    }
-
-    @GetMapping("/password-reset")
-    ResponseEntity<?> passwordReset() {
         return page();
     }
 

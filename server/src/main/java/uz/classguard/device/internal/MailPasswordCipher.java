@@ -14,7 +14,7 @@ import javax.crypto.spec.GCMParameterSpec;
 import javax.crypto.spec.SecretKeySpec;
 
 /**
- * Encryption of an organization's SMTP password (D-218): AES-256-GCM with a random 96-bit nonce; the stored value is
+ * Encryption of an organization's SMTP password (D-225): AES-256-GCM with a random 96-bit nonce; the stored value is
  * Base64url of nonce and ciphertext with tag. The organization is bound as additional data, so a value copied to
  * another organization does not open. The key is derived with HMAC-SHA-256 and an own label from the server key of
  * failed sign-ins (D-105, the same file as the second-factor key of D-181, another label); its identifier (first 8

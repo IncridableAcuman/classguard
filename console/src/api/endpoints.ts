@@ -171,12 +171,19 @@ export const api = {
   acknowledgeAlert: (id: string) =>
     request<void>(`/api/v1/alerts/${encodeURIComponent(id)}/acknowledge`, { method: 'POST' }),
   alertSettings: (signal?: AbortSignal) => request<AlertSettings>('/api/v1/alert-settings', { signal }),
-  changeAlertSettings: (disabledKinds: AlertKind[], revision: number) =>
-    request<AlertSettings>('/api/v1/alert-settings', { method: 'PUT', body: { disabledKinds, revision } }),
-  alertPreferences: (signal?: AbortSignal) =>
-    request<{ mutedKinds: AlertKind[] }>('/api/v1/me/alert-preferences', { signal }),
-  changeAlertPreferences: (mutedKinds: AlertKind[]) =>
-    request<{ mutedKinds: AlertKind[] }>('/api/v1/me/alert-preferences', { method: 'PUT', body: { mutedKinds } }),
+  changeAlertSettings: (disabledKinds: AlertKind[], escalateAfterMinutes: number, revision: number) =>
+    request<AlertSettings>('/api/v1/alert-settings', {
+      method: 'PUT', body: { disabledKinds, escalateAfterMinutes, revision },
+    }),
+  alertPreferences: (signal?: AbortSignal) => request<AlertPreferences>('/api/v1/me/alert-preferences', { signal }),
+  changeAlertPreferences: (mutedKinds: AlertKind[], email: boolean) =>
+    request<AlertPreferences>('/api/v1/me/alert-preferences', { method: 'PUT', body: { mutedKinds, email } }),
+  emailSettings: (signal?: AbortSignal) => request<EmailSettings>('/api/v1/email-settings', { signal }),
+  changeEmailSettings: (change: EmailSettingsChange) =>
+    request<EmailSettings>('/api/v1/email-settings', { method: 'PUT', body: change }),
+  testEmail: () => request<EmailTestResult>('/api/v1/email-settings/test', { method: 'POST' }),
+  emailMessages: (signal?: AbortSignal) =>
+    request<{ items: EmailMessage[] }>('/api/v1/email-messages', { signal }),
   reports: (signal?: AbortSignal) =>
     request<{ items: ReportEntry[]; canExport: boolean; canSchedule: boolean }>('/api/v1/reports', { signal }),
   report: (id: string, period: { from?: string; to?: string }, signal?: AbortSignal) =>
@@ -352,13 +359,69 @@ export interface DeviceAlert {
   closedAt: string | null;
   acknowledgedAt: string | null;
   acknowledgedByName: string | null;
+  /** When nobody had acknowledged it for the escalation delay (D-226). */
+  escalatedAt: string | null;
 }
 
-/** The kinds an organization does not raise (GET /api/v1/alert-settings). */
+/** The kinds an organization does not raise and the escalation delay (GET /api/v1/alert-settings). */
 export interface AlertSettings {
   disabledKinds: AlertKind[];
+  /** 0 = escalation off; else 5 to 1440 minutes. */
+  escalateAfterMinutes: number;
   revision: number;
   kinds: AlertKind[];
+}
+
+/** A user's own alert choices (GET /api/v1/me/alert-preferences). */
+export interface AlertPreferences {
+  mutedKinds: AlertKind[];
+  email: boolean;
+  /** Whether the organization sends e-mail at all. */
+  emailAvailable: boolean;
+}
+
+/** The organization's SMTP server (map 12.7, D-225); the password is never returned. */
+export interface EmailSettings {
+  configured: boolean;
+  enabled: boolean;
+  host: string | null;
+  port: number;
+  security: 'starttls' | 'tls';
+  username: string | null;
+  passwordSet: boolean;
+  fromAddress: string | null;
+  revision: number;
+}
+
+/** PUT /api/v1/email-settings; password null keeps the stored one, '' removes it. */
+export interface EmailSettingsChange {
+  enabled: boolean;
+  host: string;
+  port: number;
+  security: 'starttls' | 'tls';
+  username: string | null;
+  password: string | null;
+  fromAddress: string;
+  revision: number;
+}
+
+export interface EmailTestResult {
+  result: 'sent' | 'failed';
+  recipient: string | null;
+  failure: string | null;
+}
+
+/** An alert e-mail (GET /api/v1/email-messages). */
+export interface EmailMessage {
+  id: string;
+  reason: 'alert_opened' | 'alert_escalated' | 'test';
+  recipient: string;
+  subject: string;
+  createdAt: string;
+  state: 'queued' | 'sent' | 'failed';
+  attempts: number;
+  finishedAt: string | null;
+  failure: string | null;
 }
 
 /** A report of the catalog (map section 15). */

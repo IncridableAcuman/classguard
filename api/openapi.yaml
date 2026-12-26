@@ -2050,7 +2050,7 @@ paths:
                         closedAt: {type: [string, 'null'], format: date-time}
                         acknowledgedAt: {type: [string, 'null'], format: date-time}
                         acknowledgedByName: {type: [string, 'null']}
-                        escalatedAt: {type: [string, 'null'], format: date-time, description: 'When nobody had acknowledged it for the escalation delay (D-219).'}
+                        escalatedAt: {type: [string, 'null'], format: date-time, description: 'When nobody had acknowledged it for the escalation delay (D-226).'}
         '401': {$ref: '#/components/responses/Error'}
         '403': {$ref: '#/components/responses/Error'}
         '422': {$ref: '#/components/responses/Error'}
@@ -2095,7 +2095,7 @@ paths:
       summary: Replace the alert kinds the organization does not raise and the escalation delay
       description: >-
         policy.manage with the whole organization; audited (alert.settings_changed). Open alerts of a turned-off kind
-        close at the next check. escalateAfterMinutes (D-219, map 12.10): an open alert nobody acknowledged for that
+        close at the next check. escalateAfterMinutes (D-226, map 12.10): an open alert nobody acknowledged for that
         long is marked escalated once and the active owners get a notice (and an e-mail when e-mail is on); 0 turns
         escalation off; omitted keeps the current value.
       security:
@@ -2144,7 +2144,7 @@ paths:
       tags: [devices]
       operationId: changeAlertPreferences
       summary: Replace the alert kinds the user does not count as new, and the user's e-mail choice
-      description: Muted kinds are neither counted nor e-mailed. email omitted keeps the current choice (D-218).
+      description: Muted kinds are neither counted nor e-mailed. email omitted keeps the current choice (D-225).
       security:
         - userSession: []
       requestBody:
@@ -2173,7 +2173,7 @@ paths:
     get:
       tags: [devices]
       operationId: getEmailSettings
-      summary: The organization's SMTP server for alert e-mails (map 12.7, D-218)
+      summary: The organization's SMTP server for alert e-mails (map 12.7, D-225)
       description: policy.manage with the whole organization. The password is never answered; passwordSet tells whether one is stored.
       security:
         - userSession: []
@@ -5778,7 +5778,7 @@ components:
       required: [disabledKinds, escalateAfterMinutes, revision, kinds]
       properties:
         disabledKinds: {type: array, items: {type: string, enum: [offline_long, metrics_missing, agent_restarts, rules_failing, disk_low, cpu_high, memory_high, suspected_copy]}}
-        escalateAfterMinutes: {type: integer, minimum: 0, maximum: 1440, description: 'Escalation delay (D-219); 0 = off; 30 while never set.'}
+        escalateAfterMinutes: {type: integer, minimum: 0, maximum: 1440, description: 'Escalation delay (D-226); 0 = off; 30 while never set.'}
         revision: {type: integer, minimum: 0}
         kinds: {type: array, items: {type: string}, description: 'Every kind, in display order.'}
     AlertPreferences:
@@ -5787,7 +5787,7 @@ components:
       required: [mutedKinds, email, emailAvailable]
       properties:
         mutedKinds: {type: array, items: {type: string, enum: [offline_long, metrics_missing, agent_restarts, rules_failing, disk_low, cpu_high, memory_high, suspected_copy]}}
-        email: {type: boolean, description: 'Whether the user gets alert e-mails (D-218).'}
+        email: {type: boolean, description: 'Whether the user gets alert e-mails (D-225).'}
         emailAvailable: {type: boolean, description: 'Whether the organization sends e-mail now.'}
     EmailSettings:
       type: object

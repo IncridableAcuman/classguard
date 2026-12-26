@@ -34,7 +34,7 @@ class ConsoleFilesTest {
     void pagesAnswerTheConsoleAndAssetsTheirType() throws Exception {
         MockMvc mvc = console();
         for (String page : new String[] {"/", "/sign-in", "/devices", "/devices/3f1c", "/groups", "/groups/x", "/policies",
-            "/policies/p", "/structure", "/departments", "/departments/d", "/enrollment-tokens", "/organization", "/organizations", "/backup", "/inquiries", "/audit", "/roles", "/users", "/directory", "/profile", "/invitation", "/password-reset"}) {
+            "/policies/p", "/structure", "/departments", "/departments/d", "/enrollment-tokens", "/organization", "/organizations", "/backup", "/inquiries", "/subscription", "/subscriptions", "/subscriptions/s", "/audit", "/roles", "/users", "/directory", "/profile"}) {
             mvc.perform(get(page)).andExpect(status().isOk())
                     .andExpect(header().string("Content-Type", "text/html;charset=UTF-8"))
                     .andExpect(content().string(org.hamcrest.Matchers.containsString("root")));

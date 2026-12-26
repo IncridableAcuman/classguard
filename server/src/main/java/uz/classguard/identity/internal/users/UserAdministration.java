@@ -133,6 +133,30 @@ public final class UserAdministration {
         }
     }
 
+    /** Result of creating an account with a one-time password (PO decision 2026-12-26). */
+    public sealed interface Creation {
+        /** The one-time password is for the answer only (shown once), never logged or recorded. */
+        record Created(UserView user, String temporaryPassword) implements Creation {
+
+            @Override
+            public String toString() {
+                return "Created[" + user.id() + "]";
+            }
+        }
+
+        /** An account with this address exists already in the organization (409 {@code already_exists}). */
+        record AlreadyExists() implements Creation {
+        }
+
+        /** The grant lies beyond the actor's own permissions or scope (D-187): 403. */
+        record NotPermitted() implements Creation {
+        }
+
+        /** The password gate is full (503). */
+        record Busy() implements Creation {
+        }
+    }
+
     public sealed interface Invitation {
         record Invited(Invitations.Issued issued) implements Invitation {
         }
@@ -387,6 +411,87 @@ public final class UserAdministration {
         boolean wasActiveOwner = "owner".equals(roleBefore) && "active".equals(stateBefore);
         boolean staysActiveOwner = "owner".equals(roleAfter) && "active".equals(stateAfter);
         return wasActiveOwner && !staysActiveOwner && activeOwners <= 1;
+    }
+
+    // ---------------------------------------------------------------- accounts with a one-time password
+
+    /**
+     * Creates an account with a one-time password (PO decision 2026-12-26: subscription product, no sign-up and no
+     * invitation link). Same checks as an invitation: address, name, role or custom role, scope, and the actor's reach
+     * (D-185 to D-187). The server generates the password, stores only its hash and marks the account
+     * {@code password_change_required}: at the first sign-in (password, then the second factor) the user must set an
+     * own password before anything else. Recorded as {@code user.created}, never with the password.
+     *
+     * @param scope the scope, or {@code null}: the whole organization for an organization-wide actor, else refused
+     * @throws InvalidInput for a wrong address, name, role, custom role or scope
+     */
+    public Creation create(ConsolePrincipal owner, String email, String name, String role, UUID customRoleId,
+            ScopeRequest scope, String requestId, String networkAddress) {
+        EmailAddress address = EmailAddress.parse(email, "email");
+        String checkedName = name(name);
+        String stored = storedRole(role);
+        if ("custom".equals(stored) != (customRoleId != null)) {
+            throw new InvalidInput("customRoleId");
+        }
+        ScopeRequest wanted = scope == null ? ScopeRequest.ORGANIZATION : scope;
+        checkScopeShape(wanted);
+        if ("owner".equals(stored) && !wanted.organizationWide()) {
+            throw new InvalidInput("scope");
+        }
+        Role granted = Role.valueOf(stored.toUpperCase(java.util.Locale.ROOT));
+        storageState.refuseOrdinaryChange();
+        String temporary = uz.classguard.identity.internal.password.TemporaryPassword.generate();
+        String hash;
+        try {
+            hash = gate.run(() -> hashing.hash(temporary));
+        } catch (PasswordGate.Overloaded e) {
+            return new Creation.Busy();
+        }
+        Instant now = now();
+        OrganizationId organization = organization(owner);
+        return storage.inOrganization(organization, Access.READ_WRITE, s -> {
+            Set<String> permissions;
+            if (customRoleId != null) {
+                Optional<Row> custom = s.queryOne("SELECT array_to_string(permissions, ',') AS p"
+                        + " FROM app.custom_role WHERE id = ?", customRoleId);
+                if (custom.isEmpty()) {
+                    throw new InvalidInput("customRoleId");
+                }
+                permissions = Permissions.of("custom", custom.get().getString("p"));
+            } else {
+                permissions = Permissions.of(stored);
+            }
+            checkScopeExists(s, wanted);
+            if (!UserReach.grantable(owner, UserReach.actorRole(s, owner), stored, permissions,
+                    wanted.organizationWide(), wanted.branches(), wanted.rooms())) {
+                return new Creation.NotPermitted();
+            }
+            if (s.queryOne("SELECT id FROM app.user_account WHERE email = ?", address.value()).isPresent()) {
+                return new Creation.AlreadyExists();
+            }
+            UUID user = UUID.randomUUID();
+            s.update("INSERT INTO app.user_account (organization_id, id, email, name, role, custom_role_id, scope,"
+                    + " state, password_hash, password_change_required, created_at, revision)"
+                    + " VALUES (?, ?, ?, ?, ?, ?, ?, 'active', ?, true, ?, 1)",
+                    organization, user, address.value(), checkedName, granted.code(), customRoleId,
+                    wanted.organizationWide() ? "organization" : "limited", hash, now);
+            if (!wanted.organizationWide()) {
+                writeScope(s, organization, user, wanted);
+            }
+            TreeMap<String, String> details = new TreeMap<>();
+            details.put("role", granted.code());
+            details.put("one_time_password", "issued");
+            if (customRoleId != null) {
+                details.put("custom_role", customRoleId.toString());
+            }
+            if (!wanted.organizationWide()) {
+                putScope(details, "user", false, wanted.branches(), wanted.rooms());
+            }
+            audit.recordInOrganization(s, new AuditRecord(requestId, ActorKind.USER, owner.actor(),
+                    owner.actorName(), networkAddress, "user.created", AuditResult.SUCCESS, "user", user,
+                    address.value(), details));
+            return new Creation.Created(view(s, owner, UserReach.actorRole(s, owner), user), temporary);
+        });
     }
 
     // ---------------------------------------------------------------- invitations

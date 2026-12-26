@@ -13,7 +13,6 @@ import org.springframework.http.MediaType;
 import org.springframework.http.ResponseEntity;
 import org.springframework.http.converter.HttpMessageNotReadableException;
 import org.springframework.security.core.annotation.AuthenticationPrincipal;
-import org.springframework.web.bind.annotation.DeleteMapping;
 import org.springframework.web.bind.annotation.ExceptionHandler;
 import org.springframework.web.bind.annotation.GetMapping;
 import org.springframework.web.bind.annotation.PatchMapping;
@@ -24,26 +23,23 @@ import org.springframework.web.bind.annotation.RequestParam;
 import org.springframework.web.bind.annotation.RestController;
 import uz.classguard.identity.internal.users.UserAdministration;
 import uz.classguard.organization.api.InvalidInput;
-import uz.classguard.organization.api.Invitations;
 import uz.classguard.platform.api.ApiError;
 import uz.classguard.platform.api.ConsoleAuthentication.ConsolePrincipal;
 import uz.classguard.platform.api.RequestNumber;
 
 /**
- * User and invitation routes (SRS §6.2, FR-ORG-002, FR-ORG-003). Session, {@code user.manage} and "V" are checked
- * before a handler runs ({@link UserRoutes}); the organization always comes from the session (FR-ORG-004).
+ * User routes (SRS §6.2, FR-ORG-003; accounts by the administrator with a one-time password, PO decision
+ * 2026-12-26, in place of invitation links). Session, {@code user.manage} and "V" are checked before a handler runs
+ * ({@link UserRoutes}); the organization always comes from the session (FR-ORG-004).
  * <ul>
  * <li>{@code GET /api/v1/users}: one page of the own organization's users.</li>
  * <li>{@code PATCH /api/v1/users/{id}}: role or state with {@code revision}; 404, 409 {@code old_revision}, 409
  * {@code state_conflict} for the last active owner.</li>
- * <li>{@code POST /api/v1/invitations}: 201 with {@code id}, the link (once) and {@code expiresAt}; 409
- * {@code already_exists} for an address already active in this organization.</li>
- * <li>{@code DELETE /api/v1/invitations/{id}}: 204; 404; 409 {@code state_conflict} when no longer open.</li>
+ * <li>{@code POST /api/v1/users}: e-mail, name, role and scope; 201 with the user and the one-time password (once);
+ * 409 {@code already_exists} for an address that has an account in this organization.</li>
  * <li>Delegation (D-187): the list holds only users within the reader's scope, each with {@code manageable}; a
- * change or invitation beyond the actor's own permissions or scope answers 403 {@code permission_missing}; a user
+ * change or a new account beyond the actor's own permissions or scope answers 403 {@code permission_missing}; a user
  * outside the actor's scope is not found (404).</li>
- * <li>{@code POST /api/v1/invitations/accept}: link, name and password; {@code nextStep} {@code register_factor};
- * 401 {@code link_refused} for every unusable link; 422 for a name or a password that FR-ORG-002/3 refuses.</li>
  * </ul>
  */
 @RestController
@@ -56,17 +52,10 @@ class UserController {
     record ChangeBody(String role, String customRoleId, String state, ScopeBody scope, Long revision) {
     }
 
-    record InviteBody(String email, String role, String customRoleId, ScopeBody scope) {
+    record CreateBody(String email, String name, String role, String customRoleId, ScopeBody scope) {
         @Override
         public String toString() {
-            return "InviteBody[values hidden]";
-        }
-    }
-
-    record AcceptBody(String token, String name, String password) {
-        @Override
-        public String toString() {
-            return "AcceptBody[values hidden]";
+            return "CreateBody[values hidden]";
         }
     }
 
@@ -124,60 +113,31 @@ class UserController {
         };
     }
 
-    @PostMapping(path = "/api/v1/invitations", consumes = MediaType.APPLICATION_JSON_VALUE,
+    /**
+     * {@code POST /api/v1/users} (PO decision 2026-12-26): 201 with the user and the one-time password, shown once
+     * ({@code Cache-Control: no-store}); 409 {@code already_exists}; 403 beyond the actor's reach; 422 per field.
+     */
+    @PostMapping(path = "/api/v1/users", consumes = MediaType.APPLICATION_JSON_VALUE,
             produces = MediaType.APPLICATION_JSON_VALUE)
-    ResponseEntity<?> invite(@RequestBody InviteBody body, @AuthenticationPrincipal ConsolePrincipal principal,
+    ResponseEntity<?> create(@RequestBody CreateBody body, @AuthenticationPrincipal ConsolePrincipal principal,
             HttpServletRequest request) {
         if (body == null) {
             return malformed();
         }
-        return switch (users.invite(principal, body.email(), body.role(),
+        return switch (users.create(principal, body.email(), body.name(), body.role(),
                 optionalUuid(body.customRoleId(), "customRoleId"), scope(body.scope()), RequestNumber.current(),
                 request.getRemoteAddr())) {
-            case UserAdministration.Invitation.Invited invited -> {
+            case UserAdministration.Creation.Created created -> {
                 Map<String, Object> answer = new LinkedHashMap<>();
-                answer.put("id", invited.issued().id().toString());
-                answer.put("link", "https://localhost:" + request.getLocalPort() + "/invitation#"
-                        + invited.issued().token().reveal());
-                answer.put("expiresAt", invited.issued().expiresAt().toString());
-                yield ResponseEntity.status(HttpStatus.CREATED).body(answer);
+                answer.put("user", user(created.user()));
+                answer.put("temporaryPassword", created.temporaryPassword());
+                yield ResponseEntity.status(HttpStatus.CREATED)
+                        .header(org.springframework.http.HttpHeaders.CACHE_CONTROL, "no-store").body(answer);
             }
-            case UserAdministration.Invitation.AlreadyActive a -> conflict("already_exists",
-                    "Address already active.", "email");
-            case UserAdministration.Invitation.NotPermitted n -> beyondReach();
-        };
-    }
-
-    @DeleteMapping(path = "/api/v1/invitations/{id}")
-    ResponseEntity<?> cancel(@PathVariable("id") String id, @AuthenticationPrincipal ConsolePrincipal principal,
-            HttpServletRequest request) {
-        UUID invitation = uuid(id);
-        if (invitation == null) {
-            return notFound();
-        }
-        Invitations.Cancellation result = users.cancelInvitation(principal, invitation, RequestNumber.current(),
-                request.getRemoteAddr());
-        return switch (result) {
-            case CANCELLED -> ResponseEntity.noContent().build();
-            case NOT_FOUND -> notFound();
-            case NOT_OPEN -> conflict("state_conflict", "Invitation no longer open.", null);
-        };
-    }
-
-    @PostMapping(path = "/api/v1/invitations/accept", consumes = MediaType.APPLICATION_JSON_VALUE,
-            produces = MediaType.APPLICATION_JSON_VALUE)
-    ResponseEntity<?> accept(@RequestBody AcceptBody body, HttpServletRequest request) {
-        if (body == null) {
-            return malformed();
-        }
-        return switch (users.accept(body.token(), body.name(), body.password(), RequestNumber.current(),
-                request.getRemoteAddr())) {
-            case UserAdministration.Acceptance.Accepted a -> ResponseEntity.ok(Map.of("nextStep", "register_factor"));
-            case UserAdministration.Acceptance.LinkRefused r -> ResponseEntity.status(HttpStatus.UNAUTHORIZED)
-                    .body(ApiError.of("link_refused", "Link refused."));
-            case UserAdministration.Acceptance.AlreadyExists e -> conflict("already_exists",
-                    "Account already exists.", null);
-            case UserAdministration.Acceptance.Busy b -> ResponseEntity.status(HttpStatus.SERVICE_UNAVAILABLE)
+            case UserAdministration.Creation.AlreadyExists a -> conflict("already_exists",
+                    "An account with this address exists.", "email");
+            case UserAdministration.Creation.NotPermitted n -> beyondReach();
+            case UserAdministration.Creation.Busy b -> ResponseEntity.status(HttpStatus.SERVICE_UNAVAILABLE)
                     .header("Retry-After", "5").body(ApiError.of("overloaded", "Service unavailable."));
         };
     }

@@ -58,6 +58,25 @@ public interface DeviceRegistration {
      *
      * @throws InvalidFact naming the first fact that is not acceptable
      */
+    /**
+     * Map section 17 (D-220): the organization's subscription allows no new computer now; the reason is
+     * {@code subscription_expired} or {@code device_limit_reached}. Nothing was inserted; the caller's transaction
+     * should be rolled back.
+     */
+    final class NotLicensed extends RuntimeException {
+        private static final long serialVersionUID = 1L;
+        private final String reason;
+
+        public NotLicensed(String reason) {
+            super("enrollment not licensed: " + reason);
+            this.reason = reason;
+        }
+
+        public String reason() {
+            return reason;
+        }
+    }
+
     NewDevice check(NewDevice facts);
 
     /**

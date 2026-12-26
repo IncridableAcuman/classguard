@@ -123,6 +123,8 @@ class OrganizationCreationService implements OrganizationCreation {
                 organization, invitationId, checked.ownerEmail().value(), Role.OWNER.code(),
                 InvitationSecrets.hash(token), now, expires);
 
+        // D-218: every new organization starts with a trial (30 days, 10 computers).
+        SubscriptionService.startTrial(session, now, actor.operatorName());
         audit.startOrganizationChain(session);
         TreeMap<String, String> own = new TreeMap<>();
         own.put("display_name", checked.displayName());

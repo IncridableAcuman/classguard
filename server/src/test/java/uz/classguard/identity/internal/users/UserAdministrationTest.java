@@ -188,6 +188,66 @@ class UserAdministrationTest {
         assertThat(UserAdministration.removesLastOwner("owner", "disabled", "owner", "active", 0)).isFalse();
     }
 
+    // ------------------------------------------------------------------ accounts with a one-time password
+
+    private void ownerCreates() {
+        when(session.queryOne(contains("SELECT role FROM app.user_account"), any()))
+                .thenReturn(Optional.of(new Row(Map.of("role", "owner"))));
+        when(session.queryOne(contains("LEFT JOIN app.custom_role"), any()))
+                .thenAnswer(i -> Optional.of(user(i.getArgument(1), "read_only", "active", 1)));
+    }
+
+    @Test
+    void anAccountGetsAHashedOneTimePasswordThatMustBeChangedAndIsRecordedWithoutIt() {
+        ownerCreates();
+        when(session.queryOne(contains("WHERE email = ?"), eq("p@x.org"))).thenReturn(Optional.empty());
+
+        UserAdministration.Creation result = users.create(owner, "P@X.org", "Pupil Teacher", "read_only_operator",
+                null, null, "r", "10.0.0.1");
+
+        assertThat(result).isInstanceOf(UserAdministration.Creation.Created.class);
+        UserAdministration.Creation.Created created = (UserAdministration.Creation.Created) result;
+        String temporary = created.temporaryPassword();
+        assertThat(temporary).hasSize(19);
+        assertThat(created.toString()).doesNotContain(temporary);
+        ArgumentCaptor<Object[]> values = ArgumentCaptor.forClass(Object[].class);
+        verify(session).update(contains("password_change_required"), values.capture());
+        Object[] v = values.getValue();
+        assertThat(v[2]).isEqualTo("p@x.org");
+        assertThat(v[3]).isEqualTo("Pupil Teacher");
+        assertThat(v[4]).isEqualTo("read_only");
+        assertThat(new PasswordHashing().matches(temporary, (String) v[7])).isTrue();
+        ArgumentCaptor<AuditRecord> record = ArgumentCaptor.forClass(AuditRecord.class);
+        verify(audit).recordInOrganization(eq(session), record.capture());
+        assertThat(record.getValue().action()).isEqualTo("user.created");
+        assertThat(record.getValue().details()).containsEntry("one_time_password", "issued");
+        assertThat(record.getValue().toString() + record.getValue().details()).doesNotContain(temporary)
+                .doesNotContain((String) v[7]);
+        verifyNoInteractions(invitations);
+    }
+
+    @Test
+    void anAddressWithAnAccountGetsNoSecondOne() {
+        ownerCreates();
+        when(session.queryOne(contains("WHERE email = ?"), eq("p@x.org"))).thenReturn(Optional.of(user(target,
+                "read_only", "disabled", 1)));
+        assertThat(users.create(owner, "p@x.org", "P", "it_administrator", null, null, "r", null))
+                .isInstanceOf(UserAdministration.Creation.AlreadyExists.class);
+        verify(session, never()).update(contains("INSERT INTO app.user_account"), any(Object[].class));
+        verifyNoInteractions(audit);
+    }
+
+    @Test
+    void wrongAccountInputIsRefusedBeforeStorage() {
+        assertThatThrownBy(() -> users.create(owner, "not an address", "P", "owner", null, null, "r", null))
+                .isInstanceOf(InvalidInput.class).hasFieldOrPropertyWithValue("field", "email");
+        assertThatThrownBy(() -> users.create(owner, "p@x.org", " ", "owner", null, null, "r", null))
+                .isInstanceOf(InvalidInput.class).hasFieldOrPropertyWithValue("field", "name");
+        assertThatThrownBy(() -> users.create(owner, "p@x.org", "P", "king", null, null, "r", null))
+                .isInstanceOf(InvalidInput.class).hasFieldOrPropertyWithValue("field", "role");
+        verifyNoInteractions(storage);
+    }
+
     @Test
     void anAddressActiveInThisOrganizationCannotBeInvited() {
         when(session.queryOne(contains("FROM app.user_account"), any())).thenReturn(Optional.of(user(target,

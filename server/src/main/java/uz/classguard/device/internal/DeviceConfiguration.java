@@ -48,8 +48,16 @@ class DeviceConfiguration {
 
     /** Creation of pending devices by enrollment (approved arrow enrollment → device, D-110 option A). */
     @Bean
-    uz.classguard.device.api.DeviceRegistration deviceRegistration(AuditLog audit) {
-        return new DeviceEnrollment(audit);
+    uz.classguard.device.api.DeviceRegistration deviceRegistration(AuditLog audit,
+            uz.classguard.organization.api.Licensing licensing) {
+        return new DeviceEnrollment(audit, licensing);
+    }
+
+    /** Computers that count against the device limit (map section 17, D-218): waiting or active. */
+    @Bean
+    uz.classguard.platform.api.ActiveDevices activeDevices() {
+        return s -> s.queryOne("SELECT count(*) AS n FROM app.device WHERE state IN ('pending', 'active')")
+                .map(r -> r.getLong("n")).orElse(0L);
     }
 
     /** Heartbeat of the agent (classroom track C-5a, D-157). */
@@ -88,7 +96,7 @@ class DeviceConfiguration {
         return DeviceAlerts.started(storage, audit, storageState, notices, mail, Clock.systemUTC());
     }
 
-    /** E-mail of alerts (map 12.7, D-218): the password key is derived from the server key file of D-105. */
+    /** E-mail of alerts (map 12.7, D-225): the password key is derived from the server key file of D-105. */
     @Bean
     AlertMail alertMail(Storage storage, AuditLog audit, AuditStorageState storageState,
             uz.classguard.platform.api.ServerKeys keys) {

@@ -47,10 +47,10 @@ import uz.classguard.platform.api.UserNotices;
  * {@code device.manage} and is audited; it marks the alert as handled for everybody, it does not close it. The
  * organization's kinds need {@code policy.manage}. A user's muted kinds only leave those alerts out of the user's
  * count of new alerts.</li>
- * <li>E-mail (map 12.7, D-218): when the organization's e-mail is on, each check sends one e-mail per user who
+ * <li>E-mail (map 12.7, D-225): when the organization's e-mail is on, each check sends one e-mail per user who
  * turned e-mail on, listing the alerts opened in that check on devices the user reaches, of kinds the user did not
  * mute ({@link AlertMail}).</li>
- * <li>Escalation (map 12.10, D-219): an open alert nobody acknowledged for the organization's delay (30 minutes by
+ * <li>Escalation (map 12.10, D-226): an open alert nobody acknowledged for the organization's delay (30 minutes by
  * default, 5 to 1440, 0 = off) is marked escalated once; every active owner gets one notice in the console per check
  * and, when e-mail is on, one e-mail listing the escalated alerts.</li>
  * </ul>
@@ -288,7 +288,7 @@ public class DeviceAlerts implements AutoCloseable {
     private record Opened(UUID device, String kind, String level) {
     }
 
-    /** One e-mail per user with e-mail on, listing the opened alerts the user reaches and did not mute (D-218). */
+    /** One e-mail per user with e-mail on, listing the opened alerts the user reaches and did not mute (D-225). */
     private static void mailOpened(StorageSession s, OrganizationId organization, List<Opened> fresh, Instant now) {
         Map<UUID, String> names = names(s, fresh.stream().map(Opened::device).distinct().toList());
         for (Row u : s.query("SELECT u.id, u.email, u.scope, array_to_string(p.muted_kinds, ',') AS muted"
@@ -325,7 +325,7 @@ public class DeviceAlerts implements AutoCloseable {
         }
     }
 
-    /** Marks long unacknowledged open alerts escalated and tells the active owners once (D-219). */
+    /** Marks long unacknowledged open alerts escalated and tells the active owners once (D-226). */
     private int escalate(StorageSession s, OrganizationId organization, int minutes, boolean email, Instant now) {
         List<Row> due = s.query("SELECT a.id, a.device_id, a.kind, a.level FROM app.device_alert a"
                 + " WHERE a.closed_at IS NULL AND a.acknowledged_at IS NULL AND a.escalated_at IS NULL"

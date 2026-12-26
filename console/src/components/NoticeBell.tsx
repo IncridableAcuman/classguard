@@ -20,13 +20,20 @@ export function describeNotice(notice: SecurityNotice): string {
       return `A recovery code was used to sign in. ${d.recovery_codes_left ?? 'Some'} codes are left.`;
     case 'sessions_ended':
       return `All your sessions were ended${d.by ? ` by ${d.by}` : ''}.`;
+    case 'alert_escalated': {
+      const count = Number(d.count ?? '1');
+      const what = `${d.device ?? 'A computer'}: ${d.problem ?? 'an alert'}`;
+      return count > 1
+        ? `${count} alerts were not acknowledged for ${d.minutes ?? 'some'} minutes, for example ${what}.`
+        : `An alert was not acknowledged for ${d.minutes ?? 'some'} minutes: ${what}.`;
+    }
     default:
-      return 'Security notice.';
+      return 'Notice.';
   }
 }
 
 /**
- * Security notices of the own account in the header (D-182): the unread count, the latest notices, and "mark all
+ * Notifications of the own account in the header (D-182, map 12.1): security notices and alert escalations (D-226): the unread count, the latest notices, and "mark all
  * read". If they cannot be loaded, the bell stays quiet; the audit records stay the record.
  */
 export function NoticeBell() {
@@ -75,7 +82,7 @@ export function NoticeBell() {
         variant="ghost"
         size="icon"
         className="relative size-9"
-        aria-label={unread > 0 ? `Security notices, ${unread} unread` : 'Security notices'}
+        aria-label={unread > 0 ? `Notifications, ${unread} unread` : 'Notifications'}
         aria-expanded={open}
         onClick={() => setOpen((v) => !v)}
       >
@@ -89,10 +96,10 @@ export function NoticeBell() {
       {open && (
         <section
           className="absolute right-0 z-30 mt-2 w-80 rounded-xl border bg-card p-3 text-sm shadow-xl"
-          aria-label="Security notices"
+          aria-label="Notifications"
         >
           <div className="mb-2 flex items-center justify-between">
-            <h2 className="text-sm font-semibold">Security notices</h2>
+            <h2 className="text-sm font-semibold">Notifications</h2>
             {unread > 0 && (
               <Button size="sm" variant="ghost" onClick={markAll}>
                 Mark all read

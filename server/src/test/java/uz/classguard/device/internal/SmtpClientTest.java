@@ -10,7 +10,7 @@ import org.junit.jupiter.api.BeforeAll;
 import org.junit.jupiter.api.Test;
 import uz.classguard.support.TestMaterial;
 
-/** The SMTP client of alert e-mails (D-218) against a local test server with a test authority. */
+/** The SMTP client of alert e-mails (D-225) against a local test server with a test authority. */
 class SmtpClientTest {
 
     private static TestMaterial material;

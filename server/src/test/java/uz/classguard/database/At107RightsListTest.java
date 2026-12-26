@@ -163,7 +163,7 @@ class At107RightsListTest {
                         "app.device_alert classguard_app DELETE,INSERT,SELECT",
                         "app.alert_setting classguard_app INSERT,SELECT",
                         "app.user_alert_preference classguard_app INSERT,SELECT",
-                        // Map 12.7 (0046, D-218): the SMTP server of an organization and its e-mails.
+                        // Map 12.7 (0046, D-225): the SMTP server of an organization and its e-mails.
                         "app.email_setting classguard_app INSERT,SELECT",
                         "app.email_message classguard_app DELETE,INSERT,SELECT",
                         // Map section 15 (0041): report schedules and their stored runs.
@@ -296,7 +296,7 @@ class At107RightsListTest {
                         "app.alert_setting classguard_app UPDATE changed_at,disabled_kinds,escalate_after_minutes,"
                                 + "revision",
                         "app.user_alert_preference classguard_app UPDATE email,muted_kinds",
-                        // Map 12.7 and 12.10 (0046, D-218, D-219).
+                        // Map 12.7 and 12.10 (0046, D-225, D-226).
                         "app.email_setting classguard_app UPDATE changed_at,enabled,from_address,host,"
                                 + "password_key_id,password_sealed,port,revision,security,username",
                         "app.email_message classguard_app UPDATE attempts,failure,finished_at,next_attempt_at,state",

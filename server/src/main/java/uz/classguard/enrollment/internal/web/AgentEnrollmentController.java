@@ -25,7 +25,9 @@ import uz.classguard.platform.api.RequestNumber;
  * Answers: 201 {@code deviceId}, {@code fingerprint}, {@code expiresAt} for a new device; 200 with the same fields for
  * a repeat with the same token and key (FR-DEV-002/4); 401 {@code credential_refused} for every bad token, key or
  * state, always the same body; 429 {@code limit_reached} with {@code Retry-After} (D-159); 422 {@code invalid_value}
- * with the field; 400 {@code malformed}. The token and the key never appear in an answer or a log line.
+ * with the field; 400 {@code malformed}; 403 {@code subscription_expired} or {@code device_limit_reached} when
+ * the token or code is right but the organization's subscription allows no new computer (D-220). The token and the key
+ * never appear in an answer or a log line.
  */
 @RestController
 class AgentEnrollmentController {
@@ -76,6 +78,10 @@ class AgentEnrollmentController {
                     .body(ApiError.of("overloaded", "The server is busy. Try again later."));
             case EnrollmentRedemption.Outcome.Invalid i -> ResponseEntity.unprocessableContent()
                     .body(new ApiError("invalid_value", "Invalid value.", i.field(), RequestNumber.current()));
+            case EnrollmentRedemption.Outcome.NotLicensed n -> ResponseEntity.status(HttpStatus.FORBIDDEN)
+                    .body(ApiError.of(n.reason(), "device_limit_reached".equals(n.reason())
+                            ? "The organization's subscription allows no more computers."
+                            : "The organization's subscription has ended."));
         };
     }
 

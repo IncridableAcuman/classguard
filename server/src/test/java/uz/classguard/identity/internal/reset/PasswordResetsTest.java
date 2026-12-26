@@ -85,29 +85,36 @@ class PasswordResetsTest {
     // ------------------------------------------------------------------ start
 
     @Test
-    void theOwnerStartsAResetThatReplacesAnOlderOneAndIsRecordedWithoutTheLink() {
+    void theOwnerGivesANewOneTimePasswordThatEndsSessionsAndIsRecordedWithoutIt() {
         when(session.queryOne(contains("FROM app.user_account"), eq(target)))
                 .thenReturn(Optional.of(row("id", target, "email", "t@x.org")));
         when(session.update(contains("SET state = 'replaced'"), any(Object[].class))).thenReturn(1);
+        when(session.update(contains("UPDATE app.user_session"), any(Object[].class))).thenReturn(2);
 
         PasswordResets.Start result = resets().start(owner, target, "Forgot it", "req-1", "10.0.0.1");
 
         assertThat(result).isInstanceOf(PasswordResets.Start.Started.class);
         PasswordResets.Start.Started started = (PasswordResets.Start.Started) result;
-        assertThat(started.expiresAt()).isEqualTo(NOW.plus(Duration.ofHours(1)));
-        assertThat(started.token().reveal()).matches("[A-Za-z0-9_-]{43}");
-        assertThat(started.token().toString()).doesNotContain(started.token().reveal());
+        String temporary = started.temporaryPassword();
+        assertThat(temporary).matches("[a-km-zA-HJ-NP-Z2-9]{4}(-[a-km-zA-HJ-NP-Z2-9]{4}){3}");
+        assertThat(started.toString()).doesNotContain(temporary);
+        ArgumentCaptor<Object[]> values = ArgumentCaptor.forClass(Object[].class);
+        verify(session).update(contains("password_change_required = true"), values.capture());
+        String hash = (String) values.getValue()[0];
+        assertThat(new PasswordHashing().matches(temporary, hash)).isTrue();
+        assertThat(values.getValue()[1]).isEqualTo(target);
         verify(session).update(contains("SET state = 'replaced'"), eq(NOW), eq(target));
-        verify(session).update(contains("INSERT INTO app.password_reset"), eq(organization), eq(started.id()),
-                eq(target), eq(owner.actor()), eq(started.token().hash()), eq("Forgot it"), eq(NOW),
-                eq(NOW.plus(Duration.ofHours(1))));
+        verify(session).update(contains("UPDATE app.user_session"), eq(NOW), eq(target));
+        verify(session).update(contains("UPDATE app.user_known_browser"), eq(NOW), eq(target));
+        verify(session, never()).update(contains("INSERT INTO app.password_reset"), any(Object[].class));
         ArgumentCaptor<AuditRecord> record = ArgumentCaptor.forClass(AuditRecord.class);
         verify(audit).recordInOrganization(eq(session), record.capture());
-        assertThat(record.getValue().action()).isEqualTo("user.password_reset_started");
+        assertThat(record.getValue().action()).isEqualTo("user.password_reset");
         assertThat(record.getValue().targetId()).isEqualTo(target);
-        assertThat(record.getValue().details()).containsEntry("replaced", "1").containsEntry("reason", "Forgot it");
+        assertThat(record.getValue().details()).containsEntry("reason", "Forgot it")
+                .containsEntry("sessions_ended", "2").containsEntry("links_ended", "1");
         assertThat(record.getValue().toString() + record.getValue().details())
-                .doesNotContain(started.token().reveal()).doesNotContain(started.token().hash());
+                .doesNotContain(temporary).doesNotContain(hash);
     }
 
     @Test

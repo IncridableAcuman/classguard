@@ -71,8 +71,6 @@ class RouteRulesTest {
             Map.entry("GET /users", "OPEN"),
             Map.entry("GET /directory", "OPEN"),
             Map.entry("GET /profile", "OPEN"),
-            Map.entry("GET /invitation", "OPEN"),
-            Map.entry("GET /password-reset", "OPEN"),
             Map.entry("GET /assets/{name}", "OPEN"),
             Map.entry("GET /welcome", "OPEN"),
             Map.entry("GET /welcome/", "OPEN"),
@@ -102,9 +100,7 @@ class RouteRulesTest {
             Map.entry("PATCH /api/v1/roles/{id}", "user.manage+V+W"),
             Map.entry("DELETE /api/v1/roles/{id}", "user.manage+V+W"),
             Map.entry("PATCH /api/v1/users/{id}", "user.manage+V"),
-            Map.entry("POST /api/v1/invitations", "user.manage+V"),
-            Map.entry("DELETE /api/v1/invitations/{id}", "user.manage"),
-            Map.entry("POST /api/v1/invitations/accept", "OPEN"),
+            Map.entry("POST /api/v1/users", "user.manage+V"),
             Map.entry("GET /api/v1/audit-events", "audit.read+W"),
             // Device map 13.7 and 13.9: security events and the audit export.
             Map.entry("GET /api/v1/audit-export", "data.export+W"),
@@ -121,8 +117,8 @@ class RouteRulesTest {
             // Map section 16 (D-216): the state of the backup for the Platform Operator.
             Map.entry("GET /api/v1/platform/backup", "service.view"),
             Map.entry("POST /api/v1/users/{id}/password-reset", "user.manage+V"),
-            Map.entry("POST /api/v1/password-resets/complete", "OPEN"),
             Map.entry("PUT /api/v1/me/password", "SESSION+V"),
+            Map.entry("PUT /api/v1/me/initial-password", "SESSION"),
             // D-181: the second factor.
             Map.entry("POST /api/v1/session/factor/registration", "OPEN"),
             Map.entry("POST /api/v1/session/factor", "OPEN"),
@@ -157,7 +153,7 @@ class RouteRulesTest {
             Map.entry("PUT /api/v1/alert-settings", "policy.manage+W"),
             Map.entry("GET /api/v1/me/alert-preferences", "device.read"),
             Map.entry("PUT /api/v1/me/alert-preferences", "device.read"),
-            // Map 12.7 (D-218): the organization's SMTP server, a test e-mail, the e-mail history.
+            // Map 12.7 (D-225): the organization's SMTP server, a test e-mail, the e-mail history.
             Map.entry("GET /api/v1/email-settings", "policy.manage+W"),
             Map.entry("PUT /api/v1/email-settings", "policy.manage+W"),
             Map.entry("POST /api/v1/email-settings/test", "policy.manage+W"),

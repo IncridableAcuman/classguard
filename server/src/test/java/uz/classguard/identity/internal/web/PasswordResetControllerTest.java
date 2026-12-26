@@ -9,7 +9,6 @@ import static org.springframework.test.web.servlet.result.MockMvcResultMatchers.
 import static org.springframework.test.web.servlet.result.MockMvcResultMatchers.jsonPath;
 import static org.springframework.test.web.servlet.result.MockMvcResultMatchers.status;
 
-import java.lang.reflect.Constructor;
 import java.time.Instant;
 import java.util.List;
 import java.util.UUID;
@@ -23,7 +22,6 @@ import org.springframework.security.web.method.annotation.AuthenticationPrincipa
 import org.springframework.test.web.servlet.MockMvc;
 import org.springframework.test.web.servlet.setup.MockMvcBuilders;
 import uz.classguard.identity.internal.reset.PasswordResets;
-import uz.classguard.identity.internal.reset.ResetToken;
 import uz.classguard.identity.internal.session.Permissions;
 import uz.classguard.organization.api.InvalidInput;
 import uz.classguard.platform.api.ConsoleAuthentication.ConsolePrincipal;
@@ -53,25 +51,21 @@ class PasswordResetControllerTest {
         SecurityContextHolder.clearContext();
     }
 
-    private static ResetToken token(String value) throws Exception {
-        Constructor<ResetToken> c = ResetToken.class.getDeclaredConstructor(String.class);
-        c.setAccessible(true);
-        return c.newInstance(value);
-    }
-
     @Test
-    void startShowsTheLinkOnceAfterTheHash() throws Exception {
+    void startShowsTheNewOneTimePasswordOnceAndIsNotStored() throws Exception {
         UUID user = UUID.randomUUID();
-        UUID id = UUID.randomUUID();
-        String value = "A".repeat(43);
         when(resets.start(eq(owner), eq(user), eq("lost"), any(), any())).thenReturn(
-                new PasswordResets.Start.Started(id, token(value), Instant.parse("2026-12-25T11:00:00Z")));
+                new PasswordResets.Start.Started(user, "k7Rm-xP3d-Ws9q-HtZ4"), new PasswordResets.Start.Busy());
         mvc.perform(post("/api/v1/users/" + user + "/password-reset").contentType(MediaType.APPLICATION_JSON)
                 .content("{\"reason\":\"lost\"}"))
                 .andExpect(status().isCreated())
-                .andExpect(jsonPath("$.id").value(id.toString()))
-                .andExpect(jsonPath("$.link").value("https://localhost:80/password-reset#" + value))
-                .andExpect(jsonPath("$.expiresAt").value("2026-12-25T11:00:00Z"));
+                .andExpect(header().string("Cache-Control", "no-store"))
+                .andExpect(jsonPath("$.userId").value(user.toString()))
+                .andExpect(jsonPath("$.temporaryPassword").value("k7Rm-xP3d-Ws9q-HtZ4"))
+                .andExpect(jsonPath("$.link").doesNotExist());
+        mvc.perform(post("/api/v1/users/" + user + "/password-reset").contentType(MediaType.APPLICATION_JSON)
+                .content("{\"reason\":\"lost\"}"))
+                .andExpect(status().isServiceUnavailable());
     }
 
     @Test
@@ -95,24 +89,20 @@ class PasswordResetControllerTest {
     }
 
     @Test
-    void completionAnswers() throws Exception {
-        String body = "{\"token\":\"t\",\"newPassword\":\"p\",\"factorCode\":\"1\"}";
-        when(resets.complete(eq("t"), eq("p"), eq("1"), any(), any()))
-                .thenReturn(new PasswordResets.Completion.Completed(), new PasswordResets.Completion.LinkRefused(),
-                        new PasswordResets.Completion.FactorRefused(),
-                        new PasswordResets.Completion.FactorNotAvailable(), new PasswordResets.Completion.Busy());
-        mvc.perform(post("/api/v1/password-resets/complete").contentType(MediaType.APPLICATION_JSON).content(body))
-                .andExpect(status().isNoContent());
-        mvc.perform(post("/api/v1/password-resets/complete").contentType(MediaType.APPLICATION_JSON).content(body))
-                .andExpect(status().isUnauthorized()).andExpect(jsonPath("$.code").value("link_refused"));
-        mvc.perform(post("/api/v1/password-resets/complete").contentType(MediaType.APPLICATION_JSON).content(body))
-                .andExpect(status().isUnauthorized()).andExpect(jsonPath("$.code").value("code_refused"));
-        mvc.perform(post("/api/v1/password-resets/complete").contentType(MediaType.APPLICATION_JSON).content(body))
-                .andExpect(status().isForbidden()).andExpect(jsonPath("$.code").value("verification_required"));
-        mvc.perform(post("/api/v1/password-resets/complete").contentType(MediaType.APPLICATION_JSON).content(body))
-                .andExpect(status().isServiceUnavailable()).andExpect(header().string("Retry-After", "5"));
-        mvc.perform(post("/api/v1/password-resets/complete").contentType(MediaType.APPLICATION_JSON).content("{"))
-                .andExpect(status().isBadRequest());
+    void theFirstOwnPasswordKeepsThisSessionAndNamesEveryRefusal() throws Exception {
+        String body = "{\"currentPassword\":\"once\",\"newPassword\":\"new\"}";
+        when(change.initial(eq(owner), eq("once"), eq("new"), any(), any())).thenReturn(
+                new uz.classguard.identity.internal.reset.PasswordChange.Result.Changed(0),
+                new uz.classguard.identity.internal.reset.PasswordChange.Result.WrongCurrentPassword(),
+                new uz.classguard.identity.internal.reset.PasswordChange.Result.NotRequired(),
+                new uz.classguard.identity.internal.reset.PasswordChange.Result.Busy());
+        var put = org.springframework.test.web.servlet.request.MockMvcRequestBuilders.put("/api/v1/me/initial-password")
+                .contentType(MediaType.APPLICATION_JSON).content(body);
+        mvc.perform(put).andExpect(status().isNoContent()).andExpect(header().doesNotExist("Set-Cookie"));
+        mvc.perform(put).andExpect(status().isUnprocessableContent())
+                .andExpect(jsonPath("$.field").value("currentPassword"));
+        mvc.perform(put).andExpect(status().isConflict()).andExpect(jsonPath("$.code").value("state_conflict"));
+        mvc.perform(put).andExpect(status().isServiceUnavailable());
     }
 
     @Test

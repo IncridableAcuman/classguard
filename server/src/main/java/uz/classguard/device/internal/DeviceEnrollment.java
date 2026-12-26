@@ -14,6 +14,7 @@ import uz.classguard.audit.api.AuditLog;
 import uz.classguard.audit.api.AuditRecord;
 import uz.classguard.audit.api.AuditResult;
 import uz.classguard.device.api.DeviceRegistration;
+import uz.classguard.organization.api.Licensing;
 import uz.classguard.platform.api.OrganizationId;
 import uz.classguard.platform.api.Row;
 import uz.classguard.platform.api.StorageSession;
@@ -37,9 +38,17 @@ class DeviceEnrollment implements DeviceRegistration {
     private static final Logger LOG = LoggerFactory.getLogger(DeviceEnrollment.class);
 
     private final AuditLog audit;
+    private final Licensing licensing;
 
+    /** Without a subscription check (tests of enrollment that are not about licensing). */
     DeviceEnrollment(AuditLog audit) {
+        this(audit, null);
+    }
+
+    /** @param licensing the subscription check of map section 17 (D-220), or {@code null} for none */
+    DeviceEnrollment(AuditLog audit, Licensing licensing) {
         this.audit = audit;
+        this.licensing = licensing;
     }
 
     @Override
@@ -77,6 +86,12 @@ class DeviceEnrollment implements DeviceRegistration {
         // 5 minutes of now()): a server clock that differs from the database clock can never refuse an enrollment.
         Instant started = s.queryOne("SELECT now() AS now").map(r -> r.getInstant("now"))
                 .orElseThrow(() -> new IllegalStateException("device registration: no database time"));
+        if (licensing != null) {
+            Optional<String> refusal = licensing.refuseEnrollment(s, started);
+            if (refusal.isPresent()) {
+                throw new NotLicensed(refusal.get());
+            }
+        }
         Duration skew = Duration.between(now, started).abs();
         if (skew.compareTo(CLOCK_SKEW_WARNING) > 0) {
             LOG.warn("device registration: the server clock differs from the database clock by {} s;"

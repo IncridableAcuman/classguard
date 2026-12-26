@@ -23,7 +23,7 @@ import uz.classguard.platform.api.Storage;
 import uz.classguard.platform.api.StorageSession;
 
 /**
- * E-mail of alerts (map 12.7, D-218).
+ * E-mail of alerts (map 12.7, D-225).
  * <ul>
  * <li>An organization names its own SMTP server ({@code policy.manage} with the whole organization, audited): host,
  * one of the ports 25, 465, 587, 2525, {@code starttls} or {@code tls} (never unencrypted), an optional user name and

@@ -123,6 +123,13 @@ public class EnrollmentRedemption {
         /** 422 {@code invalid_value} with the field. */
         record Invalid(String field) implements Outcome {
         }
+
+        /**
+         * 403 with the reason ({@code subscription_expired} or {@code device_limit_reached}, D-220): the token or code
+         * was right but the subscription allows no new computer; the token or code stays usable.
+         */
+        record NotLicensed(String reason) implements Outcome {
+        }
     }
 
     private final Storage storage;
@@ -182,7 +189,8 @@ public class EnrollmentRedemption {
         try {
             Outcome outcome = decide(request, connectionCertificates, address, requestId);
             // D-159 counts failures only: a repeat (PA-11) is a success and needs the token and the private key.
-            counts = !(outcome instanceof Outcome.Invalid) && !(outcome instanceof Outcome.Enrolled);
+            counts = !(outcome instanceof Outcome.Invalid) && !(outcome instanceof Outcome.Enrolled)
+                    && !(outcome instanceof Outcome.NotLicensed);
             return outcome;
         } catch (RuntimeException e) {
             counts = false; // 503 or 500: not a failure of the caller
@@ -239,6 +247,9 @@ public class EnrollmentRedemption {
         try {
             return storage.inOrganization(organization, Access.READ_WRITE, s -> decideLocked(s, organization, token,
                     facts, now, address, requestId));
+        } catch (DeviceRegistration.NotLicensed e) {
+            refuseInOrganization(organization, new Subject(Subject.TOKEN, token), e.reason(), address, requestId);
+            return new Outcome.NotLicensed(e.reason());
         } catch (StorageException.Conflict e) {
             if (!"23505".equals(e.sqlState())) {
                 throw e;
@@ -276,6 +287,9 @@ public class EnrollmentRedemption {
         try {
             return storage.inOrganization(organization, Access.READ_WRITE, s -> decideCodeLocked(s, organization, code,
                     facts, now, address, requestId));
+        } catch (DeviceRegistration.NotLicensed e) {
+            refuseInOrganization(organization, code, e.reason(), address, requestId);
+            return new Outcome.NotLicensed(e.reason());
         } catch (StorageException.Conflict e) {
             if (!"23505".equals(e.sqlState())) {
                 throw e;
