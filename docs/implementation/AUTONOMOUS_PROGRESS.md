@@ -710,3 +710,24 @@ table view, palette slots 1 and 2 light and dark). Checks: DeviceMetricsDatabase
 tests, agent `go test`/`go vet` for Linux and Windows, Windows build, console tsc, build and 5 new tests.
 EnrollmentBoundaryTest fails on the uncommitted device task routes of map section 11 (not this work). Charts were
 not looked at in a browser; not run on Windows. Not accepted.
+
+### Map section 12: device alerts in the console (2026-12-26)
+
+MON-03 and NOT-01 (console part). Change file 0040: `app.device_alert` (open and closed, one open per device and
+kind, closed kept 90 days), `app.alert_setting` (kinds the organization does not raise), `app.user_alert_preference`
+(kinds a user does not count as new), job row `alert_check`. `DeviceAlerts`: the job runs every minute on its own
+thread (ADR-013 lock in `app.job`, organizations from `lookup.organization_list`, application account and row rules
+per organization); kinds are the D-202 health rules (`DeviceMetrics.healthOfAll`: offline over 24 h, no metrics while
+online, agent restarts, rules failing, disk low, processor or memory high) and suspected copies; an opened alert writes
+the device history; no offline or no-metrics alert in the first 10 minutes after a server start. Routes:
+`GET /api/v1/alerts?state=open|closed` (with `fresh`), `POST /api/v1/alerts/{id}/acknowledge` (`device.manage`,
+audited), `GET/PUT /api/v1/alert-settings` (`policy.manage` + whole organization, audited),
+`GET/PUT /api/v1/me/alert-preferences`. Console: "Alerts" page (open, history, acknowledge, organization kinds, own
+kinds) and a count in the header. Checks: DeviceAlertsDatabaseTest 3/3, RouteRulesTest, OpenApiContractTest, Vitest
+alerts 2/2; At019 and At107 fail only on tables and the view of other sessions.
+
+Map 12 status: 12.1, 12.2, 12.3, 12.5, 12.6, 12.8, 12.9 built for device alerts; 12.4 security as suspected copies
+(sign-in security stays in the security notices of D-182). Open for the Product Owner: 12.7 e-mail (D-182: SMTP is a
+later decision; provider, sender address and secret needed), 12.10 escalation (NOT-03, R2), Telegram or other chat
+channels (NOT-04, R2; D-168 did not choose reports and Telegram alerts). The thresholds are those of D-202, not
+configurable yet.
