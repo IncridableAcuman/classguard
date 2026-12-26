@@ -28,6 +28,7 @@ class RolePermissionsTest {
         SRS_TABLE.put("org.manage", "Y---");
         SRS_TABLE.put("service.view", "Y---");
         SRS_TABLE.put("release.manage", "Y---");
+        SRS_TABLE.put("organization.manage", "-Y--");
         SRS_TABLE.put("user.manage", "-Y--");
         SRS_TABLE.put("audit.read", "-YY-");
         SRS_TABLE.put("device.read", "-YYY");

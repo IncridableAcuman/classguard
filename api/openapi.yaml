@@ -1689,6 +1689,51 @@ paths:
         '409': {$ref: '#/components/responses/Error'}
         '422': {$ref: '#/components/responses/Error'}
         '503': {$ref: '#/components/responses/Error'}
+  /api/v1/organization:
+    get:
+      tags: [organizations]
+      operationId: getOwnOrganization
+      summary: The own organization (map item 3.5) for every user of it
+      security:
+        - userSession: []
+      responses:
+        '200':
+          description: The settings.
+          content:
+            application/json:
+              schema: {$ref: '#/components/schemas/OrganizationSettings'}
+        '400': {$ref: '#/components/responses/Error'}
+        '401': {$ref: '#/components/responses/Error'}
+        '403': {$ref: '#/components/responses/Error'}
+    patch:
+      tags: [organizations]
+      operationId: renameOwnOrganization
+      summary: The Owner changes the display name (organization.manage); the sign-in name never changes (D-37)
+      security:
+        - userSession: []
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              type: object
+              additionalProperties: false
+              required: [name, revision]
+              properties:
+                name: {type: string, minLength: 1, maxLength: 200}
+                revision: {type: integer, minimum: 1}
+      responses:
+        '200':
+          description: The settings.
+          content:
+            application/json:
+              schema: {$ref: '#/components/schemas/OrganizationSettings'}
+        '400': {$ref: '#/components/responses/Error'}
+        '401': {$ref: '#/components/responses/Error'}
+        '403': {$ref: '#/components/responses/Error'}
+        '409': {$ref: '#/components/responses/Error'}
+        '422': {$ref: '#/components/responses/Error'}
+        '503': {$ref: '#/components/responses/Error'}
   /api/v1/branches/{id}/buildings:
     post:
       tags: [devices]
@@ -3031,6 +3076,16 @@ components:
         floorId: {type: [string, 'null'], format: uuid}
         departmentId: {type: [string, 'null'], format: uuid}
         deviceCount: {type: integer}
+        revision: {type: integer}
+    OrganizationSettings:
+      type: object
+      additionalProperties: false
+      required: [name, signInName, state, createdAt, revision]
+      properties:
+        name: {type: string}
+        signInName: {type: string}
+        state: {type: string, enum: [active, suspended]}
+        createdAt: {type: string, format: date-time}
         revision: {type: integer}
     Building:
       type: object
