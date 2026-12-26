@@ -94,7 +94,19 @@ class TenantIsolationTest {
                     // Inventory (0031, FR-INV-001) of the seed device.
                     + " INSERT INTO app.device_inventory (organization_id, device_id, collected_at, received_at,"
                     + " confirmed_at, model, unknown) SELECT " + id + ", d.id, now(), now(), now(), 'Seed model', '{}'"
-                    + " FROM app.device d WHERE d.organization_id = " + id + ";");
+                    + " FROM app.device d WHERE d.organization_id = " + id + ";"
+                    // Installed software (0035, FR-INV-001 AC-07.2) of the seed device.
+                    + " INSERT INTO app.device_software (organization_id, device_id, name, version) SELECT " + id
+                    + ", d.id, 'Seed program', '1.0' FROM app.device d WHERE d.organization_id = " + id + ";"
+                    // Metrics (0036, map section 10) of the seed device: one sample and its hour.
+                    + " INSERT INTO app.device_metric (organization_id, device_id, received_at, period_seconds, cpu_avg)"
+                    + " SELECT " + id + ", d.id, now(), 300, 12.5 FROM app.device d WHERE d.organization_id = " + id + ";"
+                    + " INSERT INTO app.device_metric_hour (organization_id, device_id, hour_start, samples)"
+                    + " SELECT " + id + ", d.id, date_trunc('hour', now()), 1 FROM app.device d"
+                    + " WHERE d.organization_id = " + id + ";");
+            // Unwanted software list (0037, APP-01).
+            sql("INSERT INTO app.unwanted_software (organization_id, id, pattern, created_at, created_by_name)"
+                    + " VALUES (" + id + ", gen_random_uuid(), 'Seed', now(), 'Seed');");
             // Groups, policies, enrollment tokens and password resets (0013 to 0016), so that every customer table
             // has rows of both organizations.
             sql("WITH g AS (INSERT INTO app.device_group (organization_id, id, name, created_at, revision) VALUES ("

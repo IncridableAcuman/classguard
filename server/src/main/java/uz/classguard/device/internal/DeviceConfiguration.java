@@ -65,6 +65,12 @@ class DeviceConfiguration {
         return new DeviceInventory(storage, identity);
     }
 
+    /** Unwanted software: patterns and findings (APP-01, application map 9.6). */
+    @Bean
+    UnwantedSoftware unwantedSoftware(Storage storage, AuditLog audit, AuditStorageState storageState) {
+        return new UnwantedSoftware(storage, audit, storageState, Clock.systemUTC());
+    }
+
     /** Who an agent is, for agent routes of other modules (classroom track C-4). */
     @Bean
     uz.classguard.device.api.AgentIdentity agentIdentity(Storage storage) {

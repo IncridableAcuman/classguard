@@ -56,6 +56,7 @@ function server(users: OrgUser[], extra: Parameters<typeof fakeServer>[0] = {}) 
     'GET /api/v1/users': { status: 200, body: { items: users, nextCursor: null, serverTime: SERVER_TIME } },
     'GET /api/v1/roles': { status: 200, body: ROLES },
     'GET /api/v1/branches': { status: 200, body: { items: BRANCHES } },
+    'GET /api/v1/users/u-2/details': { status: 200, body: { jobTitle: null, workPhone: null, revision: 3 } },
     ...extra,
   });
 }
@@ -156,6 +157,39 @@ describe('users page', () => {
     await user.selectOptions(within(dialog).getByLabelText('Role'), 'read_only_operator');
     await user.click(within(dialog).getByRole('button', { name: 'Change role' }));
     expect(await within(dialog).findByText(/last active owner/)).toBeInTheDocument();
+  });
+
+  it('saves the work details with the last revision and uses the new revision for the next change', async () => {
+    const s = server([orgUser()], {
+      'PUT /api/v1/users/u-2/details': ({ body }) =>
+        (body as { workPhone: string }).workPhone === '12'
+          ? error(422, 'invalid_value', 'workPhone')
+          : { status: 200, body: { jobTitle: 'Direktor', workPhone: '+998 71 200-00-00', revision: 4 } },
+      'PATCH /api/v1/users/u-2': { status: 200, body: orgUser({ role: 'it_administrator', revision: 5 }) },
+    });
+    renderAt('/users');
+    const user = userEvent.setup();
+    await user.click(await screen.findByRole('button', { name: 'Manage Bobur Teacher' }));
+    const form = await screen.findByRole('form', { name: 'Work details of Bobur Teacher' });
+    await user.type(within(form).getByLabelText('Job title'), 'Direktor');
+    await user.type(within(form).getByLabelText('Work phone'), 'abc');
+    await user.click(within(form).getByRole('button', { name: 'Save work details' }));
+    expect(within(form).getByText(/Write the phone with digits/)).toBeInTheDocument();
+    expect(s.callsTo('PUT /api/v1/users/u-2/details')).toHaveLength(0);
+    await user.clear(within(form).getByLabelText('Work phone'));
+    await user.type(within(form).getByLabelText('Work phone'), '+998 71 200-00-00');
+    await user.click(within(form).getByRole('button', { name: 'Save work details' }));
+    expect(await screen.findByText(/Work details of Bobur Teacher saved/)).toBeInTheDocument();
+    expect(s.callsTo('PUT /api/v1/users/u-2/details')[0]?.body).toEqual({
+      jobTitle: 'Direktor',
+      workPhone: '+998 71 200-00-00',
+      revision: 3,
+    });
+    const dialog = screen.getByRole('dialog', { name: 'Manage Bobur Teacher' });
+    await user.selectOptions(within(dialog).getByLabelText('Role'), 'it_administrator');
+    await user.click(within(dialog).getByRole('button', { name: 'Change role' }));
+    expect(await screen.findByText(/is now IT Administrator/)).toBeInTheDocument();
+    expect(s.callsTo('PATCH /api/v1/users/u-2')[0]?.body).toEqual({ role: 'it_administrator', revision: 4 });
   });
 
   it('changes the scope alone and disables a user after confirmation', async () => {

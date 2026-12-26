@@ -59,6 +59,8 @@ class DirectoryController {
         item.put("id", p.id().toString());
         item.put("name", p.name());
         item.put("email", p.email());
+        item.put("jobTitle", p.jobTitle());
+        item.put("workPhone", p.workPhone());
         item.put("role", p.role());
         item.put("customRoleName", p.customRoleName());
         Map<String, Object> department = null;

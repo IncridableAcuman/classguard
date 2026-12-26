@@ -69,7 +69,7 @@ export function InventorySection({ deviceId }: { deviceId: string }) {
         </>
       )}
       <p className="text-muted-foreground">
-        Installed software, health (disk encryption, firewall, screen lock) and policy results are not collected yet.
+        Health (disk encryption, firewall, screen lock) and policy results are not collected yet.
       </p>
     </Card>
   );

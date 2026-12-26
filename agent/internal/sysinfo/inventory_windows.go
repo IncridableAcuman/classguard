@@ -74,6 +74,7 @@ func CollectInventory() Inventory {
 	}
 	inv.SystemBuild = build
 	inv.Architecture = runtime.GOARCH
+	inv.collectSoftware()
 	return inv
 }
 

@@ -1,0 +1,15 @@
+package uz.classguard.device.internal;
+
+import org.springframework.context.annotation.Bean;
+import org.springframework.context.annotation.Configuration;
+import uz.classguard.platform.api.Storage;
+
+/** Technical metrics and health of devices (map section 10, D-200 to D-203). */
+@Configuration(proxyBeanMethods = false)
+class MonitoringConfiguration {
+
+    @Bean
+    DeviceMetrics deviceMetrics(Storage storage, uz.classguard.device.api.AgentIdentity identity) {
+        return new DeviceMetrics(storage, identity);
+    }
+}

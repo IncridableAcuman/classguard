@@ -160,6 +160,57 @@ paths:
         '415': {$ref: '#/components/responses/Error'}
         '422': {$ref: '#/components/responses/Error'}
         '503': {$ref: '#/components/responses/Error'}
+  /agent/v1/metrics:
+    put:
+      tags: [agent]
+      operationId: agentMetrics
+      summary: Technical metrics of the device every 5 minutes (map section 10, D-200)
+      description: >-
+        Only on the agent TLS name, with the device key in TLS, checked like the heartbeat (401 credential_refused,
+        403 organization_suspended). Only an active device that is not a suspected copy: otherwise 409
+        device_not_active. A sample less than 4 minutes after the last one gives 429 too_soon with Retry-After.
+        Processor use is the average and highest of the period; network bytes are those of the period. A value that
+        could not be read is left out. Nothing about processes, sites, files or accounts; any other field is refused.
+        Samples are kept 7 days, hourly sums 90 days (D-201).
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              type: object
+              additionalProperties: false
+              required: [periodSeconds]
+              properties:
+                periodSeconds: {type: integer, minimum: 30, maximum: 3600}
+                cpuAvg: {type: [number, 'null'], minimum: 0, maximum: 100}
+                cpuMax: {type: [number, 'null'], minimum: 0, maximum: 100}
+                memoryUsedBytes: {type: [integer, 'null'], format: int64, minimum: 0}
+                memoryTotalBytes: {type: [integer, 'null'], format: int64, minimum: 1}
+                diskUsedBytes: {type: [integer, 'null'], format: int64, minimum: 0}
+                diskTotalBytes: {type: [integer, 'null'], format: int64, minimum: 1}
+                netSentBytes: {type: [integer, 'null'], format: int64, minimum: 0}
+                netReceivedBytes: {type: [integer, 'null'], format: int64, minimum: 0}
+                uptimeSeconds: {type: [integer, 'null'], format: int64, minimum: 0}
+                agentUptimeSeconds: {type: [integer, 'null'], format: int64, minimum: 0}
+                rulesFailing: {type: [boolean, 'null']}
+      responses:
+        '200':
+          description: Stored.
+          content:
+            application/json:
+              schema:
+                type: object
+                additionalProperties: false
+                required: [result]
+                properties:
+                  result: {type: string, const: stored}
+        '400': {$ref: '#/components/responses/Error'}
+        '401': {$ref: '#/components/responses/Error'}
+        '403': {$ref: '#/components/responses/Error'}
+        '409': {$ref: '#/components/responses/Error'}
+        '422': {$ref: '#/components/responses/Error'}
+        '429': {$ref: '#/components/responses/Error'}
+        '503': {$ref: '#/components/responses/Error'}
   /agent/v1/inventory:
     put:
       tags: [agent]
@@ -202,8 +253,20 @@ paths:
                 architecture: {type: [string, 'null'], maxLength: 40}
                 unknown:
                   type: [object, 'null']
-                  propertyNames: {enum: [hostName, manufacturer, model, serialNumber, processor, processorCores, memoryBytes, diskBytes, diskFreeBytes, systemName, systemVersion, systemBuild, architecture]}
+                  propertyNames: {enum: [hostName, manufacturer, model, serialNumber, processor, processorCores, memoryBytes, diskBytes, diskFreeBytes, systemName, systemVersion, systemBuild, architecture, software]}
                   additionalProperties: {type: string, minLength: 1, maxLength: 200}
+                software:
+                  type: [array, 'null']
+                  maxItems: 3000
+                  description: 'The installed programs (AC-07.2); replaces the stored list. Absent or null keeps it (a reason may be given in unknown.software). A repeated name and version is kept once.'
+                  items:
+                    type: object
+                    additionalProperties: false
+                    required: [name]
+                    properties:
+                      name: {type: string, minLength: 1, maxLength: 200}
+                      version: {type: [string, 'null'], maxLength: 100}
+                      publisher: {type: [string, 'null'], maxLength: 200}
       responses:
         '200':
           description: Stored or confirmed.
@@ -573,6 +636,134 @@ paths:
         '401':
           $ref: '#/components/responses/Error'
         '403':
+          $ref: '#/components/responses/Error'
+        '422':
+          $ref: '#/components/responses/Error'
+        '503':
+          $ref: '#/components/responses/Error'
+  /api/v1/me/details:
+    get:
+      tags: [users]
+      operationId: getOwnWorkDetails
+      summary: Own work details for the employee directory (D-194)
+      description: Every open session; a platform operator gets empty fields.
+      security:
+        - userSession: []
+      responses:
+        '200':
+          description: The own details.
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/WorkDetails'
+        '401':
+          $ref: '#/components/responses/Error'
+        '503':
+          $ref: '#/components/responses/Error'
+    put:
+      tags: [users]
+      operationId: changeOwnWorkDetails
+      summary: Change the own job title and work phone (D-194)
+      description: >-
+        Every open session of an organization. An empty or missing field clears it. One audit record
+        user.details_changed; the same values change nothing. 422 invalid_value for a wrong value.
+      security:
+        - userSession: []
+      parameters:
+        - $ref: '#/components/parameters/Origin'
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              $ref: '#/components/schemas/WorkDetailsRequest'
+      responses:
+        '200':
+          description: The changed details.
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/WorkDetails'
+        '400':
+          $ref: '#/components/responses/Error'
+        '401':
+          $ref: '#/components/responses/Error'
+        '404':
+          $ref: '#/components/responses/Error'
+        '422':
+          $ref: '#/components/responses/Error'
+        '503':
+          $ref: '#/components/responses/Error'
+  /api/v1/users/{id}/details:
+    get:
+      tags: [users]
+      operationId: getWorkDetails
+      summary: Work details of a user (D-194)
+      description: user.manage; 404 for an unknown or foreign identifier or a user outside the actor's scope (D-187).
+      security:
+        - userSession: []
+      parameters:
+        - name: id
+          in: path
+          required: true
+          schema:
+            type: string
+      responses:
+        '200':
+          description: The details with the user's revision.
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/WorkDetails'
+        '401':
+          $ref: '#/components/responses/Error'
+        '403':
+          $ref: '#/components/responses/Error'
+        '404':
+          $ref: '#/components/responses/Error'
+        '503':
+          $ref: '#/components/responses/Error'
+    put:
+      tags: [users]
+      operationId: changeWorkDetails
+      summary: Change the job title and work phone of a user (D-194)
+      description: >-
+        user.manage with the last known revision. 404 for a user outside the actor's scope, 403 permission_missing
+        for a user beyond the actor's own permissions (D-187), 409 old_revision, 422 invalid_value. Sessions stay
+        open. One audit record user.details_changed.
+      security:
+        - userSession: []
+      parameters:
+        - $ref: '#/components/parameters/Origin'
+        - name: id
+          in: path
+          required: true
+          schema:
+            type: string
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              allOf:
+                - $ref: '#/components/schemas/WorkDetailsRequest'
+              required: [revision]
+      responses:
+        '200':
+          description: The changed details.
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/WorkDetails'
+        '400':
+          $ref: '#/components/responses/Error'
+        '401':
+          $ref: '#/components/responses/Error'
+        '403':
+          $ref: '#/components/responses/Error'
+        '404':
+          $ref: '#/components/responses/Error'
+        '409':
           $ref: '#/components/responses/Error'
         '422':
           $ref: '#/components/responses/Error'
@@ -1650,6 +1841,265 @@ paths:
         '401': {$ref: '#/components/responses/Error'}
         '403': {$ref: '#/components/responses/Error'}
         '404': {$ref: '#/components/responses/Error'}
+        '422': {$ref: '#/components/responses/Error'}
+        '503': {$ref: '#/components/responses/Error'}
+  /api/v1/unwanted-software:
+    get:
+      tags: [devices]
+      operationId: listUnwantedSoftware
+      summary: The organization's unwanted software patterns (APP-01)
+      description: >-
+        device.read. A program matches a pattern when its name contains it, case ignored. devices counts only the
+        computers the reader reaches. Detection only: nothing is blocked or removed.
+      security:
+        - userSession: []
+      responses:
+        '200':
+          description: The patterns.
+          content:
+            application/json:
+              schema:
+                type: object
+                additionalProperties: false
+                required: [items]
+                properties:
+                  items: {type: array, items: {$ref: '#/components/schemas/UnwantedPattern'}}
+        '401': {$ref: '#/components/responses/Error'}
+        '403': {$ref: '#/components/responses/Error'}
+        '429': {$ref: '#/components/responses/Error'}
+    post:
+      tags: [devices]
+      operationId: addUnwantedSoftware
+      summary: List a program name pattern as unwanted (APP-01)
+      description: policy.manage with the whole organization; at most 200 patterns (409 state_conflict); audited.
+      security:
+        - userSession: []
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              type: object
+              additionalProperties: false
+              required: [pattern]
+              properties:
+                pattern: {type: string, minLength: 2, maxLength: 100}
+                note: {type: [string, 'null'], maxLength: 200}
+      responses:
+        '201':
+          description: Listed.
+          content:
+            application/json:
+              schema: {$ref: '#/components/schemas/UnwantedPattern'}
+        '400': {$ref: '#/components/responses/Error'}
+        '401': {$ref: '#/components/responses/Error'}
+        '403': {$ref: '#/components/responses/Error'}
+        '409': {$ref: '#/components/responses/Error'}
+        '422': {$ref: '#/components/responses/Error'}
+        '429': {$ref: '#/components/responses/Error'}
+  /api/v1/unwanted-software/findings:
+    get:
+      tags: [devices]
+      operationId: listUnwantedSoftwareFindings
+      summary: Programs on computers that match an unwanted pattern (APP-01)
+      description: >-
+        device.read; only computers the reader reaches, not retired; at most 2000 entries (truncated). Names come from
+        the device and may be false: shown as plain text only.
+      security:
+        - userSession: []
+      responses:
+        '200':
+          description: The findings.
+          content:
+            application/json:
+              schema:
+                type: object
+                additionalProperties: false
+                required: [items, truncated]
+                properties:
+                  truncated: {type: boolean}
+                  items:
+                    type: array
+                    items:
+                      type: object
+                      additionalProperties: false
+                      required: [deviceId, deviceName, program, version, patternId, pattern]
+                      properties:
+                        deviceId: {type: string, format: uuid}
+                        deviceName: {type: string}
+                        program: {type: string}
+                        version: {type: [string, 'null']}
+                        patternId: {type: string, format: uuid}
+                        pattern: {type: string}
+        '401': {$ref: '#/components/responses/Error'}
+        '403': {$ref: '#/components/responses/Error'}
+        '429': {$ref: '#/components/responses/Error'}
+  /api/v1/unwanted-software/{id}:
+    delete:
+      tags: [devices]
+      operationId: removeUnwantedSoftware
+      summary: Remove an unwanted software pattern (APP-01)
+      description: policy.manage with the whole organization; audited.
+      security:
+        - userSession: []
+      parameters:
+        - {name: id, in: path, required: true, schema: {type: string, format: uuid}}
+      responses:
+        '204': {description: Removed.}
+        '401': {$ref: '#/components/responses/Error'}
+        '403': {$ref: '#/components/responses/Error'}
+        '404': {$ref: '#/components/responses/Error'}
+        '429': {$ref: '#/components/responses/Error'}
+  /api/v1/devices/{id}/software:
+    get:
+      tags: [devices]
+      operationId: getDeviceSoftware
+      summary: The installed software of a device (FR-INV-001 AC-07.2)
+      description: >-
+        device.read; a device out of the reader's room reach is 404 like a foreign one. software is null while the
+        agent reported no program list. search keeps the programs whose name contains it (case ignored); total counts
+        all. Names come from the device and may be false: shown as plain text only.
+      security:
+        - userSession: []
+      parameters:
+        - {name: id, in: path, required: true, schema: {type: string, format: uuid}}
+        - {name: search, in: query, required: false, schema: {type: string, maxLength: 100}}
+      responses:
+        '200':
+          description: The software list, or null.
+          content:
+            application/json:
+              schema:
+                type: object
+                additionalProperties: false
+                required: [software]
+                properties:
+                  software:
+                    oneOf:
+                      - {type: 'null'}
+                      - type: object
+                        additionalProperties: false
+                        required: [collectedAt, total, items]
+                        properties:
+                          collectedAt: {type: string, format: date-time}
+                          total: {type: integer, minimum: 0, maximum: 3000}
+                          items:
+                            type: array
+                            items:
+                              type: object
+                              additionalProperties: false
+                              required: [name, version, publisher]
+                              properties:
+                                name: {type: string}
+                                version: {type: [string, 'null']}
+                                publisher: {type: [string, 'null']}
+        '401': {$ref: '#/components/responses/Error'}
+        '403': {$ref: '#/components/responses/Error'}
+        '404': {$ref: '#/components/responses/Error'}
+        '422': {$ref: '#/components/responses/Error'}
+        '429': {$ref: '#/components/responses/Error'}
+  /api/v1/devices/{id}/metrics:
+    get:
+      tags: [devices]
+      operationId: getDeviceMetrics
+      summary: Metrics of a device for 24 hours (samples), 7 or 90 days (hours), with its health (map section 10)
+      security:
+        - userSession: []
+      parameters:
+        - {name: id, in: path, required: true, schema: {type: string, format: uuid}}
+        - {name: range, in: query, required: false, schema: {type: string, enum: ['24h', '7d', '90d'], default: '24h'}}
+      responses:
+        '200':
+          description: The points oldest first, the latest sample and the health findings (D-202).
+          content:
+            application/json:
+              schema:
+                type: object
+                additionalProperties: false
+                required: [range, latest, issues, points]
+                properties:
+                  range: {type: string}
+                  latest: {oneOf: [{$ref: '#/components/schemas/MetricLatest'}, {type: 'null'}]}
+                  issues: {type: array, items: {$ref: '#/components/schemas/HealthIssue'}}
+                  points:
+                    type: array
+                    items:
+                      type: object
+                      additionalProperties: false
+                      required: [at, cpuAvg, cpuMax, memoryUsedBytes, memoryTotalBytes, diskUsedBytes, diskTotalBytes, netSentBytes, netReceivedBytes]
+                      properties:
+                        at: {type: string, format: date-time}
+                        cpuAvg: {type: [number, 'null']}
+                        cpuMax: {type: [number, 'null']}
+                        memoryUsedBytes: {type: [integer, 'null'], format: int64}
+                        memoryTotalBytes: {type: [integer, 'null'], format: int64}
+                        diskUsedBytes: {type: [integer, 'null'], format: int64}
+                        diskTotalBytes: {type: [integer, 'null'], format: int64}
+                        netSentBytes: {type: [integer, 'null'], format: int64}
+                        netReceivedBytes: {type: [integer, 'null'], format: int64}
+        '401': {$ref: '#/components/responses/Error'}
+        '403': {$ref: '#/components/responses/Error'}
+        '404': {$ref: '#/components/responses/Error'}
+        '422': {$ref: '#/components/responses/Error'}
+        '503': {$ref: '#/components/responses/Error'}
+  /api/v1/monitoring:
+    get:
+      tags: [devices]
+      operationId: getMonitoring
+      summary: Connection and health of every pending or active device the reader reaches (map 10.13)
+      security:
+        - userSession: []
+      parameters:
+        - {name: branchId, in: query, required: false, schema: {type: string, format: uuid}}
+        - {name: roomId, in: query, required: false, schema: {type: string, format: uuid}}
+      responses:
+        '200':
+          description: Counts and the devices by name.
+          content:
+            application/json:
+              schema:
+                type: object
+                additionalProperties: false
+                required: [serverTime, summary, items]
+                properties:
+                  serverTime: {type: string, format: date-time}
+                  summary:
+                    type: object
+                    additionalProperties: false
+                    required: [total, connections, withIssues, critical, issues]
+                    properties:
+                      total: {type: integer}
+                      connections:
+                        type: object
+                        additionalProperties: false
+                        required: [online, offline, never_connected]
+                        properties:
+                          online: {type: integer}
+                          offline: {type: integer}
+                          never_connected: {type: integer}
+                      withIssues: {type: integer}
+                      critical: {type: integer}
+                      issues: {type: object, additionalProperties: {type: integer}}
+                  items:
+                    type: array
+                    items:
+                      type: object
+                      additionalProperties: false
+                      required: [id, name, os, state, connection, lastSeen, agentVersion, room, branch, latest, issues]
+                      properties:
+                        id: {type: string, format: uuid}
+                        name: {type: string}
+                        os: {type: string}
+                        state: {type: string, enum: [pending, active]}
+                        connection: {type: string, enum: [online, offline, never_connected]}
+                        lastSeen: {type: [string, 'null'], format: date-time}
+                        agentVersion: {type: [string, 'null']}
+                        room: {oneOf: [{$ref: '#/components/schemas/RoomRef'}, {type: 'null'}]}
+                        branch: {oneOf: [{$ref: '#/components/schemas/RoomRef'}, {type: 'null'}]}
+                        latest: {oneOf: [{$ref: '#/components/schemas/MetricLatest'}, {type: 'null'}]}
+                        issues: {type: array, items: {$ref: '#/components/schemas/HealthIssue'}}
+        '401': {$ref: '#/components/responses/Error'}
+        '403': {$ref: '#/components/responses/Error'}
         '422': {$ref: '#/components/responses/Error'}
         '503': {$ref: '#/components/responses/Error'}
   /api/v1/devices/{id}/inventory:
@@ -3915,6 +4365,17 @@ components:
         state: {type: string, enum: [pending, active, revoked, retired]}
         retirementRequestedAt: {type: [string, 'null'], format: date-time}
         revision: {type: integer}
+    UnwantedPattern:
+      type: object
+      additionalProperties: false
+      required: [id, pattern, note, createdAt, createdByName, devices]
+      properties:
+        id: {type: string, format: uuid}
+        pattern: {type: string}
+        note: {type: [string, 'null']}
+        createdAt: {type: string, format: date-time}
+        createdByName: {type: string}
+        devices: {type: integer, minimum: 0, description: 'Reached computers (not retired) with a matching program.'}
     DeviceInventory:
       type: object
       additionalProperties: false
@@ -4077,6 +4538,27 @@ components:
         entries: {type: integer, description: Domains and pages of the draft.}
         currentVersion: {type: [integer, 'null']}
         rooms: {type: array, items: {$ref: '#/components/schemas/RoomRef'}}
+    MetricLatest:
+      type: object
+      additionalProperties: false
+      required: [receivedAt, uptimeSeconds, agentUptimeSeconds, rulesFailing, cpuAvg, memoryUsedBytes, memoryTotalBytes, diskUsedBytes, diskTotalBytes]
+      properties:
+        receivedAt: {type: string, format: date-time}
+        uptimeSeconds: {type: [integer, 'null'], format: int64}
+        agentUptimeSeconds: {type: [integer, 'null'], format: int64}
+        rulesFailing: {type: [boolean, 'null']}
+        cpuAvg: {type: [number, 'null']}
+        memoryUsedBytes: {type: [integer, 'null'], format: int64}
+        memoryTotalBytes: {type: [integer, 'null'], format: int64}
+        diskUsedBytes: {type: [integer, 'null'], format: int64}
+        diskTotalBytes: {type: [integer, 'null'], format: int64}
+    HealthIssue:
+      type: object
+      additionalProperties: false
+      required: [kind, level]
+      properties:
+        kind: {type: string, enum: [disk_low, memory_high, cpu_high, rules_failing, agent_restarts, metrics_missing, offline_long]}
+        level: {type: string, enum: [warning, critical]}
     RuleSetRef:
       type: object
       additionalProperties: false
@@ -4368,10 +4850,36 @@ components:
           items:
             type: string
             format: uuid
+    WorkDetails:
+      type: object
+      additionalProperties: false
+      required: [jobTitle, workPhone, revision]
+      properties:
+        jobTitle:
+          type: [string, 'null']
+          maxLength: 100
+        workPhone:
+          type: [string, 'null']
+          maxLength: 32
+        revision:
+          type: integer
+    WorkDetailsRequest:
+      type: object
+      additionalProperties: false
+      properties:
+        jobTitle:
+          type: [string, 'null']
+          maxLength: 100
+        workPhone:
+          type: [string, 'null']
+          description: An optional +, then digits, spaces, hyphens and brackets; 5 to 32 characters.
+          maxLength: 32
+        revision:
+          type: integer
     DirectoryPerson:
       type: object
       additionalProperties: false
-      required: [id, name, email, role, customRoleName, department, scope]
+      required: [id, name, email, jobTitle, workPhone, role, customRoleName, department, scope]
       properties:
         id:
           type: string
@@ -4380,6 +4888,10 @@ components:
           type: string
         email:
           type: string
+        jobTitle:
+          type: [string, 'null']
+        workPhone:
+          type: [string, 'null']
         role:
           type: string
           enum: [owner, it_administrator, read_only_operator, custom]

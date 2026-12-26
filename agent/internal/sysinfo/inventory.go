@@ -13,6 +13,8 @@ type Inventory struct {
 	MemoryBytes, DiskBytes, DiskFreeBytes                  uint64
 	SystemName, SystemVersion, SystemBuild, Architecture   string
 	Unknown                                                map[string]string
+	// Software is the installed programs; nil when the list could not be read (reason in Unknown["software"]).
+	Software []Program
 }
 
 // set stores a text value, or the reason why it is unknown (an error, or a placeholder of the manufacturer).

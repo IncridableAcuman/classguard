@@ -3,7 +3,8 @@ import { History, KeyRound, LogOut, Search, ShieldCheck, Upload, UserCheck, User
 import { api } from '../api/endpoints';
 import { ApiError, describeError } from '../api/client';
 import type { OneTimeLink, OrgUser, Roles } from '../api/users';
-import { roleName, scopeSummary, usersApi } from '../api/users';
+import { detailsApi, roleName, scopeSummary, usersApi } from '../api/users';
+import { WorkDetailsForm } from './WorkDetailsForm';
 import { useAuth } from '../auth/AuthContext';
 import { Dialog } from '../components/Dialog';
 import { Pager } from '../components/Pager';
@@ -694,6 +695,18 @@ function ManageDialog({
             </div>
           </section>
 
+          <section aria-labelledby="work-details-title" className="rounded-xl border p-4">
+            <h3 id="work-details-title" className="mb-3 text-sm font-semibold">Work details</h3>
+            <UserWorkDetails
+              user={user}
+              onSaved={(revision) => {
+                toast('success', `Work details of ${user.name} saved.`);
+                onChanged({ ...user, revision });
+              }}
+              onStale={onStale}
+            />
+          </section>
+
           <section aria-labelledby="access-title" className="rounded-xl border p-4">
             <h3 id="access-title" className="mb-3 text-sm font-semibold">Access</h3>
             {resetLink && (
@@ -775,6 +788,36 @@ function ManageDialog({
 }
 
 /** What the user did, newest first: audit records with them as actor (map 4.10, GET /api/v1/audit-events?actor). */
+/**
+ * Job title and work phone of a user (D-194). A change raises the user's revision, so the dialog takes the new one for
+ * its next change of role, scope or state.
+ */
+function UserWorkDetails({ user, onSaved, onStale }: { user: OrgUser; onSaved: (revision: number) => void; onStale: () => void }) {
+  const details = useLoad((signal) => detailsApi.of(user.id, signal), [user.id]);
+  if (details.loading && !details.data) return <Loading label="Loading work details" />;
+  if (details.error) return <ErrorState message={userError(details.error)} onRetry={details.reload} />;
+  return (
+    <WorkDetailsForm
+      key={details.data!.revision}
+      details={details.data!}
+      label={`Work details of ${user.name}`}
+      onSave={async (jobTitle, workPhone) => {
+        try {
+          const saved = await detailsApi.change(user.id, jobTitle, workPhone, details.data!.revision);
+          details.replace(saved);
+          onSaved(saved.revision);
+        } catch (failure) {
+          if (failure instanceof ApiError && failure.code === 'old_revision') {
+            onStale();
+            details.reload();
+          }
+          throw failure;
+        }
+      }}
+    />
+  );
+}
+
 function Activity({ userId }: { userId: string }) {
   const events = useLoad((signal) => usersApi.activityOf(userId, undefined, signal), [userId]);
   if (events.loading && !events.data) return <Loading label="Loading activity" />;

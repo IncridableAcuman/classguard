@@ -32,7 +32,12 @@ import uz.classguard.platform.api.StorageSession;
  * <li>{@code GET /api/v1/devices/{id}/inventory} ({@code device.read}, room reach of D-186): the stored values with the
  * collection time, the time of the last full report and of the last confirmation.</li>
  * </ul>
- * <b>Not built:</b> installed software (AC-07.2), basic health (FR-INV-002), missing updates (FR-INV-004) and the
+ * <li>Installed software (AC-07.2, application map 9.1, 9.5): the optional {@code software} list of a full report
+ * replaces the stored list ({@code app.device_software}); absent, the stored list stays. The first list writes
+ * "software received", later installs, removals and version changes one "software changed" history entry.
+ * {@code GET /api/v1/devices/{id}/software} lists it, optionally filtered by a name search.</li>
+ * </ul>
+ * <b>Not built:</b> basic health (FR-INV-002), missing updates (FR-INV-004) and the
  * on-request collection through a task (FR-AGENT-006); the agent reports after its start and every 24 hours.
  */
 public class DeviceInventory {
@@ -92,8 +97,23 @@ public class DeviceInventory {
         }
     }
 
-    /** One report: {@code unchanged} without facts, or the facts. */
-    public record Report(Instant collectedAt, boolean unchanged, Facts facts) {
+    /** Most programs one device may report. */
+    public static final int MAX_PROGRAMS = 3000;
+    static final int MAX_SUMMARY = 500;
+
+    /** One installed program; {@code version} is empty when the system names none. */
+    public record Program(String name, String version, String publisher) {
+    }
+
+    /** One report: {@code unchanged} without facts, or the facts with the installed software when collected. */
+    public record Report(Instant collectedAt, boolean unchanged, Facts facts, List<Program> software) {
+        public Report(Instant collectedAt, boolean unchanged, Facts facts) {
+            this(collectedAt, unchanged, facts, null);
+        }
+    }
+
+    /** The stored software list of a device: collection time, number of programs, those matching the search. */
+    public record Software(Instant collectedAt, int total, List<Program> items) {
     }
 
     public sealed interface Outcome {
@@ -133,7 +153,7 @@ public class DeviceInventory {
     private static final JsonMapper JSON = JsonMapper.builder().build();
     private static final String COLUMNS = "collected_at, received_at, confirmed_at, host_name, manufacturer, model,"
             + " serial_number, processor, processor_cores, memory_bytes, disk_bytes, disk_free_bytes, system_name,"
-            + " system_version, system_build, architecture, unknown::text AS unknown";
+            + " system_version, system_build, architecture, unknown::text AS unknown, software_count";
 
     private final Storage storage;
     private final AgentIdentity identity;
@@ -214,6 +234,7 @@ public class DeviceInventory {
             changed = List.of();
             history(s, organization, device.device(), now, "inventory_received",
                     "First hardware and system inventory received.");
+            software(s, organization, device.device(), now, false, report.software());
         } else {
             changed = changes(facts(before.get()), f);
             List<Object> parameters = new ArrayList<>(List.of(collected, now, now));
@@ -229,8 +250,113 @@ public class DeviceInventory {
                 history(s, organization, device.device(), now, "inventory_changed",
                         "Inventory changed: " + String.join(", ", changed) + ".");
             }
+            software(s, organization, device.device(), now, before.get().getLong("software_count") != null,
+                    report.software());
         }
         return new Outcome.Stored(before.isEmpty(), changed);
+    }
+
+    /** Replaces the stored software list with a reported one and writes the history entry. */
+    private static void software(StorageSession s, OrganizationId organization, UUID device, Instant now,
+            boolean hadList, List<Program> software) {
+        if (software == null) {
+            return;
+        }
+        List<Program> before = hadList ? programs(s, device, null) : List.of();
+        s.update("DELETE FROM app.device_software WHERE device_id = ?", device);
+        for (Program p : software) {
+            s.update("INSERT INTO app.device_software (organization_id, device_id, name, version, publisher)"
+                    + " VALUES (?, ?, ?, ?, ?)", organization, device, p.name(), p.version(), p.publisher());
+        }
+        s.update("UPDATE app.device_inventory SET software_count = ? WHERE device_id = ?", software.size(), device);
+        if (!hadList) {
+            history(s, organization, device, now, "software_received", "Installed software received: "
+                    + software.size() + (software.size() == 1 ? " program." : " programs."));
+            return;
+        }
+        String changes = softwareChanges(before, software);
+        if (changes != null) {
+            history(s, organization, device, now, "software_changed", changes);
+        }
+    }
+
+    private static List<Program> programs(StorageSession s, UUID device, String search) {
+        String filter = search == null ? "" : " AND strpos(lower(name), ?) > 0";
+        Object[] parameters = search == null ? new Object[] {device} : new Object[] {device, search.toLowerCase()};
+        return s.query("SELECT name, version, publisher FROM app.device_software WHERE device_id = ?" + filter
+                + " ORDER BY lower(name), name, version", parameters).stream()
+                .map(r -> new Program(r.getString("name"), r.getString("version"), r.getString("publisher")))
+                .toList();
+    }
+
+    /**
+     * The history text of a software change, or {@code null} when no program was installed, removed or changed its
+     * version; at most {@link #MAX_SUMMARY} characters, the rest counted.
+     */
+    static String softwareChanges(List<Program> before, List<Program> after) {
+        Map<String, java.util.SortedSet<String>> old = versions(before);
+        Map<String, java.util.SortedSet<String>> now = versions(after);
+        List<String> installed = new ArrayList<>();
+        List<String> removed = new ArrayList<>();
+        List<String> updated = new ArrayList<>();
+        for (Map.Entry<String, java.util.SortedSet<String>> e : now.entrySet()) {
+            java.util.SortedSet<String> was = old.get(e.getKey());
+            if (was == null) {
+                installed.add(named(e.getKey(), e.getValue()));
+            } else if (!was.equals(e.getValue())) {
+                updated.add(e.getKey() + " " + shown(was) + " → " + shown(e.getValue()));
+            }
+        }
+        for (Map.Entry<String, java.util.SortedSet<String>> e : old.entrySet()) {
+            if (!now.containsKey(e.getKey())) {
+                removed.add(named(e.getKey(), e.getValue()));
+            }
+        }
+        if (installed.isEmpty() && removed.isEmpty() && updated.isEmpty()) {
+            return null;
+        }
+        List<String> parts = new ArrayList<>();
+        for (String p : installed) {
+            parts.add("installed " + p);
+        }
+        for (String p : updated) {
+            parts.add("updated " + p);
+        }
+        for (String p : removed) {
+            parts.add("removed " + p);
+        }
+        StringBuilder text = new StringBuilder("Software changed: ");
+        int shown = 0;
+        for (String part : parts) {
+            String next = (shown == 0 ? "" : "; ") + part;
+            String rest = " (+" + (parts.size() - shown - 1) + " more).";
+            if (text.length() + next.length() + (shown == parts.size() - 1 ? 1 : rest.length()) > MAX_SUMMARY) {
+                break;
+            }
+            text.append(next);
+            shown++;
+        }
+        if (shown == 0) {
+            return "Software changed: " + parts.size() + " programs.";
+        }
+        return text + (shown < parts.size() ? " (+" + (parts.size() - shown) + " more)." : ".");
+    }
+
+    private static Map<String, java.util.SortedSet<String>> versions(List<Program> programs) {
+        Map<String, java.util.SortedSet<String>> map = new TreeMap<>(String.CASE_INSENSITIVE_ORDER);
+        for (Program p : programs) {
+            map.computeIfAbsent(p.name(), k -> new java.util.TreeSet<>()).add(p.version());
+        }
+        return map;
+    }
+
+    private static String named(String name, java.util.SortedSet<String> versions) {
+        String v = shown(versions);
+        return v.isEmpty() ? name : name + " " + v;
+    }
+
+    private static String shown(java.util.SortedSet<String> versions) {
+        return String.join(", ", versions.stream().filter(v -> !v.isEmpty()).toList());
     }
 
     /** The labels of the changed values, in the order of §7.3; the free disk space is left out (it always moves). */
@@ -274,6 +400,24 @@ public class DeviceInventory {
         });
     }
 
+    /**
+     * The installed software of a device the reader reaches: empty for a foreign or unreached device; inside, empty
+     * while no list was received. {@code search} filters names (case ignored).
+     */
+    public Optional<Optional<Software>> software(ConsolePrincipal reader, UUID device, String search) {
+        String term = search == null || search.isBlank() ? null : search.strip();
+        return storage.inOrganization(reader.organization(), Access.READ_ONLY, s -> {
+            if (s.queryOne("SELECT id FROM app.device WHERE id = ?", device).isEmpty()
+                    || !DeviceScope.reaches(s, reader, device)) {
+                return Optional.<Optional<Software>>empty();
+            }
+            Optional<Row> inv = s.queryOne("SELECT collected_at, software_count FROM app.device_inventory"
+                    + " WHERE device_id = ? AND software_count IS NOT NULL", device);
+            return Optional.of(inv.map(r -> new Software(r.getInstant("collected_at"),
+                    r.getLong("software_count").intValue(), programs(s, device, term))));
+        });
+    }
+
     @SuppressWarnings("unchecked")
     private static Facts facts(Row r) {
         Map<String, String> unknown = JSON.readValue(r.getString("unknown"), TreeMap.class);
@@ -296,7 +440,7 @@ public class DeviceInventory {
             throw new DeviceRegistration.InvalidFact("collectedAt");
         }
         if (r.unchanged()) {
-            if (r.facts() != null) {
+            if (r.facts() != null || r.software() != null) {
                 throw new DeviceRegistration.InvalidFact("unchanged");
             }
             return r;
@@ -331,10 +475,10 @@ public class DeviceInventory {
         Map<String, String> given = f.unknown() == null ? Map.of() : f.unknown();
         for (Map.Entry<String, String> e : given.entrySet()) {
             String reason = e.getValue() == null ? "" : e.getValue().strip();
-            if (!FIELDS.contains(e.getKey()) || reason.isEmpty() || reason.length() > MAX_REASON
+            boolean field = FIELDS.contains(e.getKey()) || "software".equals(e.getKey());
+            if (!field || reason.isEmpty() || reason.length() > MAX_REASON
                     || reason.chars().anyMatch(Character::isISOControl)) {
-                throw new DeviceRegistration.InvalidFact("unknown." + (FIELDS.contains(e.getKey()) ? e.getKey()
-                        : "field"));
+                throw new DeviceRegistration.InvalidFact("unknown." + (field ? e.getKey() : "field"));
             }
             unknown.put(e.getKey(), reason);
         }
@@ -343,10 +487,50 @@ public class DeviceInventory {
                 f.diskBytes(), f.diskFreeBytes(), texts.get("systemName"), texts.get("systemVersion"),
                 texts.get("systemBuild"), texts.get("architecture"), Map.copyOf(unknown));
         for (String field : unknown.keySet()) {
-            if (normalized.value(field) != null) {
+            if ("software".equals(field) ? r.software() != null : normalized.value(field) != null) {
                 throw new DeviceRegistration.InvalidFact("unknown." + field);
             }
         }
-        return new Report(r.collectedAt(), false, normalized);
+        return new Report(r.collectedAt(), false, normalized, programs(r.software()));
+    }
+
+    /**
+     * Normalizes a software list: texts stripped, a blank version is empty, a blank publisher absent; a repeated name
+     * and version is kept once; sorted by name.
+     */
+    static List<Program> programs(List<Program> given) {
+        if (given == null) {
+            return null;
+        }
+        if (given.size() > MAX_PROGRAMS) {
+            throw new DeviceRegistration.InvalidFact("software");
+        }
+        Map<String, Program> unique = new TreeMap<>();
+        for (int i = 0; i < given.size(); i++) {
+            Program p = given.get(i);
+            String at = "software[" + (i + 1) + "]";
+            if (p == null) {
+                throw new DeviceRegistration.InvalidFact(at);
+            }
+            String name = p.name() == null ? "" : p.name().strip();
+            String version = p.version() == null ? "" : p.version().strip();
+            String publisher = p.publisher() == null || p.publisher().isBlank() ? null : p.publisher().strip();
+            if (name.isEmpty() || name.length() > 200 || control(name)) {
+                throw new DeviceRegistration.InvalidFact(at + ".name");
+            }
+            if (version.length() > 100 || control(version)) {
+                throw new DeviceRegistration.InvalidFact(at + ".version");
+            }
+            if (publisher != null && (publisher.length() > 200 || control(publisher))) {
+                throw new DeviceRegistration.InvalidFact(at + ".publisher");
+            }
+            unique.putIfAbsent(name.toLowerCase(java.util.Locale.ROOT) + "\u0000" + name + "\u0000" + version,
+                    new Program(name, version, publisher));
+        }
+        return List.copyOf(unique.values());
+    }
+
+    private static boolean control(String text) {
+        return text.chars().anyMatch(Character::isISOControl);
     }
 }

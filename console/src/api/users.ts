@@ -130,6 +130,8 @@ export interface DirectoryPerson {
   id: string;
   name: string;
   email: string;
+  jobTitle: string | null;
+  workPhone: string | null;
   role: UserRole;
   customRoleName: string | null;
   department: { id: string; name: string } | null;
@@ -141,6 +143,26 @@ export interface DirectoryFilter {
   department?: string;
   branch?: string;
 }
+
+/** Work details of a user (D-194); `revision` is the user's revision, which a change of details also raises. */
+export interface WorkDetails {
+  jobTitle: string | null;
+  workPhone: string | null;
+  revision: number;
+}
+
+export const detailsApi = {
+  own: (signal?: AbortSignal) => request<WorkDetails>('/api/v1/me/details', { signal }),
+  changeOwn: (jobTitle: string, workPhone: string) =>
+    request<WorkDetails>('/api/v1/me/details', { method: 'PUT', body: { jobTitle, workPhone } }),
+  of: (id: string, signal?: AbortSignal) =>
+    request<WorkDetails>(`/api/v1/users/${encodeURIComponent(id)}/details`, { signal }),
+  change: (id: string, jobTitle: string, workPhone: string, revision: number) =>
+    request<WorkDetails>(`/api/v1/users/${encodeURIComponent(id)}/details`, {
+      method: 'PUT',
+      body: { jobTitle, workPhone, revision },
+    }),
+};
 
 export const directoryApi = {
   people: (filter: DirectoryFilter, cursor?: string, signal?: AbortSignal) =>

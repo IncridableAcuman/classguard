@@ -21,6 +21,7 @@ function serve(device: DeviceDetails | (() => unknown), permissions = IT_ADMIN, 
     ]),
     'GET /api/v1/groups': page([group()]),
     'GET /api/v1/devices/d-1/inventory': { status: 200, body: { inventory: null } },
+    'GET /api/v1/devices/d-1/software': { status: 200, body: { software: null } },
     'GET /api/v1/devices/d-1/effective-rules': { status: 200, body: { checksum: 'c'.repeat(64), keyId: null, signed: false, content: { room: null, timeZone: 'Asia/Tashkent', outsideLessons: null, lessons: [], ruleSets: {} } } },
     ...extra,
   });
@@ -36,6 +37,7 @@ describe('device details', () => {
     expect(screen.getByText('Corporate')).toBeInTheDocument();
     expect(screen.getByRole('link', { name: 'Room 101' })).toHaveAttribute('href', '/groups/g-1');
     expect(await screen.findByTestId('inventory-none')).toHaveTextContent(/Not reported yet/);
+    expect(await screen.findByTestId('software-none')).toHaveTextContent(/Not reported yet/);
     // Key protection is not reported by this device: no invented value.
     expect(screen.getAllByText('Not reported').length).toBeGreaterThan(0);
   });
@@ -279,5 +281,33 @@ describe('device details', () => {
     expect(inventory).toHaveTextContent('512.0 GiB · 100.0 GiB free');
     expect(inventory).toHaveTextContent('Windows 11 Pro 24H2 (build 26100.2894)');
     expect(screen.getByTestId('inventory-times')).toHaveTextContent(/computer clock/);
+  });
+
+  it('lists the installed software and narrows it by a search (FR-INV-001 AC-07.2)', async () => {
+    serve(details(), IT_ADMIN, {
+      'GET /api/v1/devices/d-1/software': {
+        status: 200,
+        body: {
+          software: {
+            collectedAt: '2026-12-26T09:00:00Z', total: 3,
+            items: [
+              { name: '7-Zip 24.08 (x64)', version: '24.08', publisher: 'Igor Pavlov' },
+              { name: '<i>Roblox Player</i>', version: null, publisher: null },
+              { name: 'Zoom Workplace', version: '6.1.0', publisher: 'Zoom Communications, Inc.' },
+            ],
+          },
+        },
+      },
+    });
+    renderAt('/devices/d-1');
+    const section = await screen.findByRole('region', { name: 'Installed software' });
+    expect(await within(section).findByText('Zoom Workplace')).toBeInTheDocument();
+    // Device values are plain text.
+    expect(within(section).getByText('<i>Roblox Player</i>')).toBeInTheDocument();
+    expect(within(section).getByTestId('software-count')).toHaveTextContent('3 programs');
+    await userEvent.setup().type(within(section).getByLabelText('Search programs'), 'zip');
+    expect(within(section).getByTestId('software-count')).toHaveTextContent('1 of 3 programs');
+    expect(within(section).queryByText('Zoom Workplace')).not.toBeInTheDocument();
+    expect(within(section).getByText('Igor Pavlov')).toBeInTheDocument();
   });
 });

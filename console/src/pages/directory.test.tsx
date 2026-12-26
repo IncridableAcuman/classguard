@@ -10,6 +10,8 @@ function person(overrides: Partial<DirectoryPerson> = {}): DirectoryPerson {
     id: 'u-2',
     name: 'Bobur Teacher',
     email: 'bobur@example.org',
+    jobTitle: "Informatika o'qituvchisi",
+    workPhone: '+998 90 123-45-67',
     role: 'read_only_operator',
     customRoleName: null,
     department: { id: 'd-1', name: 'Informatika' },
@@ -38,17 +40,19 @@ describe('employee directory', () => {
   it('shows every active person with role, department and place, for a read-only user too', async () => {
     server([
       person(),
-      person({ id: 'u-3', name: 'Aziz Owner', role: 'owner', department: null, scope: { organizationWide: true, branches: [], rooms: [] } }),
+      person({ id: 'u-3', name: 'Aziz Owner', role: 'owner', department: null, workPhone: null, jobTitle: null, scope: { organizationWide: true, branches: [], rooms: [] } }),
     ]);
     renderAt('/directory');
     const row = (await screen.findByText('Bobur Teacher')).closest('tr')!;
     expect(within(row).getByText('Informatika')).toBeInTheDocument();
+    expect(within(row).getByText("Informatika o'qituvchisi")).toBeInTheDocument();
+    expect(within(row).getByRole('link', { name: /\+998 90 123-45-67/ })).toHaveAttribute('href', 'tel:+998901234567');
     expect(within(row).getByText('Room 3')).toBeInTheDocument();
     expect(within(row).getByText('Read-only Operator')).toBeInTheDocument();
     expect(within(row).getByRole('link', { name: /bobur@example.org/ })).toHaveAttribute('href', 'mailto:bobur@example.org');
     const owner = screen.getByText('Aziz Owner').closest('tr')!;
     expect(within(owner).getByText('Whole organization')).toBeInTheDocument();
-    expect(within(owner).getByText('—')).toBeInTheDocument();
+    expect(within(owner).getAllByText('—')).toHaveLength(2);
     expect(screen.queryByRole('button', { name: /Manage/ })).not.toBeInTheDocument();
     expect(screen.getByRole('navigation', { name: 'Main' })).toHaveTextContent('Directory');
     expect(screen.getByRole('navigation', { name: 'Main' })).not.toHaveTextContent('Users');
@@ -59,7 +63,7 @@ describe('employee directory', () => {
     renderAt('/directory');
     await screen.findByText('Aziz Nurse');
     const user = userEvent.setup();
-    await user.type(screen.getByLabelText('Search people by name or e-mail'), 'bobur');
+    await user.type(screen.getByLabelText('Search people by name, e-mail or job title'), 'bobur');
     await waitFor(() => expect(screen.queryByText('Aziz Nurse')).not.toBeInTheDocument());
     expect(s.callsTo('GET /api/v1/directory').at(-1)!.query.get('search')).toBe('bobur');
 

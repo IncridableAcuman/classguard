@@ -1,9 +1,10 @@
 import { useState, type FormEvent } from 'react';
-import { Building2, Clock, Globe, KeyRound, Laptop, LogOut, Mail, MapPin, ShieldCheck, Smartphone } from 'lucide-react';
+import { Briefcase, Building2, Clock, Globe, KeyRound, Laptop, LogOut, Mail, MapPin, ShieldCheck, Smartphone } from 'lucide-react';
 import { api } from '../api/endpoints';
 import { ApiError, describeError } from '../api/client';
 import type { SignInEntry } from '../api/users';
-import { ROLE_LABEL, usersApi } from '../api/users';
+import { detailsApi, ROLE_LABEL, usersApi } from '../api/users';
+import { WorkDetailsForm } from './WorkDetailsForm';
 import { useAuth } from '../auth/AuthContext';
 import { EmptyState, ErrorState, Loading } from '../components/States';
 import { useToast } from '../components/Toasts';
@@ -112,9 +113,40 @@ export function ProfilePage() {
         </Card>
       </div>
 
+      {me.organization && <WorkDetailsCard />}
       <Sessions />
       <SignIns />
     </section>
+  );
+}
+
+/** Own job title and work phone for the employee directory (map 4.12, D-194). */
+function WorkDetailsCard() {
+  const toast = useToast();
+  const details = useLoad((signal) => detailsApi.own(signal), []);
+  return (
+    <Card as="section" className="mt-5" aria-labelledby="work-title">
+      <CardHeader className="mb-2">
+        <h2 id="work-title">Work details</h2>
+        <Briefcase className="size-4 text-muted-foreground" aria-hidden="true" />
+      </CardHeader>
+      <CardDescription className="mb-4">Shown to your colleagues in the employee directory.</CardDescription>
+      {details.loading && !details.data ? (
+        <Loading label="Loading work details" />
+      ) : details.error ? (
+        <ErrorState message={describeError(details.error)} onRetry={details.reload} />
+      ) : (
+        <WorkDetailsForm
+          key={details.data!.revision}
+          details={details.data!}
+          label="Work details"
+          onSave={async (jobTitle, workPhone) => {
+            details.replace(await detailsApi.changeOwn(jobTitle, workPhone));
+            toast('success', 'Work details saved.');
+          }}
+        />
+      )}
+    </Card>
   );
 }
 

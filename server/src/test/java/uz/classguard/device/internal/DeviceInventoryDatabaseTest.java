@@ -193,4 +193,38 @@ class DeviceInventoryDatabaseTest {
         UUID bare = device(b, keys.p256(), "active", false);
         assertThat(inventory.read(reader(b), bare)).contains(java.util.Optional.empty());
     }
+
+    @Test
+    void theSoftwareListIsReplacedByEachReportThatCarriesItAndChangesGoToTheHistory() {
+        DeviceKeyMaterial.Key key = keys.p256();
+        UUID id = device(a, key, "active", false);
+        // Facts without a list: no software yet.
+        report(key, new DeviceInventory.Report(Instant.now(), false, facts("X", 1)));
+        assertThat(inventory.software(reader(a), id, null)).contains(java.util.Optional.empty());
+
+        report(key, new DeviceInventory.Report(Instant.now(), false, facts("X", 1), java.util.List.of(
+                new DeviceInventory.Program("Google Chrome", "130.0", "Google LLC"),
+                new DeviceInventory.Program("Roblox Player", null, null))));
+        DeviceInventory.Software first = inventory.software(reader(a), id, null).orElseThrow().orElseThrow();
+        assertThat(first.total()).isEqualTo(2);
+        assertThat(first.items()).containsExactly(new DeviceInventory.Program("Google Chrome", "130.0", "Google LLC"),
+                new DeviceInventory.Program("Roblox Player", "", null));
+        assertThat(sql("SELECT summary FROM app.device_event WHERE device_id = '" + id
+                + "' AND type = 'software_received';")).isEqualTo("Installed software received: 2 programs.");
+
+        // A report without a list keeps it; "unchanged" too.
+        report(key, new DeviceInventory.Report(Instant.now(), false, facts("X", 1)));
+        report(key, new DeviceInventory.Report(Instant.now(), true, null));
+        assertThat(inventory.software(reader(a), id, null).orElseThrow().orElseThrow().total()).isEqualTo(2);
+
+        report(key, new DeviceInventory.Report(Instant.now(), false, facts("X", 1), java.util.List.of(
+                new DeviceInventory.Program("Google Chrome", "131.0", "Google LLC"))));
+        assertThat(sql("SELECT summary FROM app.device_event WHERE device_id = '" + id
+                + "' AND type = 'software_changed';"))
+                .isEqualTo("Software changed: updated Google Chrome 130.0 → 131.0; removed Roblox Player.");
+        assertThat(inventory.software(reader(a), id, "CHROME").orElseThrow().orElseThrow().items())
+                .extracting(DeviceInventory.Program::version).containsExactly("131.0");
+        assertThat(inventory.software(reader(a), id, "roblox").orElseThrow().orElseThrow().items()).isEmpty();
+        assertThat(inventory.software(reader(b), id, null)).isEmpty();
+    }
 }

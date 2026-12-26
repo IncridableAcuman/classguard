@@ -82,6 +82,11 @@ class RouteRulesTest {
             Map.entry("GET /api/v1/users", "user.manage"),
             // Map 4.12 (register §1.35): the employee directory for every console session.
             Map.entry("GET /api/v1/directory", "SESSION"),
+            // D-194: work details, the own ones for every session, others' with user.manage.
+            Map.entry("GET /api/v1/me/details", "SESSION"),
+            Map.entry("PUT /api/v1/me/details", "SESSION"),
+            Map.entry("GET /api/v1/users/{id}/details", "user.manage"),
+            Map.entry("PUT /api/v1/users/{id}/details", "user.manage"),
             Map.entry("GET /api/v1/roles", "user.manage"),
             Map.entry("POST /api/v1/roles", "user.manage+V+W"),
             Map.entry("PATCH /api/v1/roles/{id}", "user.manage+V+W"),
@@ -114,6 +119,11 @@ class RouteRulesTest {
             Map.entry("GET /api/v1/devices/{id}", "device.read"),
             Map.entry("GET /api/v1/devices/{id}/events", "device.read"),
             Map.entry("GET /api/v1/devices/{id}/inventory", "device.read"),
+            Map.entry("GET /api/v1/devices/{id}/software", "device.read"),
+            Map.entry("GET /api/v1/unwanted-software", "device.read"),
+            Map.entry("GET /api/v1/unwanted-software/findings", "device.read"),
+            Map.entry("POST /api/v1/unwanted-software", "policy.manage"),
+            Map.entry("DELETE /api/v1/unwanted-software/{id}", "policy.manage"),
             Map.entry("PATCH /api/v1/devices/{id}", "device.manage"),
             Map.entry("POST /api/v1/devices/{id}/revoke", "device.manage+V"),
             Map.entry("POST /api/v1/devices/{id}/retire", "device.manage+V"),
@@ -191,6 +201,11 @@ class RouteRulesTest {
             // C-5a (D-157): the heartbeat; the device is known only from the TLS key, checked on every request.
             Map.entry("POST /agent/v1/heartbeat", "DEVICE_KEY"),
             Map.entry("PUT /agent/v1/inventory", "DEVICE_KEY"),
+            Map.entry("PUT /agent/v1/metrics", "DEVICE_KEY"),
+            // Map section 10 (D-200 to D-203): metrics of a device and the monitoring view.
+            Map.entry("GET /api/v1/devices/{id}/metrics", "device.read"),
+            Map.entry("GET /api/v1/monitoring", "device.read"),
+            Map.entry("GET /monitoring", "OPEN"),
             // C-4: the signed effective rules of the device of the TLS key, and their preview in the console.
             Map.entry("GET /agent/v1/rules", "DEVICE_KEY"),
             Map.entry("GET /api/v1/devices/{id}/effective-rules", "policy.read"),

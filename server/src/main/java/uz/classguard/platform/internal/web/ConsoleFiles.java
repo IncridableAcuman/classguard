@@ -129,6 +129,11 @@ class ConsoleFiles {
         return page();
     }
 
+    @GetMapping("/monitoring")
+    ResponseEntity<?> monitoring() {
+        return page();
+    }
+
     @GetMapping("/site-rule-levels")
     ResponseEntity<?> siteRuleLevels() {
         return page();

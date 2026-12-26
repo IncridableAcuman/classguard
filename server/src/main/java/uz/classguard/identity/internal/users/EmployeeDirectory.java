@@ -20,12 +20,12 @@ import uz.classguard.platform.api.StorageSession;
 
 /**
  * The employee directory of an organization (map 4.12, register §1.35): every console user of the organization reads
- * the <b>active</b> people of the whole organization with their work details: name, e-mail, role, department (D-190)
- * and the branches and rooms of their scope (D-186). Read only: no state, revision, sessions or links. A disabled user
+ * the <b>active</b> people of the whole organization with their work details: name, e-mail, job title, work phone
+ * (D-194), role, department (D-190) and the branches and rooms of their scope (D-186). Read only: no state, revision, sessions or links. A disabled user
  * is not listed. A platform operator (no organization) gets an empty directory.
  * <p>
  * Ordered by name regardless of capital letters, then identity; the cursor is the identity of the last person of the
- * page. Filters: text in the name or e-mail (1 to 100 characters, no control character), a department, a branch (people
+ * page. Filters: text in the name, e-mail or job title (1 to 100 characters, no control character), a department, a branch (people
  * whose scope names the branch or a room of it). Unknown filter identities simply match nobody.
  */
 public final class EmployeeDirectory {
@@ -33,8 +33,8 @@ public final class EmployeeDirectory {
     static final int MAX_SEARCH = 100;
 
     /** One person of the directory. */
-    public record Person(UUID id, String name, String email, String role, String customRoleName, UUID departmentId,
-            String departmentName, ScopeView scope) {
+    public record Person(UUID id, String name, String email, String jobTitle, String workPhone, String role,
+            String customRoleName, UUID departmentId, String departmentName, ScopeView scope) {
     }
 
     public record Page(List<Person> items, UUID nextCursor) {
@@ -46,7 +46,7 @@ public final class EmployeeDirectory {
         public static final Filter NONE = new Filter(null, null, null);
     }
 
-    private static final String COLUMNS = "SELECT u.id, u.name, u.email, u.role, u.scope, c.name AS custom_role_name,"
+    private static final String COLUMNS = "SELECT u.id, u.name, u.email, u.job_title, u.work_phone, u.role, u.scope, c.name AS custom_role_name,"
             + " d.id AS department_id, d.name AS department_name FROM app.user_account u"
             + " LEFT JOIN app.custom_role c ON c.organization_id = u.organization_id AND c.id = u.custom_role_id"
             + " LEFT JOIN app.department_member m ON m.organization_id = u.organization_id AND m.user_id = u.id"
@@ -72,7 +72,9 @@ public final class EmployeeDirectory {
         StringBuilder sql = new StringBuilder(COLUMNS);
         List<Object> values = new ArrayList<>();
         if (search != null) {
-            sql.append(" AND (strpos(lower(u.name), ?) > 0 OR strpos(lower(u.email), ?) > 0)");
+            sql.append(" AND (strpos(lower(u.name), ?) > 0 OR strpos(lower(u.email), ?) > 0"
+                    + " OR strpos(lower(coalesce(u.job_title, '')), ?) > 0)");
+            values.add(search);
             values.add(search);
             values.add(search);
         }
@@ -101,8 +103,8 @@ public final class EmployeeDirectory {
             List<Person> items = new ArrayList<>();
             for (Row r : page) {
                 UUID id = r.getUuid("id");
-                items.add(new Person(id, r.getString("name"), r.getString("email"),
-                        Permissions.apiRole(r.getString("role")), r.getString("custom_role_name"),
+                items.add(new Person(id, r.getString("name"), r.getString("email"), r.getString("job_title"),
+                        r.getString("work_phone"), Permissions.apiRole(r.getString("role")), r.getString("custom_role_name"),
                         r.getUuid("department_id"), r.getString("department_name"),
                         scopes.getOrDefault(id, ScopeView.ORGANIZATION)));
             }

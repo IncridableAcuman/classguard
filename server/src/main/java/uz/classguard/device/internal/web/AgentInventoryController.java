@@ -4,6 +4,7 @@ import jakarta.servlet.http.HttpServletRequest;
 import java.time.Instant;
 import java.time.format.DateTimeParseException;
 import java.util.LinkedHashMap;
+import java.util.List;
 import java.util.Map;
 import java.util.UUID;
 import org.springframework.http.CacheControl;
@@ -38,7 +39,11 @@ class AgentInventoryController {
     record InventoryBody(String collectedAt, Boolean unchanged, String hostName, String manufacturer, String model,
             String serialNumber, String processor, Integer processorCores, Long memoryBytes, Long diskBytes,
             Long diskFreeBytes, String systemName, String systemVersion, String systemBuild, String architecture,
-            Map<String, String> unknown) {
+            Map<String, String> unknown, List<ProgramBody> software) {
+    }
+
+    /** One installed program (AC-07.2). */
+    record ProgramBody(String name, String version, String publisher) {
     }
 
     private final DeviceInventory inventory;
@@ -67,12 +72,16 @@ class AgentInventoryController {
                 || body.serialNumber() != null || body.processor() != null || body.processorCores() != null
                 || body.memoryBytes() != null || body.diskBytes() != null || body.diskFreeBytes() != null
                 || body.systemName() != null || body.systemVersion() != null || body.systemBuild() != null
-                || body.architecture() != null || body.unknown() != null;
+                || body.architecture() != null || body.unknown() != null || body.software() != null;
         DeviceInventory.Facts facts = unchanged && !anyFact ? null : new DeviceInventory.Facts(body.hostName(),
                 body.manufacturer(), body.model(), body.serialNumber(), body.processor(), body.processorCores(),
                 body.memoryBytes(), body.diskBytes(), body.diskFreeBytes(), body.systemName(), body.systemVersion(),
                 body.systemBuild(), body.architecture(), body.unknown());
-        DeviceInventory.Outcome outcome = inventory.report(new DeviceInventory.Report(collected, unchanged, facts),
+        List<DeviceInventory.Program> software = body.software() == null ? null : body.software().stream()
+                .map(p -> p == null ? null : new DeviceInventory.Program(p.name(), p.version(), p.publisher()))
+                .toList();
+        DeviceInventory.Outcome outcome = inventory.report(new DeviceInventory.Report(collected, unchanged, facts,
+                software),
                 request.getAttribute(DeviceKeys.CERTIFICATE_ATTRIBUTE));
         return switch (outcome) {
             case DeviceInventory.Outcome.Stored s -> ResponseEntity.ok().cacheControl(CacheControl.noStore())
@@ -104,6 +113,37 @@ class AgentInventoryController {
         return inventory.read(principal, device).<ResponseEntity<?>>map(stored -> {
             Map<String, Object> answer = new LinkedHashMap<>();
             answer.put("inventory", stored.map(AgentInventoryController::inventory).orElse(null));
+            return ResponseEntity.ok(answer);
+        }).orElseGet(DeviceAnswers::notFound);
+    }
+
+    /** {@code GET /api/v1/devices/{id}/software}: {@code software} is null while no list was received. */
+    @GetMapping(path = "/api/v1/devices/{id}/software", produces = MediaType.APPLICATION_JSON_VALUE)
+    ResponseEntity<?> software(@PathVariable("id") String id,
+            @org.springframework.web.bind.annotation.RequestParam(name = "search", required = false) String search,
+            @AuthenticationPrincipal ConsolePrincipal principal) {
+        UUID device = DeviceAnswers.uuid(id);
+        if (device == null) {
+            return DeviceAnswers.notFound();
+        }
+        if (search != null && search.length() > 100) {
+            return invalid("search");
+        }
+        return inventory.software(principal, device, search).<ResponseEntity<?>>map(stored -> {
+            Map<String, Object> answer = new LinkedHashMap<>();
+            answer.put("software", stored.map(sw -> {
+                Map<String, Object> m = new LinkedHashMap<>();
+                m.put("collectedAt", sw.collectedAt().toString());
+                m.put("total", sw.total());
+                m.put("items", sw.items().stream().map(p -> {
+                    Map<String, Object> item = new LinkedHashMap<>();
+                    item.put("name", p.name());
+                    item.put("version", p.version().isEmpty() ? null : p.version());
+                    item.put("publisher", p.publisher());
+                    return item;
+                }).toList());
+                return m;
+            }).orElse(null));
             return ResponseEntity.ok(answer);
         }).orElseGet(DeviceAnswers::notFound);
     }

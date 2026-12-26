@@ -59,7 +59,7 @@ class EnrollmentBoundaryTest {
                 .sorted().toList();
         // C-5a (D-157 approved 2026-12-26): the heartbeat is the second agent route; C-4 adds the signed rules.
         assertThat(routes).containsExactly("/agent/v1/enroll", "/agent/v1/heartbeat",
-                "/agent/v1/inventory", "/agent/v1/rules",
+                "/agent/v1/inventory", "/agent/v1/metrics", "/agent/v1/rules",
                 "/api/v1/enrollment-tokens",
                 "/api/v1/enrollment-tokens", "/api/v1/enrollment-tokens/{id}",
                 "/api/v1/room-enrollment-codes/{id}", "/api/v1/rooms/{id}/enrollment-codes",

@@ -180,6 +180,15 @@ type Inventory struct {
 	SystemBuild    string            `json:"systemBuild,omitempty"`
 	Architecture   string            `json:"architecture,omitempty"`
 	Unknown        map[string]string `json:"unknown,omitempty"`
+	// Software is the installed programs; nil leaves the stored list as it is (not read this time).
+	Software *[]Program `json:"software,omitempty"`
+}
+
+// Program is one installed program of an inventory report.
+type Program struct {
+	Name      string `json:"name"`
+	Version   string `json:"version,omitempty"`
+	Publisher string `json:"publisher,omitempty"`
 }
 
 // SendInventory sends one inventory report; result is "stored" or "confirmed".

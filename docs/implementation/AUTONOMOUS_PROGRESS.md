@@ -646,3 +646,22 @@ Status of map 8 after this: 8.1 to 8.5 built (C-2), 8.7 to 8.10 as ready-made li
 Product Owner: 8.6 category filtering with a data supplier (WEB-04, R2), 8.13 DNS filtering (D-172 chose browser
 policies), 8.14 and 8.15 blocked-site events and reports (WEB-06, R2; browsers do not tell the agent which address they
 blocked, and D-166 keeps browsing private).
+
+### Application map 9: installed software and unwanted software (2026-12-26)
+
+A-1, FR-INV-001 AC-07.2 (map 9.1, 9.5): change file 0035 `app.device_software` (current list only) and
+`device_inventory.software_count`; optional `software` in `PUT /agent/v1/inventory` replaces the list (absent keeps
+it; at most 3000; name and version unique); history `software_received`, then `software_changed` naming installs,
+version changes and removals (500 characters, rest counted); `GET /api/v1/devices/{id}/software` (`device.read`, room
+reach, `search`). Agent: Windows "Apps and features" registry lists of the computer (64 and 32 bit; system
+components, updates and child entries left out; per-user installs not read), Linux dpkg status; sent with the
+inventory. Console: "Installed software" on the device page with a search.
+
+A-2, APP-01 (map 9.3, 9.4, 9.6 as detection): change file 0037 `app.unwanted_software` (name contains, case
+ignored; at most 200); `GET /api/v1/unwanted-software` and `/findings` (`device.read`, reached computers, retired left
+out), `POST` and `DELETE` (`policy.manage`, whole organization, audited `software.unwanted_added` and `_removed`).
+Console: "Unwanted software" page under Protection. Nothing is blocked or removed.
+
+Not built (Product Owner): 9.2 to 9.4 as blocking or allow-only (APP-02, APP-03, R2; D-168 did not choose it),
+9.7 to 9.12 deployment, updates, removal, package repository and install history (SWD-01 to SWD-04, R2; D-18 open).
+The Windows collection is compiled and vetted, not run on Windows.

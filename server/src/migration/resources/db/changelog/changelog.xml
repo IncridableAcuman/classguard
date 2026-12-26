@@ -43,4 +43,8 @@
     <include file="0031-device-inventory.sql" relativeToChangelogFile="true"/>
     <include file="0032-room-enrollment-codes.sql" relativeToChangelogFile="true"/>
     <include file="0033-site-rule-levels.sql" relativeToChangelogFile="true"/>
+    <include file="0034-user-work-details.sql" relativeToChangelogFile="true"/>
+    <include file="0035-device-software.sql" relativeToChangelogFile="true"/>
+    <include file="0036-device-metrics.sql" relativeToChangelogFile="true"/>
+    <include file="0037-unwanted-software.sql" relativeToChangelogFile="true"/>
 </databaseChangeLog>

@@ -21,6 +21,11 @@ class UserConfiguration {
     }
 
     @Bean
+    WorkDetails workDetails(Storage storage, AuditLog audit, AuditStorageState storageState) {
+        return new WorkDetails(storage, audit, storageState);
+    }
+
+    @Bean
     EmployeeDirectory employeeDirectory(Storage storage) {
         return new EmployeeDirectory(storage);
     }

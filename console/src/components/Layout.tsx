@@ -18,6 +18,7 @@ import {
   LogOut,
   Menu,
   Monitor,
+  PackageSearch,
   Moon,
   ScrollText,
   Sun,
@@ -68,6 +69,7 @@ const SECTIONS: { title: string; items: Item[] }[] = [
       { to: '/site-rule-levels', label: 'Rule levels', icon: Layers, permission: 'policy.read' },
       { to: '/site-rule-compliance', label: 'Compliance', icon: ClipboardCheck, permission: 'policy.read' },
       { to: '/policies', label: 'Policies', icon: ScrollText, permission: 'policy.read' },
+      { to: '/unwanted-software', label: 'Unwanted software', icon: PackageSearch, permission: 'device.read' },
     ],
   },
   {

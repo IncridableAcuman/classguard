@@ -23,6 +23,7 @@ function server(extra: Parameters<typeof fakeServer>[0] = {}) {
     'GET /api/v1/me': { status: 200, body: me() },
     'GET /api/v1/me/sessions': { status: 200, body: SESSIONS },
     'GET /api/v1/me/sign-ins': { status: 200, body: SIGN_INS },
+    'GET /api/v1/me/details': { status: 200, body: { jobTitle: 'Tizim administratori', workPhone: null, revision: 2 } },
     ...extra,
   });
 }
@@ -40,6 +41,21 @@ describe('profile page', () => {
     expect(await screen.findByText('Sign-in failed')).toBeInTheDocument();
     expect(screen.getByText('wrong password')).toBeInTheDocument();
     expect(screen.getByRole('navigation', { name: 'Main' }).querySelector('a[href="/profile"]')).not.toBeNull();
+  });
+
+  it('shows and saves the own work details for the directory', async () => {
+    const s = server({
+      'PUT /api/v1/me/details': { status: 200, body: { jobTitle: 'Tizim administratori', workPhone: '+998 90 111-22-33', revision: 3 } },
+    });
+    renderAt('/profile');
+    const form = await screen.findByRole('form', { name: 'Work details' });
+    expect(within(form).getByLabelText('Job title')).toHaveValue('Tizim administratori');
+    const user = userEvent.setup();
+    await user.type(within(form).getByLabelText('Work phone'), '+998 90 111-22-33');
+    await user.click(within(form).getByRole('button', { name: 'Save work details' }));
+    expect(await screen.findByText('Work details saved.')).toBeInTheDocument();
+    expect(s.callsTo('PUT /api/v1/me/details')[0]?.body).toEqual({ jobTitle: 'Tizim administratori', workPhone: '+998 90 111-22-33' });
+    expect(within(screen.getByRole('form', { name: 'Work details' })).getByLabelText('Work phone')).toHaveValue('+998 90 111-22-33');
   });
 
   it('ends one other session and all other sessions', async () => {

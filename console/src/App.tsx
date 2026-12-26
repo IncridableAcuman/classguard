@@ -20,6 +20,7 @@ import { OrganizationSettingsPage } from './pages/OrganizationSettingsPage';
 import { OrganizationsPage } from './pages/OrganizationsPage';
 import { AuditPage } from './pages/AuditPage';
 import { SiteRulesPage } from './pages/SiteRulesPage';
+import { UnwantedSoftwarePage } from './pages/UnwantedSoftwarePage';
 import { SiteRuleDetailsPage } from './pages/SiteRuleDetailsPage';
 import { RuleLevelsPage } from './pages/RuleLevelsPage';
 import { CompliancePage } from './pages/CompliancePage';
@@ -57,6 +58,7 @@ export function AppRoutes() {
         <Route path="/departments" element={<RequireAuth permission="device.read"><DepartmentsPage /></RequireAuth>} />
         <Route path="/departments/:id" element={<RequireAuth permission="device.read"><DepartmentDetailsPage /></RequireAuth>} />
         <Route path="/site-rules" element={<RequireAuth permission="policy.read"><SiteRulesPage /></RequireAuth>} />
+        <Route path="/unwanted-software" element={<RequireAuth permission="device.read"><UnwantedSoftwarePage /></RequireAuth>} />
         <Route path="/site-rules/:id" element={<RequireAuth permission="policy.read"><SiteRuleDetailsPage /></RequireAuth>} />
         <Route path="/site-rule-levels" element={<RequireAuth permission="policy.read"><RuleLevelsPage /></RequireAuth>} />
         <Route path="/site-rule-compliance" element={<RequireAuth permission="policy.read"><CompliancePage /></RequireAuth>} />

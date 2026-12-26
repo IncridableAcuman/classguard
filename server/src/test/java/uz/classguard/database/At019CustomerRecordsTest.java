@@ -73,6 +73,17 @@ class At019CustomerRecordsTest {
             // Inventory (0031, FR-INV-001).
             "INSERT INTO app.device_inventory (organization_id, device_id, collected_at, received_at, confirmed_at,"
                     + " unknown) VALUES (?, gen_random_uuid(), " + NOW + ", " + NOW + ", " + NOW + ", '{}')",
+            // Installed software (0035, FR-INV-001 AC-07.2).
+            "INSERT INTO app.device_software (organization_id, device_id, name, version)"
+                    + " VALUES (?, gen_random_uuid(), 'P', '1')",
+            // Unwanted software list (0037, APP-01).
+            "INSERT INTO app.unwanted_software (organization_id, id, pattern, created_at, created_by_name)"
+                    + " VALUES (?, gen_random_uuid(), 'PP', " + NOW + ", 'S')",
+            // Metrics (0036, map section 10).
+            "INSERT INTO app.device_metric (organization_id, device_id, received_at, period_seconds)"
+                    + " VALUES (?, gen_random_uuid(), " + NOW + ", 300)",
+            "INSERT INTO app.device_metric_hour (organization_id, device_id, hour_start, samples)"
+                    + " VALUES (?, gen_random_uuid(), date_trunc('hour', " + NOW + "), 1)",
             // Branches and rooms (0021, classroom track C-1).
             "INSERT INTO app.branch (organization_id, id, name, created_at, revision)"
                     + " VALUES (?, gen_random_uuid(), 'B', " + NOW + ", 1)",
@@ -174,7 +185,9 @@ class At019CustomerRecordsTest {
                 + " + (SELECT count(*) FROM app.organization_audit_window_account)"
                 + " + (SELECT count(*) FROM app.device) + (SELECT count(*) FROM app.device_credential)"
                 + " + (SELECT count(*) FROM app.device_event) + (SELECT count(*) FROM app.device_group_member)"
-                + " + (SELECT count(*) FROM app.device_inventory)"
+                + " + (SELECT count(*) FROM app.device_inventory) + (SELECT count(*) FROM app.device_software)"
+                + " + (SELECT count(*) FROM app.unwanted_software)"
+                + " + (SELECT count(*) FROM app.device_metric) + (SELECT count(*) FROM app.device_metric_hour)"
                 + " + (SELECT count(*) FROM app.policy_version) + (SELECT count(*) FROM app.policy_assignment)"
                 + " + (SELECT count(*) FROM app.password_reset) + (SELECT count(*) FROM app.branch)"
                 + " + (SELECT count(*) FROM app.room) + (SELECT count(*) FROM app.room_device)"

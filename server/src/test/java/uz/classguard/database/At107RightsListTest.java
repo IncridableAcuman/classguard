@@ -62,6 +62,10 @@ class At107RightsListTest {
                         "app.device_credential " + ORG,
                         "app.device_event " + ORG,
                         "app.device_inventory " + ORG,
+                        "app.device_software " + ORG,
+                        "app.unwanted_software " + ORG,
+                        "app.device_metric " + ORG,
+                        "app.device_metric_hour " + ORG,
                         "app.device_group " + ORG,
                         "app.device_group_member " + ORG,
                         "app.room " + ORG,
@@ -136,6 +140,11 @@ class At107RightsListTest {
                         "app.device_credential classguard_app INSERT,SELECT",
                         "app.device_event classguard_app INSERT,SELECT",
                         "app.device_inventory classguard_app INSERT,SELECT",
+                        "app.device_software classguard_app DELETE,INSERT,SELECT",
+                        "app.unwanted_software classguard_app DELETE,INSERT,SELECT",
+                        // Map section 10 (change file 0036, D-200 to D-203): metrics, kept 7 days and 90 days.
+                        "app.device_metric classguard_app DELETE,INSERT,SELECT",
+                        "app.device_metric_hour classguard_app DELETE,INSERT,SELECT",
                         "app.device_group classguard_app DELETE,INSERT,SELECT",
                         "app.branch classguard_app DELETE,INSERT,SELECT",
                         // Map section 3 (change file 0029): buildings, floors, departments.
@@ -224,10 +233,13 @@ class At107RightsListTest {
                                 + "session_account,session_account_admin,state",
                         "app.device_credential classguard_app UPDATE end_reason,ended_at,first_used_at",
                         // FR-INV-001 (0031): the latest inventory of a device.
+                        "app.device_metric_hour classguard_app UPDATE cpu_count,cpu_max,cpu_sum,disk_total_bytes,"
+                                + "disk_used_max,memory_count,memory_total_bytes,memory_used_max,memory_used_sum,"
+                                + "net_received_bytes,net_sent_bytes,samples",
                         "app.device_inventory classguard_app UPDATE architecture,collected_at,confirmed_at,"
                                 + "disk_bytes,disk_free_bytes,host_name,manufacturer,memory_bytes,model,processor,"
-                                + "processor_cores,received_at,serial_number,system_build,system_name,"
-                                + "system_version,unknown",
+                                + "processor_cores,received_at,serial_number,software_count,system_build,"
+                                + "system_name,system_version,unknown",
                         // Identity completion (0027): second factor, step, notices, networks.
                         "app.operator_recovery_code classguard_app UPDATE used_at",
                         "app.operator_second_factor classguard_app UPDATE confirmed_at,created_at,key_id,"
@@ -279,7 +291,7 @@ class At107RightsListTest {
                         "app.sign_in_failure classguard_app UPDATE state",
                         "app.sign_in_serial classguard_app UPDATE singleton",
                         "app.telemetry_hour classguard_app UPDATE count",
-                        "app.user_account classguard_app UPDATE custom_role_id,disabled_at,factor_reset_at,name,password_hash,revision,role,scope,state",
+                        "app.user_account classguard_app UPDATE custom_role_id,disabled_at,factor_reset_at,job_title,name,password_hash,revision,role,scope,state,work_phone",
                         "app.custom_role classguard_app UPDATE name,permissions,revision",
                         "app.user_known_browser classguard_app UPDATE end_reason,ended_at",
                         "app.user_session classguard_app UPDATE end_reason,ended_at,last_activity_at,"

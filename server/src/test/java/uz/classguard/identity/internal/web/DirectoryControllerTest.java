@@ -60,7 +60,7 @@ class DirectoryControllerTest {
         UUID next = UUID.randomUUID();
         when(directory.list(eq(reader), eq(new EmployeeDirectory.Filter("ali", department, branch)), isNull(),
                 eq(20))).thenReturn(new EmployeeDirectory.Page(List.of(new EmployeeDirectory.Person(id, "Ali",
-                        "ali@s.test", "custom", "Teacher", department, "Informatika",
+                        "ali@s.test", "Informatika o'qituvchisi", "+998 90 123-45-67", "custom", "Teacher", department, "Informatika",
                         new ScopeView(false, List.of(), List.of(new ScopeEntry(room, "101", branch))))), next));
         mvc.perform(get("/api/v1/directory").param("search", "ali").param("department", department.toString())
                 .param("branch", branch.toString()).param("limit", "20"))
@@ -68,6 +68,8 @@ class DirectoryControllerTest {
                 .andExpect(jsonPath("$.items[0].id").value(id.toString()))
                 .andExpect(jsonPath("$.items[0].email").value("ali@s.test"))
                 .andExpect(jsonPath("$.items[0].customRoleName").value("Teacher"))
+                .andExpect(jsonPath("$.items[0].jobTitle").value("Informatika o'qituvchisi"))
+                .andExpect(jsonPath("$.items[0].workPhone").value("+998 90 123-45-67"))
                 .andExpect(jsonPath("$.items[0].department.name").value("Informatika"))
                 .andExpect(jsonPath("$.items[0].scope.organizationWide").value(false))
                 .andExpect(jsonPath("$.items[0].scope.rooms[0].branchId").value(branch.toString()))
@@ -80,9 +82,10 @@ class DirectoryControllerTest {
     void aPersonWithoutDepartmentHasNull() throws Exception {
         when(directory.list(eq(reader), eq(EmployeeDirectory.Filter.NONE), isNull(), isNull()))
                 .thenReturn(new EmployeeDirectory.Page(List.of(new EmployeeDirectory.Person(UUID.randomUUID(), "B",
-                        "b@s.test", "owner", null, null, null, new ScopeView(true, List.of(), List.of()))), null));
+                        "b@s.test", null, null, "owner", null, null, null, new ScopeView(true, List.of(), List.of()))), null));
         mvc.perform(get("/api/v1/directory")).andExpect(status().isOk())
                 .andExpect(jsonPath("$.items[0].department").value((Object) null))
+                .andExpect(jsonPath("$.items[0].jobTitle").value((Object) null))
                 .andExpect(jsonPath("$.items[0].scope.organizationWide").value(true))
                 .andExpect(jsonPath("$.nextCursor").value((Object) null));
     }

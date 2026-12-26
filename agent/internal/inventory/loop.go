@@ -1,4 +1,4 @@
-// Package inventory reports the hardware and system inventory (FR-INV-001): shortly after the start and then every
+// Package inventory reports the hardware and system inventory and the installed software (FR-INV-001): shortly after the start and then every
 // 24 hours, the full facts when they differ from the last accepted report, otherwise only "unchanged". A device that
 // is not active yet (409 device_not_active) is asked again after a few minutes; 409 inventory_needed (the server has
 // nothing) sends the full facts at once.
@@ -102,6 +102,13 @@ func body(inv sysinfo.Inventory, at time.Time) client.Inventory {
 		MemoryBytes: inv.MemoryBytes, DiskBytes: inv.DiskBytes, SystemName: inv.SystemName,
 		SystemVersion: inv.SystemVersion, SystemBuild: inv.SystemBuild, Architecture: inv.Architecture,
 		Unknown: inv.Unknown}
+	if inv.Software != nil {
+		list := make([]client.Program, len(inv.Software))
+		for i, p := range inv.Software {
+			list[i] = client.Program{Name: p.Name, Version: p.Version, Publisher: p.Publisher}
+		}
+		b.Software = &list
+	}
 	if inv.DiskBytes > 0 {
 		free := min(inv.DiskFreeBytes, inv.DiskBytes)
 		b.DiskFreeBytes = &free

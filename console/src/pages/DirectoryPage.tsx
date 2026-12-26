@@ -1,5 +1,5 @@
 import { useEffect, useState } from 'react';
-import { Briefcase, Mail, Search } from 'lucide-react';
+import { Briefcase, Mail, Phone, Search } from 'lucide-react';
 import { api } from '../api/endpoints';
 import { describeError } from '../api/client';
 import { directoryApi, roleName, scopeSummary, type DirectoryFilter } from '../api/users';
@@ -64,8 +64,8 @@ export function DirectoryPage() {
           <Input
             type="search"
             className="w-72 pl-9"
-            placeholder="Search by name or e-mail"
-            aria-label="Search people by name or e-mail"
+            placeholder="Search by name, e-mail or job title"
+            aria-label="Search people by name, e-mail or job title"
             maxLength={100}
             value={text}
             onChange={(e) => setText(e.target.value)}
@@ -119,6 +119,7 @@ export function DirectoryPage() {
             <TableHeader>
               <TableRow>
                 <TableHead scope="col">Person</TableHead>
+                <TableHead scope="col">Phone</TableHead>
                 <TableHead scope="col">Role</TableHead>
                 <TableHead scope="col">Department</TableHead>
                 <TableHead scope="col">Branch / room</TableHead>
@@ -135,12 +136,23 @@ export function DirectoryPage() {
                           {p.name}
                           {p.id === me?.user.id && <span className="ml-1.5 text-xs font-normal text-muted-foreground">(you)</span>}
                         </span>
+                        {p.jobTitle && <span className="block text-sm text-muted-foreground">{p.jobTitle}</span>}
                         <a className="flex items-center gap-1 truncate text-xs text-muted-foreground hover:underline" href={`mailto:${p.email}`}>
                           <Mail className="size-3" aria-hidden="true" />
                           {p.email}
                         </a>
                       </span>
                     </span>
+                  </TableCell>
+                  <TableCell>
+                    {p.workPhone ? (
+                      <a className="flex items-center gap-1.5 whitespace-nowrap hover:underline" href={`tel:${p.workPhone.replace(/[^0-9+]/g, '')}`}>
+                        <Phone className="size-3.5 text-muted-foreground" aria-hidden="true" />
+                        {p.workPhone}
+                      </a>
+                    ) : (
+                      <span className="text-muted-foreground">—</span>
+                    )}
                   </TableCell>
                   <TableCell>
                     <Badge variant={p.role === 'owner' ? 'info' : 'neutral'}>{roleName(p)}</Badge>

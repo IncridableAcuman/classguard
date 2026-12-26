@@ -46,6 +46,7 @@ func CollectInventory() Inventory {
 	v, err = readSys("/proc/sys/kernel/osrelease")
 	inv.set("systemBuild", &inv.SystemBuild, v, err)
 	inv.Architecture = runtime.GOARCH
+	inv.collectSoftware()
 	return inv
 }
 

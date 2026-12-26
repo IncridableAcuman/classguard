@@ -8,6 +8,7 @@ import java.time.Instant;
 import java.util.ArrayList;
 import java.util.List;
 import java.util.Optional;
+import java.util.Set;
 import java.util.UUID;
 import org.junit.jupiter.api.AfterAll;
 import org.junit.jupiter.api.BeforeAll;
@@ -44,6 +45,7 @@ class EmployeeDirectoryDatabaseTest {
     private static AuditLog audit;
     private static DeviceRooms rooms;
     private static EmployeeDirectory directory;
+    private static WorkDetails details;
     private static int counter;
 
     @BeforeAll
@@ -56,6 +58,7 @@ class EmployeeDirectoryDatabaseTest {
         rooms = new DeviceRooms(storage, audit, () -> false,
                 (s, room, name, actor, request, address) -> Optional.empty(), Clock.systemUTC());
         directory = new EmployeeDirectory(storage);
+        details = new WorkDetails(storage, audit, () -> false);
     }
 
     @AfterAll
@@ -202,5 +205,53 @@ class EmployeeDirectoryDatabaseTest {
         ConsolePrincipal operator = new ConsolePrincipal(null, UUID.randomUUID(), "Op", UUID.randomUUID(),
                 Permissions.PLATFORM_OPERATOR, Instant.now().plusSeconds(600), Instant.now(), AccessScope.ORGANIZATION);
         assertThat(directory.list(operator, Filter.NONE, null, null).items()).isEmpty();
+    }
+
+    @Test
+    void workDetailsAreChangedByTheUserOrAnAdministratorWithinReachAndShownInTheDirectory() {
+        School school = school();
+        UUID teacher = account(school.id(), "t@s.test", "Teacher", "read_only", "limited", "active");
+        scopeRow(school.id(), teacher, null, school.roomA1());
+        ConsolePrincipal self = principal(school.id(), teacher, "read_only");
+
+        assertThat(details.own(self)).isEqualTo(new WorkDetails.Details(null, null, 1));
+        assertThat(details.changeOwn(self, " Informatika o'qituvchisi ", "+998 90 123-45-67", "r1", "192.0.2.1"))
+                .isEqualTo(new WorkDetails.Change.Changed(
+                        new WorkDetails.Details("Informatika o'qituvchisi", "+998 90 123-45-67", 2)));
+        // The same values again change nothing and write no second record.
+        assertThat(details.changeOwn(self, "Informatika o'qituvchisi", "+998 90 123-45-67", "r2", null))
+                .isEqualTo(new WorkDetails.Change.Changed(
+                        new WorkDetails.Details("Informatika o'qituvchisi", "+998 90 123-45-67", 2)));
+        assertThat(sql("SELECT count(*) FROM audit.organization_record WHERE action = 'user.details_changed'"
+                + " AND target_id = '" + teacher + "';").strip()).isEqualTo("1");
+
+        Person shown = directory.list(self, new Filter("informatika", null, null), null, null).items().get(0);
+        assertThat(shown.jobTitle()).isEqualTo("Informatika o'qituvchisi");
+        assertThat(shown.workPhone()).isEqualTo("+998 90 123-45-67");
+
+        // The owner changes it with the last revision; an old revision is refused.
+        assertThat(details.changeOf(school.owner(), teacher, "Direktor o'rinbosari", "", 1L, "r3", null))
+                .isInstanceOf(WorkDetails.Change.OldRevision.class);
+        assertThat(details.changeOf(school.owner(), teacher, "Direktor o'rinbosari", "", 2L, "r3", null))
+                .isEqualTo(new WorkDetails.Change.Changed(new WorkDetails.Details("Direktor o'rinbosari", null, 3)));
+        assertThat(details.of(school.owner(), teacher)).contains(new WorkDetails.Details("Direktor o'rinbosari", null,
+                3));
+
+        // A limited administrator of branch B does not reach a user of room A1, nor an owner.
+        UUID admin = account(school.id(), "adm@s.test", "Admin B", "it_administrator", "limited", "active");
+        ConsolePrincipal limited = new ConsolePrincipal(school.id(), admin, "Admin B", UUID.randomUUID(),
+                Permissions.of("owner"), Instant.now().plusSeconds(600), Instant.now(),
+                new AccessScope(false, Set.of(school.branchB()), Set.of(school.roomB1())));
+        assertThat(details.changeOf(limited, teacher, "x", null, 3L, "r4", null))
+                .isInstanceOf(WorkDetails.Change.NotFound.class);
+        assertThat(details.of(limited, teacher)).isEmpty();
+        // A holder of user.manage whose stored role is not owner does not cover an owner (D-187).
+        assertThat(details.changeOf(principal(school.id(), admin, "owner"), school.owner().actor(), "x", null, 1L,
+                "r5", null)).isInstanceOf(WorkDetails.Change.NotPermitted.class);
+        // Another organization's user is not found.
+        School other = school();
+        assertThat(details.changeOf(other.owner(), teacher, "x", null, 3L, "r6", null))
+                .isInstanceOf(WorkDetails.Change.NotFound.class);
+        assertThatThrownBy(() -> details.changeOwn(self, null, "abc", "r7", null)).isInstanceOf(InvalidInput.class);
     }
 }

@@ -349,6 +349,13 @@ export interface DeviceInventory {
   unknown: Record<string, string>;
 }
 
+/** GET /api/v1/devices/{id}/software (FR-INV-001 AC-07.2): the installed programs the agent reported. */
+export interface DeviceSoftware {
+  collectedAt: string;
+  total: number;
+  items: { name: string; version: string | null; publisher: string | null }[];
+}
+
 export interface DeviceEvent {
   id: string;
   time: string;

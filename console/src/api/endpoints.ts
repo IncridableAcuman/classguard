@@ -16,6 +16,7 @@ import type {
   DeviceDetails,
   DeviceEvent,
   DeviceInventory,
+  DeviceSoftware,
   DeviceFilter,
   EnrollmentToken,
   EnrollmentTokenState,
@@ -79,6 +80,8 @@ export const api = {
     request<Page<DeviceEvent>>(`/api/v1/devices/${encodeURIComponent(id)}/events`, { query, signal }),
   deviceInventory: (id: string, signal?: AbortSignal) =>
     request<{ inventory: DeviceInventory | null }>(`/api/v1/devices/${encodeURIComponent(id)}/inventory`, { signal }),
+  deviceSoftware: (id: string, signal?: AbortSignal) =>
+    request<{ software: DeviceSoftware | null }>(`/api/v1/devices/${encodeURIComponent(id)}/software`, { signal }),
   changeOwnership: (id: string, ownership: 'corporate', revision: number) =>
     request<DeviceDetails>(`/api/v1/devices/${encodeURIComponent(id)}`, {
       method: 'PATCH',
@@ -145,6 +148,14 @@ export const api = {
     request<SiteRules>(`/api/v1/site-rules/${encodeURIComponent(id)}`, { signal }),
   createSiteRules: (name: string, mode: SiteRuleMode, template?: string) =>
     request<SiteRules>('/api/v1/site-rules', { method: 'POST', body: template ? { name, mode, template } : { name, mode } }),
+  unwantedSoftware: (signal?: AbortSignal) =>
+    request<{ items: UnwantedPattern[] }>('/api/v1/unwanted-software', { signal }),
+  unwantedFindings: (signal?: AbortSignal) =>
+    request<{ items: UnwantedFinding[]; truncated: boolean }>('/api/v1/unwanted-software/findings', { signal }),
+  addUnwantedSoftware: (pattern: string, note: string | null) =>
+    request<UnwantedPattern>('/api/v1/unwanted-software', { method: 'POST', body: note ? { pattern, note } : { pattern } }),
+  removeUnwantedSoftware: (id: string) =>
+    request<void>(`/api/v1/unwanted-software/${encodeURIComponent(id)}`, { method: 'DELETE' }),
   siteRuleTemplates: (signal?: AbortSignal) =>
     request<{ items: SiteRuleTemplate[] }>('/api/v1/site-rule-templates', { signal }),
   changeSiteRules: (id: string, change: { name?: string; mode?: SiteRuleMode; domains?: string[]; pages?: string[]; revision: number }) =>
@@ -260,4 +271,24 @@ export interface SiteRuleTemplate {
   name: string;
   description: string;
   domains: string[];
+}
+
+/** A name pattern of unwanted software (APP-01, GET /api/v1/unwanted-software). */
+export interface UnwantedPattern {
+  id: string;
+  pattern: string;
+  note: string | null;
+  createdAt: string;
+  createdByName: string;
+  devices: number;
+}
+
+/** A program on a device that matches an unwanted pattern (GET /api/v1/unwanted-software/findings). */
+export interface UnwantedFinding {
+  deviceId: string;
+  deviceName: string;
+  program: string;
+  version: string | null;
+  patternId: string;
+  pattern: string;
 }
