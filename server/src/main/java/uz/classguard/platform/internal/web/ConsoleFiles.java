@@ -129,6 +129,11 @@ class ConsoleFiles {
         return page();
     }
 
+    @GetMapping("/dashboard")
+    ResponseEntity<?> dashboard() {
+        return page();
+    }
+
     @GetMapping("/monitoring")
     ResponseEntity<?> monitoring() {
         return page();

@@ -99,6 +99,9 @@ class RouteRulesTest {
             // Device map 13.7 and 13.9: security events and the audit export.
             Map.entry("GET /api/v1/audit-export", "data.export+W"),
             Map.entry("GET /api/v1/security-events", "audit.read+W"),
+            // FR-AUD-002: chain value for the owner, last check for the operator.
+            Map.entry("GET /api/v1/audit-chain", "organization.manage+W"),
+            Map.entry("GET /api/v1/platform/audit-check", "service.view"),
             Map.entry("POST /api/v1/users/{id}/password-reset", "user.manage+V"),
             Map.entry("POST /api/v1/password-resets/complete", "OPEN"),
             Map.entry("PUT /api/v1/me/password", "SESSION+V"),
@@ -111,6 +114,13 @@ class RouteRulesTest {
             Map.entry("POST /api/v1/users/{id}/factor-reset", "user.manage+V"),
             // D-182: security notices.
             Map.entry("GET /api/v1/me/notices", "SESSION"),
+            // Map section 14 (D-209 to D-212): the dashboard; each section checks its own permission.
+            Map.entry("GET /api/v1/dashboard", "SESSION"),
+            Map.entry("GET /api/v1/dashboard/history", "SESSION"),
+            Map.entry("GET /api/v1/dashboard/export", "SESSION"),
+            Map.entry("GET /api/v1/me/dashboard-widgets", "SESSION"),
+            Map.entry("PUT /api/v1/me/dashboard-widgets", "SESSION"),
+            Map.entry("GET /dashboard", "OPEN"),
             Map.entry("POST /api/v1/me/notices/read", "SESSION"),
             // D-184: own sessions, own sign-in history, forced sign-out.
             Map.entry("GET /api/v1/me/sessions", "SESSION"),

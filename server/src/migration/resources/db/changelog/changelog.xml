@@ -50,4 +50,7 @@
     <include file="0038-copy-detection.sql" relativeToChangelogFile="true"/>
     <include file="0039-device-tasks.sql" relativeToChangelogFile="true"/>
     <include file="0040-device-alerts.sql" relativeToChangelogFile="true"/>
+    <include file="0041-report-schedules.sql" relativeToChangelogFile="true"/>
+    <include file="0042-dashboard.sql" relativeToChangelogFile="true"/>
+    <include file="0043-audit-chain-check.sql" relativeToChangelogFile="true"/>
 </databaseChangeLog>

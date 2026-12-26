@@ -12,4 +12,10 @@ class MonitoringConfiguration {
     DeviceMetrics deviceMetrics(Storage storage, uz.classguard.device.api.AgentIdentity identity) {
         return new DeviceMetrics(storage, identity);
     }
+
+    /** Device numbers for the dashboard (map section 14). */
+    @Bean
+    uz.classguard.device.api.FleetStatistics fleetStatistics() {
+        return new DeviceFleetStatistics();
+    }
 }

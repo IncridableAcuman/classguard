@@ -113,6 +113,13 @@ class TenantIsolationTest {
                     + " INSERT INTO app.user_alert_preference (organization_id, user_id, muted_kinds)"
                     + " SELECT " + id + ", u.id, '{}' FROM app.user_account u WHERE u.organization_id = " + id
                     + " LIMIT 1;");
+            // Dashboard (0042, map section 14): a line of history and a user's widgets.
+            sql("INSERT INTO app.organization_daily_statistic (organization_id, day, devices, active, online,"
+                    + " seen_last_day, open_critical, open_warning, devices_unwanted, rules_current, rules_total,"
+                    + " recorded_at) VALUES (" + id + ", current_date, 1, 1, 0, 1, 0, 1, 0, 0, 1, now());"
+                    + " INSERT INTO app.user_dashboard (organization_id, user_id, widgets, changed_at, revision)"
+                    + " SELECT " + id + ", u.id, '{devices}', now(), 1 FROM app.user_account u"
+                    + " WHERE u.organization_id = " + id + " LIMIT 1;");
             // Unwanted software list (0037, APP-01).
             sql("INSERT INTO app.unwanted_software (organization_id, id, pattern, created_at, created_by_name)"
                     + " VALUES (" + id + ", gen_random_uuid(), 'Seed', now(), 'Seed');");

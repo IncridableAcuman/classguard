@@ -1,0 +1,456 @@
+package uz.classguard.audit.internal;
+
+import java.time.Clock;
+import java.time.Duration;
+import java.time.Instant;
+import java.time.temporal.ChronoUnit;
+import java.util.Comparator;
+import java.util.List;
+import java.util.Optional;
+import java.util.Set;
+import java.util.TreeMap;
+import java.util.UUID;
+import java.util.concurrent.Executors;
+import java.util.concurrent.ScheduledExecutorService;
+import java.util.concurrent.TimeUnit;
+import org.slf4j.Logger;
+import org.slf4j.LoggerFactory;
+import uz.classguard.audit.api.ActorKind;
+import uz.classguard.audit.api.AuditLog;
+import uz.classguard.audit.api.AuditRecord;
+import uz.classguard.audit.api.AuditResult;
+import uz.classguard.audit.internal.web.Csv;
+import uz.classguard.platform.api.Access;
+import uz.classguard.platform.api.AccessScope;
+import uz.classguard.platform.api.AuditStorageState;
+import uz.classguard.platform.api.ConsoleAuthentication.ConsolePrincipal;
+import uz.classguard.platform.api.OrganizationId;
+import uz.classguard.platform.api.ReportSource;
+import uz.classguard.platform.api.Row;
+import uz.classguard.platform.api.Storage;
+import uz.classguard.platform.api.StorageSession;
+
+/**
+ * Reports (map section 15): the catalog of every {@link ReportSource} of the modules, building one for a reader,
+ * CSV export (15.9) and scheduled reports (15.8).
+ * <ul>
+ * <li>A reader sees the reports whose permission it holds. A report of a period covers {@code from} to {@code to},
+ * by default the last 30 days, at most {@link #MAX_PERIOD}.</li>
+ * <li>A CSV export needs {@code data.export} besides the report's permission (like the audit export, map 13.9) and
+ * writes the audit record {@code report.exported}. Formula-like values stay text (AC-14.3).</li>
+ * <li>Schedules and their runs need the report's permission and the whole organization: a run is built with the
+ * whole organization, so a user limited to rooms neither creates nor reads them. The job {@code report_schedule}
+ * (every 15 minutes, ADR-013 lock) builds due schedules with only the report's permission and stores the CSV; runs
+ * are kept {@link #KEEP_RUNS}. Nothing is e-mailed (D-182). Creating and removing a schedule are audited.</li>
+ * </ul>
+ */
+public class Reports implements AutoCloseable {
+
+    public static final Duration MAX_PERIOD = Duration.ofDays(366);
+    static final Duration DEFAULT_PERIOD = Duration.ofDays(30);
+    static final Duration KEEP_RUNS = Duration.ofDays(90);
+    static final Duration EVERY = Duration.ofMinutes(15);
+    static final Duration LOCK = Duration.ofMinutes(10);
+    static final int MAX_CONTENT = 2_000_000;
+    static final int MAX_SCHEDULES = 50;
+    static final String JOB = "report_schedule";
+
+    private static final Logger LOG = LoggerFactory.getLogger(Reports.class);
+
+    public record Built(ReportSource source, Instant from, Instant to, Instant generatedAt,
+            List<ReportSource.Section> sections) {
+        public int rows() {
+            return sections.stream().mapToInt(s -> s.rows().size()).sum();
+        }
+    }
+
+    public record Schedule(UUID id, String reportId, String frequency, int periodDays, Instant nextRunAt,
+            Instant createdAt, String createdByName) {
+    }
+
+    public record Run(UUID id, UUID scheduleId, String reportId, Instant from, Instant to, Instant generatedAt,
+            int rows) {
+    }
+
+    /** A period that is not acceptable (422 with the field). */
+    public static final class InvalidPeriod extends IllegalArgumentException {
+        private static final long serialVersionUID = 1L;
+        private final String field;
+
+        public InvalidPeriod(String field) {
+            super("invalid period: " + field);
+            this.field = field;
+        }
+
+        public String field() {
+            return field;
+        }
+    }
+
+    public sealed interface Result {
+        record Created(Schedule schedule) implements Result {
+        }
+
+        record Removed() implements Result {
+        }
+
+        record NotFound() implements Result {
+        }
+
+        /** 403: the report's permission or the whole organization is missing. */
+        record Forbidden() implements Result {
+        }
+
+        record Full() implements Result {
+        }
+
+        record Invalid(String field) implements Result {
+        }
+    }
+
+    private final Storage storage;
+    private final AuditLog audit;
+    private final AuditStorageState storageState;
+    private final List<ReportSource> sources;
+    private final Clock clock;
+    private final String instance = "server-" + UUID.randomUUID();
+    private final ScheduledExecutorService runner;
+
+    public static Reports started(Storage storage, AuditLog audit, AuditStorageState storageState,
+            List<ReportSource> sources, Clock clock) {
+        Reports reports = new Reports(storage, audit, storageState, sources, clock, true);
+        reports.runner.scheduleWithFixedDelay(reports::runSafely, 120, EVERY.toSeconds(), TimeUnit.SECONDS);
+        return reports;
+    }
+
+    public Reports(Storage storage, AuditLog audit, AuditStorageState storageState, List<ReportSource> sources,
+            Clock clock) {
+        this(storage, audit, storageState, sources, clock, false);
+    }
+
+    private Reports(Storage storage, AuditLog audit, AuditStorageState storageState, List<ReportSource> sources,
+            Clock clock, boolean ownThread) {
+        this.storage = storage;
+        this.audit = audit;
+        this.storageState = storageState;
+        this.sources = sources.stream().sorted(Comparator.comparingInt(Reports::order)).toList();
+        this.clock = clock;
+        this.runner = ownThread ? Executors.newSingleThreadScheduledExecutor(task -> {
+            Thread thread = new Thread(task, "classguard-reports");
+            thread.setDaemon(true);
+            return thread;
+        }) : null;
+    }
+
+    private static final List<String> ORDER = List.of("devices", "organization", "user-activity", "security",
+            "compliance", "applications", "web-filtering");
+
+    private static int order(ReportSource s) {
+        int i = ORDER.indexOf(s.id());
+        return i < 0 ? ORDER.size() : i;
+    }
+
+    @Override
+    public void close() {
+        if (runner != null) {
+            runner.shutdownNow();
+        }
+    }
+
+    // ---------------------------------------------------------------- catalog and building
+
+    public List<ReportSource> catalog(ConsolePrincipal reader) {
+        return sources.stream().filter(s -> may(reader, s)).toList();
+    }
+
+    public Optional<ReportSource> source(String id) {
+        return sources.stream().filter(s -> s.id().equals(id)).findFirst();
+    }
+
+    static boolean may(ConsolePrincipal reader, ReportSource s) {
+        return reader != null && reader.organization() != null && reader.permissions().contains(s.permission());
+    }
+
+    /** Builds a report the reader may read; empty for an unknown one or one without the permission. */
+    public Optional<Built> build(ConsolePrincipal reader, String id, Instant from, Instant to) {
+        Optional<ReportSource> found = source(id).filter(s -> may(reader, s));
+        if (found.isEmpty()) {
+            return Optional.empty();
+        }
+        ReportSource s = found.get();
+        Instant now = clock.instant().truncatedTo(ChronoUnit.SECONDS);
+        Instant f = null;
+        Instant t = null;
+        if (s.periodic()) {
+            t = to == null ? now : to;
+            f = from == null ? t.minus(DEFAULT_PERIOD) : from;
+            if (!f.isBefore(t)) {
+                throw new InvalidPeriod("from");
+            }
+            if (Duration.between(f, t).compareTo(MAX_PERIOD) > 0) {
+                throw new InvalidPeriod("from");
+            }
+        }
+        return Optional.of(new Built(s, f, t, now, s.build(reader, f, t)));
+    }
+
+    /** The report as CSV (UTF-8 with a byte order mark): a title line, then each section with its columns. */
+    public static String csv(Built b) {
+        StringBuilder csv = new StringBuilder("\uFEFF");
+        csv.append(Csv.row(b.source().title(), "generated " + b.generatedAt(),
+                b.from() == null ? "state now" : "from " + b.from() + " to " + b.to()));
+        for (ReportSource.Section section : b.sections()) {
+            csv.append("\r\n").append(Csv.row(section.title()));
+            csv.append(Csv.row(section.columns().toArray(String[]::new)));
+            for (List<String> row : section.rows()) {
+                csv.append(Csv.row(row.toArray(String[]::new)));
+            }
+        }
+        return csv.toString();
+    }
+
+    /** Writes the audit record of an export (15.9). */
+    public void exported(ConsolePrincipal reader, Built b, String requestId, String address) {
+        storageState.refuseOrdinaryChange();
+        storage.inOrganization(reader.organization(), Access.READ_WRITE, s -> {
+            TreeMap<String, String> details = new TreeMap<>();
+            details.put("report", b.source().id());
+            details.put("rows", Integer.toString(b.rows()));
+            if (b.from() != null) {
+                details.put("from", b.from().toString());
+                details.put("to", b.to().toString());
+            }
+            audit.recordInOrganization(s, new AuditRecord(requestId, ActorKind.USER, reader.actor(),
+                    reader.actorName(), address, "report.exported", AuditResult.SUCCESS, "report", null,
+                    b.source().title(), details));
+            return null;
+        });
+    }
+
+    // ---------------------------------------------------------------- schedules
+
+    private static boolean wide(ConsolePrincipal p) {
+        return p != null && p.scope().organizationWide();
+    }
+
+    /** Schedules of reports the reader may read; none for a reader limited to rooms. */
+    public List<Schedule> schedules(ConsolePrincipal reader) {
+        if (!wide(reader) || reader.organization() == null) {
+            return List.of();
+        }
+        Set<String> readable = Set.copyOf(catalog(reader).stream().map(ReportSource::id).toList());
+        return storage.inOrganization(reader.organization(), Access.READ_ONLY, s -> s.query("SELECT id, report_id,"
+                + " frequency, period_days, next_run_at, created_at, created_by_name FROM app.report_schedule"
+                + " ORDER BY created_at, id").stream().map(Reports::schedule)
+                .filter(x -> readable.contains(x.reportId())).toList());
+    }
+
+    public Result createSchedule(ConsolePrincipal reader, String reportId, String frequency, Integer periodDays,
+            String requestId, String address) {
+        Optional<ReportSource> found = reportId == null ? Optional.empty() : source(reportId);
+        if (found.isEmpty()) {
+            return new Result.Invalid("reportId");
+        }
+        if (!may(reader, found.get()) || !wide(reader)) {
+            return new Result.Forbidden();
+        }
+        if (!"daily".equals(frequency) && !"weekly".equals(frequency)) {
+            return new Result.Invalid("frequency");
+        }
+        int days = periodDays == null ? ("daily".equals(frequency) ? 1 : 7) : periodDays;
+        if (days < 1 || days > 90) {
+            return new Result.Invalid("periodDays");
+        }
+        storageState.refuseOrdinaryChange();
+        Instant now = clock.instant().truncatedTo(ChronoUnit.MICROS);
+        UUID id = UUID.randomUUID();
+        String by = reader.actorName() == null || reader.actorName().isBlank() ? "unknown"
+                : reader.actorName().length() > 200 ? reader.actorName().substring(0, 200) : reader.actorName();
+        return storage.inOrganization(reader.organization(), Access.READ_WRITE, s -> {
+            long count = s.queryOne("SELECT count(*) AS n FROM app.report_schedule").map(r -> r.getLong("n"))
+                    .orElse(0L);
+            if (count >= MAX_SCHEDULES) {
+                return new Result.Full();
+            }
+            s.update("INSERT INTO app.report_schedule (organization_id, id, report_id, frequency, period_days,"
+                    + " next_run_at, created_at, created_by, created_by_name) VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?)",
+                    reader.organization(), id, reportId, frequency, days, now, now, reader.actor(), by);
+            TreeMap<String, String> details = new TreeMap<>();
+            details.put("report", reportId);
+            details.put("frequency", frequency);
+            details.put("period_days", Integer.toString(days));
+            audit.recordInOrganization(s, new AuditRecord(requestId, ActorKind.USER, reader.actor(),
+                    reader.actorName(), address, "report.schedule_created", AuditResult.SUCCESS, "report_schedule",
+                    id, found.get().title(), details));
+            return new Result.Created(new Schedule(id, reportId, frequency, days, now, now, by));
+        });
+    }
+
+    public Result removeSchedule(ConsolePrincipal reader, UUID id, String requestId, String address) {
+        if (!wide(reader) || reader.organization() == null) {
+            return new Result.NotFound();
+        }
+        storageState.refuseOrdinaryChange();
+        return storage.inOrganization(reader.organization(), Access.READ_WRITE, s -> {
+            Optional<Row> found = s.queryOne("SELECT report_id FROM app.report_schedule WHERE id = ?", id);
+            if (found.isEmpty()) {
+                return new Result.NotFound();
+            }
+            Optional<ReportSource> source = source(found.get().getString("report_id"));
+            if (source.isEmpty() || !may(reader, source.get())) {
+                return new Result.NotFound();
+            }
+            s.update("DELETE FROM app.report_schedule WHERE id = ?", id);
+            TreeMap<String, String> details = new TreeMap<>();
+            details.put("report", source.get().id());
+            audit.recordInOrganization(s, new AuditRecord(requestId, ActorKind.USER, reader.actor(),
+                    reader.actorName(), address, "report.schedule_removed", AuditResult.SUCCESS, "report_schedule",
+                    id, source.get().title(), details));
+            return new Result.Removed();
+        });
+    }
+
+    /** Stored runs of reports the reader may read, newest first; none for a reader limited to rooms. */
+    public List<Run> runs(ConsolePrincipal reader) {
+        if (!wide(reader) || reader.organization() == null) {
+            return List.of();
+        }
+        Set<String> readable = Set.copyOf(catalog(reader).stream().map(ReportSource::id).toList());
+        return storage.inOrganization(reader.organization(), Access.READ_ONLY, s -> s.query("SELECT id, schedule_id,"
+                + " report_id, period_from, period_to, generated_at, rows_count FROM app.report_run"
+                + " ORDER BY generated_at DESC, id LIMIT 200").stream()
+                .map(r -> new Run(r.getUuid("id"), r.getUuid("schedule_id"), r.getString("report_id"),
+                        r.getInstant("period_from"), r.getInstant("period_to"), r.getInstant("generated_at"),
+                        r.getLong("rows_count").intValue()))
+                .filter(x -> readable.contains(x.reportId())).toList());
+    }
+
+    /** The CSV of a stored run the reader may read; also audited as an export. */
+    public Optional<String> runContent(ConsolePrincipal reader, UUID id, String requestId, String address) {
+        if (!wide(reader) || reader.organization() == null) {
+            return Optional.empty();
+        }
+        storageState.refuseOrdinaryChange();
+        return storage.inOrganization(reader.organization(), Access.READ_WRITE, s -> {
+            Optional<Row> found = s.queryOne("SELECT report_id, content, rows_count FROM app.report_run WHERE id = ?",
+                    id);
+            if (found.isEmpty()) {
+                return Optional.<String>empty();
+            }
+            Optional<ReportSource> source = source(found.get().getString("report_id"));
+            if (source.isEmpty() || !may(reader, source.get())) {
+                return Optional.<String>empty();
+            }
+            TreeMap<String, String> details = new TreeMap<>();
+            details.put("report", source.get().id());
+            details.put("run", id.toString());
+            details.put("rows", found.get().getLong("rows_count").toString());
+            audit.recordInOrganization(s, new AuditRecord(requestId, ActorKind.USER, reader.actor(),
+                    reader.actorName(), address, "report.exported", AuditResult.SUCCESS, "report", null,
+                    source.get().title(), details));
+            return Optional.of(found.get().getString("content"));
+        });
+    }
+
+    // ---------------------------------------------------------------- job
+
+    private void runSafely() {
+        try {
+            runJob();
+        } catch (RuntimeException e) {
+            LOG.warn("report schedule job failed: {}", e.getClass().getSimpleName());
+        }
+    }
+
+    /** Runs the job once if due and not locked by another server; returns whether it ran. */
+    public boolean runJob() {
+        boolean claimed = storage.inPlatform(Access.READ_WRITE, s -> s.update("UPDATE app.job SET locked_until ="
+                + " now() + ?::interval, locked_by = ?, last_started_at = now() WHERE name = ? AND next_start_at <="
+                + " now() AND (locked_until IS NULL OR locked_until < now())", LOCK.toSeconds() + " seconds",
+                instance, JOB) == 1);
+        if (!claimed) {
+            return false;
+        }
+        boolean failed = false;
+        UUID after = null;
+        while (true) {
+            UUID from = after;
+            List<Row> page = storage.inPlatform(Access.READ_ONLY,
+                    s -> s.query("SELECT organization_id, state FROM lookup.organization_list(?, ?)", from, 200));
+            for (Row r : page) {
+                if (!"active".equals(r.getString("state"))) {
+                    continue;
+                }
+                try {
+                    runDue(new OrganizationId(r.getUuid("organization_id")));
+                } catch (RuntimeException e) {
+                    failed = true;
+                    LOG.warn("report schedules of an organization failed: {}", e.getClass().getSimpleName());
+                }
+            }
+            if (page.size() < 200) {
+                break;
+            }
+            after = page.get(page.size() - 1).getUuid("organization_id");
+        }
+        String result = failed ? "failed" : "success";
+        storage.inPlatform(Access.READ_WRITE, s -> s.update("UPDATE app.job SET locked_until = NULL, locked_by = NULL,"
+                + " last_finished_at = now(), last_result = ?, next_start_at = now() + ?::interval WHERE name = ?"
+                + " AND locked_by = ?", result, EVERY.toSeconds() + " seconds", JOB, instance));
+        return true;
+    }
+
+    /** Builds and stores every due schedule of one organization; returns the number of runs stored. */
+    public int runDue(OrganizationId organization) {
+        List<Row> due = storage.inOrganization(organization, Access.READ_WRITE, s -> {
+            s.update("DELETE FROM app.report_run WHERE generated_at < now() - ?::interval",
+                    KEEP_RUNS.toDays() + " days");
+            return s.query("SELECT id, report_id, frequency, period_days, created_by, created_by_name"
+                    + " FROM app.report_schedule WHERE next_run_at <= now() ORDER BY next_run_at, id");
+        });
+        int stored = 0;
+        for (Row r : due) {
+            Optional<ReportSource> source = source(r.getString("report_id"));
+            UUID schedule = r.getUuid("id");
+            String frequency = r.getString("frequency");
+            if (source.isEmpty()) {
+                advance(organization, schedule, frequency);
+                continue;
+            }
+            Instant now = clock.instant().truncatedTo(ChronoUnit.SECONDS);
+            ConsolePrincipal runner = new ConsolePrincipal(organization, r.getUuid("created_by"),
+                    r.getString("created_by_name"), UUID.randomUUID(), Set.of(source.get().permission()),
+                    now.plusSeconds(600), now, AccessScope.ORGANIZATION);
+            Instant from = source.get().periodic() ? now.minus(r.getLong("period_days"), ChronoUnit.DAYS) : null;
+            Built b = new Built(source.get(), from, source.get().periodic() ? now : null, now,
+                    source.get().build(runner, from, source.get().periodic() ? now : null));
+            String content = csv(b);
+            if (content.length() > MAX_CONTENT) {
+                content = content.substring(0, MAX_CONTENT - 60) + "\r\n\"(cut: the report is larger than stored)\"\r\n";
+            }
+            String text = content;
+            storage.inOrganization(organization, Access.READ_WRITE, s -> {
+                s.update("INSERT INTO app.report_run (organization_id, id, schedule_id, report_id, period_from,"
+                        + " period_to, generated_at, content, rows_count) VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?)",
+                        organization, UUID.randomUUID(), schedule, source.get().id(), b.from(), b.to(),
+                        b.generatedAt(), text, b.rows());
+                return null;
+            });
+            advance(organization, schedule, frequency);
+            stored++;
+        }
+        return stored;
+    }
+
+    private void advance(OrganizationId organization, UUID schedule, String frequency) {
+        storage.inOrganization(organization, Access.READ_WRITE, s -> s.update("UPDATE app.report_schedule"
+                + " SET next_run_at = greatest(next_run_at, now()) + ?::interval WHERE id = ?",
+                "weekly".equals(frequency) ? "7 days" : "1 day", schedule));
+    }
+
+    private static Schedule schedule(Row r) {
+        return new Schedule(r.getUuid("id"), r.getString("report_id"), r.getString("frequency"),
+                r.getLong("period_days").intValue(), r.getInstant("next_run_at"), r.getInstant("created_at"),
+                r.getString("created_by_name"));
+    }
+}

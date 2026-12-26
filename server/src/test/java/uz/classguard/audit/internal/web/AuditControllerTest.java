@@ -34,7 +34,7 @@ class AuditControllerTest {
 
     @BeforeEach
     void setUp() {
-        mvc = MockMvcBuilders.standaloneSetup(new AuditController(reading))
+        mvc = MockMvcBuilders.standaloneSetup(new AuditController(reading, org.mockito.Mockito.mock(uz.classguard.audit.internal.AuditChains.class)))
                 .setCustomArgumentResolvers(new AuthenticationPrincipalArgumentResolver()).build();
         owner = new ConsolePrincipal(new OrganizationId(UUID.randomUUID()), UUID.randomUUID(), "Owner",
                 UUID.randomUUID(), Set.of("audit.read"), Instant.parse("2026-12-25T10:30:00Z"), null);

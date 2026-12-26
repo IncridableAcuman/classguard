@@ -15,6 +15,9 @@ class AuditRoutes implements RouteRules {
                 // Device map 13.9: export needs data.export here and audit.read in the controller.
                 RouteRule.permission("GET", "/api/v1/audit-export", "data.export").wholeOrganization(),
                 // Device map 13.7: security events.
-                RouteRule.permission("GET", "/api/v1/security-events", "audit.read").wholeOrganization());
+                RouteRule.permission("GET", "/api/v1/security-events", "audit.read").wholeOrganization(),
+                // FR-AUD-002: the owner copies the chain value; the operator sees the last check.
+                RouteRule.permission("GET", "/api/v1/audit-chain", "organization.manage").wholeOrganization(),
+                RouteRule.permission("GET", "/api/v1/platform/audit-check", "service.view"));
     }
 }

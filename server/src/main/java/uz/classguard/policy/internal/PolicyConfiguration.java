@@ -49,4 +49,15 @@ class PolicyConfiguration {
     uz.classguard.device.api.GroupPolicies groupPolicies(AuditLog audit) {
         return new PolicyGroupLinks(audit);
     }
+
+    /** Reports of the policy module (map 15.5, 15.7). */
+    @Bean
+    uz.classguard.platform.api.ReportSource complianceReport(EffectiveRules effective) {
+        return new PolicyReports.Compliance(effective);
+    }
+
+    @Bean
+    uz.classguard.platform.api.ReportSource webFilteringReport(SiteRules rules, EffectiveRules effective) {
+        return new PolicyReports.WebFiltering(rules, effective);
+    }
 }

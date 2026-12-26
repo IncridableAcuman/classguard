@@ -65,6 +65,22 @@ class DeviceConfiguration {
         return new DeviceInventory(storage, identity);
     }
 
+    /** Reports of the device module (map 15.1, 15.2, 15.6). */
+    @Bean
+    uz.classguard.platform.api.ReportSource deviceReport(Storage storage) {
+        return new DeviceReports.Devices(storage);
+    }
+
+    @Bean
+    uz.classguard.platform.api.ReportSource organizationReport(Storage storage) {
+        return new DeviceReports.Organization(storage);
+    }
+
+    @Bean
+    uz.classguard.platform.api.ReportSource applicationReport(Storage storage) {
+        return new DeviceReports.Applications(storage);
+    }
+
     /** Alerts on devices and their job (map section 12). */
     @Bean(destroyMethod = "close")
     DeviceAlerts deviceAlerts(Storage storage, AuditLog audit, AuditStorageState storageState) {

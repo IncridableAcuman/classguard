@@ -28,9 +28,56 @@ import uz.classguard.platform.api.RequestNumber;
 class AuditController {
 
     private final AuditReading reading;
+    private final uz.classguard.audit.internal.AuditChains chains;
 
-    AuditController(AuditReading reading) {
+    AuditController(AuditReading reading, uz.classguard.audit.internal.AuditChains chains) {
         this.reading = reading;
+        this.chains = chains;
+    }
+
+    /**
+     * FR-AUD-002 main flow 5: the owner sees the present value of the own chain to copy it and keep it outside
+     * ClassGuard; a later check against that copy is independent of the operator.
+     */
+    @GetMapping(path = "/api/v1/audit-chain", produces = MediaType.APPLICATION_JSON_VALUE)
+    ResponseEntity<?> chain(@AuthenticationPrincipal ConsolePrincipal principal) {
+        uz.classguard.audit.internal.AuditChains.Head head = chains.head(principal.organization());
+        Map<String, Object> answer = new LinkedHashMap<>();
+        answer.put("position", head.position());
+        answer.put("value", head.value());
+        answer.put("lastRecordAt", head.lastRecordAt() == null ? null : head.lastRecordAt().toString());
+        return ResponseEntity.ok(answer);
+    }
+
+    /**
+     * FR-AUD-002 alternative flow: the last daily chain check for the Platform Operator; {@code warning} when it found
+     * something, did not run in the last two days, or values are not saved outside.
+     */
+    @GetMapping(path = "/api/v1/platform/audit-check", produces = MediaType.APPLICATION_JSON_VALUE)
+    ResponseEntity<?> lastCheck() {
+        uz.classguard.audit.internal.AuditChains.LastCheck last = chains.lastCheck();
+        Instant now = Instant.now();
+        java.util.List<String> warnings = new java.util.ArrayList<>();
+        if (last.checkedAt() == null || last.checkedAt().isBefore(now.minus(java.time.Duration.ofHours(48)))) {
+            warnings.add("check_missing");
+        }
+        if (last.result() != null && !"success".equals(last.result())) {
+            warnings.add("check_failed");
+        }
+        if ("none".equals(last.details().get("outside"))) {
+            warnings.add("outside_not_configured");
+        }
+        if ("failed".equals(last.anchorResult())) {
+            warnings.add("outside_save_failed");
+        }
+        Map<String, Object> answer = new LinkedHashMap<>();
+        answer.put("checkedAt", last.checkedAt() == null ? null : last.checkedAt().toString());
+        answer.put("result", last.result());
+        answer.put("details", last.details());
+        answer.put("lastOutsideSaveAt", last.anchorFinishedAt() == null ? null : last.anchorFinishedAt().toString());
+        answer.put("lastOutsideSaveResult", last.anchorResult());
+        answer.put("warnings", warnings);
+        return ResponseEntity.ok(answer);
     }
 
     @GetMapping(path = "/api/v1/audit-events", produces = MediaType.APPLICATION_JSON_VALUE)

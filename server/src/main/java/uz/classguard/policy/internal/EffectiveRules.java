@@ -184,15 +184,25 @@ public class EffectiveRules implements uz.classguard.device.api.RulesChecksum {
             throw new IllegalStateException("effective rules: not a user with policy.read");
         }
         OrganizationId organization = reader.organization();
-        return storage.inOrganization(organization, Access.READ_ONLY, s -> {
+        return storage.inOrganization(organization, Access.READ_ONLY, s -> compliance(s, organization,
+                p -> RuleLevels.reaches(reader, p) && (branch == null || branch.equals(p.branch()))
+                        && (room == null || room.equals(p.room()))));
+    }
+
+    /**
+     * Compliance of the devices that pass the filter, in the caller's transaction (also for the daily history of the
+     * dashboard, D-211, where the filter takes every device).
+     */
+    public Compliance compliance(StorageSession s, OrganizationId organization,
+            java.util.function.Predicate<RoomReach.Placement> filter) {
+        {
             java.time.Instant now = s.queryOne("SELECT now() AS now").map(r -> r.getInstant("now"))
                     .orElseThrow(() -> new IllegalStateException("compliance: no database time"));
             RuleLevels.Snapshot snap = RuleLevels.Snapshot.load(s, groups);
             Map<UUID, java.util.Set<UUID>> memberships = snap.group.isEmpty() ? Map.of() : groups.memberships(s);
             List<ComplianceDevice> devices = new ArrayList<>();
             for (RoomReach.Placement p : rooms.receiving(s)) {
-                if (!RuleLevels.reaches(reader, p) || (branch != null && !branch.equals(p.branch()))
-                        || (room != null && !room.equals(p.room()))) {
+                if (!filter.test(p)) {
                     continue;
                 }
                 RuleLevels.Resolution resolution = snap.resolve(p, memberships.getOrDefault(p.device(),
@@ -203,7 +213,7 @@ public class EffectiveRules implements uz.classguard.device.api.RulesChecksum {
                         p.branch(), p.branchName(), p.lastSeen(), online, state, p.appliedAt(), resolution.winner()));
             }
             return new Compliance(now, List.copyOf(devices));
-        });
+        }
     }
 
     private RulesState state(StorageSession s, OrganizationId organization, RoomReach.Placement p,

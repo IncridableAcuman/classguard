@@ -19,7 +19,7 @@ import uz.classguard.audit.api.AuditRecord;
  * actor_kind, actor_id, actor_name, network_address, action, result, target_kind, target_id, target_name, details.
  * Each field is written as {@code ~} when empty, otherwise as its length in characters, {@code :}, and its text, so
  * no value can imitate a field boundary. Details are a JSON object with keys in ascending order. The daily check
- * (part 8 or later) computes the same value from the stored columns.
+ * ({@link ChainCheck}) computes the same value from the stored columns.
  */
 final class ChainValue {
 
@@ -38,22 +38,32 @@ final class ChainValue {
     }
 
     static String of(String previous, String scope, long position, UUID id, Instant storedAt, AuditRecord r) {
+        return of(previous, scope, position, id, storedAt, r.requestId(), r.actorCode(),
+                r.actorId() == null ? null : r.actorId().toString(), r.actorName(), r.networkAddress(), r.action(),
+                r.resultCode(), r.targetKind(), r.targetId() == null ? null : r.targetId().toString(), r.targetName(),
+                json(r.details()));
+    }
+
+    /** The same value from the stored columns (the daily check of FR-AUD-002); {@code details} as {@link #json}. */
+    static String of(String previous, String scope, long position, UUID id, Instant storedAt, String requestId,
+            String actorKind, String actorId, String actorName, String networkAddress, String action, String result,
+            String targetKind, String targetId, String targetName, String details) {
         StringBuilder canonical = new StringBuilder("classguard-audit-v1");
         field(canonical, scope);
         field(canonical, Long.toString(position));
         field(canonical, id.toString());
         field(canonical, TIME.format(storedAt));
-        field(canonical, r.requestId());
-        field(canonical, r.actorCode());
-        field(canonical, r.actorId() == null ? null : r.actorId().toString());
-        field(canonical, r.actorName());
-        field(canonical, r.networkAddress());
-        field(canonical, r.action());
-        field(canonical, r.resultCode());
-        field(canonical, r.targetKind());
-        field(canonical, r.targetId() == null ? null : r.targetId().toString());
-        field(canonical, r.targetName());
-        field(canonical, json(r.details()));
+        field(canonical, requestId);
+        field(canonical, actorKind);
+        field(canonical, actorId);
+        field(canonical, actorName);
+        field(canonical, networkAddress);
+        field(canonical, action);
+        field(canonical, result);
+        field(canonical, targetKind);
+        field(canonical, targetId);
+        field(canonical, targetName);
+        field(canonical, details);
         try {
             MessageDigest sha = MessageDigest.getInstance("SHA-256");
             byte[] digest = sha.digest((previous + "\n" + canonical).getBytes(StandardCharsets.UTF_8));

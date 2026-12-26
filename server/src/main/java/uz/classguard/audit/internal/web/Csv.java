@@ -5,12 +5,12 @@ package uz.classguard.audit.internal.web;
  * {@code +}, {@code -}, {@code @}, a tab or a carriage return) gets a leading apostrophe, so it stays text (AC-14.3);
  * values come from users and devices and may be hostile.
  */
-final class Csv {
+public final class Csv {
 
     private Csv() {
     }
 
-    static String row(String... values) {
+    public static String row(String... values) {
         StringBuilder line = new StringBuilder();
         for (int i = 0; i < values.length; i++) {
             if (i > 0) {
@@ -21,7 +21,7 @@ final class Csv {
         return line.append("\r\n").toString();
     }
 
-    static String cell(String value) {
+    public static String cell(String value) {
         if (value == null || value.isEmpty()) {
             return "";
         }

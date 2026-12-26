@@ -232,6 +232,13 @@ public class AuditReading {
         });
     }
 
+    /** Records the reading of the log by a report (map section 15) like a list: once per user and hour. */
+    void recordRead(StorageSession s, ConsolePrincipal reader) {
+        Instant hourStart = clock.instant().truncatedTo(ChronoUnit.HOURS);
+        recordOncePerHour(s, reader, reader.organization(), hourStart, hourStart.plus(1, ChronoUnit.HOURS), null,
+                null);
+    }
+
     private void recordOncePerHour(StorageSession s, ConsolePrincipal reader, OrganizationId organization,
             Instant hourStart, Instant hourEnd, String requestId, String networkAddress) {
         if (readThisHour(s, reader.actor(), hourStart, hourEnd)) {
