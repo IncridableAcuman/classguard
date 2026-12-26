@@ -632,3 +632,17 @@ Checks: RuleLevelsDatabaseTest 9/9, policy tests, TenantIsolation, At107 (own li
 green; Vitest ruleLevels 6/6 and effectiveRules 9/9; console type check and build. Most of it was committed by the
 owner in 4732e72. Not accepted. Open: 7.17 the key is one server key (no rotation yet).
 
+
+### Web filtering (map 8): ready-made lists (2026-12-26)
+
+POL-01 templates for website rule sets: `SiteTemplates` (social networks, messengers, games, video, gambling, adult
+content; the large well-known domains, a starting point, not category filtering), `GET /api/v1/site-rule-templates`
+(`policy.read`), `template` on `POST /api/v1/site-rules` (draft starts with the domains, mode block only; audit
+`siterules.created` names the template). Console: "Start from" on the Website rules page. Checks: SiteTemplatesTest
+(every domain already normalized, none covered by another), SiteRulesDatabaseTest, Vitest siteRules 12/12.
+
+Status of map 8 after this: 8.1 to 8.5 built (C-2), 8.7 to 8.10 as ready-made lists (this), 8.11 (C-3 timetables),
+8.12 (0033 levels: organization, branch, group, device), 8.16 (signed rules, `policyChanged`, C-4 to C-6). Open for the
+Product Owner: 8.6 category filtering with a data supplier (WEB-04, R2), 8.13 DNS filtering (D-172 chose browser
+policies), 8.14 and 8.15 blocked-site events and reports (WEB-06, R2; browsers do not tell the agent which address they
+blocked, and D-166 keeps browsing private).

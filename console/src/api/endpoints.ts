@@ -143,8 +143,10 @@ export const api = {
   siteRules: (signal?: AbortSignal) => request<{ items: ListedSiteRules[] }>('/api/v1/site-rules', { signal }),
   siteRuleSet: (id: string, signal?: AbortSignal) =>
     request<SiteRules>(`/api/v1/site-rules/${encodeURIComponent(id)}`, { signal }),
-  createSiteRules: (name: string, mode: SiteRuleMode) =>
-    request<SiteRules>('/api/v1/site-rules', { method: 'POST', body: { name, mode } }),
+  createSiteRules: (name: string, mode: SiteRuleMode, template?: string) =>
+    request<SiteRules>('/api/v1/site-rules', { method: 'POST', body: template ? { name, mode, template } : { name, mode } }),
+  siteRuleTemplates: (signal?: AbortSignal) =>
+    request<{ items: SiteRuleTemplate[] }>('/api/v1/site-rule-templates', { signal }),
   changeSiteRules: (id: string, change: { name?: string; mode?: SiteRuleMode; domains?: string[]; pages?: string[]; revision: number }) =>
     request<SiteRules>(`/api/v1/site-rules/${encodeURIComponent(id)}`, { method: 'PATCH', body: change }),
   publishSiteRules: (id: string, revision: number) =>
@@ -251,3 +253,11 @@ export const api = {
   cancelRoomEnrollmentCode: (id: string) =>
     request<void>(`/api/v1/room-enrollment-codes/${encodeURIComponent(id)}`, { method: 'DELETE' }),
 };
+
+/** A ready-made starting list for a website rule set (POL-01, GET /api/v1/site-rule-templates). */
+export interface SiteRuleTemplate {
+  id: string;
+  name: string;
+  description: string;
+  domains: string[];
+}

@@ -267,4 +267,21 @@ class SiteRulesDatabaseTest {
         assertThat(text).startsWith("site-number-0.example, site-number-1.example").matches(".* \\(\\+\\d+ more\\)");
         assertThat(SiteRules.list(List.of("a.example", "b.example"))).isEqualTo("a.example, b.example");
     }
+
+    /** POL-01: a template fills the draft of a new block rule set; nothing is published by it. */
+    @Test
+    void aTemplateStartsTheDraftWithItsDomains() {
+        SiteRules.Details games = ((SiteRules.Result.Done) rules.create(user(a, ADMIN), "Games from template", null,
+                "games", "r", "192.0.2.1")).rules();
+        assertThat(games.draft().mode()).isEqualTo("block");
+        assertThat(games.draft().domains()).isEqualTo(SiteTemplates.find("games").orElseThrow().domains());
+        assertThat(games.currentVersion()).isNull();
+        assertThat(sql("SELECT (details->>'template') || '|' || (details->>'domains') FROM audit.organization_record"
+                + " WHERE organization_id = '" + a.value() + "' AND action = 'siterules.created' AND target_id = '"
+                + games.id() + "';")).isEqualTo("games|" + games.draft().domains().size());
+        assertThatThrownBy(() -> rules.create(user(a, ADMIN), "Unknown template", null, "weather", "r", "192.0.2.1"))
+                .isInstanceOf(PolicyInvalid.class);
+        assertThatThrownBy(() -> rules.create(user(a, ADMIN), "Allow template", "allow_only", "games", "r",
+                "192.0.2.1")).isInstanceOf(PolicyInvalid.class);
+    }
 }

@@ -150,6 +150,7 @@ class RouteRulesTest {
             Map.entry("POST /api/v1/departments/{id}/members", "user.manage+W"),
             // Classroom track C-2 (D-165): website rules.
             Map.entry("GET /api/v1/site-rules", "policy.read"),
+            Map.entry("GET /api/v1/site-rule-templates", "policy.read"),
             Map.entry("GET /api/v1/site-rules/{id}", "policy.read"),
             Map.entry("POST /api/v1/site-rules", "policy.manage+W"),
             Map.entry("PATCH /api/v1/site-rules/{id}", "policy.manage+W"),

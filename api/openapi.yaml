@@ -2801,6 +2801,41 @@ paths:
         '409': {$ref: '#/components/responses/Error'}
         '422': {$ref: '#/components/responses/Error'}
         '503': {$ref: '#/components/responses/Error'}
+  /api/v1/site-rule-templates:
+    get:
+      tags: [policies]
+      operationId: listSiteRuleTemplates
+      summary: Ready-made starting lists for website rule sets (POL-01)
+      description: >-
+        Needs policy.read. Social networks, messengers, games, video, gambling and adult content: the large, well known
+        domains of each kind, a starting point rather than category filtering. Creating a rule set with a template only
+        fills its draft.
+      security:
+        - userSession: []
+      responses:
+        '200':
+          description: The templates.
+          content:
+            application/json:
+              schema:
+                type: object
+                additionalProperties: false
+                required: [items]
+                properties:
+                  items:
+                    type: array
+                    items:
+                      type: object
+                      additionalProperties: false
+                      required: [id, name, description, domains]
+                      properties:
+                        id: {type: string}
+                        name: {type: string}
+                        description: {type: string}
+                        domains: {type: array, items: {type: string}}
+        '401': {$ref: '#/components/responses/Error'}
+        '403': {$ref: '#/components/responses/Error'}
+        '429': {$ref: '#/components/responses/Error'}
   /api/v1/site-rules:
     get:
       tags: [policies]
@@ -2825,7 +2860,7 @@ paths:
     post:
       tags: [policies]
       operationId: createSiteRules
-      summary: Create a website rule set with an empty draft
+      summary: Create a website rule set with an empty draft, or one started from a template
       security:
         - userSession: []
       requestBody:
@@ -2839,6 +2874,7 @@ paths:
               properties:
                 name: {type: string, minLength: 1, maxLength: 100}
                 mode: {type: string, enum: [block, allow_only]}
+                template: {type: [string, 'null'], description: 'A ready-made list (GET /api/v1/site-rule-templates): the draft starts with its domains; only with mode block. Unknown: 422 template.'}
       responses:
         '201':
           description: Created.

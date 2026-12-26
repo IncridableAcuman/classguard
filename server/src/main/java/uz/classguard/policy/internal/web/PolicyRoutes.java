@@ -26,6 +26,7 @@ class PolicyRoutes implements RouteRules {
                 RouteRule.permission("PUT", "/api/v1/policies/{id}/assignments", "policy.manage").wholeOrganization(),
                 // Classroom track C-2 (D-165): website rules; publishing needs a recent verification like policies.
                 RouteRule.permission("GET", "/api/v1/site-rules", "policy.read"),
+                RouteRule.permission("GET", "/api/v1/site-rule-templates", "policy.read"),
                 RouteRule.permission("GET", "/api/v1/site-rules/{id}", "policy.read"),
                 RouteRule.permission("POST", "/api/v1/site-rules", "policy.manage").wholeOrganization(),
                 RouteRule.permission("PATCH", "/api/v1/site-rules/{id}", "policy.manage").wholeOrganization(),

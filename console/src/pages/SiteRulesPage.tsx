@@ -132,6 +132,9 @@ function CreateForm() {
   const navigate = useNavigate();
   const [name, setName] = useState('');
   const [mode, setMode] = useState<SiteRuleMode>('block');
+  const [template, setTemplate] = useState('');
+  const templates = useLoad((signal) => api.siteRuleTemplates(signal).catch(() => ({ items: [] })), []);
+  const chosen = templates.data?.items.find((t) => t.id === template);
   const [busy, setBusy] = useState(false);
   const [error, setError] = useState<string | null>(null);
 
@@ -145,7 +148,7 @@ function CreateForm() {
     setBusy(true);
     setError(null);
     try {
-      const created = await api.createSiteRules(name, mode);
+      const created = await api.createSiteRules(name, chosen ? 'block' : mode, chosen?.id);
       toast('success', `Rule set ${created.name} created.`);
       navigate(`/site-rules/${created.id}`);
     } catch (failure) {
@@ -163,8 +166,26 @@ function CreateForm() {
         <Input className="w-64" value={name} onChange={(e) => setName(e.target.value)} maxLength={100} disabled={busy} />
       </label>
       <label className="flex flex-col gap-1.5 text-sm font-medium">
+        Start from
+        <NativeSelect value={template} onChange={(e) => {
+          const id = e.target.value;
+          setTemplate(id);
+          const t = templates.data?.items.find((x) => x.id === id);
+          if (t) {
+            setMode('block');
+            if (!name.trim()) setName(t.name);
+          }
+        }} disabled={busy}>
+          <option value="">Empty list</option>
+          {templates.data?.items.map((t) => (
+            <option key={t.id} value={t.id}>{t.name} ({t.domains.length} sites)</option>
+          ))}
+        </NativeSelect>
+      </label>
+      <label className="flex flex-col gap-1.5 text-sm font-medium">
         Mode
-        <NativeSelect value={mode} onChange={(e) => setMode(e.target.value as SiteRuleMode)} disabled={busy}>
+        <NativeSelect value={chosen ? 'block' : mode} onChange={(e) => setMode(e.target.value as SiteRuleMode)}
+          disabled={busy || !!chosen}>
           <option value="block">{MODE_LABEL.block}</option>
           <option value="allow_only">{MODE_LABEL.allow_only}</option>
         </NativeSelect>
@@ -172,6 +193,12 @@ function CreateForm() {
       <Button type="submit" disabled={busy}>
         {busy ? 'Creating…' : 'Create rule set'}
       </Button>
+      {chosen && (
+        <p className="basis-full text-muted-foreground text-sm" aria-label="Template description">
+          {chosen.description} The new rule set starts as a draft with these sites; edit it, then publish it and
+          choose its rooms.
+        </p>
+      )}
       {error && <FormError className="basis-full">{error}</FormError>}
     </Card>
   );

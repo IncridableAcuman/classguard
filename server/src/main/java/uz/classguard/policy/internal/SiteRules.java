@@ -165,9 +165,26 @@ public class SiteRules implements RoomRules {
     }
 
     public Result create(ConsolePrincipal admin, String name, String mode, String requestId, String address) {
+        return create(admin, name, mode, null, requestId, address);
+    }
+
+    /**
+     * Creates a rule set; with a {@code template} ({@link SiteTemplates}) its draft starts with the template's domains
+     * in mode {@code block} (another mode with a template: 422 {@code template}).
+     */
+    public Result create(ConsolePrincipal admin, String name, String mode, String template, String requestId,
+            String address) {
         OrganizationId organization = organization(admin, "policy.manage");
         String checked = name(name);
         String checkedMode = mode(mode == null ? MODE_BLOCK : mode);
+        SiteTemplates.Template start = null;
+        if (template != null) {
+            start = SiteTemplates.find(template).orElseThrow(() -> new PolicyInvalid("template"));
+            if (!MODE_BLOCK.equals(checkedMode)) {
+                throw new PolicyInvalid("template");
+            }
+        }
+        List<String> domains = start == null ? List.of() : start.domains();
         storageState.refuseOrdinaryChange();
         Instant now = now();
         UUID id = UUID.randomUUID();
@@ -177,10 +194,14 @@ public class SiteRules implements RoomRules {
             }
             s.update("INSERT INTO app.site_rule_set (organization_id, id, name, draft_mode, draft_domains, draft_pages,"
                     + " draft_changed_at, draft_changed_by_name, created_at, revision)"
-                    + " VALUES (?, ?, ?, ?, '{}', '{}', ?, ?, ?, 1)", organization, id, checked, checkedMode, now,
-                    actorName(admin), now);
+                    + " VALUES (?, ?, ?, ?, string_to_array(?, E'\\n'), '{}', ?, ?, ?, 1)", organization, id, checked,
+                    checkedMode, String.join("\n", domains), now, actorName(admin), now);
             TreeMap<String, String> details = new TreeMap<>();
             details.put("mode", checkedMode);
+            if (template != null) {
+                details.put("template", template);
+                details.put("domains", Integer.toString(domains.size()));
+            }
             record(s, admin, requestId, address, "siterules.created", id, checked, details);
             return new Result.Done(load(s, id, false));
         });

@@ -34,7 +34,7 @@ import uz.classguard.policy.internal.SiteRules;
 @RestController
 class SiteRuleController {
 
-    record CreateBody(String name, String mode) {
+    record CreateBody(String name, String mode, String template) {
     }
 
     record ChangeBody(String name, String mode, List<String> domains, List<String> pages, Long revision) {
@@ -77,12 +77,27 @@ class SiteRuleController {
         if (body == null) {
             return malformed();
         }
-        SiteRules.Result result = rules.create(principal, body.name(), body.mode(), RequestNumber.current(),
-                request.getRemoteAddr());
+        SiteRules.Result result = rules.create(principal, body.name(), body.mode(), body.template(),
+                RequestNumber.current(), request.getRemoteAddr());
         if (result instanceof SiteRules.Result.Done done) {
             return ResponseEntity.status(HttpStatus.CREATED).body(details(done.rules()));
         }
         return answer(result);
+    }
+
+    /** Ready-made starting lists (POL-01): id, name, description and domains of each. */
+    @GetMapping(path = "/api/v1/site-rule-templates", produces = MediaType.APPLICATION_JSON_VALUE)
+    ResponseEntity<?> templates() {
+        List<Map<String, Object>> items = new ArrayList<>();
+        for (uz.classguard.policy.internal.SiteTemplates.Template t : uz.classguard.policy.internal.SiteTemplates.ALL) {
+            Map<String, Object> item = new LinkedHashMap<>();
+            item.put("id", t.id());
+            item.put("name", t.name());
+            item.put("description", t.description());
+            item.put("domains", t.domains());
+            items.add(item);
+        }
+        return ResponseEntity.ok(Map.of("items", items));
     }
 
     @GetMapping(path = "/api/v1/site-rules/{id}", produces = MediaType.APPLICATION_JSON_VALUE)

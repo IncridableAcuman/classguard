@@ -64,6 +64,28 @@ describe('website rules list', () => {
     expect(server.callsTo('POST /api/v1/site-rules')[0]?.body).toEqual({ name: 'Lessons only', mode: 'allow_only' });
   });
 
+  it('starts a rule set from a ready-made list', async () => {
+    const server = fakeServer({
+      'GET /api/v1/me': { status: 200, body: me(IT_ADMIN) },
+      'GET /api/v1/timetable-settings': ZONE,
+      'GET /api/v1/site-rules': { status: 200, body: { items: [] } },
+      'GET /api/v1/site-rule-templates': { status: 200, body: { items: [
+        { id: 'games', name: 'Games', description: 'Online games.', domains: ['roblox.com', 'poki.com'] },
+      ] } },
+      'POST /api/v1/site-rules': error(409, 'already_exists', 'name'),
+    });
+    renderAt('/site-rules');
+    const user = userEvent.setup();
+    await screen.findByRole('option', { name: 'Games (2 sites)' });
+    await user.selectOptions(screen.getByLabelText('Start from'), 'games');
+    expect(screen.getByLabelText('Name')).toHaveValue('Games');
+    expect(screen.getByLabelText('Mode')).toBeDisabled();
+    expect(screen.getByLabelText('Template description')).toHaveTextContent('Online games.');
+    await user.click(screen.getByRole('button', { name: 'Create rule set' }));
+    expect(await screen.findByText('A rule set with this name already exists.')).toBeInTheDocument();
+    expect(server.callsTo('POST /api/v1/site-rules')[0]?.body).toEqual({ name: 'Games', mode: 'block', template: 'games' });
+  });
+
   it('shows no create form to a Read-only Operator', async () => {
     fakeServer({ 'GET /api/v1/me': { status: 200, body: me(READ_ONLY) }, 'GET /api/v1/timetable-settings': ZONE, 'GET /api/v1/site-rules': { status: 200, body: { items: [] } } });
     renderAt('/site-rules');
