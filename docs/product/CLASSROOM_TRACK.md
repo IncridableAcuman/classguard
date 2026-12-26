@@ -40,7 +40,8 @@ content). Earlier reading: `COMPETITOR_ANALYSIS.md` §3.
 | C-2 | **Website rules**: rule sets with mode `block` or `allow_only`, entries as domain or exact page, drafts and published versions, assignment to rooms | C-1 |
 | C-3 | **Lesson schedules**: weekly timetable per room (day, start, end, rule set), the organization's time zone, the rule set outside lessons | C-2 |
 | C-4 | **Effective rules of a device**, computed and signed by the server (Ed25519), with a checksum | C-3; signing key storage (D-35 kind) |
-| C-5 | **Windows agent** (Go, D-04): enroll (M4-1 endpoint), heartbeat, fetch and verify the signed rules, enforce them in Chrome and Edge through their managed policies, evaluate the timetable offline, report the signed-in account | C-4; D-157, D-28 |
+| C-5a | **Windows agent, first step** (Go, D-170): service, device key in a DPAPI file (D-171), enroll (M4-1 endpoint), heartbeat every 30 s (D-157) so the device becomes `active`, signed-in account (D-166), status | C-1; W7, W8, W11 of `WINDOWS_AGENT_DECISION_REQUESTS.md` |
+| C-5b | **Windows agent, rules**: fetch and verify the signed rules, apply them in Chrome, Edge and Firefox, stop other browsers (D-172), evaluate the timetable offline | C-4, C-5a; W13 |
 | C-6 | **Live status** in the console: online, signed-in account, rules version applied, events | C-5 |
 | C-7 | **Installer** with a room code, silent mode for many computers | C-5; signing certificate |
 
@@ -51,15 +52,15 @@ console Vitest 99/99; Playwright 37/37 (5 new in `e2e/rooms.spec.ts`). Known LOW
 to two rooms or a parallel create of one name gives the generic 409; a move counts in the target room's revision and
 record only; revoked and retired devices stay counted in their room.
 
-C-1 to C-4 need no open decision and can be built now. C-5 to C-7 wait for the decisions below.
+C-1 to C-4 need no open decision and can be built now. Windows agent answers W1 to W6: register §1.27; C-5a still needs W7, W8, W11, C-7 needs W9, W10; the test computer is W12.
 
 ## 4. Open points (not decided by §1.26)
 
 | ID | Question | Recommendation |
 |---|---|---|
-| CT-1 | Agent routes after enrollment: heartbeat, rules (D-157) | Device key in TLS on every agent route, as ADR-009 |
-| CT-2 | Windows versions (D-28) | Windows 10 22H2 and 11, 64-bit, like the market |
-| CT-3 | Delivery time of a rule change | Heartbeat 30 s while rules are open in the console, else 60 s; goal ≤ 60 s |
-| CT-4 | Enforcement in browsers | Chrome and Edge managed policies (`URLBlocklist`, `URLAllowlist`) under HKLM; other browsers blocked from starting while rules are active |
+| CT-1 | Agent routes after enrollment: heartbeat, rules (D-157) | **Decided** (D-157): device key in TLS on every agent route, heartbeat every 30 s |
+| CT-2 | Windows versions (D-28) | **Decided** (D-28): Windows 10 22H2 and Windows 11, 64-bit |
+| CT-3 | Delivery time of a rule change | **Decided** (D-157): polling every 30 s, a change arrives within about 30 s |
+| CT-4 | Enforcement in browsers | **Decided** (D-172): Chrome, Edge and Firefox managed policies; other browsers stopped |
 | CT-5 | Room code reusable for many computers (Guardo) against single-use tokens (D-155) | A room token usable up to N times within 24 hours, each use recorded |
 | CT-6 | Android app, billing | Later; not part of C-1 to C-7 |

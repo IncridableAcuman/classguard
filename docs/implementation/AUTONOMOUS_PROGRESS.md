@@ -457,3 +457,15 @@ server 750 tests, 0 failed, 3 skipped (need the container), `DeviceRoomsDatabase
 99/99 (with `rooms.test.tsx`), build; Playwright 37/37 (with `rooms.spec.ts`: create, duplicate, rename, add and remove
 a computer, read-only role, other organization, delete and audit) after migrating a database with rows to version 21.
 No controller unit test (covered by the route and Playwright tests). Decision: D-165 (register §1.26). Not accepted.
+
+### Windows agent answers W1 to W6 (2026-12-26)
+
+Register §1.27: D-169 (C-5 in two steps: C-5a enroll, heartbeat, active, signed-in account; C-5b rules in browsers),
+D-157 `APPROVED` with polling every 30 s and offline after 3 missed heartbeats, D-28 (Windows 10 22H2 and Windows 11,
+64-bit x86; answers PA-12), D-170 (agent part of ADR-002: Go, `golang.org/x/sys/windows` allowed), D-171 (device key in
+a DPAPI file, `keyProtection = "file"`), D-172 (Chrome, Edge, Firefox managed policies; other browsers stopped).
+Entered in SRS (§1, FR-MON-001: 18 to 22 heartbeats in 10 minutes; FR-MON-002: offline after 90 to 110 s;
+NFR-DEPLOY-003; PA-12), ADR table and records (ADR-002, ADR-007), `CLASSROOM_TRACK.md` (C-5a, C-5b, CT-1 to CT-4).
+**Follow-up in code:** `device.internal.Connection.ONLINE_LIMIT` is still 180 s and the device page says 180 seconds;
+to be changed to 90 s with its tests after the C-2 work of the parallel session is committed (no agent sends
+heartbeats yet, so nothing shows a difference today). W7 to W13 open.

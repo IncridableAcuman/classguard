@@ -12,12 +12,12 @@ The Product Owner approved the **direction** (D-08) and chose Java 21 with Sprin
 | ADR | Decision | Status |
 |---|---|---|
 | ADR-001 | Modular monolith | `APPROVED WITH CONDITIONS` (D-82), not final |
-| ADR-002 | Java 21 with Spring Boot for the server, Go for the agent | `APPROVED WITH CONDITIONS` (D-83) for the server, not final |
+| ADR-002 | Java 21 with Spring Boot for the server, Go for the agent | `APPROVED WITH CONDITIONS` (D-83) for the server, not final; agent part (Go, also for Windows) `APPROVED` (D-170, 2026-12-26) |
 | ADR-003 | React and TypeScript console, delivered by the server | `APPROVED` (D-148, 2026-12-25) |
 | ADR-004 | PostgreSQL 18 as the only database | `APPROVED WITH CONDITIONS` (D-84), not final |
 | ADR-005 | Shared tables with program checks and row-level security | `PROPOSED`; revision accepted (D-88); additions in ADR-005A |
 | ADR-006 | Written SQL through Spring, Liquibase as a separate forward-only step | `APPROVED WITH CONDITIONS` (D-85), not final |
-| ADR-007 | HTTPS polling with the heartbeat | `PROPOSED` |
+| ADR-007 | HTTPS polling with the heartbeat | `APPROVED` (D-157, 2026-12-26) with a heartbeat every 30 s |
 | ADR-008 | Device key in the TLS connection, stored as fingerprint | `PROPOSED` |
 | ADR-009 | Separate names for console and agent, TLS ends in the server | `APPROVED WITH CONDITIONS` (D-86) for console and local test TLS, not final |
 | ADR-010 | Sessions stored on the server | `PROPOSED` |
@@ -57,7 +57,7 @@ The Product Owner approved the **direction** (D-08) and chose Java 21 with Sprin
 
 | Field | Content |
 |---|---|
-| Status | `APPROVED WITH CONDITIONS` (D-83, 2026-12-24) for the **server** only, not final. Java distribution chosen: Ubuntu OpenJDK 21.0.13.1 (D-100); the difference to the Temurin target of D-32 is on record. Open conditions: Java version checked again at the start of M1; no version changed without a check. The agent part is judged again before M3. Earlier: `PROPOSED` |
+| Status | `APPROVED WITH CONDITIONS` (D-83, 2026-12-24) for the **server** only, not final. Java distribution chosen: Ubuntu OpenJDK 21.0.13.1 (D-100); the difference to the Temurin target of D-32 is on record. Open conditions: Java version checked again at the start of M1; no version changed without a check. The agent part is judged again before M3. **Agent part `APPROVED` (D-170, 2026-12-26):** Go, built on Linux for Windows; `golang.org/x/sys/windows` allowed; other outside modules only with a reason and a fixed version. Earlier: `PROPOSED` |
 | Context | The Product Owner has experience with Java and Spring and must be able to check security code. The agent needs a single program file for several systems. |
 | Alternatives | Go for both sides; Rust; C#; Node.js |
 | Advantages | Tested functions for access, transactions, and jobs; the reviewer knows the language; small agent without a runtime; agent builds for Linux, Windows, and macOS worked in a trial |
@@ -132,8 +132,8 @@ The Product Owner approved the **direction** (D-08) and chose Java 21 with Sprin
 
 | Field | Content |
 |---|---|
-| Status | `PROPOSED` |
-| Context | Tasks must arrive within minutes. Heartbeats are needed every 60 seconds. |
+| Status | `APPROVED` (D-157, 2026-12-26): polling every 30 s ±10 % (option B of the Windows agent sheet), offline after 3 missed heartbeats, backoff 5 s to 2 min; long polling may follow on the same route |
+| Context | Tasks must arrive within minutes. Heartbeats every 30 seconds (D-157; earlier 60). |
 | Alternatives | Long polling; WebSocket; Server-Sent Events; gRPC |
 | Advantages | One simple request type; works through common proxies; easy to test |
 | Disadvantages | Delay of up to one minute; constant small traffic |

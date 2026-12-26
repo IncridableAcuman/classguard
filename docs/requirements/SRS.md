@@ -35,7 +35,7 @@ This document does not name a technology and contains no physical database desig
 | C. Enroll | Device gets its own identity and becomes active | Bad token is refused; lost answer can be repeated safely | FR-DEV-001, FR-DEV-002 |
 | C. Enroll again or copy | New identity with a link to the old record | Copied credential is marked and receives no tasks | FR-DEV-003 |
 | C. Revoke | Every later request is refused | Already revoked: 409 | FR-DEV-004 |
-| D. Communicate | Heartbeat every 60 seconds; tasks and results exchanged | Growing waiting times; last policy stays | FR-AGENT-003, FR-AGENT-005, FR-AGENT-006, FR-MON-001 |
+| D. Communicate | Heartbeat every 30 seconds (D-157); tasks and results exchanged | Growing waiting times; last policy stays | FR-AGENT-003, FR-AGENT-005, FR-AGENT-006, FR-MON-001 |
 | D. Renew a credential | New one replaces the old one | Interrupted renewal keeps the old one; expired means new enrollment | FR-AGENT-004 |
 | E. See inventory and state | Values with collection time; correct online state | Unreadable values are "unknown" | FR-INV-001, FR-INV-002, FR-MON-002, FR-ADM-001, FR-ADM-002 |
 | F. Publish and assign | New version; reach is shown first | Invalid values or parallel edits are refused | FR-POL-001, FR-POL-002 |
@@ -606,9 +606,9 @@ This document does not name a technology and contains no physical database desig
 | Actor | Endpoint agent |
 | Description | Each active agent sends a small, regular message. |
 | Preconditions | The device is pending or active. |
-| Main flow | 1. The agent sends a message every 60 seconds, with a variation of up to 10%.<br>2. The server stores the time and returns waiting tasks. |
+| Main flow | 1. The agent sends a message every 30 seconds, with a variation of up to 10% (D-157).<br>2. The server stores the time and returns waiting tasks. |
 | Alternative flow | Repeated or old counter: see FR-DEV-003. Server is overloaded: 503 with a waiting time. |
-| Acceptance criteria | 1. Over 10 minutes, an online agent sends between 9 and 11 heartbeats. [AC-06.1]<br>2. The server saves its own time of receipt and ignores the device clock for the state. [AC-06.3] |
+| Acceptance criteria | 1. Over 10 minutes, an online agent sends between 18 and 22 heartbeats. [AC-06.1]<br>2. The server saves its own time of receipt and ignores the device clock for the state. [AC-06.3] |
 | Dependencies | FR-AGENT-003 |
 | Security | The message contains no personal data. |
 | Verification | AT-057 |
@@ -621,9 +621,9 @@ This document does not name a technology and contains no physical database desig
 | Actor | System |
 | Description | The console shows whether a device is online and when it was last seen. |
 | Preconditions | The device was enrolled. |
-| Main flow | 1. The system compares the last heartbeat with the server time.<br>2. Up to 180 seconds: online. Later: offline. After an interruption of the server: criterion 4. |
+| Main flow | 1. The system compares the last heartbeat with the server time.<br>2. Up to 90 seconds (3 heartbeats, D-157): online. Later: offline. After an interruption of the server: criterion 4. |
 | Alternative flow | No heartbeat yet: "never connected." No contact for 30 days: additionally "stale." |
-| Acceptance criteria | 1. A device is shown as offline no earlier than 180 and no later than 200 seconds after its last heartbeat, except in the period of criterion 4. [AC-06.2]<br>2. A wrong clock on the device does not change the result. [AC-06.3]<br>3. Changes between online and offline appear in the device history once each.<br>4. After an interruption of the server or database of more than 60 seconds, a device without a new heartbeat is shown as "being checked" with its last contact, neither online nor offline. This lasts at most 8 minutes after the end of the interruption and is not extended by further restarts within 30 minutes. Devices that return in this time get no offline event; all others become offline with their real last contact. [AC-06.2] |
+| Acceptance criteria | 1. A device is shown as offline no earlier than 90 and no later than 110 seconds after its last heartbeat, except in the period of criterion 4. [AC-06.2]<br>2. A wrong clock on the device does not change the result. [AC-06.3]<br>3. Changes between online and offline appear in the device history once each.<br>4. After an interruption of the server or database of more than 60 seconds, a device without a new heartbeat is shown as "being checked" with its last contact, neither online nor offline. This lasts at most 8 minutes after the end of the interruption and is not extended by further restarts within 30 minutes. Devices that return in this time get no offline event; all others become offline with their real last contact. [AC-06.2] |
 | Dependencies | FR-MON-001 |
 | Security | "Offline" is not proof that a device was stolen or switched off. |
 | Verification | AT-058, AT-059 |
@@ -1126,7 +1126,7 @@ All are MUST for the MVP.
 | NFR-PRIV-002 | Deletion | Expired data is also gone from backups after at most 35 days. | Check of backup retention. | AT-094 |
 | NFR-DEPLOY-001 | Neutral deployment | The server runs on a normal Linux server without a service that only one cloud provider offers (OQ-003 is open). | Installation on a clean local system from the written guide. | AT-095 |
 | NFR-DEPLOY-002 | Safe upgrade | A server upgrade includes data changes and can be reversed by restoring the backup made directly before it. Access is closed before this backup, so that the return loses no confirmed change. | Upgrade and restore rehearsal. | AT-095, AT-104 |
-| NFR-DEPLOY-003 | Supported systems | VS-1: Ubuntu 24.04 (64-bit). MVP: additionally Windows. Working basis: Windows 11 Pro, Enterprise, and Education (64-bit); the versions are `OPEN` until customers were asked (D-28, OQ-005). Others are unsupported until tested. | Agent tests on each published version. | AT-096 |
+| NFR-DEPLOY-003 | Supported systems | VS-1: Ubuntu 24.04 (64-bit). MVP: additionally Windows. Windows: Windows 10 22H2 and Windows 11 23H2 and 24H2, 64-bit x86 (D-28, 2026-12-26); the Windows agent comes first (D-167); ARM later. Others are unsupported until tested. | Agent tests on each published version. | AT-096 |
 | NFR-MAINT-001 | Automatic checks | Every change runs build, tests, style, secret, and dependency checks. | A failing check prevents the merge. | AT-086 |
 | NFR-MAINT-002 | Test coverage of critical parts | Permission, isolation, enrollment, credential, update, and policy logic have at least 90% branch coverage. | Coverage report in CI. | AT-097 |
 | NFR-MAINT-003 | Clear modules | Modules match the requirement groups and use each other only through defined interfaces: approved direct dependencies only, no access to `internal` packages (D-104, D-107 to D-112). | Automatic check of forbidden dependencies. | AT-086 |
@@ -1181,7 +1181,7 @@ All are MUST for the MVP.
 |---|---|---|---|---|---|
 | PA-07: Windows is the first pilot system but has no acceptance milestone | NFR-DEPLOY-003 | Windows port | Own Windows milestone with results per test | AT-123 | Open |
 | PA-11: Revoked device may get its credential again by repeating enrollment | FR-DEV-002, FR-DEV-004 | First slice | Repetition only with the same token and key within 24 hours, while the device is pending or active and its credential has not ended; proof of the private key; a new enrollment needs a new token and key | AT-126 | **Approved** 2026-12-26 (register §1.25); entered in FR-DEV-002 |
-| PA-12: Windows 10 silently dropped | NFR-DEPLOY-003 | Before the Windows port (D-28) | Name Windows versions, builds, and processor type | AT-096, AT-123 | Open |
+| PA-12: Windows 10 silently dropped | NFR-DEPLOY-003 | Before the Windows port (D-28) | Name Windows versions, builds, and processor type | AT-096, AT-123 | Answered by D-28 (2026-12-26): Windows 10 22H2 and Windows 11, 64-bit x86 |
 | PA-14: Open console may never time out | FR-IAM-004, FR-ADM-001 | First slice | Automatic requests are not activity | AT-124 | Open |
 | PA-15: First owner invitation cannot be reissued | FR-ORG-001, FR-ORG-002 | First slice | Operator can issue the first invitation again; list of open invitations | AT-132 | Open |
 | PA-16: Repeated enrollment leaves two active records | FR-DEV-003 | Before policies | Action "retire the earlier record" | AT-125 | Open |
