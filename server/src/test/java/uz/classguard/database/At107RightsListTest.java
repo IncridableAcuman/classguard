@@ -101,6 +101,8 @@ class At107RightsListTest {
                         "app.policy_version " + ORG,
                         "app.password_reset " + ORG,
                         "app.job " + ORG,
+                        "app.service_setting " + ORG,
+                        "app.organization_feature_off " + ORG,
                         "app.inquiry " + ORG,
                         "app.operator_account " + ORG,
                         "app.operator_known_browser " + ORG,
@@ -216,6 +218,9 @@ class At107RightsListTest {
                         "app.policy_version classguard_app INSERT,SELECT",
                         "app.password_reset classguard_app INSERT,SELECT",
                         "app.job classguard_app SELECT",
+                        // Map section 18 (change file 0050, D-223, D-224).
+                        "app.service_setting classguard_app SELECT",
+                        "app.organization_feature_off classguard_app DELETE,INSERT,SELECT",
                         "app.inquiry classguard_app INSERT,SELECT",
                         "app.operator_account classguard_app SELECT",
                         "app.operator_known_browser classguard_app DELETE,INSERT,SELECT",
@@ -326,7 +331,9 @@ class At107RightsListTest {
                         "app.password_reset classguard_app UPDATE ended_at,state",
                         "app.inquiry classguard_app UPDATE changed_at,changed_by_name,revision,state",
                         "app.job classguard_app UPDATE last_finished_at,last_result,last_started_at,locked_by,"
-                                + "locked_until,next_start_at",
+                                + "locked_until,next_start_at,paused_at,paused_by_name",
+                        "app.service_setting classguard_app UPDATE changed_at,changed_by_name,maintenance,"
+                                + "maintenance_message,maintenance_since,revision",
                         "app.operator_account classguard_app UPDATE completed_at,name,password_hash,revision,state",
                         "app.operator_known_browser classguard_app UPDATE end_reason,ended_at",
                         "app.operator_session classguard_app UPDATE end_reason,ended_at,last_activity_at,"
@@ -421,6 +428,9 @@ class At107RightsListTest {
                         // Change file 0028: rooms a limited user reaches (named rooms and the rooms of named
                         // branches); security_invoker, so it runs with the caller's rights and row rules.
                         "view app.user_room_scope",
+                        // Change file 0050 (D-222): keeps a paused job at infinity; run only as a trigger.
+                        "function app.job_keep_paused() owner=classguard_migration definer=false execute=-"
+                                + " public=false",
                         "function lookup.password_reset(text) owner=classguard_lookup_owner definer=true"
                                 + " execute=classguard_app public=false",
                         "lookup column password_reset.organization_id", "lookup column password_reset.id",

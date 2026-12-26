@@ -105,6 +105,15 @@ class RouteRulesTest {
             // Device map 13.7 and 13.9: security events and the audit export.
             Map.entry("GET /api/v1/audit-export", "data.export+W"),
             Map.entry("GET /api/v1/security-events", "audit.read+W"),
+            // Map section 18: operations view, jobs, maintenance mode, features, service state.
+            Map.entry("GET /api/v1/operations", "service.view"),
+            Map.entry("POST /api/v1/operations/jobs/{name}/run", "org.manage"),
+            Map.entry("POST /api/v1/operations/jobs/{name}/pause", "org.manage"),
+            Map.entry("POST /api/v1/operations/jobs/{name}/resume", "org.manage"),
+            Map.entry("PUT /api/v1/operations/maintenance", "org.manage"),
+            Map.entry("GET /api/v1/organizations/{id}/features", "org.manage"),
+            Map.entry("PUT /api/v1/organizations/{id}/features/{feature}", "org.manage"),
+            Map.entry("GET /api/v1/service-state", "SESSION"),
             // Device map 13.15: security incidents.
             Map.entry("GET /api/v1/security-incidents", "audit.read+W"),
             Map.entry("POST /api/v1/security-incidents", "audit.read+W"),

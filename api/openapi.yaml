@@ -5515,6 +5515,231 @@ paths:
         '404': {$ref: '#/components/responses/Error'}
         '422': {$ref: '#/components/responses/Error'}
         '503': {$ref: '#/components/responses/Error'}
+  /api/v1/operations:
+    get:
+      tags: [operations]
+      operationId: getOperations
+      summary: Operations view (FR-ADM-004, map 18.3 to 18.5)
+      description: >-
+        service.view. Service, database, every background job (ok, running, late, failed, paused), the backup state,
+        the log archive (ok, behind = more than 5 minutes, failed, off), maintenance mode, totals per organization
+        (numbers only, no device or user names) and warnings. A part that cannot be read is shown as failed.
+      security:
+        - operatorSession: []
+      responses:
+        '200':
+          description: The view.
+          content:
+            application/json:
+              schema:
+                type: object
+                additionalProperties: false
+                required: [serverTime, service, database, structureVersion, jobs, backup, logArchive, maintenance,
+                  organizations, organizationsComplete, warnings]
+                properties:
+                  serverTime: {type: string, format: date-time}
+                  service: {type: string, enum: [ok]}
+                  database: {type: string, enum: [ok, failed]}
+                  structureVersion: {type: integer}
+                  jobs:
+                    type: array
+                    items:
+                      type: object
+                      additionalProperties: false
+                      required: [name, state, nextStartAt, lastStartedAt, lastFinishedAt, lastResult, pausedAt,
+                        pausedByName]
+                      properties:
+                        name: {type: string}
+                        state: {type: string, enum: [ok, running, late, failed, paused]}
+                        nextStartAt: {type: [string, 'null'], format: date-time}
+                        lastStartedAt: {type: [string, 'null'], format: date-time}
+                        lastFinishedAt: {type: [string, 'null'], format: date-time}
+                        lastResult: {type: [string, 'null'], enum: [success, failed, null]}
+                        pausedAt: {type: [string, 'null'], format: date-time}
+                        pausedByName: {type: [string, 'null']}
+                  backup: {type: object}
+                  logArchive: {type: string, enum: [ok, behind, failed, 'off']}
+                  maintenance: {$ref: '#/components/schemas/Maintenance'}
+                  organizations:
+                    type: array
+                    items:
+                      type: object
+                      additionalProperties: false
+                      required: [id, name, state, devices, users]
+                      properties:
+                        id: {type: string, format: uuid}
+                        name: {type: string}
+                        state: {type: string}
+                        devices: {type: integer}
+                        users: {type: integer}
+                  organizationsComplete: {type: boolean}
+                  warnings: {type: array, items: {type: string}}
+        '401': {$ref: '#/components/responses/Error'}
+        '403': {$ref: '#/components/responses/Error'}
+        '503': {$ref: '#/components/responses/Error'}
+  /api/v1/operations/jobs/{name}/run:
+    parameters:
+      - {name: name, in: path, required: true, schema: {type: string}}
+    post:
+      tags: [operations]
+      operationId: runJob
+      summary: Start a job at its next check (map 18.6)
+      description: org.manage (D-222). Recorded in the platform audit log.
+      security:
+        - operatorSession: []
+      responses:
+        '204': {description: Done.}
+        '401': {$ref: '#/components/responses/Error'}
+        '403': {$ref: '#/components/responses/Error'}
+        '404': {$ref: '#/components/responses/Error'}
+        '409': {$ref: '#/components/responses/Error'}
+        '503': {$ref: '#/components/responses/Error'}
+  /api/v1/operations/jobs/{name}/pause:
+    parameters:
+      - {name: name, in: path, required: true, schema: {type: string}}
+    post:
+      tags: [operations]
+      operationId: pauseJob
+      summary: Pause a job (map 18.6)
+      description: org.manage (D-222). Recorded in the platform audit log.
+      security:
+        - operatorSession: []
+      responses:
+        '204': {description: Done.}
+        '401': {$ref: '#/components/responses/Error'}
+        '403': {$ref: '#/components/responses/Error'}
+        '404': {$ref: '#/components/responses/Error'}
+        '503': {$ref: '#/components/responses/Error'}
+  /api/v1/operations/jobs/{name}/resume:
+    parameters:
+      - {name: name, in: path, required: true, schema: {type: string}}
+    post:
+      tags: [operations]
+      operationId: resumeJob
+      summary: Resume a paused job and start it (map 18.6)
+      description: org.manage (D-222). Recorded in the platform audit log.
+      security:
+        - operatorSession: []
+      responses:
+        '204': {description: Done.}
+        '401': {$ref: '#/components/responses/Error'}
+        '403': {$ref: '#/components/responses/Error'}
+        '404': {$ref: '#/components/responses/Error'}
+        '503': {$ref: '#/components/responses/Error'}
+  /api/v1/operations/maintenance:
+    put:
+      tags: [operations]
+      operationId: setMaintenance
+      summary: Turn maintenance mode on or off (map 18.10)
+      description: >-
+        org.manage (D-223). While on, organization users can sign in and read, and every change they ask for answers
+        503 maintenance; operators and agents are not affected. message (1 to 500 characters) is needed to turn it on.
+      security:
+        - operatorSession: []
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              type: object
+              additionalProperties: false
+              required: [active]
+              properties:
+                active: {type: boolean}
+                message: {type: [string, 'null'], maxLength: 500}
+      responses:
+        '204': {description: Done.}
+        '400': {$ref: '#/components/responses/Error'}
+        '401': {$ref: '#/components/responses/Error'}
+        '403': {$ref: '#/components/responses/Error'}
+        '422': {$ref: '#/components/responses/Error'}
+        '503': {$ref: '#/components/responses/Error'}
+  /api/v1/organizations/{id}/features:
+    parameters:
+      - {name: id, in: path, required: true, schema: {type: string}}
+    get:
+      tags: [operations]
+      operationId: getOrganizationFeatures
+      summary: Features of an organization (map 18.11)
+      description: org.manage (D-224).
+      security:
+        - operatorSession: []
+      responses:
+        '200':
+          description: Every feature with its state.
+          content:
+            application/json:
+              schema:
+                type: object
+                additionalProperties: false
+                required: [features]
+                properties:
+                  features:
+                    type: array
+                    items:
+                      type: object
+                      additionalProperties: false
+                      required: [feature, enabled]
+                      properties:
+                        feature: {$ref: '#/components/schemas/Feature'}
+                        enabled: {type: boolean}
+        '401': {$ref: '#/components/responses/Error'}
+        '403': {$ref: '#/components/responses/Error'}
+        '404': {$ref: '#/components/responses/Error'}
+        '503': {$ref: '#/components/responses/Error'}
+  /api/v1/organizations/{id}/features/{feature}:
+    parameters:
+      - {name: id, in: path, required: true, schema: {type: string}}
+      - {name: feature, in: path, required: true, schema: {type: string}}
+    put:
+      tags: [operations]
+      operationId: setOrganizationFeature
+      summary: Turn a feature of an organization on or off (map 18.11)
+      description: >-
+        org.manage (D-224). A turned-off feature's routes answer 403 feature_disabled to the organization's users.
+        Recorded in the platform audit log.
+      security:
+        - operatorSession: []
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              type: object
+              additionalProperties: false
+              required: [enabled]
+              properties:
+                enabled: {type: boolean}
+      responses:
+        '204': {description: Done.}
+        '400': {$ref: '#/components/responses/Error'}
+        '401': {$ref: '#/components/responses/Error'}
+        '403': {$ref: '#/components/responses/Error'}
+        '404': {$ref: '#/components/responses/Error'}
+        '422': {$ref: '#/components/responses/Error'}
+        '503': {$ref: '#/components/responses/Error'}
+  /api/v1/service-state:
+    get:
+      tags: [operations]
+      operationId: getServiceState
+      summary: Maintenance mode and the features turned off for the own organization (map 18.10, 18.11)
+      security:
+        - userSession: []
+        - operatorSession: []
+      responses:
+        '200':
+          description: The state.
+          content:
+            application/json:
+              schema:
+                type: object
+                additionalProperties: false
+                required: [maintenance, disabledFeatures]
+                properties:
+                  maintenance: {$ref: '#/components/schemas/Maintenance'}
+                  disabledFeatures: {type: array, items: {$ref: '#/components/schemas/Feature'}}
+        '401': {$ref: '#/components/responses/Error'}
+        '503': {$ref: '#/components/responses/Error'}
   /api/v1/audit-events:
     get:
       tags: [audit]
@@ -6275,6 +6500,16 @@ components:
               writtenAt: {type: string, format: date-time}
               authorName: {type: string}
               text: {type: string}
+    Maintenance:
+      type: [object, 'null']
+      additionalProperties: false
+      required: [message, since]
+      properties:
+        message: {type: string}
+        since: {type: string, format: date-time}
+    Feature:
+      type: string
+      enum: [room_live, unwanted_software, reports, remote_actions, email_alerts]
     AuditEvent:
       type: object
       additionalProperties: false

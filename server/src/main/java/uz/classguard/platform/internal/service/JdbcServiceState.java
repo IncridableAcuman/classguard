@@ -23,7 +23,7 @@ import uz.classguard.platform.api.Storage;
  * the last known state stays (at the start: no maintenance, every feature on), and the failure is logged.
  */
 @Component
-class JdbcServiceState implements ServiceState {
+public class JdbcServiceState implements ServiceState {
 
     static final Duration KEEP = Duration.ofSeconds(5);
     private static final Logger LOG = LoggerFactory.getLogger(JdbcServiceState.class);
@@ -41,7 +41,7 @@ class JdbcServiceState implements ServiceState {
         this(storage, Clock.systemUTC());
     }
 
-    JdbcServiceState(Storage storage, Clock clock) {
+    public JdbcServiceState(Storage storage, Clock clock) {
         this.storage = storage;
         this.clock = clock;
     }

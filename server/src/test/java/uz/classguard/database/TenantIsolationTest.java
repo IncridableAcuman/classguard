@@ -293,6 +293,10 @@ class TenantIsolationTest {
             }
             if (table.equals("app.organization")) {
                 CUSTOMER.put(table, "id");
+            } else if (table.equals("app.organization_feature_off")) {
+                // 0050 (D-224): what the Platform Operator turned off per organization; read by the server in the
+                // platform context only, never by organization users; a platform table.
+                PLATFORM.add(table);
             } else if (table.equals("app.sign_in_challenge")) {
                 // 0027: organization_id names the account's organization, but the second sign-in step is found by
                 // the hash of its value before any organization context exists; a platform table.
