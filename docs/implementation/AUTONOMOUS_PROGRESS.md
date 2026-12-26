@@ -731,3 +731,27 @@ Map 12 status: 12.1, 12.2, 12.3, 12.5, 12.6, 12.8, 12.9 built for device alerts;
 later decision; provider, sender address and secret needed), 12.10 escalation (NOT-03, R2), Telegram or other chat
 channels (NOT-04, R2; D-168 did not choose reports and Telegram alerts). The thresholds are those of D-202, not
 configurable yet.
+
+### Map section 11: remote device management (D-200 to D-204, 2026-12-26)
+
+Typed device tasks, not free commands (SRS §4.3, AC-12.6 stay). Change file 0039: `app.device_task` (kinds lock,
+restart, shutdown, sign_out, diagnose, command; one catalog name for command; waiting → delivered → succeeded or
+failed, or cancelled; expires 15 minutes after creation; output only for diagnose and command, at most 16000
+characters). `DeviceTasks`: `POST /api/v1/devices/{id}/tasks` and `POST /api/v1/rooms/{id}/tasks` (device.manage
++ V; a room takes only the power and session actions, up to 200 active computers, inactive ones and copies skipped),
+`GET /api/v1/devices/{id}/tasks` (device.read, last 50 and the catalog), `POST /api/v1/device-tasks/{id}/cancel`
+(only while waiting); agent routes `GET /agent/v1/tasks` and `POST /agent/v1/tasks/{id}/result` with the device key.
+Each task and cancellation is audited. Agent: package `tasks` fetches every 20 s and runs each identity once (journal
+`tasks.json` in the data directory, written before the run; an interrupted task is reported, never run again). It
+uses fixed programs only: Windows WTSDisconnectSession / WTSLogoffSession on the console session and
+`shutdown.exe /t 60 /c`; Linux `loginctl` and `shutdown +1`. Diagnostics are read-only checks in Go (interfaces, DNS
+and TCP to the server, disks). Catalog: network_config, route_table, server_connection, disk_space,
+running_services, flush_dns. Console: "Remote actions" on the device page (confirmation, history, output as plain
+text, cancel) and "Remote actions for the whole room" on the room page.
+
+Checks: DeviceTasksDatabaseTest 4/4, DeviceTasksTest 2/2, DeviceTaskControllerTest 4/4, RouteRulesTest,
+OpenApiContractTest, MigrationProgramTest, TenantIsolationTest; At019 and At107 fail only on other sessions' tables.
+Agent `go test`/`go vet` for Linux and Windows, Windows build. Console: tsc and all 208 tests. Not run on a real
+Windows computer: lock, sign out and the shutdown warning still need a check on a classroom computer. Tasks are not
+signed (they arrive over the device-key TLS connection); open for the Product Owner. Not built, as decided: 11.5
+remote configuration (D-204), screen viewing, assistance and remote desktop (D-166), file transfer (R2). Not accepted.
