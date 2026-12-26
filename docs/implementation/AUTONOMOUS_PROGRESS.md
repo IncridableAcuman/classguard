@@ -665,3 +665,17 @@ Console: "Unwanted software" page under Protection. Nothing is blocked or remove
 Not built (Product Owner): 9.2 to 9.4 as blocking or allow-only (APP-02, APP-03, R2; D-168 did not choose it),
 9.7 to 9.12 deployment, updates, removal, package repository and install history (SWD-01 to SWD-04, R2; D-18 open).
 The Windows collection is compiled and vetted, not run on Windows.
+
+### Map 4.12: employee directory and work details (2026-12-26)
+
+PO answers §1.35 (D-193 to D-195). Map 4.1 to 4.11 were built before (users, invitations, scope, bulk import,
+activity, profile). Step 1 (in 4732e72): `GET /api/v1/directory` for every console session of an organization: the
+active people of the whole organization with role, department and scope, name-ordered pages, filters search,
+department, branch; console page `/directory` ("Directory" in the Account navigation). Step 2: change file 0034
+(`job_title`, `work_phone` on `user_account`, column rights), `GET/PUT /api/v1/me/details` (own) and
+`GET/PUT /api/v1/users/{id}/details` (user.manage within reach, with revision, record `user.details_changed`);
+the directory shows and searches them; the Profile page and the Manage dialog of the Users page edit them. Checks:
+EmployeeDirectoryDatabaseTest, WorkDetailsTest, DirectoryControllerTest, WorkDetailsControllerTest, route, contract
+and migration tests green; full server suite 864 tests, 6 failures that also fail on HEAD (At019, At107 functions,
+TimeZoneIndependentChecks for 0032, AccessScope ×2, SessionLifecycle); console 184/185 (audit test fails on HEAD
+too). Not accepted.
