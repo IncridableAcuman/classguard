@@ -8,7 +8,9 @@
 # prepare-certificates.sh), the rules signing key, an own PostgreSQL 18 cluster on 127.0.0.1:55450, the database
 # classguard with the test mark, and the test school "Sinov maktabi". The server is the insecure-test build on
 # https://localhost:8443 (HTTPS only: the session cookies need it); agents reach it on the same port with the name
-# agent.classguard.local. Sign in: organization sinov, owner@sinov.test, password in owner-password (shown here).
+# agent.classguard.local. Sign in: organization sinov, the owner's e-mail (owner@sinov.test, or your own: put it in
+# owner-email of that directory, or start once with CLASSGUARD_OWNER_EMAIL=you@example.org), password in
+# owner-password (both shown here).
 set -euo pipefail
 [ "$(id -u)" != 0 ] || { echo "run as your own user, not as root" >&2; exit 1; }
 ROOT="$(cd "$(dirname "${BASH_SOURCE[0]}")/../.." && pwd)"
@@ -32,6 +34,11 @@ for tool in java openssl npm python3 "$PG/initdb" "$PG/pg_ctl"; do
 done
 umask 077
 mkdir -p "$DIR"; chmod 700 "$DIR"
+if [ -n "${CLASSGUARD_OWNER_EMAIL:-}" ]; then
+    printf '%s\n' "$CLASSGUARD_OWNER_EMAIL" | tr 'A-Z' 'a-z' > "$DIR/owner-email"
+fi
+OWNER_EMAIL="$(cat "$DIR/owner-email" 2>/dev/null || echo owner@sinov.test)"
+[[ "$OWNER_EMAIL" =~ ^[a-z0-9._%+-]+@[a-z0-9.-]+$ ]] || { echo "bad owner e-mail in $DIR/owner-email" >&2; exit 1; }
 
 echo "== 1/5 build"
 if [ "$BUILD" = yes ] || [ ! -f "$DIST/classguard-insecure-test.jar" ]; then
@@ -97,17 +104,23 @@ WITH o AS (INSERT INTO app.organization (id, sign_in_name, display_name, state, 
      c AS (INSERT INTO app.organization_chain (organization_id, last_position, last_value)
            SELECT id, 0, repeat('0', 64) FROM o)
 INSERT INTO app.user_account (organization_id, id, email, name, role, state, password_hash, created_at, revision)
-SELECT id, gen_random_uuid(), 'owner@sinov.test', 'Sinov egasi', 'owner', 'active', '$HASH', now(), 1 FROM o;
+SELECT id, gen_random_uuid(), '$OWNER_EMAIL', 'Sinov egasi', 'owner', 'active', '$HASH', now(), 1 FROM o;
 SQL
     unset HASH
 fi
+# The owner signs in with the e-mail of owner-email (changed there, it moves to the existing owner).
+"${PSQL[@]}" -d classguard -c "UPDATE app.user_account u SET email = '$OWNER_EMAIL' FROM app.organization o
+    WHERE o.id = u.organization_id AND o.sign_in_name = 'sinov' AND u.email <> '$OWNER_EMAIL'
+    AND u.id = (SELECT f.id FROM app.user_account f WHERE f.organization_id = o.id AND f.role = 'owner'
+                ORDER BY f.created_at, f.id LIMIT 1)
+    AND NOT EXISTS (SELECT 1 FROM app.user_account x WHERE x.organization_id = o.id AND x.email = '$OWNER_EMAIL')" >/dev/null
 
 echo "== 5/5 server"
 cat <<INFO
 
   Open   https://localhost:$PORT   (accept the test certificate warning once)
   Sign in: organization  sinov
-           e-mail        owner@sinov.test
+           e-mail        $OWNER_EMAIL
            password      $(cat "$DIR/owner-password")
   Stop: Ctrl+C here, then scripts/local/stop.sh for the database.
   Agent: server $AGENT_NAME:$PORT, CA $S/ca.crt, rules key $S/rules-public.pem
