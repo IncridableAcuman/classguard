@@ -171,7 +171,58 @@ export interface ListedSiteRules {
   rooms: RoomRef[];
 }
 
+/** Map section 7 (D-193 to D-196): the levels a website rule set can be given to, nearest first. */
+export type RuleLevel = 'device' | 'group' | 'room' | 'branch' | 'organization';
+
+export interface RuleSetRef {
+  id: string;
+  name: string;
+  /** The current (published) version. */
+  version: number;
+}
+
+export interface RuleLevelAssignment {
+  level: RuleLevel;
+  /** Null for the organization. */
+  id: string | null;
+  name: string;
+  ruleSet: RuleSetRef | null;
+  /** Only for a group: 1 to 100, the highest wins. */
+  priority: number | null;
+}
+
+/** GET /api/v1/site-rule-levels. */
+export interface RuleLevels {
+  organization: RuleSetRef | null;
+  branches: RuleLevelAssignment[];
+  groups: RuleLevelAssignment[];
+  devices: RuleLevelAssignment[];
+}
+
+/** One computer of GET /api/v1/site-rule-compliance (map 7.19). */
+export interface ComplianceDevice {
+  id: string;
+  name: string;
+  state: string;
+  room: RoomRef | null;
+  branch: RoomRef | null;
+  online: boolean;
+  lastSeen: string | null;
+  rules: RulesState;
+  appliedAt: string | null;
+  source: RuleLevelAssignment | null;
+}
+
+export interface Compliance {
+  serverTime: string;
+  total: number;
+  summary: Record<RulesState, number>;
+  items: ComplianceDevice[];
+}
+
 export interface SiteRules {
+  /** Only in GET: where else the set is used (map section 7). */
+  levels?: RuleLevelAssignment[];
   id: string;
   name: string;
   draft: SiteRuleContent & { published: boolean; changedAt: string; changedBy: string };
@@ -217,7 +268,11 @@ export interface EffectiveRules {
   signed: boolean;
   /** What the agent last reported as applied (C-6), or null before it did. */
   applied?: { checksum: string; at: string; current: boolean } | null;
+  /** Map 7.10 to 7.12: every level with a set for this computer, nearest first; one wins. */
+  resolution?: (RuleLevelAssignment & { wins: boolean; reason: string })[];
+  lessonsApply?: boolean;
   content: {
+    source?: { level: RuleLevel; id: string | null; name: string } | null;
     room: { id: string; name: string } | null;
     timeZone: string;
     outsideLessons: string | null;
@@ -271,6 +326,27 @@ export interface DeviceChange {
   state: DeviceState;
   retirementRequestedAt: string | null;
   revision: number;
+}
+
+/** GET /api/v1/devices/{id}/inventory (schema DeviceInventory, FR-INV-001); every value comes from the device. */
+export interface DeviceInventory {
+  collectedAt: string;
+  receivedAt: string;
+  confirmedAt: string;
+  hostName: string | null;
+  manufacturer: string | null;
+  model: string | null;
+  serialNumber: string | null;
+  processor: string | null;
+  processorCores: number | null;
+  memoryBytes: number | null;
+  diskBytes: number | null;
+  diskFreeBytes: number | null;
+  systemName: string | null;
+  systemVersion: string | null;
+  systemBuild: string | null;
+  architecture: string | null;
+  unknown: Record<string, string>;
 }
 
 export interface DeviceEvent {
@@ -406,6 +482,35 @@ export interface CreatedEnrollmentToken {
   id: string;
   token: string;
   label: string | null;
+  expiresAt: string;
+}
+
+/** C-7 (D-176): "expired" and "used_up" are derived by the server for an open code. */
+export type RoomEnrollmentCodeState = 'open' | 'expired' | 'used_up' | 'cancelled';
+
+/** Metadata of a room enrollment code; the value is never listed (GET /api/v1/rooms/{id}/enrollment-codes). */
+export interface RoomEnrollmentCode {
+  id: string;
+  roomId: string;
+  label: string | null;
+  state: RoomEnrollmentCodeState;
+  maxUses: number;
+  useCount: number;
+  createdAt: string;
+  createdByName: string;
+  expiresAt: string;
+  cancelledAt: string | null;
+  cancelledByName: string | null;
+  lastUsedAt: string | null;
+}
+
+/** A new room code as answered once by POST /api/v1/rooms/{id}/enrollment-codes; kept in memory only. */
+export interface CreatedRoomEnrollmentCode {
+  id: string;
+  roomId: string;
+  code: string;
+  label: string | null;
+  maxUses: number;
   expiresAt: string;
 }
 

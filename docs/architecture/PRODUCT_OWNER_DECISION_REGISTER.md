@@ -488,6 +488,18 @@ management): "Bino, qavat ixtiyoriy", "Alohida o'lcham", "Yo'q, filial va xonada
 | D-191 | Do site rules and timetables go to buildings and floors? | **No:** rules stay per branch and room (D-165); building and floor are for order and filters only | C-4 and C-5b are not changed | `APPROVED` |
 | D-192 | Where are organizations managed (map 3.1, 3.4)? | **An operator page in the console** (list, create, suspend with a reason, reactivate) and, for a suspended organization, a clear message to its users at sign-in instead of the neutral refusal | The message names only that the organization is suspended, not the reason; operator actions stay in the platform log (FR-IAM-007) | `APPROVED` |
 
+### 1.35 Thirty-fourth answer: employee directory (map 4.12)
+
+Answer of 2026-12-26 to three questions asked when the Product Owner asked to continue map section 4 (user and
+employee management; 4.1 to 4.11 were built before): "Every console user (Tavsiya)", "Job title, Work phone,
+Department, Branch / room", "No, active only (Tavsiya)".
+
+| ID | Question | Decision | Conditions | Status |
+|---|---|---|---|---|
+| D-193 | Who opens the employee directory? | **Every console user of an organization**, without a permission; read only | Lists the whole organization, also for a reader whose scope is limited (a scope limits devices and rooms, not who sees colleagues); not a platform operator (empty list); no state, revision, sessions or links; changes stay on the Users page (user.manage) | `APPROVED` |
+| D-194 | Which work details does a person have in it? | **Name, e-mail, role, department (D-190), branches and rooms of the scope (D-186), job title, work phone** | Job title and work phone are new optional fields, set by the person in the profile or by user.manage; built after the department and scope part | `APPROVED` |
+| D-195 | Are disabled users in the directory? | **No, active people only** | Disabled users stay visible on the Users page for user.manage | `APPROVED` |
+
 ## 2. Not decided
 
 | ID | Question | Recommendation or answer | Latest point | Status |

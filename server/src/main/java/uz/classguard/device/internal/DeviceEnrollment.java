@@ -68,7 +68,7 @@ class DeviceEnrollment implements DeviceRegistration {
     }
 
     @Override
-    public Registered registerPending(StorageSession s, NewDevice facts, Instant now, UUID enrolledWith,
+    public Registered registerPending(StorageSession s, NewDevice facts, Instant now, Enrollment enrolledWith,
             String requestId, String address) {
         NewDevice f = check(facts);
         OrganizationId organization = s.organization()
@@ -92,16 +92,41 @@ class DeviceEnrollment implements DeviceRegistration {
         s.update("INSERT INTO app.device_event (organization_id, id, device_id, occurred_at, type, summary)"
                 + " VALUES (?, ?, ?, ?, 'enrolled', ?)",
                 organization, UUID.randomUUID(), device, started,
-                "Enrolled with an enrollment token; waiting for the first contact.");
+                enrolledWith.room() == null ? "Enrolled with an enrollment token; waiting for the first contact."
+                        : "Enrolled with a room code; waiting for the first contact.");
         TreeMap<String, String> details = new TreeMap<>();
-        details.put("token_id", enrolledWith.toString());
+        if (enrolledWith.token() != null) {
+            details.put("token_id", enrolledWith.token().toString());
+        } else {
+            details.put("room_code_id", enrolledWith.roomCode().toString());
+            details.put("room_id", enrolledWith.room().toString());
+        }
         details.put("os", f.os());
         details.put("state", "pending");
         details.put("ownership", "corporate");
         details.put("key_protection", f.keyProtection() == null ? "not_reported" : f.keyProtection());
         audit.recordInOrganization(s, new AuditRecord(requestId, ActorKind.DEVICE, device, shortName(f.name()),
                 address, "device.enrolled", AuditResult.SUCCESS, "device", device, shortName(f.name()), details));
+        if (enrolledWith.room() != null) {
+            placeInRoom(s, organization, device, f.name(), enrolledWith.room(), started, requestId, address);
+        }
         return new Registered(device, f.fingerprint(), started.plus(CREDENTIAL_LIFETIME));
+    }
+
+    /** D-176: the new device lands in the room of its code; the caller holds the room's lock. */
+    private void placeInRoom(StorageSession s, OrganizationId organization, UUID device, String deviceName, UUID room,
+            Instant started, String requestId, String address) {
+        String roomName = s.queryOne("SELECT name FROM app.room WHERE id = ?", room).map(r -> r.getString("name"))
+                .orElseThrow(() -> new IllegalStateException("device registration: the room of the code is gone"));
+        s.update("INSERT INTO app.room_device (organization_id, device_id, room_id, added_at) VALUES (?, ?, ?, ?)",
+                organization, device, room, started);
+        s.update("UPDATE app.room SET revision = revision + 1 WHERE id = ?", room);
+        TreeMap<String, String> details = new TreeMap<>();
+        details.put("added", "1");
+        details.put("added_by_enrollment", "true");
+        details.put("device_id", device.toString());
+        audit.recordInOrganization(s, new AuditRecord(requestId, ActorKind.DEVICE, device, shortName(deviceName),
+                address, "room.changed", AuditResult.SUCCESS, "room", room, roomName, details));
     }
 
     @Override

@@ -66,6 +66,25 @@ public class DeviceGroupReach implements GroupReach {
         return Collections.unmodifiableMap(reach);
     }
 
+    @Override
+    public Set<UUID> groupsOf(StorageSession session, UUID device) {
+        Set<UUID> found = new java.util.HashSet<>();
+        for (Row r : session.query("SELECT group_id FROM app.device_group_member WHERE device_id = ?", device)) {
+            found.add(r.getUuid("group_id"));
+        }
+        return Set.copyOf(found);
+    }
+
+    @Override
+    public Map<UUID, Set<UUID>> memberships(StorageSession session) {
+        Map<UUID, Set<UUID>> found = new java.util.HashMap<>();
+        for (Row r : session.query("SELECT device_id, group_id FROM app.device_group_member")) {
+            found.computeIfAbsent(r.getUuid("device_id"), d -> new java.util.HashSet<>()).add(r.getUuid("group_id"));
+        }
+        found.replaceAll((d, groups) -> Set.copyOf(groups));
+        return Collections.unmodifiableMap(found);
+    }
+
     private static String marks(int count) {
         return String.join(", ", Collections.nCopies(count, "?"));
     }

@@ -37,6 +37,10 @@ import uz.classguard.platform.api.StorageSession;
  * older than the one it applied ({@code issuedAt}).</li>
  * </ul>
  * Rule versions never change (0022), so a version key {@code <set id>/<version>} names one content forever.
+ * <p>
+ * Map section 7 (D-193 to D-196): the set outside lessons comes from the nearest level ({@link RuleLevels}): the
+ * device's exception, its group with the highest priority, its room, its branch, the organization; {@code source}
+ * names that level. A device exception gets no lessons (it wins also during lessons).
  */
 public class EffectiveRules implements uz.classguard.device.api.RulesChecksum {
 
@@ -47,7 +51,17 @@ public class EffectiveRules implements uz.classguard.device.api.RulesChecksum {
      * agent last reported as applied (null before it did).
      */
     public record Preview(Map<String, Object> content, String checksum, String keyId, String appliedChecksum,
-            java.time.Instant appliedAt) {
+            java.time.Instant appliedAt, RuleLevels.Resolution resolution) {
+    }
+
+    /** One computer in the compliance view (map 7.19). */
+    public record ComplianceDevice(UUID device, String name, String state, UUID room, String roomName, UUID branch,
+            String branchName, java.time.Instant lastSeen, boolean online, RulesState rules,
+            java.time.Instant appliedAt, RuleLevels.Assignment source) {
+    }
+
+    /** Every computer that can receive rules, as far as the reader reaches, with the database time. */
+    public record Compliance(java.time.Instant serverTime, List<ComplianceDevice> devices) {
     }
 
     /** How far a computer's applied rules are (C-6). */
@@ -94,13 +108,16 @@ public class EffectiveRules implements uz.classguard.device.api.RulesChecksum {
 
     private final Storage storage;
     private final RoomReach rooms;
+    private final uz.classguard.device.api.GroupReach groups;
     private final AgentIdentity agents;
     private final RulesSigningKey key;
     private final Clock clock;
 
-    public EffectiveRules(Storage storage, RoomReach rooms, AgentIdentity agents, RulesSigningKey key, Clock clock) {
+    public EffectiveRules(Storage storage, RoomReach rooms, uz.classguard.device.api.GroupReach groups,
+            AgentIdentity agents, RulesSigningKey key, Clock clock) {
         this.storage = storage;
         this.rooms = rooms;
+        this.groups = groups;
         this.agents = agents;
         this.key = key;
         this.clock = clock;
@@ -114,11 +131,12 @@ public class EffectiveRules implements uz.classguard.device.api.RulesChecksum {
         OrganizationId organization = reader.organization();
         // D-186: a limited reader sees the rules of a device only while it is in a room the reader reaches.
         return storage.inOrganization(organization, Access.READ_ONLY, s -> rooms.placement(s, device)
-                .filter(p -> reader.scope().organizationWide() || (p.room() != null
-                        && reader.scope().reachesRoom(p.room()))).map(p -> {
-            Map<String, Object> content = content(s, organization, p);
+                .filter(p -> RuleLevels.reaches(reader, p)).map(p -> {
+            RuleLevels.Snapshot snap = RuleLevels.Snapshot.load(s, groups);
+            RuleLevels.Resolution resolution = snap.resolve(s, p);
+            Map<String, Object> content = content(s, organization, p, resolution);
             return new Preview(content, checksum(content), key.available() ? key.keyId() : null,
-                    p.appliedChecksum(), p.appliedAt());
+                    p.appliedChecksum(), p.appliedAt(), resolution);
         }));
     }
 
@@ -141,22 +159,64 @@ public class EffectiveRules implements uz.classguard.device.api.RulesChecksum {
             java.time.Instant now = s.queryOne("SELECT now() AS now").map(r -> r.getInstant("now"))
                     .orElseThrow(() -> new IllegalStateException("live: no database time"));
             List<LiveDevice> devices = new ArrayList<>();
+            RuleLevels.Snapshot snap = RuleLevels.Snapshot.load(s, groups);
             for (RoomReach.Placement p : rooms.inRoom(s, room)) {
-                RulesState state;
-                if (!key.available()) {
-                    state = RulesState.UNSIGNED;
-                } else if (p.appliedChecksum() == null) {
-                    state = RulesState.WAITING;
-                } else {
-                    state = p.appliedChecksum().equals(checksum(content(s, organization, p))) ? RulesState.CURRENT
-                            : RulesState.OUTDATED;
-                }
+                RulesState state = state(s, organization, p, snap.resolve(s, p));
                 boolean online = p.lastSeen() != null && !p.lastSeen().plus(ONLINE_LIMIT).isBefore(now);
                 devices.add(new LiveDevice(p.device(), p.deviceName(), p.state(), p.lastSeen(), online,
                         p.sessionAccount(), p.sessionAccountAdmin(), state, p.appliedAt()));
             }
             return Optional.of(new Live(now, devices));
         });
+    }
+
+    /**
+     * The compliance view (map 7.19, {@code policy.read}): every computer that can still receive rules (pending or
+     * active) and whether it applies the current ones, optionally of one branch or room. A limited reader sees only
+     * computers in rooms of its scope (D-186).
+     */
+    public Compliance compliance(ConsolePrincipal reader, UUID branch, UUID room) {
+        if (reader == null || reader.organization() == null || !reader.permissions().contains("policy.read")) {
+            throw new IllegalStateException("effective rules: not a user with policy.read");
+        }
+        OrganizationId organization = reader.organization();
+        return storage.inOrganization(organization, Access.READ_ONLY, s -> {
+            java.time.Instant now = s.queryOne("SELECT now() AS now").map(r -> r.getInstant("now"))
+                    .orElseThrow(() -> new IllegalStateException("compliance: no database time"));
+            RuleLevels.Snapshot snap = RuleLevels.Snapshot.load(s, groups);
+            Map<UUID, java.util.Set<UUID>> memberships = snap.group.isEmpty() ? Map.of() : groups.memberships(s);
+            List<ComplianceDevice> devices = new ArrayList<>();
+            for (RoomReach.Placement p : rooms.receiving(s)) {
+                if (!RuleLevels.reaches(reader, p) || (branch != null && !branch.equals(p.branch()))
+                        || (room != null && !room.equals(p.room()))) {
+                    continue;
+                }
+                RuleLevels.Resolution resolution = snap.resolve(p, memberships.getOrDefault(p.device(),
+                        java.util.Set.of()));
+                RulesState state = state(s, organization, p, resolution);
+                boolean online = p.lastSeen() != null && !p.lastSeen().plus(ONLINE_LIMIT).isBefore(now);
+                devices.add(new ComplianceDevice(p.device(), p.deviceName(), p.state(), p.room(), p.roomName(),
+                        p.branch(), p.branchName(), p.lastSeen(), online, state, p.appliedAt(), resolution.winner()));
+            }
+            return new Compliance(now, List.copyOf(devices));
+        });
+    }
+
+    private RulesState state(StorageSession s, OrganizationId organization, RoomReach.Placement p,
+            RuleLevels.Resolution resolution) {
+        if (!key.available()) {
+            return RulesState.UNSIGNED;
+        }
+        if (p.appliedChecksum() == null) {
+            return RulesState.WAITING;
+        }
+        return p.appliedChecksum().equals(checksum(content(s, organization, p, resolution)))
+                ? RulesState.CURRENT : RulesState.OUTDATED;
+    }
+
+    /** The content of a device's rules now, in the caller's transaction. */
+    Map<String, Object> content(StorageSession s, OrganizationId organization, RoomReach.Placement p) {
+        return content(s, organization, p, RuleLevels.Snapshot.load(s, groups).resolve(s, p));
     }
 
     /** For the heartbeat: the checksum the device would get now, or empty while no signing key is configured. */
@@ -204,8 +264,11 @@ public class EffectiveRules implements uz.classguard.device.api.RulesChecksum {
         });
     }
 
-    /** The content of the rules of a device (without time of issue). */
-    static Map<String, Object> content(StorageSession s, OrganizationId organization, RoomReach.Placement placement) {
+    /**
+     * The content of the rules of a device (without time of issue), from the device's resolution (map section 7).
+     */
+    static Map<String, Object> content(StorageSession s, OrganizationId organization, RoomReach.Placement placement,
+            RuleLevels.Resolution resolution) {
         Map<String, Object> content = new TreeMap<>();
         content.put("format", FORMAT);
         content.put("organizationId", organization.value().toString());
@@ -213,7 +276,7 @@ public class EffectiveRules implements uz.classguard.device.api.RulesChecksum {
         content.put("timeZone", Timetables.zoneOf(s));
         Map<String, Object> sets = new TreeMap<>();
         String outside = null;
-        List<Object> lessons = new ArrayList<>();
+        List<Object> lessons = List.of();
         if (placement.room() == null) {
             content.put("room", null);
         } else {
@@ -221,16 +284,25 @@ public class EffectiveRules implements uz.classguard.device.api.RulesChecksum {
             room.put("id", placement.room().toString());
             room.put("name", placement.roomName());
             content.put("room", room);
+        }
+        RuleLevels.Assignment winner = resolution.winner();
+        if (winner != null) {
+            outside = put(sets, s, winner.set());
+            Map<String, Object> source = new TreeMap<>();
+            source.put("level", winner.level().key());
+            source.put("id", winner.target() == null ? null : winner.target().toString());
+            source.put("name", winner.targetName());
+            content.put("source", source);
+        } else {
+            content.put("source", null);
+        }
+        if (resolution.lessonsApply()) {
             String versions = " JOIN app.site_rule_set s ON s.organization_id = x.organization_id AND s.id = x.rule_set_id"
                     + " JOIN app.site_rule_version v ON v.organization_id = s.organization_id AND v.rule_set_id = s.id"
                     + " AND v.version = s.current_version";
             String columns = "s.id AS set_id, s.name AS set_name, v.version, v.mode, array_to_string(v.domains, E'\\n')"
                     + " AS domains, array_to_string(v.pages, E'\\n') AS pages";
-            Optional<Row> assigned = s.queryOne("SELECT " + columns + " FROM app.room_site_rules x" + versions
-                    + " WHERE x.room_id = ?", placement.room());
-            if (assigned.isPresent()) {
-                outside = put(sets, assigned.get());
-            }
+            List<Object> found = new ArrayList<>();
             for (Row r : s.query("SELECT x.weekday, x.starts_at::text AS starts_at, x.ends_at::text AS ends_at, "
                     + columns + " FROM app.room_lesson x" + versions + " WHERE x.room_id = ?"
                     + " ORDER BY x.weekday, x.starts_at", placement.room())) {
@@ -239,13 +311,27 @@ public class EffectiveRules implements uz.classguard.device.api.RulesChecksum {
                 lesson.put("start", r.getString("starts_at").substring(0, 5));
                 lesson.put("end", r.getString("ends_at").substring(0, 5));
                 lesson.put("ruleSet", put(sets, r));
-                lessons.add(lesson);
+                found.add(lesson);
             }
+            lessons = found;
         }
         content.put("outsideLessons", outside);
         content.put("lessons", lessons);
         content.put("ruleSets", sets);
         return content;
+    }
+
+    /** Puts the content of a set's current version into {@code sets} and gives its key. */
+    private static String put(Map<String, Object> sets, StorageSession s, RuleLevels.SetRef ref) {
+        if (sets.containsKey(ref.key())) {
+            return ref.key();
+        }
+        Row r = s.queryOne("SELECT s.id AS set_id, s.name AS set_name, v.version, v.mode,"
+                + " array_to_string(v.domains, E'\\n') AS domains, array_to_string(v.pages, E'\\n') AS pages"
+                + " FROM app.site_rule_set s JOIN app.site_rule_version v ON v.organization_id = s.organization_id"
+                + " AND v.rule_set_id = s.id AND v.version = ? WHERE s.id = ?", ref.version(), ref.id())
+                .orElseThrow(() -> new IllegalStateException("effective rules: version " + ref.key() + " missing"));
+        return put(sets, r);
     }
 
     private static String put(Map<String, Object> sets, Row r) {

@@ -46,6 +46,28 @@ every start. A folder that someone else made in advance (every user may make fol
 junction in its place, or a folder whose access list lets anyone other than SYSTEM or Administrators in is refused
 ("data directory is not private"): remove it and enroll again.
 
+### 2a. Instead: the MSI with a room code (C-7, D-176, D-177)
+
+On Linux: build the package for this server (needs Go and wixl from msitools), then make a code on the room page
+(Console → Rooms → the room → Installation codes → New code).
+
+```bash
+agent/packaging/windows/build-msi.sh --server agent.classguard.lan:8444 --ca ca.crt --rules-key rules-key.pem --version 0.2.0
+```
+
+On the Windows computer (administrator), silently, as for many computers:
+
+```powershell
+msiexec /i ClassGuardAgent-0.2.0.msi /qn ROOMCODE=XXXX-XXXX-XXXX-XXXX-XXXX-XXXX-XXXX-XXXX ADDRESS=192.168.88.241:8444 /l*v msi.log
+```
+
+Expected: the computer appears in that room as `pending`, then `active`; the code's "Computers enrolled" grows by one;
+`Get-Service ClassGuardAgent` is running; `Select-String -Path msi.log -Pattern <the code without dashes>,<the code>`
+finds nothing. Installing the same version again (`/fa`) or a newer one keeps the device (no new device in the
+console). `msiexec /x ClassGuardAgent-0.2.0.msi /qn` removes the service and the browser policies; the data folder
+with the device key stays. A wrong or used-up code: the installation is rolled back (exit code 1603). The package is
+not signed yet (D-177): use a test signature and test computers only.
+
 ## 3. What to look at
 
 | Check | Expected |

@@ -28,4 +28,10 @@ public interface GroupReach {
      * {@code macos}). Systems without a device are left out.
      */
     Map<String, Long> reachBySystem(StorageSession session, Set<UUID> groups);
+
+    /** The static groups a device is in (map 7.8), in no particular order. */
+    Set<UUID> groupsOf(StorageSession session, UUID device);
+
+    /** For every device that is in at least one static group, its groups (map 7.19). */
+    Map<UUID, Set<UUID>> memberships(StorageSession session);
 }

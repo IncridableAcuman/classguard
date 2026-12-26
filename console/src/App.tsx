@@ -21,6 +21,8 @@ import { OrganizationsPage } from './pages/OrganizationsPage';
 import { AuditPage } from './pages/AuditPage';
 import { SiteRulesPage } from './pages/SiteRulesPage';
 import { SiteRuleDetailsPage } from './pages/SiteRuleDetailsPage';
+import { RuleLevelsPage } from './pages/RuleLevelsPage';
+import { CompliancePage } from './pages/CompliancePage';
 import { ErrorState } from './components/States';
 import { EnrollmentTokensPage } from './pages/EnrollmentTokensPage';
 import { PoliciesPage } from './pages/PoliciesPage';
@@ -28,6 +30,7 @@ import { PolicyDetailsPage } from './pages/PolicyDetailsPage';
 import { UsersPage } from './pages/UsersPage';
 import { RolesPage } from './pages/RolesPage';
 import { ProfilePage } from './pages/ProfilePage';
+import { DirectoryPage } from './pages/DirectoryPage';
 import { InvitationPage, PasswordResetPage } from './pages/AccountLinkPages';
 
 export function AppRoutes() {
@@ -55,6 +58,8 @@ export function AppRoutes() {
         <Route path="/departments/:id" element={<RequireAuth permission="device.read"><DepartmentDetailsPage /></RequireAuth>} />
         <Route path="/site-rules" element={<RequireAuth permission="policy.read"><SiteRulesPage /></RequireAuth>} />
         <Route path="/site-rules/:id" element={<RequireAuth permission="policy.read"><SiteRuleDetailsPage /></RequireAuth>} />
+        <Route path="/site-rule-levels" element={<RequireAuth permission="policy.read"><RuleLevelsPage /></RequireAuth>} />
+        <Route path="/site-rule-compliance" element={<RequireAuth permission="policy.read"><CompliancePage /></RequireAuth>} />
         <Route path="/policies" element={<RequireAuth permission="policy.read"><PoliciesPage /></RequireAuth>} />
         <Route path="/policies/:id" element={<RequireAuth permission="policy.read"><PolicyDetailsPage /></RequireAuth>} />
         <Route path="/enrollment-tokens" element={<RequireAuth permission="device.enroll"><EnrollmentTokensPage /></RequireAuth>} />
@@ -63,6 +68,7 @@ export function AppRoutes() {
         <Route path="/organization" element={<RequireAuth permission="device.read"><OrganizationSettingsPage /></RequireAuth>} />
         <Route path="/audit" element={<RequireAuth permission="audit.read"><AuditPage /></RequireAuth>} />
         <Route path="/organizations" element={<RequireAuth permission="org.manage"><OrganizationsPage /></RequireAuth>} />
+        <Route path="/directory" element={<DirectoryPage />} />
         <Route path="/profile" element={<ProfilePage />} />
         <Route path="*" element={<ErrorState title="Page not found" message="This page does not exist." />} />
       </Route>

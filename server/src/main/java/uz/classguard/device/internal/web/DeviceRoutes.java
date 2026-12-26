@@ -18,6 +18,7 @@ class DeviceRoutes implements RouteRules {
                 RouteRule.permission("GET", "/api/v1/devices", "device.read"),
                 RouteRule.permission("GET", "/api/v1/devices/{id}", "device.read"),
                 RouteRule.permission("GET", "/api/v1/devices/{id}/events", "device.read"),
+                RouteRule.permission("GET", "/api/v1/devices/{id}/inventory", "device.read"),
                 RouteRule.permission("PATCH", "/api/v1/devices/{id}", "device.manage"),
                 RouteRule.verified("POST", "/api/v1/devices/{id}/revoke", "device.manage"),
                 RouteRule.verified("POST", "/api/v1/devices/{id}/retire", "device.manage"),

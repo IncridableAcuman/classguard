@@ -31,4 +31,15 @@ public interface RoomRules {
     default List<String> lessonsOfDeletedRoom(StorageSession session, UUID room) {
         return List.of();
     }
+
+    /**
+     * Ends the website rule assignment of a branch that is being deleted (map 7.6) and writes a
+     * {@code siterules.assignment_changed} record on that rule set. The caller holds the branch row lock.
+     *
+     * @return the name of the rule set the branch used, if any
+     */
+    default Optional<String> endForDeletedBranch(StorageSession session, UUID branch, String branchName,
+            ConsolePrincipal actor, String requestId, String address) {
+        return Optional.empty();
+    }
 }

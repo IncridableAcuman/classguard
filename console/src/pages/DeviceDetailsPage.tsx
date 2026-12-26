@@ -18,6 +18,7 @@ type Open = null | 'revoke' | 'retire' | 'ownership' | 'group';
 
 /** Device details (FR-ADM-002, GET /api/v1/devices/{id}). Buttons appear only with the permission (criterion 3). */
 import { EffectiveRulesSection } from './EffectiveRulesSection';
+import { InventorySection } from './InventorySection';
 import { Alert } from '../components/ui/alert';
 import { Badge } from '../components/ui/badge';
 import { Button } from '../components/ui/button';
@@ -198,13 +199,7 @@ export function DeviceDetailsPage() {
             </ul>
           )}
         </Card>
-        <Card>
-          <h2>Inventory, health and policies</h2>
-          <p className="text-muted-foreground">
-            Not reported yet. Facts, health and policy results are collected by the ClassGuard agent, whose
-            integration is not available yet (blocker B-11). Nothing is shown rather than guessed.
-          </p>
-        </Card>
+        <InventorySection deviceId={d.id} />
       </div>
 
       <DeviceHistory deviceId={d.id} version={historyVersion} />

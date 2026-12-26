@@ -90,7 +90,11 @@ class TenantIsolationTest {
                     + " started_at) SELECT " + id + ", gen_random_uuid(), d.id, encode(sha256(gen_random_uuid()::text"
                     + "::bytea), 'hex'), now() FROM d)"
                     + " INSERT INTO app.device_event (organization_id, id, device_id, occurred_at, type, summary)"
-                    + " SELECT " + id + ", gen_random_uuid(), d.id, now(), 'enrolled', 'Enrolled' FROM d;");
+                    + " SELECT " + id + ", gen_random_uuid(), d.id, now(), 'enrolled', 'Enrolled' FROM d;"
+                    // Inventory (0031, FR-INV-001) of the seed device.
+                    + " INSERT INTO app.device_inventory (organization_id, device_id, collected_at, received_at,"
+                    + " confirmed_at, model, unknown) SELECT " + id + ", d.id, now(), now(), now(), 'Seed model', '{}'"
+                    + " FROM app.device d WHERE d.organization_id = " + id + ";");
             // Groups, policies, enrollment tokens and password resets (0013 to 0016), so that every customer table
             // has rows of both organizations.
             sql("WITH g AS (INSERT INTO app.device_group (organization_id, id, name, created_at, revision) VALUES ("
@@ -160,10 +164,32 @@ class TenantIsolationTest {
                     + " rule_set_id) SELECT " + id + ", gen_random_uuid(), t.room_id, 1, '08:30', '09:15', s.id"
                     + " FROM app.room_timetable t, app.site_rule_set s WHERE t.organization_id = " + id
                     + " AND s.organization_id = " + id + ";"
+                    // Rule set levels (0033, map section 7): the seed set on the organization, branch, group, device.
+                    + " INSERT INTO app.organization_site_rules (organization_id, rule_set_id, assigned_at) SELECT "
+                    + id + ", s.id, now() FROM app.site_rule_set s WHERE s.organization_id = " + id + ";"
+                    + " INSERT INTO app.branch_site_rules (organization_id, branch_id, rule_set_id, assigned_at)"
+                    + " SELECT " + id + ", b.id, s.id, now() FROM app.branch b, app.site_rule_set s"
+                    + " WHERE b.organization_id = " + id + " AND s.organization_id = " + id + ";"
+                    + " INSERT INTO app.group_site_rules (organization_id, group_id, rule_set_id, priority, assigned_at)"
+                    + " SELECT " + id + ", g.id, s.id, 10, now() FROM app.device_group g, app.site_rule_set s"
+                    + " WHERE g.organization_id = " + id + " AND s.organization_id = " + id + ";"
+                    + " INSERT INTO app.device_site_rules (organization_id, device_id, rule_set_id, assigned_at)"
+                    + " SELECT " + id + ", d.id, s.id, now() FROM app.device d, app.site_rule_set s"
+                    + " WHERE d.organization_id = " + id + " AND s.organization_id = " + id + ";"
                     + " INSERT INTO app.enrollment_token (organization_id, id, token_hash, state, created_at,"
                     + " created_by, created_by_name, expires_at) SELECT " + id + ", gen_random_uuid(),"
                     + " encode(sha256(gen_random_uuid()::text::bytea), 'hex'), 'open', now(), u.id, 'U',"
                     + " now() + interval '24 hours' FROM app.user_account u WHERE u.organization_id = " + id
+                    + " LIMIT 1;"
+                    // Room enrollment codes (0032, C-7): a code of the seed room, used by the seed device.
+                    + " WITH c AS (INSERT INTO app.room_enrollment_code (organization_id, id, room_id, code_hash, state,"
+                    + " max_uses, use_count, created_at, created_by, created_by_name, expires_at, last_used_at)"
+                    + " SELECT " + id + ", gen_random_uuid(), r.id, encode(sha256(gen_random_uuid()::text::bytea),"
+                    + " 'hex'), 'open', 50, 1, now(), u.id, 'U', now() + interval '7 days', now()"
+                    + " FROM app.room r, app.user_account u WHERE r.organization_id = " + id
+                    + " AND u.organization_id = " + id + " AND u.email = 'u@example.org' RETURNING id)"
+                    + " INSERT INTO app.room_enrollment_code_use (organization_id, device_id, code_id, used_at)"
+                    + " SELECT " + id + ", d.id, c.id, now() FROM c, app.device d WHERE d.organization_id = " + id
                     + " LIMIT 1;"
                     + " WITH r AS (INSERT INTO app.user_account (organization_id, id, email, name, role, state,"
                     + " password_hash, created_at, revision) VALUES (" + id + ", gen_random_uuid(), 'r@example.org',"

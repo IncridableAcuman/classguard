@@ -20,6 +20,7 @@ function serve(device: DeviceDetails | (() => unknown), permissions = IT_ADMIN, 
       },
     ]),
     'GET /api/v1/groups': page([group()]),
+    'GET /api/v1/devices/d-1/inventory': { status: 200, body: { inventory: null } },
     'GET /api/v1/devices/d-1/effective-rules': { status: 200, body: { checksum: 'c'.repeat(64), keyId: null, signed: false, content: { room: null, timeZone: 'Asia/Tashkent', outsideLessons: null, lessons: [], ruleSets: {} } } },
     ...extra,
   });
@@ -34,7 +35,7 @@ describe('device details', () => {
     expect(screen.getByText('Linux 24.04')).toBeInTheDocument();
     expect(screen.getByText('Corporate')).toBeInTheDocument();
     expect(screen.getByRole('link', { name: 'Room 101' })).toHaveAttribute('href', '/groups/g-1');
-    expect(screen.getByText(/Not reported yet\. Facts, health and policy results/)).toBeInTheDocument();
+    expect(await screen.findByTestId('inventory-none')).toHaveTextContent(/Not reported yet/);
     // Key protection is not reported by this device: no invented value.
     expect(screen.getAllByText('Not reported').length).toBeGreaterThan(0);
   });
@@ -250,5 +251,33 @@ describe('device details', () => {
     await user.click(within(dialog).getByRole('button', { name: 'Add' }));
     expect(await screen.findByText('Lab-PC-01 added to the group.')).toBeInTheDocument();
     expect(server.callsTo('POST /api/v1/groups/g-1/members')[0]?.body).toEqual({ add: ['d-1'] });
+  });
+
+  it('shows the reported hardware and system with unknown values and their reasons (FR-INV-001)', async () => {
+    serve(details(), IT_ADMIN, {
+      'GET /api/v1/devices/d-1/inventory': {
+        status: 200,
+        body: {
+          inventory: {
+            collectedAt: '2026-12-26T09:00:00Z', receivedAt: '2026-12-26T09:00:05Z', confirmedAt: '2026-12-26T10:00:00Z',
+            hostName: 'PC-12', manufacturer: 'Dell Inc.', model: '<b>Latitude</b>', serialNumber: null,
+            processor: 'Intel(R) Core(TM) i5', processorCores: 8, memoryBytes: 17179869184, diskBytes: 549755813888,
+            diskFreeBytes: 107374182400, systemName: 'Windows 11 Pro', systemVersion: '24H2', systemBuild: '26100.2894',
+            architecture: 'amd64', unknown: { serialNumber: 'needs administrator rights' },
+          },
+        },
+      },
+    });
+    renderAt('/devices/d-1');
+    const inventory = await screen.findByTestId('inventory');
+    expect(within(inventory).getByText('PC-12')).toBeInTheDocument();
+    // Device values are plain text, never markup.
+    expect(within(inventory).getByText('<b>Latitude</b>')).toBeInTheDocument();
+    expect(within(inventory).getByText('Unknown (needs administrator rights)')).toBeInTheDocument();
+    expect(inventory).toHaveTextContent('Intel(R) Core(TM) i5 · 8 logical cores');
+    expect(inventory).toHaveTextContent('16.0 GiB');
+    expect(inventory).toHaveTextContent('512.0 GiB · 100.0 GiB free');
+    expect(inventory).toHaveTextContent('Windows 11 Pro 24H2 (build 26100.2894)');
+    expect(screen.getByTestId('inventory-times')).toHaveTextContent(/computer clock/);
   });
 });

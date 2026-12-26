@@ -27,6 +27,7 @@ import (
 	"os/signal"
 	"path/filepath"
 	"strings"
+	"sync"
 	"syscall"
 	"time"
 
@@ -35,6 +36,7 @@ import (
 	"uz.classguard/agent/internal/client"
 	"uz.classguard/agent/internal/devicekey"
 	"uz.classguard/agent/internal/enforce"
+	"uz.classguard/agent/internal/inventory"
 	"uz.classguard/agent/internal/rules"
 	"uz.classguard/agent/internal/state"
 	"uz.classguard/agent/internal/sysinfo"
@@ -276,24 +278,24 @@ func run(args []string) error {
 	return nil
 }
 
-// agent runs the heartbeat and, with a rules key, the rules; it returns when ctx ends and both have stopped.
+// agent runs the heartbeat, the inventory and, with a rules key, the rules; it returns when ctx ends and all have
+// stopped.
 type agent struct {
-	beat  *beat.Loop
-	rules *apply.Loop
+	beat      *beat.Loop
+	rules     *apply.Loop
+	inventory *inventory.Loop
 }
 
 func (a *agent) Run(ctx context.Context) {
-	done := make(chan struct{})
+	var wg sync.WaitGroup
 	if a.rules != nil {
-		go func() {
-			defer close(done)
-			a.rules.Run(ctx)
-		}()
-	} else {
-		close(done)
+		wg.Go(func() { a.rules.Run(ctx) })
+	}
+	if a.inventory != nil {
+		wg.Go(func() { a.inventory.Run(ctx) })
 	}
 	a.beat.Run(ctx)
-	<-done
+	wg.Wait()
 }
 
 func prepare(dir string, log *slog.Logger) (*agent, error) {
@@ -322,6 +324,7 @@ func prepare(dir string, log *slog.Logger) (*agent, error) {
 	} else {
 		log.Warn("website rules are not applied", "error", err)
 	}
+	a.inventory = &inventory.Loop{Sender: c, Collect: sysinfo.CollectInventory, Log: log.With("part", "inventory")}
 	a.beat = &beat.Loop{Sender: c, Log: log, Answered: func(answer client.BeatAnswer) {
 		if answer.PolicyChanged && a.rules != nil {
 			a.rules.Refresh()

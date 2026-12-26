@@ -241,6 +241,7 @@ public class DeviceRooms {
             if (rooms > 0) {
                 return new Result.HasRooms((int) rooms);
             }
+            roomRules.endForDeletedBranch(s, id, found.get().getString("name"), admin, requestId, address);
             // D-189: buildings without rooms go with their branch, with their floors.
             s.update("DELETE FROM app.floor WHERE building_id IN (SELECT id FROM app.building WHERE branch_id = ?)", id);
             s.update("DELETE FROM app.building WHERE branch_id = ?", id);

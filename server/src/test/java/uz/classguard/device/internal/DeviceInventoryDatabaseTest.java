@@ -1,0 +1,196 @@
+package uz.classguard.device.internal;
+
+import static org.assertj.core.api.Assertions.assertThat;
+
+import java.security.cert.X509Certificate;
+import java.time.Instant;
+import java.util.Map;
+import java.util.Set;
+import java.util.UUID;
+import org.junit.jupiter.api.AfterAll;
+import org.junit.jupiter.api.BeforeAll;
+import org.junit.jupiter.api.Test;
+import uz.classguard.audit.api.AuditLog;
+import uz.classguard.audit.internal.TestAuditLogs;
+import uz.classguard.organization.api.CreationResult;
+import uz.classguard.organization.api.NewOrganization;
+import uz.classguard.organization.api.OperatorActor;
+import uz.classguard.organization.internal.TestOrganizations;
+import uz.classguard.platform.api.ConsoleAuthentication.ConsolePrincipal;
+import uz.classguard.platform.api.DeviceKeys;
+import uz.classguard.platform.api.OrganizationId;
+import uz.classguard.platform.api.Storage;
+import uz.classguard.support.DeviceKeyMaterial;
+import uz.classguard.support.TestDatabase;
+import uz.classguard.support.TestMaterial;
+import uz.classguard.support.TestStorage;
+
+/**
+ * Inventory against PostgreSQL as the application account with the row rules of change file 0031 (FR-INV-001,
+ * FR-INV-003; device map 5.12 to 5.14).
+ */
+class DeviceInventoryDatabaseTest {
+
+    private static TestMaterial material;
+    private static TestDatabase database;
+    private static TestStorage testStorage;
+    private static Storage storage;
+    private static AuditLog audit;
+    private static DeviceInventory inventory;
+    private static DeviceKeyMaterial keys;
+    private static OrganizationId a;
+    private static OrganizationId b;
+
+    @BeforeAll
+    static void start() {
+        material = TestMaterial.create();
+        database = TestDatabase.dedicated("localhost");
+        testStorage = new TestStorage(database, material);
+        storage = testStorage.storage();
+        audit = TestAuditLogs.real();
+        inventory = new DeviceInventory(storage, new DeviceAgentIdentity(storage));
+        keys = new DeviceKeyMaterial(material.root());
+        a = organization("inv-a");
+        b = organization("inv-b");
+    }
+
+    @AfterAll
+    static void stop() {
+        testStorage.close();
+        database.close();
+        material.close();
+    }
+
+    private static OrganizationId organization(String name) {
+        return ((CreationResult.Created) TestOrganizations.creation(storage, audit)
+                .create(new NewOrganization("Org " + name, name, "owner@example.org", null),
+                        new OperatorActor(UUID.randomUUID(), "Operator", null, "setup"))).organization();
+    }
+
+    private static String sql(String query) {
+        return database.admin("classguard", query);
+    }
+
+    private static UUID device(OrganizationId org, DeviceKeyMaterial.Key key, String state, boolean copy) {
+        UUID id = UUID.randomUUID();
+        String fingerprint = DeviceKeys.fingerprint(key.certificate().getPublicKey());
+        String lifecycle = switch (state) {
+            case "active" -> ", activated_at";
+            case "revoked" -> ", revoked_at";
+            default -> "";
+        };
+        sql("INSERT INTO app.device (organization_id, id, name, os, state, ownership, created_at, suspected_copy,"
+                + " revision" + lifecycle + ") VALUES ('" + org.value() + "', '" + id + "', 'PC', 'windows', '"
+                + state + "', 'corporate', now() - interval '1 hour', " + copy + ", 1"
+                + (lifecycle.isEmpty() ? "" : ", now()") + ");"
+                + " INSERT INTO app.device_credential (organization_id, id, device_id, fingerprint, key_protection,"
+                + " started_at) VALUES ('" + org.value() + "', gen_random_uuid(), '" + id + "', '" + fingerprint
+                + "', 'file', now() - interval '1 hour');");
+        return id;
+    }
+
+    private static DeviceInventory.Facts facts(String model, long free) {
+        return new DeviceInventory.Facts("PC-12", "Dell Inc.", model, "SN123", "Intel(R) Core(TM) i5", 8,
+                16L << 30, 512L << 30, free, "Windows 11 Pro", "24H2", "26100.2894", "amd64",
+                Map.of());
+    }
+
+    private static DeviceInventory.Outcome report(DeviceKeyMaterial.Key key, DeviceInventory.Report report) {
+        return inventory.report(report, new X509Certificate[] {key.certificate()});
+    }
+
+    private static ConsolePrincipal reader(OrganizationId org) {
+        return new ConsolePrincipal(org, UUID.randomUUID(), "Admin", UUID.randomUUID(), Set.of("device.read"),
+                Instant.now().plusSeconds(600), Instant.now());
+    }
+
+    private static String events(UUID device) {
+        return sql("SELECT coalesce(string_agg(type || ':' || summary, ' / ' ORDER BY occurred_at, type), '-')"
+                + " FROM app.device_event WHERE device_id = '" + device + "';");
+    }
+
+    @Test
+    void theFirstReportIsStoredLaterOnesUpdateAndOnlyRealChangesGoToTheHistory() {
+        DeviceKeyMaterial.Key key = keys.p256();
+        UUID id = device(a, key, "active", false);
+        Instant collected = Instant.now().minusSeconds(60);
+
+        // "unchanged" before any report: the agent must send everything.
+        assertThat(report(key, new DeviceInventory.Report(collected, true, null)))
+                .isInstanceOf(DeviceInventory.Outcome.Needed.class);
+
+        assertThat(report(key, new DeviceInventory.Report(collected, false, facts("Latitude 5420", 100L << 30))))
+                .isEqualTo(new DeviceInventory.Outcome.Stored(true, java.util.List.of()));
+        assertThat(events(id)).isEqualTo("inventory_received:First hardware and system inventory received.");
+        DeviceInventory.Stored stored = inventory.read(reader(a), id).orElseThrow().orElseThrow();
+        assertThat(stored.facts()).isEqualTo(facts("Latitude 5420", 100L << 30));
+        assertThat(stored.receivedAt()).isEqualTo(stored.confirmedAt());
+
+        // Only the free space moved: stored, no history entry.
+        report(key, new DeviceInventory.Report(Instant.now(), false, facts("Latitude 5420", 90L << 30)));
+        assertThat(sql("SELECT count(*) FROM app.device_event WHERE device_id = '" + id + "';")).isEqualTo("1");
+        assertThat(inventory.read(reader(a), id).orElseThrow().orElseThrow().facts().diskFreeBytes())
+                .isEqualTo(90L << 30);
+
+        // Confirmation: confirmed_at moves, received_at stays.
+        assertThat(report(key, new DeviceInventory.Report(Instant.now(), true, null)))
+                .isInstanceOf(DeviceInventory.Outcome.Confirmed.class);
+        DeviceInventory.Stored confirmed = inventory.read(reader(a), id).orElseThrow().orElseThrow();
+        assertThat(confirmed.confirmedAt()).isAfter(confirmed.receivedAt());
+
+        // The model changes and the serial number becomes unreadable: one entry naming both.
+        DeviceInventory.Facts unreadable = new DeviceInventory.Facts("PC-12", "Dell Inc.", "Latitude 7440", null,
+                "Intel(R) Core(TM) i5", 8, 16L << 30, 512L << 30, 90L << 30, "Windows 11 Pro", "24H2",
+                "26100.2894", "amd64", Map.of("serialNumber", "access denied"));
+        assertThat(report(key, new DeviceInventory.Report(Instant.now(), false, unreadable)))
+                .isEqualTo(new DeviceInventory.Outcome.Stored(false, java.util.List.of("model", "serial number")));
+        assertThat(sql("SELECT summary FROM app.device_event WHERE device_id = '" + id
+                + "' AND type = 'inventory_changed';")).isEqualTo("Inventory changed: model, serial number.");
+        assertThat(inventory.read(reader(a), id).orElseThrow().orElseThrow().facts().unknown())
+                .isEqualTo(Map.of("serialNumber", "access denied"));
+        // No audit record for inventory (SRS §7.4).
+        assertThat(sql("SELECT count(*) FROM audit.organization_record WHERE organization_id = '" + a.value()
+                + "' AND action LIKE 'device.inventory%';")).isEqualTo("0");
+    }
+
+    @Test
+    void onlyAnActiveDeviceThatIsNotASuspectedCopyMayReport() {
+        DeviceKeyMaterial.Key pending = keys.p256();
+        device(a, pending, "pending", false);
+        DeviceKeyMaterial.Key copy = keys.p256();
+        device(a, copy, "active", true);
+        DeviceKeyMaterial.Key revoked = keys.p256();
+        device(a, revoked, "revoked", false);
+        DeviceInventory.Report report = new DeviceInventory.Report(Instant.now(), false, facts("X", 1));
+
+        assertThat(report(pending, report)).isInstanceOf(DeviceInventory.Outcome.NotActive.class);
+        assertThat(report(copy, report)).isInstanceOf(DeviceInventory.Outcome.NotActive.class);
+        assertThat(report(revoked, report)).isInstanceOf(DeviceInventory.Outcome.Refused.class);
+        assertThat(report(keys.p256(), report)).isInstanceOf(DeviceInventory.Outcome.Refused.class);
+        assertThat(inventory.report(report, null)).isInstanceOf(DeviceInventory.Outcome.Refused.class);
+    }
+
+    @Test
+    void aClockFarAheadIsRefusedAndALittleAheadIsStoredAsServerTime() {
+        DeviceKeyMaterial.Key key = keys.p256();
+        UUID id = device(a, key, "active", false);
+        assertThat(report(key, new DeviceInventory.Report(Instant.now().plusSeconds(3600), false, facts("X", 1))))
+                .isEqualTo(new DeviceInventory.Outcome.Invalid("collectedAt"));
+        report(key, new DeviceInventory.Report(Instant.now().plusSeconds(120), false, facts("X", 1)));
+        assertThat(sql("SELECT collected_at = received_at FROM app.device_inventory WHERE device_id = '" + id + "';"))
+                .isEqualTo("t");
+    }
+
+    @Test
+    void anotherOrganizationSeesNoInventory() {
+        DeviceKeyMaterial.Key key = keys.p256();
+        UUID id = device(a, key, "active", false);
+        report(key, new DeviceInventory.Report(Instant.now(), false, facts("X", 1)));
+
+        assertThat(inventory.read(reader(b), id)).isEmpty();
+        assertThat(inventory.read(reader(b), UUID.randomUUID())).isEmpty();
+        // A device without inventory: found, nothing stored.
+        UUID bare = device(b, keys.p256(), "active", false);
+        assertThat(inventory.read(reader(b), bare)).contains(java.util.Optional.empty());
+    }
+}

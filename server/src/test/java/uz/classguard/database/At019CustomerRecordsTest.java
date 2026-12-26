@@ -70,12 +70,21 @@ class At019CustomerRecordsTest {
                     + " VALUES (?, gen_random_uuid(), gen_random_uuid(), " + NOW + ", 'enrolled', 'S')",
             "INSERT INTO app.device_group_member (organization_id, group_id, device_id, added_at)"
                     + " VALUES (?, gen_random_uuid(), gen_random_uuid(), " + NOW + ")",
+            // Inventory (0031, FR-INV-001).
+            "INSERT INTO app.device_inventory (organization_id, device_id, collected_at, received_at, confirmed_at,"
+                    + " unknown) VALUES (?, gen_random_uuid(), " + NOW + ", " + NOW + ", " + NOW + ", '{}')",
             // Branches and rooms (0021, classroom track C-1).
             "INSERT INTO app.branch (organization_id, id, name, created_at, revision)"
                     + " VALUES (?, gen_random_uuid(), 'B', " + NOW + ", 1)",
             "INSERT INTO app.room (organization_id, id, branch_id, name, created_at, revision)"
                     + " VALUES (?, gen_random_uuid(), gen_random_uuid(), 'R', " + NOW + ", 1)",
             "INSERT INTO app.room_device (organization_id, device_id, room_id, added_at)"
+                    + " VALUES (?, gen_random_uuid(), gen_random_uuid(), " + NOW + ")",
+            // Room enrollment codes (0032, classroom track C-7).
+            "INSERT INTO app.room_enrollment_code (organization_id, id, room_id, code_hash, state, max_uses, created_at,"
+                    + " created_by, created_by_name, expires_at) VALUES (?, gen_random_uuid(), gen_random_uuid(), '"
+                    + HASH + "', 'open', 50, " + NOW + ", gen_random_uuid(), 'U', " + NOW + " + interval '7 days')",
+            "INSERT INTO app.room_enrollment_code_use (organization_id, device_id, code_id, used_at)"
                     + " VALUES (?, gen_random_uuid(), gen_random_uuid(), " + NOW + ")",
             // Website rules (0022, classroom track C-2).
             "INSERT INTO app.site_rule_set (organization_id, id, name, draft_mode, draft_domains, draft_pages,"
@@ -165,9 +174,12 @@ class At019CustomerRecordsTest {
                 + " + (SELECT count(*) FROM app.organization_audit_window_account)"
                 + " + (SELECT count(*) FROM app.device) + (SELECT count(*) FROM app.device_credential)"
                 + " + (SELECT count(*) FROM app.device_event) + (SELECT count(*) FROM app.device_group_member)"
+                + " + (SELECT count(*) FROM app.device_inventory)"
                 + " + (SELECT count(*) FROM app.policy_version) + (SELECT count(*) FROM app.policy_assignment)"
                 + " + (SELECT count(*) FROM app.password_reset) + (SELECT count(*) FROM app.branch)"
                 + " + (SELECT count(*) FROM app.room) + (SELECT count(*) FROM app.room_device)"
+                + " + (SELECT count(*) FROM app.room_enrollment_code)"
+                + " + (SELECT count(*) FROM app.room_enrollment_code_use)"
                 + " + (SELECT count(*) FROM app.site_rule_set) + (SELECT count(*) FROM app.site_rule_version)"
                 + " + (SELECT count(*) FROM app.room_site_rules) + (SELECT count(*) FROM app.timetable_setting)"
                 + " + (SELECT count(*) FROM app.room_timetable) + (SELECT count(*) FROM app.room_lesson);"))

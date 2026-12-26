@@ -76,6 +76,7 @@ describe('room details', () => {
       'GET /api/v1/branches': branches([branch()]),
       'GET /api/v1/site-rules': { status: 200, body: { items: [] } },
       'GET /api/v1/rooms/r-1/timetable': { status: 200, body: { roomId: 'r-1', roomName: 'Room 3', timeZone: 'Asia/Tashkent', outsideLessons: null, lessons: [], revision: 0, now: { ruleSet: null, lesson: null, until: null } } },
+      'GET /api/v1/rooms/r-1/enrollment-codes': { status: 200, body: { items: [], serverTime: '2026-12-26T10:00:00Z' } },
       'GET /api/v1/devices': (call) =>
         call.query.get('roomId') === 'r-1'
           ? page([device(), device({ id: 'd-2', name: 'Lab-PC-02' })])

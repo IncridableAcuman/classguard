@@ -20,7 +20,8 @@ import uz.classguard.platform.api.RequestNumber;
 
 /**
  * {@code POST /agent/v1/enroll} (SRS §6.3, FR-DEV-002). Reached only on the agent TLS name (D-158). The proof is the
- * enrollment token in the body together with the device key of the TLS connection; no session cookie is read.
+ * enrollment token, or a room enrollment code (D-176, field {@code roomCode}; the device then lands in its room), in
+ * the body together with the device key of the TLS connection; no session cookie is read.
  * Answers: 201 {@code deviceId}, {@code fingerprint}, {@code expiresAt} for a new device; 200 with the same fields for
  * a repeat with the same token and key (FR-DEV-002/4); 401 {@code credential_refused} for every bad token, key or
  * state, always the same body; 429 {@code limit_reached} with {@code Retry-After} (D-159); 422 {@code invalid_value}
@@ -30,11 +31,11 @@ import uz.classguard.platform.api.RequestNumber;
 class AgentEnrollmentController {
 
     /** The enrollment request; {@link #toString()} hides the token and the key. */
-    record EnrollBody(String token, String publicKey, String name, String os, String osVersion, String agentVersion,
-            String keyProtection) {
+    record EnrollBody(String token, String roomCode, String publicKey, String name, String os, String osVersion,
+            String agentVersion, String keyProtection) {
         @Override
         public String toString() {
-            return "EnrollBody[token=(hidden), publicKey=(hidden)]";
+            return "EnrollBody[token=(hidden), roomCode=(hidden), publicKey=(hidden)]";
         }
     }
 
@@ -51,7 +52,8 @@ class AgentEnrollmentController {
             return malformed();
         }
         EnrollmentRedemption.Outcome outcome = redemption.redeem(new EnrollmentRedemption.Request(body.token(),
-                body.publicKey(), body.name(), body.os(), body.osVersion(), body.agentVersion(), body.keyProtection()),
+                body.roomCode(), body.publicKey(), body.name(), body.os(), body.osVersion(), body.agentVersion(),
+                body.keyProtection()),
                 request.getAttribute(DeviceKeys.CERTIFICATE_ATTRIBUTE), request.getRemoteAddr(),
                 RequestNumber.current());
         return switch (outcome) {

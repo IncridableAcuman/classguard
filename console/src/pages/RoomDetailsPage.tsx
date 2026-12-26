@@ -16,6 +16,7 @@ import { osLabel } from '../format';
 import { RenameDialog } from './RoomsPage';
 import { TimetableSection } from './TimetableSection';
 import { RoomPlaceSection } from './RoomPlaceSection';
+import { RoomEnrollmentCodesSection } from './RoomEnrollmentCodesSection';
 import { FormError } from '../components/ui/alert';
 import { Button } from '../components/ui/button';
 import { Card, CardHeader } from '../components/ui/card';
@@ -100,6 +101,8 @@ export function RoomDetailsPage() {
         onChange={() => { room.reload(); branches.reload(); departments.reload(); }} />
 
       {readRules && <TimetableSection roomId={r.id} manage={can('policy.manage')} />}
+
+      {can('device.enroll') && <RoomEnrollmentCodesSection roomId={r.id} roomName={r.name} onUsed={refresh} />}
 
       <Card as="section" className="mt-5" aria-labelledby="room-devices-title">
         <CardHeader>

@@ -54,6 +54,8 @@ class RouteRulesTest {
             Map.entry("GET /rooms/{id}", "OPEN"),
             Map.entry("GET /site-rules", "OPEN"),
             Map.entry("GET /site-rules/{id}", "OPEN"),
+            Map.entry("GET /site-rule-levels", "OPEN"),
+            Map.entry("GET /site-rule-compliance", "OPEN"),
             Map.entry("GET /policies", "OPEN"),
             Map.entry("GET /policies/{id}", "OPEN"),
             Map.entry("GET /enrollment-tokens", "OPEN"),
@@ -65,6 +67,7 @@ class RouteRulesTest {
             Map.entry("GET /audit", "OPEN"),
             Map.entry("GET /roles", "OPEN"),
             Map.entry("GET /users", "OPEN"),
+            Map.entry("GET /directory", "OPEN"),
             Map.entry("GET /profile", "OPEN"),
             Map.entry("GET /invitation", "OPEN"),
             Map.entry("GET /password-reset", "OPEN"),
@@ -77,6 +80,8 @@ class RouteRulesTest {
             Map.entry("GET /api/v1/organizations", "org.manage"),
             Map.entry("PATCH /api/v1/organizations/{id}", "org.manage+V"),
             Map.entry("GET /api/v1/users", "user.manage"),
+            // Map 4.12 (register §1.35): the employee directory for every console session.
+            Map.entry("GET /api/v1/directory", "SESSION"),
             Map.entry("GET /api/v1/roles", "user.manage"),
             Map.entry("POST /api/v1/roles", "user.manage+V+W"),
             Map.entry("PATCH /api/v1/roles/{id}", "user.manage+V+W"),
@@ -108,6 +113,7 @@ class RouteRulesTest {
             Map.entry("GET /api/v1/devices", "device.read"),
             Map.entry("GET /api/v1/devices/{id}", "device.read"),
             Map.entry("GET /api/v1/devices/{id}/events", "device.read"),
+            Map.entry("GET /api/v1/devices/{id}/inventory", "device.read"),
             Map.entry("PATCH /api/v1/devices/{id}", "device.manage"),
             Map.entry("POST /api/v1/devices/{id}/revoke", "device.manage+V"),
             Map.entry("POST /api/v1/devices/{id}/retire", "device.manage+V"),
@@ -150,6 +156,13 @@ class RouteRulesTest {
             Map.entry("DELETE /api/v1/site-rules/{id}", "policy.manage+W"),
             Map.entry("POST /api/v1/site-rules/{id}/versions", "policy.manage+V+W"),
             Map.entry("PUT /api/v1/site-rules/{id}/rooms", "policy.manage"),
+            // Map section 7 (D-193 to D-196): rule sets on the other levels and the compliance view.
+            Map.entry("GET /api/v1/site-rule-levels", "policy.read"),
+            Map.entry("PUT /api/v1/site-rule-levels/organization", "policy.manage+W"),
+            Map.entry("PUT /api/v1/branches/{id}/site-rules", "policy.manage"),
+            Map.entry("PUT /api/v1/groups/{id}/site-rules", "policy.manage+W"),
+            Map.entry("PUT /api/v1/devices/{id}/site-rules", "policy.manage"),
+            Map.entry("GET /api/v1/site-rule-compliance", "policy.read"),
             // Classroom track C-3 (D-168): lesson timetables.
             Map.entry("GET /api/v1/rooms/{id}/timetable", "policy.read"),
             Map.entry("PUT /api/v1/rooms/{id}/timetable", "policy.manage"),
@@ -167,11 +180,16 @@ class RouteRulesTest {
             Map.entry("POST /api/v1/enrollment-tokens", "device.enroll+W"),
             Map.entry("GET /api/v1/enrollment-tokens", "device.enroll+W"),
             Map.entry("DELETE /api/v1/enrollment-tokens/{id}", "device.enroll+W"),
+            // C-7 (D-176): room enrollment codes, limited to the rooms of the scope by the service.
+            Map.entry("GET /api/v1/rooms/{id}/enrollment-codes", "device.enroll"),
+            Map.entry("POST /api/v1/rooms/{id}/enrollment-codes", "device.enroll"),
+            Map.entry("DELETE /api/v1/room-enrollment-codes/{id}", "device.enroll"),
             // SRS §6.3 agent API: a device key in the TLS connection, then the enrollment token with that key
             // (D-110 option A, D-158, ADR-009: the route checks the kind of sign-in).
             Map.entry("POST /agent/v1/enroll", "DEVICE_KEY"),
             // C-5a (D-157): the heartbeat; the device is known only from the TLS key, checked on every request.
             Map.entry("POST /agent/v1/heartbeat", "DEVICE_KEY"),
+            Map.entry("PUT /agent/v1/inventory", "DEVICE_KEY"),
             // C-4: the signed effective rules of the device of the TLS key, and their preview in the console.
             Map.entry("GET /agent/v1/rules", "DEVICE_KEY"),
             Map.entry("GET /api/v1/devices/{id}/effective-rules", "policy.read"),

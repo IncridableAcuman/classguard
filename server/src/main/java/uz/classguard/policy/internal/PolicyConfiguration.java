@@ -18,9 +18,16 @@ class PolicyConfiguration {
 
     /** Signed effective rules of the devices (classroom track C-4). */
     @Bean
-    EffectiveRules effectiveRules(Storage storage, uz.classguard.device.api.RoomReach rooms,
+    EffectiveRules effectiveRules(Storage storage, uz.classguard.device.api.RoomReach rooms, GroupReach groups,
             uz.classguard.device.api.AgentIdentity agents, uz.classguard.platform.api.RulesSigningKey key) {
-        return new EffectiveRules(storage, rooms, agents, key, Clock.systemUTC());
+        return new EffectiveRules(storage, rooms, groups, agents, key, Clock.systemUTC());
+    }
+
+    /** Website rule sets of the organization, branches, groups and devices (map section 7, D-193 to D-196). */
+    @Bean
+    RuleLevels ruleLevels(Storage storage, AuditLog audit, AuditStorageState storageState,
+            uz.classguard.device.api.RoomReach rooms, GroupReach groups) {
+        return new RuleLevels(storage, audit, storageState, rooms, groups, Clock.systemUTC());
     }
 
     /** Lesson timetables (classroom track C-3, D-168). */

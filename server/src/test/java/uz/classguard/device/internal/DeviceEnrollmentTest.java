@@ -63,7 +63,8 @@ class DeviceEnrollmentTest {
     @Test
     void aPendingCorporateDeviceWithItsCredentialHistoryAndRecord() {
         DeviceRegistration.Registered registered = enrollment.registerPending(session,
-                facts("  PC-101 ", "linux", "24.04", "0.1.0", "file"), NOW, UUID.randomUUID(), "r-1", "192.0.2.1");
+                facts("  PC-101 ", "linux", "24.04", "0.1.0", "file"), NOW,
+                DeviceRegistration.Enrollment.token(UUID.randomUUID()), "r-1", "192.0.2.1");
 
         assertThat(registered.fingerprint()).isEqualTo(FINGERPRINT);
         // The stored times and the answer follow the database clock, never the server's (0020).
@@ -113,7 +114,7 @@ class DeviceEnrollmentTest {
     void outsideAnOrganizationNothingIsCreated() {
         when(session.organization()).thenReturn(Optional.empty());
         assertThatThrownBy(() -> enrollment.registerPending(session, facts("PC", "linux", null, "1", null), NOW,
-                UUID.randomUUID(), null, null)).isInstanceOf(IllegalStateException.class);
+                DeviceRegistration.Enrollment.token(UUID.randomUUID()), null, null)).isInstanceOf(IllegalStateException.class);
         assertThat(statements).isEmpty();
     }
 }

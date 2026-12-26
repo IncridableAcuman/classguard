@@ -29,6 +29,7 @@ function roomServer(extra: Parameters<typeof fakeServer>[0] = {}, permissions = 
     'GET /api/v1/branches': { status: 200, body: { items: [] } },
     'GET /api/v1/devices': page([device()]),
     'GET /api/v1/site-rules': sets,
+    'GET /api/v1/rooms/r-1/enrollment-codes': { status: 200, body: { items: [], serverTime: '2026-12-26T10:00:00Z' } },
     ...extra,
   });
 }

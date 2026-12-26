@@ -5,6 +5,7 @@ import org.springframework.context.annotation.Bean;
 import org.springframework.context.annotation.Configuration;
 import uz.classguard.audit.api.AuditLog;
 import uz.classguard.device.api.DeviceRegistration;
+import uz.classguard.device.api.RoomReach;
 import uz.classguard.platform.api.AuditStorageState;
 import uz.classguard.platform.api.SlidingWindowLimit;
 import uz.classguard.platform.api.Storage;
@@ -27,9 +28,15 @@ class EnrollmentConfiguration {
     }
 
     @Bean
+    RoomEnrollmentCodes roomEnrollmentCodes(Storage storage, AuditLog audit, AuditStorageState storageState,
+            RoomReach rooms) {
+        return new RoomEnrollmentCodes(storage, audit, storageState, rooms, Clock.systemUTC());
+    }
+
+    @Bean
     EnrollmentRedemption enrollmentRedemption(Storage storage, AuditLog audit, AuditStorageState storageState,
-            DeviceRegistration devices, LimitedAttempts limitedEnrollmentAttempts) {
-        return new EnrollmentRedemption(storage, audit, storageState, devices, new SlidingWindowLimit(
+            DeviceRegistration devices, RoomReach rooms, LimitedAttempts limitedEnrollmentAttempts) {
+        return new EnrollmentRedemption(storage, audit, storageState, devices, rooms, new SlidingWindowLimit(
                 EnrollmentRedemption.FAILURES, EnrollmentRedemption.FAILURE_WINDOW, MAX_NETWORKS, Clock.systemUTC()),
                 Clock.systemUTC(), limitedEnrollmentAttempts);
     }

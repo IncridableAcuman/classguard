@@ -125,6 +125,31 @@ export const ROLE_LABEL: Record<string, string> = {
   platform_operator: 'Platform Operator',
 };
 
+/** One person of the employee directory (map 4.12): work details only, no state, revision or controls. */
+export interface DirectoryPerson {
+  id: string;
+  name: string;
+  email: string;
+  role: UserRole;
+  customRoleName: string | null;
+  department: { id: string; name: string } | null;
+  scope: UserScope;
+}
+
+export interface DirectoryFilter {
+  search?: string;
+  department?: string;
+  branch?: string;
+}
+
+export const directoryApi = {
+  people: (filter: DirectoryFilter, cursor?: string, signal?: AbortSignal) =>
+    request<Page<DirectoryPerson>>('/api/v1/directory', {
+      query: { search: filter.search, department: filter.department, branch: filter.branch, cursor, limit: 50 },
+      signal,
+    }),
+};
+
 export function roleName(u: Pick<OrgUser, 'role' | 'customRoleName'>): string {
   return u.role === 'custom' ? (u.customRoleName ?? 'Custom role') : (ROLE_LABEL[u.role] ?? u.role);
 }

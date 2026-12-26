@@ -1,15 +1,21 @@
 import { request } from './client';
 import type {
+  Compliance,
+  RuleLevelAssignment,
+  RuleLevels,
   AssignmentAnswer,
   AuditEvent,
   ListedPolicy,
   Policy,
   PolicySettings,
   CreatedEnrollmentToken,
+  CreatedRoomEnrollmentCode,
+  RoomEnrollmentCode,
   Device,
   DeviceChange,
   DeviceDetails,
   DeviceEvent,
+  DeviceInventory,
   DeviceFilter,
   EnrollmentToken,
   EnrollmentTokenState,
@@ -71,6 +77,8 @@ export const api = {
     request<DeviceDetails>(`/api/v1/devices/${encodeURIComponent(id)}`, { signal }),
   deviceEvents: (id: string, query: { type?: string; cursor?: string; limit?: number }, signal?: AbortSignal) =>
     request<Page<DeviceEvent>>(`/api/v1/devices/${encodeURIComponent(id)}/events`, { query, signal }),
+  deviceInventory: (id: string, signal?: AbortSignal) =>
+    request<{ inventory: DeviceInventory | null }>(`/api/v1/devices/${encodeURIComponent(id)}/inventory`, { signal }),
   changeOwnership: (id: string, ownership: 'corporate', revision: number) =>
     request<DeviceDetails>(`/api/v1/devices/${encodeURIComponent(id)}`, {
       method: 'PATCH',
@@ -151,6 +159,18 @@ export const api = {
     }),
   archiveSiteRules: (id: string) =>
     request<void>(`/api/v1/site-rules/${encodeURIComponent(id)}`, { method: 'DELETE' }),
+  ruleLevels: (signal?: AbortSignal) => request<RuleLevels>('/api/v1/site-rule-levels', { signal }),
+  /** Sets (or with ruleSetId null ends) the rule set of a level; 204 gives undefined. */
+  assignRuleLevel: (level: 'organization' | 'branch' | 'group' | 'device', id: string | null, ruleSetId: string | null,
+    priority?: number | null) => {
+    const path = level === 'organization' ? '/api/v1/site-rule-levels/organization'
+      : `/api/v1/${level === 'branch' ? 'branches' : level === 'group' ? 'groups' : 'devices'}/${encodeURIComponent(id ?? '')}/site-rules`;
+    const body: { ruleSetId: string | null; priority?: number | null } = { ruleSetId };
+    if (level === 'group') body.priority = ruleSetId === null ? null : priority ?? null;
+    return request<RuleLevelAssignment | undefined>(path, { method: 'PUT', body });
+  },
+  compliance: (filter: { branchId?: string; roomId?: string }, signal?: AbortSignal) =>
+    request<Compliance>('/api/v1/site-rule-compliance', { query: filter, signal }),
 
   timetable: (roomId: string, signal?: AbortSignal) =>
     request<Timetable>(`/api/v1/rooms/${encodeURIComponent(roomId)}/timetable`, { signal }),
@@ -219,4 +239,15 @@ export const api = {
     }),
   cancelEnrollmentToken: (id: string) =>
     request<void>(`/api/v1/enrollment-tokens/${encodeURIComponent(id)}`, { method: 'DELETE' }),
+
+  roomEnrollmentCodes: (roomId: string, signal?: AbortSignal) =>
+    request<{ items: RoomEnrollmentCode[]; serverTime: string }>(
+      `/api/v1/rooms/${encodeURIComponent(roomId)}/enrollment-codes`, { signal }),
+  createRoomEnrollmentCode: (roomId: string, maxUses: number, label: string | null) =>
+    request<CreatedRoomEnrollmentCode>(`/api/v1/rooms/${encodeURIComponent(roomId)}/enrollment-codes`, {
+      method: 'POST',
+      body: label ? { maxUses, label } : { maxUses },
+    }),
+  cancelRoomEnrollmentCode: (id: string) =>
+    request<void>(`/api/v1/room-enrollment-codes/${encodeURIComponent(id)}`, { method: 'DELETE' }),
 };

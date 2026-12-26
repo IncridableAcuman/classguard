@@ -47,9 +47,11 @@ class SiteRuleController {
     }
 
     private final SiteRules rules;
+    private final uz.classguard.policy.internal.RuleLevels levels;
 
-    SiteRuleController(SiteRules rules) {
+    SiteRuleController(SiteRules rules, uz.classguard.policy.internal.RuleLevels levels) {
         this.rules = rules;
+        this.levels = levels;
     }
 
     @GetMapping(path = "/api/v1/site-rules", produces = MediaType.APPLICATION_JSON_VALUE)
@@ -89,8 +91,13 @@ class SiteRuleController {
         if (set == null) {
             return notFound();
         }
-        return rules.details(principal, set).<ResponseEntity<?>>map(d -> ResponseEntity.ok(details(d)))
-                .orElseGet(SiteRuleController::notFound);
+        return rules.details(principal, set).<ResponseEntity<?>>map(d -> {
+            Map<String, Object> answer = details(d);
+            // Map section 7: where else the set is used (organization, branches, groups, devices).
+            answer.put("levels", levels.usages(principal, set).stream().map(RuleLevelController::assignment)
+                    .toList());
+            return ResponseEntity.ok(answer);
+        }).orElseGet(SiteRuleController::notFound);
     }
 
     @PatchMapping(path = "/api/v1/site-rules/{id}", consumes = MediaType.APPLICATION_JSON_VALUE,

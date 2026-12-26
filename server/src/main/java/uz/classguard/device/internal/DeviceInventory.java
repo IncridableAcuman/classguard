@@ -1,0 +1,352 @@
+package uz.classguard.device.internal;
+
+import java.time.Duration;
+import java.time.Instant;
+import java.util.ArrayList;
+import java.util.LinkedHashMap;
+import java.util.List;
+import java.util.Map;
+import java.util.Objects;
+import java.util.Optional;
+import java.util.TreeMap;
+import java.util.UUID;
+import tools.jackson.databind.json.JsonMapper;
+import uz.classguard.device.api.AgentIdentity;
+import uz.classguard.device.api.DeviceRegistration;
+import uz.classguard.platform.api.Access;
+import uz.classguard.platform.api.ConsoleAuthentication.ConsolePrincipal;
+import uz.classguard.platform.api.OrganizationId;
+import uz.classguard.platform.api.Row;
+import uz.classguard.platform.api.Storage;
+import uz.classguard.platform.api.StorageSession;
+
+/**
+ * Hardware and system inventory of a device (FR-INV-001, FR-INV-003; SRS §7.3; device map 5.12 to 5.14).
+ * <ul>
+ * <li>{@code PUT /agent/v1/inventory}: the agent reports the facts of §7.3 (only those: undefined fields are refused
+ * by the strict JSON reader) or {@code unchanged: true}, with its own {@code collectedAt}. The device comes only from
+ * the key of the TLS connection ({@link AgentIdentity}). Only an {@code active} device that is not a suspected copy may
+ * report (FR-INV-001 precondition; FR-DEV-003). A value the agent could not read is absent, optionally with a reason
+ * in {@code unknown}. A change of any value but the free disk space writes a history entry naming the changed parts;
+ * the first report writes "inventory received". No audit record (SRS §7.4).</li>
+ * <li>{@code GET /api/v1/devices/{id}/inventory} ({@code device.read}, room reach of D-186): the stored values with the
+ * collection time, the time of the last full report and of the last confirmation.</li>
+ * </ul>
+ * <b>Not built:</b> installed software (AC-07.2), basic health (FR-INV-002), missing updates (FR-INV-004) and the
+ * on-request collection through a task (FR-AGENT-006); the agent reports after its start and every 24 hours.
+ */
+public class DeviceInventory {
+
+    /** A device clock may run ahead a little; more is refused. */
+    static final Duration CLOCK_AHEAD = Duration.ofMinutes(10);
+    static final int MAX_REASON = 200;
+
+    /** Text facts: field name of the API, column, largest length, label in the history. */
+    private record Text(String field, String column, int max, String label) {
+    }
+
+    private static final List<Text> TEXTS = List.of(
+            new Text("hostName", "host_name", 255, "device name"),
+            new Text("manufacturer", "manufacturer", 200, "manufacturer"),
+            new Text("model", "model", 200, "model"),
+            new Text("serialNumber", "serial_number", 200, "serial number"),
+            new Text("processor", "processor", 200, "processor"),
+            new Text("systemName", "system_name", 200, "system name"),
+            new Text("systemVersion", "system_version", 100, "system version"),
+            new Text("systemBuild", "system_build", 100, "system build"),
+            new Text("architecture", "architecture", 40, "architecture"));
+
+    /** Every field that may be named in {@code unknown}. */
+    static final List<String> FIELDS = List.of("hostName", "manufacturer", "model", "serialNumber", "processor",
+            "processorCores", "memoryBytes", "diskBytes", "diskFreeBytes", "systemName", "systemVersion",
+            "systemBuild", "architecture");
+
+    /** The facts of §7.3 as the agent reports them; every value may be absent. */
+    public record Facts(String hostName, String manufacturer, String model, String serialNumber, String processor,
+            Integer processorCores, Long memoryBytes, Long diskBytes, Long diskFreeBytes, String systemName,
+            String systemVersion, String systemBuild, String architecture, Map<String, String> unknown) {
+
+        String text(String field) {
+            return switch (field) {
+                case "hostName" -> hostName;
+                case "manufacturer" -> manufacturer;
+                case "model" -> model;
+                case "serialNumber" -> serialNumber;
+                case "processor" -> processor;
+                case "systemName" -> systemName;
+                case "systemVersion" -> systemVersion;
+                case "systemBuild" -> systemBuild;
+                case "architecture" -> architecture;
+                default -> throw new IllegalArgumentException(field);
+            };
+        }
+
+        Object value(String field) {
+            return switch (field) {
+                case "processorCores" -> processorCores;
+                case "memoryBytes" -> memoryBytes;
+                case "diskBytes" -> diskBytes;
+                case "diskFreeBytes" -> diskFreeBytes;
+                default -> text(field);
+            };
+        }
+    }
+
+    /** One report: {@code unchanged} without facts, or the facts. */
+    public record Report(Instant collectedAt, boolean unchanged, Facts facts) {
+    }
+
+    public sealed interface Outcome {
+        /** 200: stored; {@code changed} names the parts that changed (empty: only free space or nothing). */
+        record Stored(boolean first, List<String> changed) implements Outcome {
+        }
+
+        /** 200: {@code unchanged} confirmed. */
+        record Confirmed() implements Outcome {
+        }
+
+        /** 409 {@code inventory_needed}: {@code unchanged} while the server has no inventory of the device. */
+        record Needed() implements Outcome {
+        }
+
+        /** 409 {@code device_not_active}: pending, or a suspected copy. */
+        record NotActive() implements Outcome {
+        }
+
+        /** 401 {@code credential_refused}. */
+        record Refused() implements Outcome {
+        }
+
+        /** 403 {@code organization_suspended}. */
+        record Suspended() implements Outcome {
+        }
+
+        /** 422 {@code invalid_value} with the field. */
+        record Invalid(String field) implements Outcome {
+        }
+    }
+
+    /** What the console shows. */
+    public record Stored(Facts facts, Instant collectedAt, Instant receivedAt, Instant confirmedAt) {
+    }
+
+    private static final JsonMapper JSON = JsonMapper.builder().build();
+    private static final String COLUMNS = "collected_at, received_at, confirmed_at, host_name, manufacturer, model,"
+            + " serial_number, processor, processor_cores, memory_bytes, disk_bytes, disk_free_bytes, system_name,"
+            + " system_version, system_build, architecture, unknown::text AS unknown";
+
+    private final Storage storage;
+    private final AgentIdentity identity;
+
+    public DeviceInventory(Storage storage, AgentIdentity identity) {
+        this.storage = storage;
+        this.identity = identity;
+    }
+
+    /**
+     * @param connectionCertificates the client certificates of the TLS connection
+     */
+    public Outcome report(Report report, Object connectionCertificates) {
+        Report checked;
+        try {
+            checked = check(report);
+        } catch (DeviceRegistration.InvalidFact e) {
+            return new Outcome.Invalid(e.field());
+        }
+        Optional<AgentIdentity.Claim> claim = identity.claim(connectionCertificates);
+        if (claim.isEmpty()) {
+            return new Outcome.Refused();
+        }
+        OrganizationId organization = claim.get().organization();
+        return storage.inOrganization(organization, Access.READ_WRITE, s -> {
+            switch (identity.check(s, claim.get(), true)) {
+                case AgentIdentity.Check.Refused r -> {
+                    return new Outcome.Refused();
+                }
+                case AgentIdentity.Check.Suspended x -> {
+                    return new Outcome.Suspended();
+                }
+                case AgentIdentity.Check.Valid v -> {
+                    return store(s, organization, v, checked);
+                }
+            }
+        });
+    }
+
+    private Outcome store(StorageSession s, OrganizationId organization, AgentIdentity.Check.Valid device,
+            Report report) {
+        boolean copy = s.queryOne("SELECT suspected_copy FROM app.device WHERE id = ?", device.device())
+                .map(r -> Boolean.TRUE.equals(r.getBoolean("suspected_copy"))).orElse(true);
+        if (!"active".equals(device.state()) || copy) {
+            return new Outcome.NotActive();
+        }
+        Instant now = s.queryOne("SELECT now() AS now").map(r -> r.getInstant("now"))
+                .orElseThrow(() -> new IllegalStateException("inventory: no database time"));
+        if (report.collectedAt().isAfter(now.plus(CLOCK_AHEAD))) {
+            return new Outcome.Invalid("collectedAt");
+        }
+        Instant collected = report.collectedAt().isAfter(now) ? now : report.collectedAt();
+        Optional<Row> before = s.queryOne("SELECT " + COLUMNS + " FROM app.device_inventory WHERE device_id = ?"
+                + " FOR UPDATE", device.device());
+        if (report.unchanged()) {
+            if (before.isEmpty()) {
+                return new Outcome.Needed();
+            }
+            s.update("UPDATE app.device_inventory SET confirmed_at = ?, collected_at = greatest(collected_at, ?)"
+                    + " WHERE device_id = ?", now, collected, device.device());
+            return new Outcome.Confirmed();
+        }
+        Facts f = report.facts();
+        String unknown = JSON.writeValueAsString(new TreeMap<>(f.unknown()));
+        Object[] values = {f.hostName(), f.manufacturer(), f.model(), f.serialNumber(), f.processor(),
+            f.processorCores(), f.memoryBytes(), f.diskBytes(), f.diskFreeBytes(), f.systemName(), f.systemVersion(),
+            f.systemBuild(), f.architecture()};
+        List<String> changed;
+        if (before.isEmpty()) {
+            List<Object> parameters = new ArrayList<>(List.of(organization, device.device(), collected, now, now));
+            parameters.addAll(java.util.Arrays.asList(values));
+            parameters.add(unknown);
+            s.update("INSERT INTO app.device_inventory (organization_id, device_id, collected_at, received_at,"
+                    + " confirmed_at, host_name, manufacturer, model, serial_number, processor, processor_cores,"
+                    + " memory_bytes, disk_bytes, disk_free_bytes, system_name, system_version, system_build,"
+                    + " architecture, unknown) VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?,"
+                    + " CAST(? AS jsonb))", parameters.toArray());
+            changed = List.of();
+            history(s, organization, device.device(), now, "inventory_received",
+                    "First hardware and system inventory received.");
+        } else {
+            changed = changes(facts(before.get()), f);
+            List<Object> parameters = new ArrayList<>(List.of(collected, now, now));
+            parameters.addAll(java.util.Arrays.asList(values));
+            parameters.add(unknown);
+            parameters.add(device.device());
+            s.update("UPDATE app.device_inventory SET collected_at = ?, received_at = ?, confirmed_at = ?,"
+                    + " host_name = ?, manufacturer = ?, model = ?, serial_number = ?, processor = ?,"
+                    + " processor_cores = ?, memory_bytes = ?, disk_bytes = ?, disk_free_bytes = ?, system_name = ?,"
+                    + " system_version = ?, system_build = ?, architecture = ?, unknown = CAST(? AS jsonb)"
+                    + " WHERE device_id = ?", parameters.toArray());
+            if (!changed.isEmpty()) {
+                history(s, organization, device.device(), now, "inventory_changed",
+                        "Inventory changed: " + String.join(", ", changed) + ".");
+            }
+        }
+        return new Outcome.Stored(before.isEmpty(), changed);
+    }
+
+    /** The labels of the changed values, in the order of §7.3; the free disk space is left out (it always moves). */
+    static List<String> changes(Facts before, Facts after) {
+        List<String> changed = new ArrayList<>();
+        for (String field : FIELDS) {
+            if (!"diskFreeBytes".equals(field) && !Objects.equals(before.value(field), after.value(field))) {
+                changed.add(label(field));
+            }
+        }
+        return changed;
+    }
+
+    private static String label(String field) {
+        return switch (field) {
+            case "processorCores" -> "processor cores";
+            case "memoryBytes" -> "memory";
+            case "diskBytes" -> "disk size";
+            case "diskFreeBytes" -> "free disk space";
+            default -> TEXTS.stream().filter(t -> t.field().equals(field)).findFirst().orElseThrow().label();
+        };
+    }
+
+    private static void history(StorageSession s, OrganizationId organization, UUID device, Instant now, String type,
+            String summary) {
+        s.update("INSERT INTO app.device_event (organization_id, id, device_id, occurred_at, type, summary)"
+                + " VALUES (?, ?, ?, ?, ?, ?)", organization, UUID.randomUUID(), device, now, type, summary);
+    }
+
+    /** The stored inventory of a device the reader reaches; empty for a foreign device or none stored yet. */
+    public Optional<Optional<Stored>> read(ConsolePrincipal reader, UUID device) {
+        OrganizationId organization = reader.organization();
+        return storage.inOrganization(organization, Access.READ_ONLY, s -> {
+            if (s.queryOne("SELECT id FROM app.device WHERE id = ?", device).isEmpty()
+                    || !DeviceScope.reaches(s, reader, device)) {
+                return Optional.<Optional<Stored>>empty();
+            }
+            return Optional.of(s.queryOne("SELECT " + COLUMNS + " FROM app.device_inventory WHERE device_id = ?",
+                    device).map(r -> new Stored(facts(r), r.getInstant("collected_at"), r.getInstant("received_at"),
+                    r.getInstant("confirmed_at"))));
+        });
+    }
+
+    @SuppressWarnings("unchecked")
+    private static Facts facts(Row r) {
+        Map<String, String> unknown = JSON.readValue(r.getString("unknown"), TreeMap.class);
+        Integer cores = r.getLong("processor_cores") == null ? null : r.getLong("processor_cores").intValue();
+        return new Facts(r.getString("host_name"), r.getString("manufacturer"), r.getString("model"),
+                r.getString("serial_number"), r.getString("processor"), cores, r.getLong("memory_bytes"),
+                r.getLong("disk_bytes"), r.getLong("disk_free_bytes"), r.getString("system_name"),
+                r.getString("system_version"), r.getString("system_build"), r.getString("architecture"),
+                Map.copyOf(unknown));
+    }
+
+    /**
+     * Checks and normalizes a report: texts stripped, blank is absent; numbers in range; a reason only for a field
+     * without a value.
+     *
+     * @throws DeviceRegistration.InvalidFact naming the first value that is not acceptable
+     */
+    static Report check(Report r) {
+        if (r == null || r.collectedAt() == null) {
+            throw new DeviceRegistration.InvalidFact("collectedAt");
+        }
+        if (r.unchanged()) {
+            if (r.facts() != null) {
+                throw new DeviceRegistration.InvalidFact("unchanged");
+            }
+            return r;
+        }
+        Facts f = r.facts();
+        if (f == null) {
+            throw new DeviceRegistration.InvalidFact("unchanged");
+        }
+        Map<String, String> texts = new LinkedHashMap<>();
+        for (Text t : TEXTS) {
+            String v = f.text(t.field());
+            v = v == null || v.isBlank() ? null : v.strip();
+            if (v != null && (v.length() > t.max() || v.chars().anyMatch(Character::isISOControl))) {
+                throw new DeviceRegistration.InvalidFact(t.field());
+            }
+            texts.put(t.field(), v);
+        }
+        if (f.processorCores() != null && (f.processorCores() < 1 || f.processorCores() > 4096)) {
+            throw new DeviceRegistration.InvalidFact("processorCores");
+        }
+        if (f.memoryBytes() != null && f.memoryBytes() <= 0) {
+            throw new DeviceRegistration.InvalidFact("memoryBytes");
+        }
+        if (f.diskBytes() != null && f.diskBytes() <= 0) {
+            throw new DeviceRegistration.InvalidFact("diskBytes");
+        }
+        if (f.diskFreeBytes() != null && (f.diskFreeBytes() < 0
+                || (f.diskBytes() != null && f.diskFreeBytes() > f.diskBytes()) || f.diskBytes() == null)) {
+            throw new DeviceRegistration.InvalidFact("diskFreeBytes");
+        }
+        Map<String, String> unknown = new TreeMap<>();
+        Map<String, String> given = f.unknown() == null ? Map.of() : f.unknown();
+        for (Map.Entry<String, String> e : given.entrySet()) {
+            String reason = e.getValue() == null ? "" : e.getValue().strip();
+            if (!FIELDS.contains(e.getKey()) || reason.isEmpty() || reason.length() > MAX_REASON
+                    || reason.chars().anyMatch(Character::isISOControl)) {
+                throw new DeviceRegistration.InvalidFact("unknown." + (FIELDS.contains(e.getKey()) ? e.getKey()
+                        : "field"));
+            }
+            unknown.put(e.getKey(), reason);
+        }
+        Facts normalized = new Facts(texts.get("hostName"), texts.get("manufacturer"), texts.get("model"),
+                texts.get("serialNumber"), texts.get("processor"), f.processorCores(), f.memoryBytes(),
+                f.diskBytes(), f.diskFreeBytes(), texts.get("systemName"), texts.get("systemVersion"),
+                texts.get("systemBuild"), texts.get("architecture"), Map.copyOf(unknown));
+        for (String field : unknown.keySet()) {
+            if (normalized.value(field) != null) {
+                throw new DeviceRegistration.InvalidFact("unknown." + field);
+            }
+        }
+        return new Report(r.collectedAt(), false, normalized);
+    }
+}

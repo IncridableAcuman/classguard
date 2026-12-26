@@ -21,10 +21,13 @@ public interface RoomReach {
     /** Names of the given rooms that exist (no lock). */
     Map<UUID, String> names(StorageSession session, Collection<UUID> rooms);
 
-    /** A device and the room it is in (C-4): {@code room} and {@code roomName} are null when it is in none. */
+    /**
+     * A device and the room it is in (C-4): {@code room}, {@code roomName}, {@code branch} and {@code branchName} are
+     * null when it is in none.
+     */
     record Placement(UUID device, String deviceName, String state, UUID room, String roomName,
             java.time.Instant lastSeen, String sessionAccount, Boolean sessionAccountAdmin, String appliedChecksum,
-            java.time.Instant appliedAt) {
+            java.time.Instant appliedAt, UUID branch, String branchName) {
     }
 
     /** The devices of a room with their latest contact, account and applied rules (C-6), by name. */
@@ -32,4 +35,13 @@ public interface RoomReach {
 
     /** Where a device of the organization is, or empty when there is no such device. */
     java.util.Optional<Placement> placement(StorageSession session, UUID device);
+
+    /** Every device of the organization that can still receive rules (pending or active), by name (map 7.19). */
+    java.util.List<Placement> receiving(StorageSession session);
+
+    /** The branches of the organization with their names, by name (map 7.6). */
+    Map<UUID, String> branches(StorageSession session);
+
+    /** The name of a branch, locked against deletion ({@code FOR SHARE}) until the end of the transaction. */
+    java.util.Optional<String> lockBranch(StorageSession session, UUID branch);
 }

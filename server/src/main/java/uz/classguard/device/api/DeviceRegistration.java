@@ -61,14 +61,35 @@ public interface DeviceRegistration {
     NewDevice check(NewDevice facts);
 
     /**
+     * What a device was enrolled with: a single-use token, or a room enrollment code (D-176) whose room the device is
+     * placed in. The caller must have locked the room ({@link RoomReach#lockExisting}) in the same transaction.
+     */
+    record Enrollment(UUID token, UUID roomCode, UUID room) {
+        public Enrollment {
+            if ((token == null) == (roomCode == null) || (roomCode == null) != (room == null)) {
+                throw new IllegalArgumentException("enrollment: a token, or a room code with its room");
+            }
+        }
+
+        public static Enrollment token(UUID token) {
+            return new Enrollment(token, null, null);
+        }
+
+        public static Enrollment roomCode(UUID code, UUID room) {
+            return new Enrollment(null, code, room);
+        }
+    }
+
+    /**
      * Creates the device as pending, ownership corporate (FR-DEV-002/3, FR-DEV-006), with its credential, a history
-     * entry and the record {@code device.enrolled}. The facts must have passed {@link #check}.
+     * entry and the record {@code device.enrolled}; with a room code it is also put into the code's room (the room's
+     * revision grows, {@code room.changed} is recorded). The facts must have passed {@link #check}.
      *
      * @param now the server's time of the request; the stored times are the database time of the transaction (the
      *     insert policies of 0020 check them against it), a difference to {@code now} is only logged
-     * @param enrolledWith the token used, named in the record (never its value)
+     * @param enrolledWith the token or room code used, named in the record (never its value)
      */
-    Registered registerPending(StorageSession session, NewDevice facts, Instant now, UUID enrolledWith,
+    Registered registerPending(StorageSession session, NewDevice facts, Instant now, Enrollment enrolledWith,
             String requestId, String address);
 
     /** The device's state and whether the key is its present credential; empty when the device does not exist. */

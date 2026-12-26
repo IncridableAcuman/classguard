@@ -59,6 +59,12 @@ class DeviceConfiguration {
         return new DeviceHeartbeat(storage, audit, storageState, rules);
     }
 
+    /** Hardware and system inventory (FR-INV-001, device map 5.12 to 5.14). */
+    @Bean
+    DeviceInventory deviceInventory(Storage storage, uz.classguard.device.api.AgentIdentity identity) {
+        return new DeviceInventory(storage, identity);
+    }
+
     /** Who an agent is, for agent routes of other modules (classroom track C-4). */
     @Bean
     uz.classguard.device.api.AgentIdentity agentIdentity(Storage storage) {

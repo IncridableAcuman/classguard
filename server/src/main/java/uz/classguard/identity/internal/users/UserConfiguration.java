@@ -21,6 +21,11 @@ class UserConfiguration {
     }
 
     @Bean
+    EmployeeDirectory employeeDirectory(Storage storage) {
+        return new EmployeeDirectory(storage);
+    }
+
+    @Bean
     CustomRoles customRoles(Storage storage, AuditLog audit, AuditStorageState storageState) {
         return new CustomRoles(storage, audit, Clock.systemUTC(), storageState);
     }

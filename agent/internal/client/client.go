@@ -161,15 +161,49 @@ func (c *Client) Rules(ctx context.Context, known string) (rules SignedRules, ch
 	return rules, err == nil && status != http.StatusNotModified, err
 }
 
+// Inventory is the body of PUT /agent/v1/inventory (FR-INV-001, SRS §7.3): the facts, or Unchanged without them.
+// A value that could not be read is left out, optionally with a reason in Unknown.
+type Inventory struct {
+	CollectedAt    time.Time         `json:"collectedAt"`
+	Unchanged      bool              `json:"unchanged,omitempty"`
+	HostName       string            `json:"hostName,omitempty"`
+	Manufacturer   string            `json:"manufacturer,omitempty"`
+	Model          string            `json:"model,omitempty"`
+	SerialNumber   string            `json:"serialNumber,omitempty"`
+	Processor      string            `json:"processor,omitempty"`
+	ProcessorCores int               `json:"processorCores,omitempty"`
+	MemoryBytes    uint64            `json:"memoryBytes,omitempty"`
+	DiskBytes      uint64            `json:"diskBytes,omitempty"`
+	DiskFreeBytes  *uint64           `json:"diskFreeBytes,omitempty"`
+	SystemName     string            `json:"systemName,omitempty"`
+	SystemVersion  string            `json:"systemVersion,omitempty"`
+	SystemBuild    string            `json:"systemBuild,omitempty"`
+	Architecture   string            `json:"architecture,omitempty"`
+	Unknown        map[string]string `json:"unknown,omitempty"`
+}
+
+// SendInventory sends one inventory report; result is "stored" or "confirmed".
+func (c *Client) SendInventory(ctx context.Context, inv Inventory) (string, error) {
+	var out struct {
+		Result string `json:"result"`
+	}
+	err := c.send(ctx, http.MethodPut, "/agent/v1/inventory", inv, &out)
+	return out.Result, err
+}
+
 // maxAnswer bounds an answer; signed rules of many large rule sets may take several MiB.
 const maxAnswer = 16 << 20
 
 func (c *Client) post(ctx context.Context, path string, body, out any) error {
+	return c.send(ctx, http.MethodPost, path, body, out)
+}
+
+func (c *Client) send(ctx context.Context, method, path string, body, out any) error {
 	data, err := json.Marshal(body)
 	if err != nil {
 		return err
 	}
-	req, err := http.NewRequestWithContext(ctx, http.MethodPost, c.base+path, bytes.NewReader(data))
+	req, err := http.NewRequestWithContext(ctx, method, c.base+path, bytes.NewReader(data))
 	if err != nil {
 		return err
 	}

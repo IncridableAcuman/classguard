@@ -46,7 +46,12 @@ paths:
         refused and recorded as key_not_proven. A console session never reaches this route. 10 failed attempts per
         network address (IPv6 /64) in 15 minutes give 429 limit_reached with Retry-After (D-159), counted in the
         platform window without a single record; a full limit table gives 503 overloaded. 503 in the storage state.
-        Bodies above 64 KiB or without a length: 413.
+        Bodies above 64 KiB or without a length: 413. Instead of token the agent may send roomCode, a room
+        enrollment code (C-7, D-176): the code's organization is used, the new device is placed in the code's room
+        (room.changed) and the use is recorded as enrollment.room_code_used; a code is refused (401, reasons
+        cancelled, expired, used_up) after its uses, 7 days or cancellation. The same code and key again within 24
+        hours of the use gets the same device (200) without taking a use. Both token and roomCode: 422 field
+        roomCode.
       requestBody:
         required: true
         content:
@@ -54,9 +59,10 @@ paths:
             schema:
               type: object
               additionalProperties: false
-              required: [token, publicKey, name, os, agentVersion]
+              required: [publicKey, name, os, agentVersion]
               properties:
-                token: {type: string, description: The enrollment token value (43 characters Base64url).}
+                token: {type: [string, 'null'], description: The enrollment token value (43 characters Base64url); or roomCode.}
+                roomCode: {type: [string, 'null'], maxLength: 80, description: 'A room enrollment code (32 Base32 characters, dashes, spaces and case ignored); or token.'}
                 publicKey: {type: string, description: Base64 of the DER SubjectPublicKeyInfo of the P-256 device key.}
                 name: {type: string, minLength: 1, maxLength: 255, description: Device name; no control characters.}
                 os: {type: string, enum: [linux, windows, macos]}
@@ -150,6 +156,72 @@ paths:
         '401': {$ref: '#/components/responses/Error'}
         '403': {$ref: '#/components/responses/Error'}
         '404': {$ref: '#/components/responses/Error'}
+        '413': {$ref: '#/components/responses/Error'}
+        '415': {$ref: '#/components/responses/Error'}
+        '422': {$ref: '#/components/responses/Error'}
+        '503': {$ref: '#/components/responses/Error'}
+  /agent/v1/inventory:
+    put:
+      tags: [agent]
+      operationId: agentInventory
+      summary: Hardware and system inventory of the device (FR-INV-001, FR-INV-003)
+      description: >-
+        Only on the agent TLS name, with the device key in TLS, checked like the heartbeat (401 credential_refused,
+        403 organization_suspended). Only an active device that is not a suspected copy may report: otherwise 409
+        device_not_active. The agent sends the facts of SRS §7.3 after its start and every 24 hours, or
+        unchanged true without facts when nothing changed since its last accepted report; unchanged while the server
+        holds no inventory of the device gives 409 inventory_needed. A value that could not be read is left out,
+        optionally with a reason in unknown (field name to text, at most 200 characters, not for a field with a
+        value). Any other field is refused (FR-INV-003/2). collectedAt is the device's time: more than 10 minutes
+        ahead of the server is refused, ahead within that is stored as the server time. A changed value (except the
+        free disk space) writes a device history entry inventory_changed; the first report inventory_received. No
+        audit record. Bodies above 64 KiB: 413.
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              type: object
+              additionalProperties: false
+              required: [collectedAt]
+              properties:
+                collectedAt: {type: string, format: date-time}
+                unchanged: {type: [boolean, 'null']}
+                hostName: {type: [string, 'null'], maxLength: 255}
+                manufacturer: {type: [string, 'null'], maxLength: 200}
+                model: {type: [string, 'null'], maxLength: 200}
+                serialNumber: {type: [string, 'null'], maxLength: 200}
+                processor: {type: [string, 'null'], maxLength: 200}
+                processorCores: {type: [integer, 'null'], minimum: 1, maximum: 4096}
+                memoryBytes: {type: [integer, 'null'], format: int64, minimum: 1}
+                diskBytes: {type: [integer, 'null'], format: int64, minimum: 1}
+                diskFreeBytes: {type: [integer, 'null'], format: int64, minimum: 0, description: 'Requires diskBytes; not above it.'}
+                systemName: {type: [string, 'null'], maxLength: 200}
+                systemVersion: {type: [string, 'null'], maxLength: 100}
+                systemBuild: {type: [string, 'null'], maxLength: 100}
+                architecture: {type: [string, 'null'], maxLength: 40}
+                unknown:
+                  type: [object, 'null']
+                  propertyNames: {enum: [hostName, manufacturer, model, serialNumber, processor, processorCores, memoryBytes, diskBytes, diskFreeBytes, systemName, systemVersion, systemBuild, architecture]}
+                  additionalProperties: {type: string, minLength: 1, maxLength: 200}
+      responses:
+        '200':
+          description: Stored or confirmed.
+          headers:
+            Cache-Control: {schema: {type: string, const: no-store}}
+          content:
+            application/json:
+              schema:
+                type: object
+                additionalProperties: false
+                required: [result]
+                properties:
+                  result: {type: string, enum: [stored, confirmed]}
+        '400': {$ref: '#/components/responses/Error'}
+        '401': {$ref: '#/components/responses/Error'}
+        '403': {$ref: '#/components/responses/Error'}
+        '404': {$ref: '#/components/responses/Error'}
+        '409': {$ref: '#/components/responses/Error'}
         '413': {$ref: '#/components/responses/Error'}
         '415': {$ref: '#/components/responses/Error'}
         '422': {$ref: '#/components/responses/Error'}
@@ -501,6 +573,77 @@ paths:
         '401':
           $ref: '#/components/responses/Error'
         '403':
+          $ref: '#/components/responses/Error'
+        '422':
+          $ref: '#/components/responses/Error'
+        '503':
+          $ref: '#/components/responses/Error'
+  /api/v1/directory:
+    get:
+      tags: [users]
+      operationId: listDirectory
+      summary: Employee directory of the own organization (map 4.12)
+      description: >-
+        Every open console session of an organization, no permission (register §1.35). The active people of the
+        whole organization with their work details, ordered by name; disabled users are not listed. Read only: no
+        state, revision or controls. A platform operator gets an empty list. department and branch filter by an
+        identity (branch: people whose scope names the branch or one of its rooms); an unknown identity matches
+        nobody. 422 invalid_value for a malformed identity, a search text over 100 characters or a wrong limit.
+      security:
+        - userSession: []
+      parameters:
+        - name: search
+          in: query
+          required: false
+          description: Part of the name or e-mail, capital letters ignored.
+          schema:
+            type: string
+            maxLength: 100
+        - name: department
+          in: query
+          required: false
+          schema:
+            type: string
+            format: uuid
+        - name: branch
+          in: query
+          required: false
+          schema:
+            type: string
+            format: uuid
+        - name: cursor
+          in: query
+          required: false
+          schema:
+            type: string
+            format: uuid
+        - name: limit
+          in: query
+          required: false
+          schema:
+            type: integer
+            minimum: 1
+            maximum: 200
+      responses:
+        '200':
+          description: One page.
+          content:
+            application/json:
+              schema:
+                type: object
+                additionalProperties: false
+                required: [items, nextCursor, serverTime]
+                properties:
+                  items:
+                    type: array
+                    items:
+                      $ref: '#/components/schemas/DirectoryPerson'
+                  nextCursor:
+                    type: [string, 'null']
+                  serverTime:
+                    type: string
+                    format: date-time
+        '401':
           $ref: '#/components/responses/Error'
         '422':
           $ref: '#/components/responses/Error'
@@ -1508,6 +1651,38 @@ paths:
         '403': {$ref: '#/components/responses/Error'}
         '404': {$ref: '#/components/responses/Error'}
         '422': {$ref: '#/components/responses/Error'}
+        '503': {$ref: '#/components/responses/Error'}
+  /api/v1/devices/{id}/inventory:
+    get:
+      tags: [devices]
+      operationId: getDeviceInventory
+      summary: The latest hardware and system inventory of a device (FR-INV-001/1, /3)
+      description: >-
+        device.read; a device out of the reader's room reach is 404 like a foreign one. inventory is null while the
+        agent reported none. collectedAt is the device's own time; receivedAt the server time of the last full
+        report, confirmedAt of the last report or "unchanged" confirmation. All values come from the device and may
+        be false: shown as plain text only.
+      security:
+        - userSession: []
+      parameters:
+        - {name: id, in: path, required: true, schema: {type: string, format: uuid}}
+      responses:
+        '200':
+          description: The inventory, or null.
+          content:
+            application/json:
+              schema:
+                type: object
+                additionalProperties: false
+                required: [inventory]
+                properties:
+                  inventory:
+                    oneOf:
+                      - {type: 'null'}
+                      - $ref: '#/components/schemas/DeviceInventory'
+        '401': {$ref: '#/components/responses/Error'}
+        '403': {$ref: '#/components/responses/Error'}
+        '404': {$ref: '#/components/responses/Error'}
         '503': {$ref: '#/components/responses/Error'}
   /api/v1/devices/{id}/revoke:
     post:
@@ -2822,6 +2997,218 @@ paths:
         '409': {$ref: '#/components/responses/Error'}
         '422': {$ref: '#/components/responses/Error'}
         '503': {$ref: '#/components/responses/Error'}
+  /api/v1/site-rule-levels:
+    get:
+      tags: [policies]
+      operationId: listSiteRuleLevels
+      summary: Website rule sets of the organization, branches, groups and devices (map section 7)
+      description: >-
+        The nearest level wins on a device (D-193): its own set (exception), the group with the highest priority,
+        its room, its branch, the organization; a device exception wins also during lessons (D-195). Rooms are on
+        the rule set pages. A limited reader (D-186) sees its branches and devices in its rooms, and no groups.
+      security:
+        - userSession: []
+      responses:
+        '200':
+          description: Every branch the reader reaches, and the groups and devices that have a set.
+          content:
+            application/json:
+              schema:
+                type: object
+                additionalProperties: false
+                required: [organization, branches, groups, devices]
+                properties:
+                  organization: {oneOf: [{$ref: '#/components/schemas/RuleSetRef'}, {type: 'null'}]}
+                  branches: {type: array, items: {$ref: '#/components/schemas/RuleLevelAssignment'}}
+                  groups: {type: array, items: {$ref: '#/components/schemas/RuleLevelAssignment'}}
+                  devices: {type: array, items: {$ref: '#/components/schemas/RuleLevelAssignment'}}
+        '401': {$ref: '#/components/responses/Error'}
+        '403': {$ref: '#/components/responses/Error'}
+        '503': {$ref: '#/components/responses/Error'}
+  /api/v1/site-rule-levels/organization:
+    put:
+      tags: [policies]
+      operationId: assignOrganizationSiteRules
+      summary: Set or end the rule set of the whole organization (the farthest level)
+      security:
+        - userSession: []
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              type: object
+              additionalProperties: false
+              properties:
+                ruleSetId: {type: [string, 'null'], format: uuid, description: The published set; null ends the assignment.}
+      responses:
+        '200':
+          description: The assignment now.
+          content:
+            application/json:
+              schema: {$ref: '#/components/schemas/RuleLevelAssignment'}
+        '204': {description: The target has no set now or nothing changed.}
+        '400': {$ref: '#/components/responses/Error'}
+        '401': {$ref: '#/components/responses/Error'}
+        '403': {$ref: '#/components/responses/Error'}
+        '404': {$ref: '#/components/responses/Error'}
+        '409': {$ref: '#/components/responses/Error'}
+        '422': {$ref: '#/components/responses/Error'}
+        '503': {$ref: '#/components/responses/Error'}
+  /api/v1/branches/{id}/site-rules:
+    put:
+      tags: [policies]
+      operationId: assignBranchSiteRules
+      summary: Set or end the rule set of a branch
+      security:
+        - userSession: []
+      parameters:
+        - {name: id, in: path, required: true, schema: {type: string, format: uuid}}
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              type: object
+              additionalProperties: false
+              properties:
+                ruleSetId: {type: [string, 'null'], format: uuid, description: The published set; null ends the assignment.}
+      responses:
+        '200':
+          description: The assignment now.
+          content:
+            application/json:
+              schema: {$ref: '#/components/schemas/RuleLevelAssignment'}
+        '204': {description: The target has no set now or nothing changed.}
+        '400': {$ref: '#/components/responses/Error'}
+        '401': {$ref: '#/components/responses/Error'}
+        '403': {$ref: '#/components/responses/Error'}
+        '404': {$ref: '#/components/responses/Error'}
+        '409': {$ref: '#/components/responses/Error'}
+        '422': {$ref: '#/components/responses/Error'}
+        '503': {$ref: '#/components/responses/Error'}
+  /api/v1/groups/{id}/site-rules:
+    put:
+      tags: [policies]
+      operationId: assignGroupSiteRules
+      summary: Set or end the rule set of a static group with its priority (409 priority_taken when another group has it)
+      security:
+        - userSession: []
+      parameters:
+        - {name: id, in: path, required: true, schema: {type: string, format: uuid}}
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              type: object
+              additionalProperties: false
+              properties:
+                ruleSetId: {type: [string, 'null'], format: uuid, description: The published set; null ends the assignment.}
+                priority: {type: [integer, 'null'], minimum: 1, maximum: 100, description: Required with a set; unique among groups.}
+      responses:
+        '200':
+          description: The assignment now.
+          content:
+            application/json:
+              schema: {$ref: '#/components/schemas/RuleLevelAssignment'}
+        '204': {description: The target has no set now or nothing changed.}
+        '400': {$ref: '#/components/responses/Error'}
+        '401': {$ref: '#/components/responses/Error'}
+        '403': {$ref: '#/components/responses/Error'}
+        '404': {$ref: '#/components/responses/Error'}
+        '409': {$ref: '#/components/responses/Error'}
+        '422': {$ref: '#/components/responses/Error'}
+        '503': {$ref: '#/components/responses/Error'}
+  /api/v1/devices/{id}/site-rules:
+    put:
+      tags: [policies]
+      operationId: assignDeviceSiteRules
+      summary: Set or end the rule set of one device (an exception that wins over every other level and lessons)
+      security:
+        - userSession: []
+      parameters:
+        - {name: id, in: path, required: true, schema: {type: string, format: uuid}}
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              type: object
+              additionalProperties: false
+              properties:
+                ruleSetId: {type: [string, 'null'], format: uuid, description: The published set; null ends the assignment.}
+      responses:
+        '200':
+          description: The assignment now.
+          content:
+            application/json:
+              schema: {$ref: '#/components/schemas/RuleLevelAssignment'}
+        '204': {description: The target has no set now or nothing changed.}
+        '400': {$ref: '#/components/responses/Error'}
+        '401': {$ref: '#/components/responses/Error'}
+        '403': {$ref: '#/components/responses/Error'}
+        '404': {$ref: '#/components/responses/Error'}
+        '409': {$ref: '#/components/responses/Error'}
+        '422': {$ref: '#/components/responses/Error'}
+        '503': {$ref: '#/components/responses/Error'}
+  /api/v1/site-rule-compliance:
+    get:
+      tags: [policies]
+      operationId: getSiteRuleCompliance
+      summary: Whether every computer applies its current website rules (map 7.19)
+      description: >-
+        Every pending or active computer the reader reaches, with the level its rules come from and whether the
+        rules it reports as applied are the current ones (current, outdated, waiting, unsigned).
+      security:
+        - userSession: []
+      parameters:
+        - {name: branchId, in: query, required: false, schema: {type: string, format: uuid}}
+        - {name: roomId, in: query, required: false, schema: {type: string, format: uuid}}
+      responses:
+        '200':
+          description: The computers by name and the count per state.
+          headers:
+            Cache-Control: {schema: {type: string, const: no-store}}
+          content:
+            application/json:
+              schema:
+                type: object
+                additionalProperties: false
+                required: [serverTime, total, summary, items]
+                properties:
+                  serverTime: {type: string, format: date-time}
+                  total: {type: integer}
+                  summary:
+                    type: object
+                    additionalProperties: false
+                    required: [current, outdated, waiting, unsigned]
+                    properties:
+                      current: {type: integer}
+                      outdated: {type: integer}
+                      waiting: {type: integer}
+                      unsigned: {type: integer}
+                  items:
+                    type: array
+                    items:
+                      type: object
+                      additionalProperties: false
+                      required: [id, name, state, room, branch, online, lastSeen, rules, appliedAt, source]
+                      properties:
+                        id: {type: string, format: uuid}
+                        name: {type: string}
+                        state: {type: string, enum: [pending, active]}
+                        room: {oneOf: [{$ref: '#/components/schemas/RoomRef'}, {type: 'null'}]}
+                        branch: {oneOf: [{$ref: '#/components/schemas/RoomRef'}, {type: 'null'}]}
+                        online: {type: boolean}
+                        lastSeen: {type: [string, 'null'], format: date-time}
+                        rules: {type: string, enum: [current, outdated, waiting, unsigned]}
+                        appliedAt: {type: [string, 'null'], format: date-time}
+                        source: {oneOf: [{$ref: '#/components/schemas/RuleLevelAssignment'}, {type: 'null'}]}
+        '401': {$ref: '#/components/responses/Error'}
+        '403': {$ref: '#/components/responses/Error'}
+        '422': {$ref: '#/components/responses/Error'}
+        '503': {$ref: '#/components/responses/Error'}
   /api/v1/rooms/{id}/timetable:
     get:
       tags: [policies]
@@ -3007,6 +3394,20 @@ paths:
                       checksum: {type: string, pattern: '^[0-9a-f]{64}$'}
                       at: {type: string, format: date-time}
                       current: {type: boolean}
+                  resolution:
+                    description: >-
+                      Map 7.10 to 7.12: every level that has a set for this device, nearest first; exactly one wins
+                      (reason nearest), the others give lower_priority or overridden_by_<level>.
+                    type: array
+                    items:
+                      allOf:
+                        - $ref: '#/components/schemas/RuleLevelAssignment'
+                        - type: object
+                          required: [wins, reason]
+                          properties:
+                            wins: {type: boolean}
+                            reason: {type: string}
+                  lessonsApply: {type: boolean, description: False for a device exception or a device in no room.}
         '401': {$ref: '#/components/responses/Error'}
         '403': {$ref: '#/components/responses/Error'}
         '404': {$ref: '#/components/responses/Error'}
@@ -3119,6 +3520,106 @@ paths:
         '403': {$ref: '#/components/responses/Error'}
         '404': {$ref: '#/components/responses/Error'}
         '409': {$ref: '#/components/responses/Error'}
+        '429': {$ref: '#/components/responses/Error'}
+        '503': {$ref: '#/components/responses/Error'}
+  /api/v1/rooms/{id}/enrollment-codes:
+    get:
+      tags: [enrollment]
+      operationId: listRoomEnrollmentCodes
+      summary: Enrollment codes of a room, newest first (C-7, D-176); metadata only, never a value
+      description: >-
+        Needs device.enroll and a scope that reaches the room (D-186); an unknown room, one of another organization
+        and one outside the scope give the same 404. At most 200 codes. The state is derived by the server:
+        expired (open after its end), used_up (open with every use taken).
+      security:
+        - userSession: []
+      parameters:
+        - {name: id, in: path, required: true, schema: {type: string, format: uuid}}
+      responses:
+        '200':
+          description: The room's codes.
+          content:
+            application/json:
+              schema:
+                type: object
+                additionalProperties: false
+                required: [items, serverTime]
+                properties:
+                  items: {type: array, items: {$ref: '#/components/schemas/RoomEnrollmentCode'}}
+                  serverTime: {type: string, format: date-time}
+        '401': {$ref: '#/components/responses/Error'}
+        '403': {$ref: '#/components/responses/Error'}
+        '404': {$ref: '#/components/responses/Error'}
+        '429': {$ref: '#/components/responses/Error'}
+        '503': {$ref: '#/components/responses/Error'}
+    post:
+      tags: [enrollment]
+      operationId: createRoomEnrollmentCode
+      summary: Create a room enrollment code (C-7, D-176); audit enrollment.room_code_created
+      description: >-
+        Needs device.enroll and a scope that reaches the room. The value has 160 random bits (Base32, shown as eight
+        groups of four), is returned only in this answer (Cache-Control no-store) and is stored only as the SHA-256
+        hash of its 32 characters. It permits maxUses enrollments (default 50, at most 500) within exactly 7 days;
+        every enrolled device lands in the room. 409 state_conflict with field count when 200 codes of the
+        organization are open. Refused with 503 in the storage state.
+      security:
+        - userSession: []
+      parameters:
+        - {name: id, in: path, required: true, schema: {type: string, format: uuid}}
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              type: object
+              additionalProperties: false
+              properties:
+                maxUses: {type: [integer, 'null'], minimum: 1, maximum: 500}
+                label: {type: [string, 'null'], maxLength: 100, description: Optional; trimmed, blank means none, no control characters.}
+      responses:
+        '201':
+          description: Created; the value is shown this once.
+          headers:
+            Cache-Control: {schema: {type: string, const: no-store}}
+          content:
+            application/json:
+              schema:
+                type: object
+                additionalProperties: false
+                required: [id, roomId, code, label, maxUses, expiresAt]
+                properties:
+                  id: {type: string, format: uuid}
+                  roomId: {type: string, format: uuid}
+                  code: {type: string, pattern: '^([A-Z2-7]{4}-){7}[A-Z2-7]{4}$'}
+                  label: {type: [string, 'null']}
+                  maxUses: {type: integer, minimum: 1, maximum: 500}
+                  expiresAt: {type: string, format: date-time}
+        '400': {$ref: '#/components/responses/Error'}
+        '401': {$ref: '#/components/responses/Error'}
+        '403': {$ref: '#/components/responses/Error'}
+        '404': {$ref: '#/components/responses/Error'}
+        '409': {$ref: '#/components/responses/Error'}
+        '422': {$ref: '#/components/responses/Error'}
+        '429': {$ref: '#/components/responses/Error'}
+        '503': {$ref: '#/components/responses/Error'}
+  /api/v1/room-enrollment-codes/{id}:
+    delete:
+      tags: [enrollment]
+      operationId: cancelRoomEnrollmentCode
+      summary: Cancel a room enrollment code (C-7, D-176); audit enrollment.room_code_cancelled
+      description: >-
+        Needs device.enroll and a scope that reaches the code's room. An open code, also an expired or used up one,
+        becomes cancelled with one record; again 204 without a second record. Devices already enrolled stay. Unknown,
+        foreign or outside the scope: the same 404. Refused with 503 in the storage state.
+      security:
+        - userSession: []
+      parameters:
+        - {name: id, in: path, required: true, schema: {type: string, format: uuid}}
+      responses:
+        '204': {description: Cancelled (now or before).}
+        '401': {$ref: '#/components/responses/Error'}
+        '403': {$ref: '#/components/responses/Error'}
+        '404': {$ref: '#/components/responses/Error'}
         '429': {$ref: '#/components/responses/Error'}
         '503': {$ref: '#/components/responses/Error'}
   /api/v1/audit-events:
@@ -3378,6 +3879,28 @@ components:
         state: {type: string, enum: [pending, active, revoked, retired]}
         retirementRequestedAt: {type: [string, 'null'], format: date-time}
         revision: {type: integer}
+    DeviceInventory:
+      type: object
+      additionalProperties: false
+      required: [collectedAt, receivedAt, confirmedAt, hostName, manufacturer, model, serialNumber, processor, processorCores, memoryBytes, diskBytes, diskFreeBytes, systemName, systemVersion, systemBuild, architecture, unknown]
+      properties:
+        collectedAt: {type: string, format: date-time}
+        receivedAt: {type: string, format: date-time}
+        confirmedAt: {type: string, format: date-time}
+        hostName: {type: [string, 'null']}
+        manufacturer: {type: [string, 'null']}
+        model: {type: [string, 'null']}
+        serialNumber: {type: [string, 'null']}
+        processor: {type: [string, 'null']}
+        processorCores: {type: [integer, 'null']}
+        memoryBytes: {type: [integer, 'null'], format: int64}
+        diskBytes: {type: [integer, 'null'], format: int64}
+        diskFreeBytes: {type: [integer, 'null'], format: int64}
+        systemName: {type: [string, 'null']}
+        systemVersion: {type: [string, 'null']}
+        systemBuild: {type: [string, 'null']}
+        architecture: {type: [string, 'null']}
+        unknown: {type: object, additionalProperties: {type: string}}
     DeviceEvent:
       type: object
       additionalProperties: false
@@ -3518,11 +4041,33 @@ components:
         entries: {type: integer, description: Domains and pages of the draft.}
         currentVersion: {type: [integer, 'null']}
         rooms: {type: array, items: {$ref: '#/components/schemas/RoomRef'}}
+    RuleSetRef:
+      type: object
+      additionalProperties: false
+      required: [id, name, version]
+      properties:
+        id: {type: string, format: uuid}
+        name: {type: string}
+        version: {type: integer, description: The current (published) version.}
+    RuleLevelAssignment:
+      type: object
+      additionalProperties: false
+      required: [level, id, name, ruleSet, priority]
+      properties:
+        level: {type: string, enum: [device, group, room, branch, organization]}
+        id: {type: [string, 'null'], format: uuid, description: Null for the organization.}
+        name: {type: string}
+        ruleSet: {oneOf: [{$ref: '#/components/schemas/RuleSetRef'}, {type: 'null'}]}
+        priority: {type: [integer, 'null'], description: Only for a group.}
     SiteRules:
       type: object
       additionalProperties: false
       required: [id, name, draft, currentVersion, versions, rooms, createdAt, archivedAt, revision]
       properties:
+        levels:
+          description: Map section 7, only in GET; where else the set is used (organization, branches, groups, devices).
+          type: array
+          items: {$ref: '#/components/schemas/RuleLevelAssignment'}
         id: {type: string, format: uuid}
         name: {type: string}
         draft:
@@ -3626,6 +4171,23 @@ components:
         cancelledByName: {type: [string, 'null']}
         usedAt: {type: [string, 'null'], format: date-time}
         deviceId: {type: [string, 'null'], format: uuid, description: The device that used the token (state used).}
+    RoomEnrollmentCode:
+      type: object
+      additionalProperties: false
+      required: [id, roomId, label, state, maxUses, useCount, createdAt, createdByName, expiresAt, cancelledAt, cancelledByName, lastUsedAt]
+      properties:
+        id: {type: string, format: uuid}
+        roomId: {type: string, format: uuid}
+        label: {type: [string, 'null']}
+        state: {type: string, enum: [open, expired, used_up, cancelled]}
+        maxUses: {type: integer, minimum: 1, maximum: 500}
+        useCount: {type: integer, minimum: 0, maximum: 500}
+        createdAt: {type: string, format: date-time}
+        createdByName: {type: string}
+        expiresAt: {type: string, format: date-time}
+        cancelledAt: {type: [string, 'null'], format: date-time}
+        cancelledByName: {type: [string, 'null']}
+        lastUsedAt: {type: [string, 'null'], format: date-time}
     ListedPolicy:
       type: object
       additionalProperties: false
@@ -3770,6 +4332,35 @@ components:
           items:
             type: string
             format: uuid
+    DirectoryPerson:
+      type: object
+      additionalProperties: false
+      required: [id, name, email, role, customRoleName, department, scope]
+      properties:
+        id:
+          type: string
+          format: uuid
+        name:
+          type: string
+        email:
+          type: string
+        role:
+          type: string
+          enum: [owner, it_administrator, read_only_operator, custom]
+        customRoleName:
+          type: [string, 'null']
+        department:
+          type: [object, 'null']
+          additionalProperties: false
+          required: [id, name]
+          properties:
+            id:
+              type: string
+              format: uuid
+            name:
+              type: string
+        scope:
+          $ref: '#/components/schemas/UserScope'
     UserScope:
       type: object
       additionalProperties: false

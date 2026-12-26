@@ -61,18 +61,25 @@ class At107RightsListTest {
                         "app.device " + ORG,
                         "app.device_credential " + ORG,
                         "app.device_event " + ORG,
+                        "app.device_inventory " + ORG,
                         "app.device_group " + ORG,
                         "app.device_group_member " + ORG,
                         "app.room " + ORG,
                         "app.room_device " + ORG,
                         "app.room_lesson " + ORG,
                         "app.room_site_rules " + ORG,
+                        "app.organization_site_rules " + ORG,
+                        "app.branch_site_rules " + ORG,
+                        "app.group_site_rules " + ORG,
+                        "app.device_site_rules " + ORG,
                         "app.room_timetable " + ORG,
                         "app.site_rule_set " + ORG,
                         "app.site_rule_version " + ORG,
                         "app.timetable_setting " + ORG,
                         "app.invitation " + ORG,
                         "app.enrollment_token " + ORG,
+                        "app.room_enrollment_code " + ORG,
+                        "app.room_enrollment_code_use " + ORG,
                         "app.policy " + ORG,
                         "app.policy_assignment " + ORG,
                         "app.policy_version " + ORG,
@@ -128,6 +135,7 @@ class At107RightsListTest {
                         "app.device classguard_app INSERT,SELECT",
                         "app.device_credential classguard_app INSERT,SELECT",
                         "app.device_event classguard_app INSERT,SELECT",
+                        "app.device_inventory classguard_app INSERT,SELECT",
                         "app.device_group classguard_app DELETE,INSERT,SELECT",
                         "app.branch classguard_app DELETE,INSERT,SELECT",
                         // Map section 3 (change file 0029): buildings, floors, departments.
@@ -140,6 +148,11 @@ class At107RightsListTest {
                         "app.room_device classguard_app DELETE,INSERT,SELECT",
                         "app.room_lesson classguard_app DELETE,INSERT,SELECT",
                         "app.room_site_rules classguard_app DELETE,INSERT,SELECT",
+                        // Map section 7 (change file 0033, D-193 to D-196): rule sets on the other levels.
+                        "app.organization_site_rules classguard_app DELETE,INSERT,SELECT",
+                        "app.branch_site_rules classguard_app DELETE,INSERT,SELECT",
+                        "app.group_site_rules classguard_app DELETE,INSERT,SELECT",
+                        "app.device_site_rules classguard_app DELETE,INSERT,SELECT",
                         "app.room_timetable classguard_app INSERT,SELECT",
                         "app.site_rule_set classguard_app INSERT,SELECT",
                         "app.site_rule_version classguard_app INSERT,SELECT",
@@ -155,6 +168,9 @@ class At107RightsListTest {
                         "app.user_second_factor classguard_app DELETE,INSERT,SELECT",
                         "app.user_sign_in_network classguard_app DELETE,INSERT,SELECT",
                         "app.enrollment_token classguard_app INSERT,SELECT",
+                        // C-7 (change file 0032, D-176): room enrollment codes and their uses.
+                        "app.room_enrollment_code classguard_app INSERT,SELECT",
+                        "app.room_enrollment_code_use classguard_app INSERT,SELECT",
                         "app.enrollment_token classguard_retention DELETE",
                         "app.policy classguard_app INSERT,SELECT",
                         "app.policy_assignment classguard_app DELETE,INSERT,SELECT",
@@ -207,6 +223,11 @@ class At107RightsListTest {
                                 + "ownership,removal_confirmed,retired_at,retirement_requested_at,revision,revoked_at,"
                                 + "session_account,session_account_admin,state",
                         "app.device_credential classguard_app UPDATE end_reason,ended_at,first_used_at",
+                        // FR-INV-001 (0031): the latest inventory of a device.
+                        "app.device_inventory classguard_app UPDATE architecture,collected_at,confirmed_at,"
+                                + "disk_bytes,disk_free_bytes,host_name,manufacturer,memory_bytes,model,processor,"
+                                + "processor_cores,received_at,serial_number,system_build,system_name,"
+                                + "system_version,unknown",
                         // Identity completion (0027): second factor, step, notices, networks.
                         "app.operator_recovery_code classguard_app UPDATE used_at",
                         "app.operator_second_factor classguard_app UPDATE confirmed_at,created_at,key_id,"
@@ -227,11 +248,17 @@ class At107RightsListTest {
                         "app.room classguard_app UPDATE building_id,floor_id,name,revision",
                         "app.room_device classguard_app UPDATE added_at,room_id",
                         "app.room_site_rules classguard_app UPDATE assigned_at,rule_set_id",
+                        "app.organization_site_rules classguard_app UPDATE assigned_at,rule_set_id",
+                        "app.branch_site_rules classguard_app UPDATE assigned_at,rule_set_id",
+                        "app.group_site_rules classguard_app UPDATE assigned_at,priority,rule_set_id",
+                        "app.device_site_rules classguard_app UPDATE assigned_at,rule_set_id",
                         "app.room_timetable classguard_app UPDATE changed_at,changed_by_name,revision",
                         "app.site_rule_set classguard_app UPDATE archived_at,current_version,draft_changed_at,draft_changed_by_name,draft_domains,draft_mode,draft_pages,name,revision",
                         "app.timetable_setting classguard_app UPDATE changed_at,changed_by_name,revision,time_zone",
                         "app.invitation classguard_app UPDATE revision,state",
                         "app.enrollment_token classguard_app UPDATE cancelled_at,cancelled_by_name,device_id,state,used_at",
+                        "app.room_enrollment_code classguard_app UPDATE cancelled_at,cancelled_by_name,last_used_at,"
+                                + "state,use_count",
                         "app.policy classguard_app UPDATE archived_at,current_version,draft_changed_at,"
                                 + "draft_changed_by_name,draft_firewall,draft_screen_lock_minutes,name,revision",
                         "app.password_reset classguard_app UPDATE ended_at,state",
@@ -317,6 +344,11 @@ class At107RightsListTest {
                                 + " execute=classguard_app public=false",
                         "lookup column enrollment_token.organization_id", "lookup column enrollment_token.id",
                         "lookup column enrollment_token.token_hash",
+                        // C-7 (change file 0032): room code by hash.
+                        "function lookup.room_enrollment_code(text) owner=classguard_lookup_owner definer=true"
+                                + " execute=classguard_app public=false",
+                        "lookup column room_enrollment_code.organization_id", "lookup column room_enrollment_code.id",
+                        "lookup column room_enrollment_code.code_hash",
                         // C-5a (change file 0023): the organization and device of a not ended credential by the
                         // fingerprint of the key proven in TLS (DATABASE_ARCHITECTURE §3.4).
                         "function lookup.device_credential(text) owner=classguard_lookup_owner definer=true"

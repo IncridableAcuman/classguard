@@ -60,7 +60,7 @@ class EffectiveRulesDatabaseTest {
                 Clock.fixed(Instant.parse("2026-12-28T03:40:00Z"), java.time.ZoneOffset.UTC));
         signing = new TestKey();
         keys = new uz.classguard.support.DeviceKeyMaterial(material.root());
-        effective = new EffectiveRules(storage, new DeviceRoomReach(),
+        effective = new EffectiveRules(storage, new DeviceRoomReach(), new uz.classguard.device.internal.DeviceGroupReach(),
                 new uz.classguard.device.internal.DeviceAgentIdentity(storage), signing, Clock.systemUTC());
         a = organization("rules-a");
         b = organization("rules-b");
@@ -263,7 +263,7 @@ class EffectiveRulesDatabaseTest {
     void withoutASigningKeyNothingIsDeliveredButThePreviewWorks() {
         var key = keys.p256();
         UUID device = device(a, key, "active");
-        EffectiveRules unsigned = new EffectiveRules(storage, new DeviceRoomReach(),
+        EffectiveRules unsigned = new EffectiveRules(storage, new DeviceRoomReach(), new uz.classguard.device.internal.DeviceGroupReach(),
                 new uz.classguard.device.internal.DeviceAgentIdentity(storage),
                 uz.classguard.platform.api.RulesSigningKey.NONE, Clock.systemUTC());
         assertThat(unsigned.deliver(new java.security.cert.X509Certificate[] {key.certificate()}, null))
@@ -339,7 +339,7 @@ class EffectiveRulesDatabaseTest {
         assertThat(effective.live(limited, other)).isEmpty();
         assertThat(effective.live(user(b, DEVICES), room)).isEmpty();
         assertThat(effective.live(user(a, DEVICES), UUID.randomUUID())).isEmpty();
-        EffectiveRules unsigned = new EffectiveRules(storage, new DeviceRoomReach(),
+        EffectiveRules unsigned = new EffectiveRules(storage, new DeviceRoomReach(), new uz.classguard.device.internal.DeviceGroupReach(),
                 new uz.classguard.device.internal.DeviceAgentIdentity(storage),
                 uz.classguard.platform.api.RulesSigningKey.NONE, Clock.systemUTC());
         assertThat(unsigned.live(user(a, DEVICES), room).orElseThrow().devices())

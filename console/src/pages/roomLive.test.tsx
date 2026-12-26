@@ -21,6 +21,7 @@ function serve(items: LiveDevice[]) {
     'GET /api/v1/rooms/r-1/timetable': { status: 200, body: { roomId: 'r-1', roomName: 'Room 3', timeZone: 'Asia/Tashkent', outsideLessons: null, lessons: [], revision: 0, now: { ruleSet: null, lesson: null, until: null } } },
     'GET /api/v1/devices': page([device(), device({ id: 'd-2', name: 'Lab-PC-02' })]),
     'GET /api/v1/rooms/r-1/live': { status: 200, body: { serverTime: '2026-12-28T03:40:10Z', items } },
+    'GET /api/v1/rooms/r-1/enrollment-codes': { status: 200, body: { items: [], serverTime: '2026-12-26T10:00:00Z' } },
   });
 }
 

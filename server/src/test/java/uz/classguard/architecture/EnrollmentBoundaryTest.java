@@ -48,7 +48,7 @@ class EnrollmentBoundaryTest {
     }
 
     @Test
-    void theOnlyAgentRoutesAreEnrollmentHeartbeatAndRules() {
+    void theOnlyAgentRoutesAreEnrollmentHeartbeatInventoryAndRules() {
         List<String> routes = SERVER.stream().flatMap(c -> c.getMethods().stream())
                 .flatMap(m -> m.getAnnotations().stream())
                 .filter(a -> a.getRawType().getPackageName().equals("org.springframework.web.bind.annotation"))
@@ -58,9 +58,12 @@ class EnrollmentBoundaryTest {
                 .filter(v -> v.startsWith("/") && (v.contains("/agent") || v.contains("enroll")))
                 .sorted().toList();
         // C-5a (D-157 approved 2026-12-26): the heartbeat is the second agent route; C-4 adds the signed rules.
-        assertThat(routes).containsExactly("/agent/v1/enroll", "/agent/v1/heartbeat", "/agent/v1/rules",
+        assertThat(routes).containsExactly("/agent/v1/enroll", "/agent/v1/heartbeat",
+                "/agent/v1/inventory", "/agent/v1/rules",
                 "/api/v1/enrollment-tokens",
-                "/api/v1/enrollment-tokens", "/api/v1/enrollment-tokens/{id}", "/enrollment-tokens");
+                "/api/v1/enrollment-tokens", "/api/v1/enrollment-tokens/{id}",
+                "/api/v1/room-enrollment-codes/{id}", "/api/v1/rooms/{id}/enrollment-codes",
+                "/api/v1/rooms/{id}/enrollment-codes", "/enrollment-tokens");
     }
 
     @Test

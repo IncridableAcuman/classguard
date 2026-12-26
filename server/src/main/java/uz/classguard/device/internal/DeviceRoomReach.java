@@ -39,17 +39,39 @@ public class DeviceRoomReach implements RoomReach {
                 .map(DeviceRoomReach::placement).toList();
     }
 
+    @Override
+    public java.util.List<Placement> receiving(StorageSession session) {
+        return session.query(PLACEMENT + " WHERE d.state IN ('pending', 'active') ORDER BY lower(d.name), d.id")
+                .stream().map(DeviceRoomReach::placement).toList();
+    }
+
+    @Override
+    public Map<UUID, String> branches(StorageSession session) {
+        Map<UUID, String> found = new LinkedHashMap<>();
+        for (Row r : session.query("SELECT id, name FROM app.branch ORDER BY lower(name), id")) {
+            found.put(r.getUuid("id"), r.getString("name"));
+        }
+        return Collections.unmodifiableMap(found);
+    }
+
+    @Override
+    public java.util.Optional<String> lockBranch(StorageSession session, UUID branch) {
+        return session.queryOne("SELECT name FROM app.branch WHERE id = ? FOR SHARE", branch)
+                .map(r -> r.getString("name"));
+    }
+
     private static final String PLACEMENT = "SELECT d.id, d.name, d.state, r.id AS room_id, r.name AS room_name,"
             + " d.last_seen_at, d.session_account, d.session_account_admin, d.applied_rules_checksum,"
-            + " d.applied_rules_at FROM app.device d"
+            + " d.applied_rules_at, b.id AS branch_id, b.name AS branch_name FROM app.device d"
             + " LEFT JOIN app.room_device m ON m.organization_id = d.organization_id AND m.device_id = d.id"
-            + " LEFT JOIN app.room r ON r.organization_id = m.organization_id AND r.id = m.room_id";
+            + " LEFT JOIN app.room r ON r.organization_id = m.organization_id AND r.id = m.room_id"
+            + " LEFT JOIN app.branch b ON b.organization_id = r.organization_id AND b.id = r.branch_id";
 
     private static Placement placement(uz.classguard.platform.api.Row r) {
         return new Placement(r.getUuid("id"), r.getString("name"), r.getString("state"), r.getUuid("room_id"),
                 r.getString("room_name"), r.getInstant("last_seen_at"), r.getString("session_account"),
                 r.getBoolean("session_account_admin"), r.getString("applied_rules_checksum"),
-                r.getInstant("applied_rules_at"));
+                r.getInstant("applied_rules_at"), r.getUuid("branch_id"), r.getString("branch_name"));
     }
 
     private static Map<UUID, String> names(StorageSession session, Collection<UUID> rooms, String lock) {

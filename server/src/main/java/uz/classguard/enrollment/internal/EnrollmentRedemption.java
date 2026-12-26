@@ -17,6 +17,7 @@ import uz.classguard.audit.api.AuditResult;
 import uz.classguard.audit.api.CountedKind;
 import uz.classguard.audit.api.FailureFamily;
 import uz.classguard.device.api.DeviceRegistration;
+import uz.classguard.device.api.RoomReach;
 import uz.classguard.platform.api.Access;
 import uz.classguard.platform.api.AuditStorageState;
 import uz.classguard.platform.api.DeviceKeys;
@@ -69,12 +70,36 @@ public class EnrollmentRedemption {
     private static final Pattern TOKEN = Pattern.compile("[A-Za-z0-9_-]{43}");
     private static final Set<String> LIVE = Set.of("pending", "active");
 
-    /** What the agent sends. {@link #toString()} never shows the token or the key. */
-    public record Request(String token, String publicKey, String name, String os, String osVersion,
+    /**
+     * What the agent sends: a single-use {@code token} or a {@code roomCode} (D-176), never both. {@link #toString()}
+     * never shows the token, the code or the key.
+     */
+    public record Request(String token, String roomCode, String publicKey, String name, String os, String osVersion,
             String agentVersion, String keyProtection) {
+
+        public Request(String token, String publicKey, String name, String os, String osVersion, String agentVersion,
+                String keyProtection) {
+            this(token, null, publicKey, name, os, osVersion, agentVersion, keyProtection);
+        }
+
         @Override
         public String toString() {
-            return "Request[token=(hidden), publicKey=(hidden), os=" + os + ", agentVersion=" + agentVersion + "]";
+            return "Request[token=(hidden), roomCode=(hidden), publicKey=(hidden), os=" + os + ", agentVersion="
+                    + agentVersion + "]";
+        }
+    }
+
+    /** What a refusal or use names in the record: a token or a room code. */
+    private record Subject(String kind, UUID id) {
+        static final String TOKEN = "enrollment_token";
+        static final String CODE = "room_enrollment_code";
+
+        String table() {
+            return TOKEN.equals(kind) ? "app.enrollment_token" : "app.room_enrollment_code";
+        }
+
+        String shownName(String label) {
+            return label != null ? label : TOKEN.equals(kind) ? "Enrollment token" : "Room enrollment code";
         }
     }
 
@@ -107,20 +132,32 @@ public class EnrollmentRedemption {
     private final SlidingWindowLimit failures;
     private final Clock clock;
     private final LimitedAttempts limited;
+    private final RoomReach rooms;
+
+    /** Every address-limited attempt counted at once in the request (tests); without room codes. */
+    public EnrollmentRedemption(Storage storage, AuditLog audit, AuditStorageState storageState,
+            DeviceRegistration devices, SlidingWindowLimit failures, Clock clock) {
+        this(storage, audit, storageState, devices, null, failures, clock, LimitedAttempts.atOnce(storage, audit));
+    }
 
     /** Every address-limited attempt counted at once in the request (tests). */
     public EnrollmentRedemption(Storage storage, AuditLog audit, AuditStorageState storageState,
-            DeviceRegistration devices, SlidingWindowLimit failures, Clock clock) {
-        this(storage, audit, storageState, devices, failures, clock, LimitedAttempts.atOnce(storage, audit));
+            DeviceRegistration devices, RoomReach rooms, SlidingWindowLimit failures, Clock clock) {
+        this(storage, audit, storageState, devices, rooms, failures, clock, LimitedAttempts.atOnce(storage, audit));
     }
 
-    /** @param limited where address-limited attempts are counted (in memory, written once a second by the server) */
+    /**
+     * @param rooms the rooms of room codes (D-176); {@code null} refuses every room code as unknown
+     * @param limited where address-limited attempts are counted (in memory, written once a second by the server)
+     */
     EnrollmentRedemption(Storage storage, AuditLog audit, AuditStorageState storageState,
-            DeviceRegistration devices, SlidingWindowLimit failures, Clock clock, LimitedAttempts limited) {
+            DeviceRegistration devices, RoomReach rooms, SlidingWindowLimit failures, Clock clock,
+            LimitedAttempts limited) {
         this.storage = storage;
         this.audit = audit;
         this.storageState = storageState;
         this.devices = devices;
+        this.rooms = rooms;
         this.failures = failures;
         this.clock = clock;
         this.limited = limited;
@@ -171,6 +208,12 @@ public class EnrollmentRedemption {
         } catch (DeviceRegistration.InvalidFact e) {
             return new Outcome.Invalid(e.field());
         }
+        if (request.roomCode() != null) {
+            if (request.token() != null) {
+                return new Outcome.Invalid("roomCode");
+            }
+            return decideRoomCode(request, facts, fingerprint, connectionCertificates, address, requestId);
+        }
 
         Optional<Row> found = request.token() == null || !TOKEN.matcher(request.token()).matches() ? Optional.empty()
                 : storage.inPlatform(Access.READ_ONLY, s -> s.queryOne(
@@ -188,7 +231,8 @@ public class EnrollmentRedemption {
 
         Optional<PublicKey> proven = DeviceKeys.fromConnection(connectionCertificates);
         if (proven.isEmpty() || !DeviceKeys.fingerprint(proven.get()).equals(fingerprint)) {
-            return refuseInOrganization(organization, token, "key_not_proven", address, requestId);
+            return refuseInOrganization(organization, new Subject(Subject.TOKEN, token), "key_not_proven", address,
+                    requestId);
         }
 
         Instant now = clock.instant().truncatedTo(ChronoUnit.MICROS);
@@ -200,8 +244,123 @@ public class EnrollmentRedemption {
                 throw e;
             }
             // The same key became the credential of another device in parallel (unique fingerprint, AC-05.3).
-            return refuseInOrganization(organization, token, "key_in_use", address, requestId);
+            return refuseInOrganization(organization, new Subject(Subject.TOKEN, token), "key_in_use", address,
+                    requestId);
         }
+    }
+
+    // ---------------------------------------------------------------- room codes (D-176)
+
+    private Outcome decideRoomCode(Request request, DeviceRegistration.NewDevice facts, String fingerprint,
+            Object connectionCertificates, String address, String requestId) {
+        String normal = RoomCodeSecrets.normalize(request.roomCode());
+        Optional<Row> found = normal == null || rooms == null ? Optional.empty()
+                : storage.inPlatform(Access.READ_ONLY, s -> s.queryOne(
+                        "SELECT organization_id, code_id FROM lookup.room_enrollment_code(?)",
+                        RoomCodeSecrets.hash(normal)));
+        if (found.isEmpty()) {
+            storage.inPlatform(Access.READ_WRITE, s -> {
+                refusal(s, null, null, "unknown", address, requestId);
+                return null;
+            });
+            return new Outcome.Refused();
+        }
+        OrganizationId organization = new OrganizationId(found.get().getUuid("organization_id"));
+        Subject code = new Subject(Subject.CODE, found.get().getUuid("code_id"));
+
+        Optional<PublicKey> proven = DeviceKeys.fromConnection(connectionCertificates);
+        if (proven.isEmpty() || !DeviceKeys.fingerprint(proven.get()).equals(fingerprint)) {
+            return refuseInOrganization(organization, code, "key_not_proven", address, requestId);
+        }
+        Instant now = clock.instant().truncatedTo(ChronoUnit.MICROS);
+        try {
+            return storage.inOrganization(organization, Access.READ_WRITE, s -> decideCodeLocked(s, organization, code,
+                    facts, now, address, requestId));
+        } catch (StorageException.Conflict e) {
+            if (!"23505".equals(e.sqlState())) {
+                throw e;
+            }
+            return refuseInOrganization(organization, code, "key_in_use", address, requestId);
+        }
+    }
+
+    /**
+     * Lock order as the room's own changes: the room first (against its deletion, which takes the codes with it), then
+     * the code row (parallel uses of one code are serialized, so the count holds).
+     */
+    private Outcome decideCodeLocked(StorageSession s, OrganizationId organization, Subject code,
+            DeviceRegistration.NewDevice facts, Instant now, String address, String requestId) {
+        Optional<UUID> roomOfCode = s.queryOne("SELECT room_id FROM app.room_enrollment_code WHERE id = ?", code.id())
+                .map(r -> r.getUuid("room_id"));
+        if (roomOfCode.isEmpty() || rooms.lockExisting(s, java.util.List.of(roomOfCode.get())).isEmpty()) {
+            refusal(s, null, null, "unknown", address, requestId);
+            return new Outcome.Refused();
+        }
+        Optional<Row> locked = s.queryOne("SELECT room_id, state, label, expires_at, max_uses, use_count"
+                + " FROM app.room_enrollment_code WHERE id = ? FOR UPDATE", code.id());
+        if (locked.isEmpty()) {
+            refusal(s, null, null, "unknown", address, requestId);
+            return new Outcome.Refused();
+        }
+        Row c = locked.get();
+        String label = c.getString("label");
+        UUID room = c.getUuid("room_id");
+        String organizationState = s.queryOne("SELECT state FROM app.organization WHERE id = ?", organization)
+                .map(r -> r.getString("state")).orElse("unknown");
+        if (!"active".equals(organizationState)) {
+            return refused(s, code, label, "organization_suspended", address, requestId);
+        }
+        if ("cancelled".equals(c.getString("state"))) {
+            return refused(s, code, label, "cancelled", address, requestId);
+        }
+        // FR-DEV-002/4 for codes: a device already enrolled with this code and this key gets the same device within 24
+        // hours of its use, while it is live; any other earlier device of this key is refused as for tokens.
+        Optional<Row> earlier = s.queryOne("SELECT u.device_id, u.used_at FROM app.room_enrollment_code_use u"
+                + " JOIN app.device_credential k ON k.organization_id = u.organization_id AND k.device_id = u.device_id"
+                + " WHERE u.code_id = ? AND k.fingerprint = ?", code.id(), facts.fingerprint());
+        if (earlier.isPresent()) {
+            return repeatOfCode(s, code, label, earlier.get(), facts.fingerprint(), now, address, requestId);
+        }
+        if (!c.getInstant("expires_at").isAfter(now)) {
+            return refused(s, code, label, "expired", address, requestId);
+        }
+        if (c.getInteger("use_count") >= c.getInteger("max_uses")) {
+            return refused(s, code, label, "used_up", address, requestId);
+        }
+        DeviceRegistration.Registered device = devices.registerPending(s, facts, now,
+                DeviceRegistration.Enrollment.roomCode(code.id(), room), requestId, address);
+        s.update("INSERT INTO app.room_enrollment_code_use (organization_id, device_id, code_id, used_at)"
+                + " VALUES (?, ?, ?, ?)", organization, device.deviceId(), code.id(), now);
+        int changed = s.update("UPDATE app.room_enrollment_code SET use_count = use_count + 1, last_used_at = ?"
+                + " WHERE id = ? AND state = 'open' AND use_count < max_uses", now, code.id());
+        if (changed != 1) {
+            throw new IllegalStateException("enrollment: the locked room code changed");
+        }
+        TreeMap<String, String> details = new TreeMap<>();
+        details.put("device_id", device.deviceId().toString());
+        details.put("room_id", room.toString());
+        details.put("use", Integer.toString(c.getInteger("use_count") + 1));
+        details.put("max_uses", Integer.toString(c.getInteger("max_uses")));
+        String actor = facts.name().length() > 200 ? facts.name().substring(0, 200) : facts.name();
+        audit.recordInOrganization(s, new AuditRecord(requestId, ActorKind.DEVICE, device.deviceId(), actor, address,
+                "enrollment.room_code_used", AuditResult.SUCCESS, code.kind(), code.id(), code.shownName(label),
+                details));
+        return new Outcome.Enrolled(device.deviceId(), device.fingerprint(), device.credentialExpiresAt(), false);
+    }
+
+    private Outcome repeatOfCode(StorageSession s, Subject code, String label, Row use, String fingerprint,
+            Instant now, String address, String requestId) {
+        UUID deviceId = use.getUuid("device_id");
+        Optional<DeviceRegistration.Present> present = devices.present(s, deviceId, fingerprint, now);
+        if (present.isEmpty() || !LIVE.contains(present.get().state())) {
+            return refused(s, code, label, "revoked", address, requestId);
+        }
+        boolean inWindow = use.getInstant("used_at").plus(REPEAT_WINDOW).isAfter(now);
+        if (!inWindow || !present.get().keyIsPresentCredential()) {
+            return refused(s, code, label, "used", address, requestId);
+        }
+        LOG.info("enrollment repeated: device {}", deviceId);
+        return new Outcome.Enrolled(deviceId, fingerprint, present.get().credentialExpiresAt(), true);
     }
 
     private Outcome decideLocked(StorageSession s, OrganizationId organization, UUID token,
@@ -234,7 +393,8 @@ public class EnrollmentRedemption {
                 // A key that is already any device's credential fails on the UNIQUE fingerprint (23505); the whole
                 // transaction is rolled back and the refusal recorded in a new one (AC-05.3, plan §5: no lookup of
                 // credentials across organizations).
-                DeviceRegistration.Registered device = devices.registerPending(s, facts, now, token, requestId,
+                DeviceRegistration.Registered device = devices.registerPending(s, facts, now,
+                        DeviceRegistration.Enrollment.token(token), requestId,
                         address);
                 int changed = s.update("UPDATE app.enrollment_token SET state = 'used', used_at = ?, device_id = ?"
                         + " WHERE id = ? AND state = 'open'", now, device.deviceId(), token);
@@ -271,29 +431,34 @@ public class EnrollmentRedemption {
         return new Outcome.Enrolled(deviceId, fingerprint, p.credentialExpiresAt(), true);
     }
 
-    private Outcome refuseInOrganization(OrganizationId organization, UUID token, String reason, String address,
-            String requestId) {
+    private Outcome refuseInOrganization(OrganizationId organization, Subject subject, String reason,
+            String address, String requestId) {
         return storage.inOrganization(organization, Access.READ_WRITE, s -> {
-            String label = s.queryOne("SELECT label FROM app.enrollment_token WHERE id = ?", token)
+            String label = s.queryOne("SELECT label FROM " + subject.table() + " WHERE id = ?", subject.id())
                     .map(r -> r.getString("label")).orElse(null);
-            return refused(s, token, label, reason, address, requestId);
+            return refused(s, subject, label, reason, address, requestId);
         });
     }
 
     private Outcome refused(StorageSession s, UUID token, String label, String reason, String address,
             String requestId) {
-        refusal(s, token, label, reason, address, requestId);
+        return refused(s, new Subject(Subject.TOKEN, token), label, reason, address, requestId);
+    }
+
+    private Outcome refused(StorageSession s, Subject subject, String label, String reason, String address,
+            String requestId) {
+        refusal(s, subject, label, reason, address, requestId);
         return new Outcome.Refused();
     }
 
     /** D-160: single record up to the FR-AUD-004/1 limits of this log, else counted into the 15-minute summary. */
-    private void refusal(StorageSession s, UUID token, String label, String reason, String address,
+    private void refusal(StorageSession s, Subject subject, String label, String reason, String address,
             String requestId) {
         TreeMap<String, String> details = new TreeMap<>();
         details.put("reason", reason);
         AuditRecord record = new AuditRecord(requestId, ActorKind.DEVICE, null, null, address, "enrollment.refused",
-                AuditResult.REFUSED, token == null ? null : "enrollment_token", token,
-                token == null ? null : label == null ? "Enrollment token" : label, details);
+                AuditResult.REFUSED, subject == null ? null : subject.kind(), subject == null ? null : subject.id(),
+                subject == null ? null : subject.shownName(label), details);
         if (audit.recordFailureWithinLimit(s, record, FailureFamily.ENROLLMENT, RECORDS_PER_HOUR, RECORDS_PER_DAY)
                 .isEmpty()) {
             audit.count(s, CountedKind.ENROLLMENT_REFUSED, null);

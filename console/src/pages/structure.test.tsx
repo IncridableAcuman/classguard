@@ -105,6 +105,7 @@ describe('place of a room', () => {
       'GET /api/v1/departments': departments([department()]),
       'GET /api/v1/rooms/r-1/timetable': timetable,
       'GET /api/v1/devices': page([]),
+      'GET /api/v1/rooms/r-1/enrollment-codes': { status: 200, body: { items: [], serverTime: '2026-12-26T10:00:00Z' } },
       'PUT /api/v1/rooms/r-1/place': { status: 200, body: room({ buildingId: 'bu-1', floorId: 'f-0', revision: 2 }) },
       'POST /api/v1/departments/d-1/rooms': { status: 200, body: { affected: 1, changed: true } },
     });

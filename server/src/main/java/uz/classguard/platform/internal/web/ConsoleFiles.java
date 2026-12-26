@@ -129,6 +129,16 @@ class ConsoleFiles {
         return page();
     }
 
+    @GetMapping("/site-rule-levels")
+    ResponseEntity<?> siteRuleLevels() {
+        return page();
+    }
+
+    @GetMapping("/site-rule-compliance")
+    ResponseEntity<?> siteRuleCompliance() {
+        return page();
+    }
+
     @GetMapping("/policies")
     ResponseEntity<?> policies() {
         return page();
@@ -166,6 +176,11 @@ class ConsoleFiles {
 
     @GetMapping("/users")
     ResponseEntity<?> users() {
+        return page();
+    }
+
+    @GetMapping("/directory")
+    ResponseEntity<?> directory() {
         return page();
     }
 

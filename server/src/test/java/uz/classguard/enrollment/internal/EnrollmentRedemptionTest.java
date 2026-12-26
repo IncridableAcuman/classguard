@@ -184,7 +184,8 @@ class EnrollmentRedemptionTest {
         assertThat(outcome).isEqualTo(new EnrollmentRedemption.Outcome.Enrolled(deviceId, fingerprint(key),
                 NOW.plus(Duration.ofDays(90)), false));
         ArgumentCaptor<DeviceRegistration.NewDevice> facts = ArgumentCaptor.forClass(DeviceRegistration.NewDevice.class);
-        verify(devices).registerPending(eq(organization), facts.capture(), eq(NOW), eq(tokenId), eq("r-1"),
+        verify(devices).registerPending(eq(organization), facts.capture(), eq(NOW),
+                eq(DeviceRegistration.Enrollment.token(tokenId)), eq("r-1"),
                 eq(ADDRESS));
         assertThat(facts.getValue().fingerprint()).isEqualTo(fingerprint(key));
         assertThat(updates).anyMatch(u -> u.startsWith("UPDATE app.enrollment_token SET state = 'used'"));

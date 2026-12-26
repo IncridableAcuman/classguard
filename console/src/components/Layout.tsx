@@ -5,12 +5,15 @@ import { NoticeBell } from './NoticeBell';
 import {
   Briefcase,
   CircleUser,
+  Contact,
   ShieldCheck,
   UserCog,
   Building2,
   Network,
   ChevronRight,
+  ClipboardCheck,
   Globe,
+  Layers,
   KeyRound,
   LogOut,
   Menu,
@@ -44,6 +47,9 @@ interface Item {
   permission: string;
 }
 
+/** Marks an item for every signed-in user of an organization, whatever the role. */
+const ORGANIZATION_MEMBER = 'organization-member';
+
 const SECTIONS: { title: string; items: Item[] }[] = [
   {
     title: 'Fleet',
@@ -59,6 +65,8 @@ const SECTIONS: { title: string; items: Item[] }[] = [
     title: 'Protection',
     items: [
       { to: '/site-rules', label: 'Website rules', icon: Globe, permission: 'policy.read' },
+      { to: '/site-rule-levels', label: 'Rule levels', icon: Layers, permission: 'policy.read' },
+      { to: '/site-rule-compliance', label: 'Compliance', icon: ClipboardCheck, permission: 'policy.read' },
       { to: '/policies', label: 'Policies', icon: ScrollText, permission: 'policy.read' },
     ],
   },
@@ -75,7 +83,11 @@ const SECTIONS: { title: string; items: Item[] }[] = [
   },
   {
     title: 'Account',
-    items: [{ to: '/profile', label: 'Profile', icon: CircleUser, permission: '' }],
+    items: [
+      // Map 4.12: every console user of an organization (no permission); not for a platform operator.
+      { to: '/directory', label: 'Directory', icon: Contact, permission: ORGANIZATION_MEMBER },
+      { to: '/profile', label: 'Profile', icon: CircleUser, permission: '' },
+    ],
   },
 ];
 
@@ -100,7 +112,9 @@ export function Layout() {
     }
   }
 
-  const sections = SECTIONS.map((s) => ({ ...s, items: s.items.filter((i) => !i.permission || can(i.permission)) })).filter(
+  const sections = SECTIONS.map((s) => ({ ...s, items: s.items.filter((i) =>
+      i.permission === ORGANIZATION_MEMBER ? !!me?.organization : !i.permission || can(i.permission),
+    ) })).filter(
     (s) => s.items.length > 0,
   );
   const current = SECTIONS.flatMap((s) => s.items).find((i) => location.pathname.startsWith(i.to));

@@ -119,6 +119,31 @@ backoff, Windows service, `-address` when the name is not in DNS). Run on Linux 
 enroll → pending, first heartbeat → active, revoked → 401; no token in logs. Windows test steps:
 `WINDOWS_AGENT_TEST.md` (needs DK-A first, D-175).
 
+**C-7a built** (2026-12-26, not accepted, not yet run on Windows): room enrollment codes (D-176). Change file 0032
+(`app.room_enrollment_code`, `app.room_enrollment_code_use`, `lookup.room_enrollment_code`; codes and uses go with
+their room). `RoomEnrollmentCodes` and `/api/v1/rooms/{id}/enrollment-codes` (GET, POST), `DELETE
+/api/v1/room-enrollment-codes/{id}`, all `device.enroll` and limited to the rooms of the user's scope (D-186): one code
+per room, 1 to 500 uses (default 50), 7 days, 160 random bits shown once as `XXXX-XXXX-…` (Base32), SHA-256 stored,
+at most 200 open codes per organization; audit `enrollment.room_code_created`, `_cancelled`, `_used`. `POST
+/agent/v1/enroll` takes `roomCode` instead of `token`: the device is created pending **in the code's room**
+(`room.changed`); refusals `cancelled`, `expired`, `used_up` as `enrollment.refused`; the same code and key within 24
+hours give the same device without a use. Agent: `enroll -room-code CODE` or `-room-code-file FILE|-` (form checked
+before sending). Console: "Installation codes" on the room page (create, shown once with the enroll command, uses, cancel).
+Checks: RoomEnrollmentCodesDatabaseTest 5 and RoomCodeSecretsTest 3 on PostgreSQL, the enrollment tests, Go tests
+(Linux and Windows vet), Vitest `roomCodes.test.tsx` 5. Open: retention of old codes (kept with their room for now);
+the MSI with `ROOMCODE=` and `SERVER=` is C-7b.
+
+**C-7b built** (2026-12-26, not accepted, **not yet run on Windows**): the MSI (D-177). `agent/packaging/windows/
+classguard-agent.wxs` and `build-msi.sh --server NAME --ca FILE --rules-key FILE [--version V]` (Go and wixl; checked
+here with wixl 0.103: x64 package, program, server CA and rules key in `Program Files\ClassGuard\Agent`).
+`msiexec /i … /qn ROOMCODE=… [SERVER=…] [ADDRESS=…]` runs `classguard-agent.exe setup` as LocalSystem: enroll with the
+room code once (skipped on an enrolled computer, so a reinstall or a newer version keeps the device, D-178), install or
+update the service and start it. Upgrades stop the old service first (`classguard-agent stop`); removal runs
+`uninstall` (service and browser policies; the data folder with the key stays). The room code is hidden from installer
+logs (MsiHiddenProperties, HideTarget set after wixl). Test steps: `WINDOWS_AGENT_TEST.md` §2a. Open: the
+code-signing certificate (D-177, before the pilot; until then a test signature on test computers); whether removal
+should also delete the data folder.
+
 C-1 to C-4 need no open decision and can be built now. Windows agent answers: register §1.27 and §1.28; C-5a is decided and can be built; its end-to-end check runs on the Product Owner's own Windows computer after DK-A (D-175); C-7 is decided (room code D-176, MSI and signing D-177); no agent self-update in C-5 (D-178).
 
 ## 4. Open points (not decided by §1.26)

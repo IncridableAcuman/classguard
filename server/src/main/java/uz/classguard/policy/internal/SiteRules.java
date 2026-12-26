@@ -390,6 +390,13 @@ public class SiteRules implements RoomRules {
             if (!before.rooms().isEmpty()) {
                 return new Result.StateConflict("assigned");
             }
+            // Map section 7: the other levels hold the set the same way (their assignment locks the set FOR SHARE).
+            for (String table : List.of("organization_site_rules", "branch_site_rules", "group_site_rules",
+                    "device_site_rules")) {
+                if (!s.query("SELECT 1 FROM app." + table + " WHERE rule_set_id = ? LIMIT 1", id).isEmpty()) {
+                    return new Result.StateConflict("assigned");
+                }
+            }
             // Lessons (C-3) that use the set keep it too; the set row is locked, so no lesson can be added meanwhile.
             if (!s.query("SELECT 1 FROM app.room_lesson WHERE rule_set_id = ? LIMIT 1", id).isEmpty()) {
                 return new Result.StateConflict("in_lessons");
@@ -411,6 +418,24 @@ public class SiteRules implements RoomRules {
             details.put("rooms_removed", "1");
             details.put("rooms", roomName);
             details.put("reason", "room_deleted");
+            record(s, actor, requestId, address, "siterules.assignment_changed", r.getUuid("id"), r.getString("name"),
+                    details);
+        });
+        return ended.map(r -> r.getString("name"));
+    }
+
+    @Override
+    public Optional<String> endForDeletedBranch(StorageSession s, UUID branch, String branchName,
+            ConsolePrincipal actor, String requestId, String address) {
+        Optional<Row> ended = s.queryOne("DELETE FROM app.branch_site_rules a USING app.site_rule_set r"
+                + " WHERE a.branch_id = ? AND r.organization_id = a.organization_id AND r.id = a.rule_set_id"
+                + " RETURNING r.id, r.name", branch);
+        ended.ifPresent(r -> {
+            TreeMap<String, String> details = new TreeMap<>();
+            details.put("level", "branch");
+            details.put("target", branchName);
+            details.put("change", "ended");
+            details.put("reason", "branch_deleted");
             record(s, actor, requestId, address, "siterules.assignment_changed", r.getUuid("id"), r.getString("name"),
                     details);
         });

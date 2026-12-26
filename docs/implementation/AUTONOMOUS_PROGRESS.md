@@ -588,3 +588,27 @@ new network), D-184. Done as vertical slices, server and console:
 Open / to report: the factor secret key is derived from the failure-key file (HMAC label), not a separate key file;
 no QR image (no QR library offline: setup key and otpauth link instead); FR-IAM-009/4 delayed second reset (24 h)
 is not built: a password reset within 7 days of an owner factor reset is refused (FactorNotAvailable) instead.
+
+### Device map 5.12 to 5.14: hardware and system inventory (2026-12-26)
+
+FR-INV-001 as a vertical slice. Change file 0031 `app.device_inventory` (current state only, row rules, column
+rights). `PUT /agent/v1/inventory` (device key in TLS like the heartbeat; active and not a suspected copy, else 409
+`device_not_active`; facts of SRS §7.3 only, strict reader refuses others; `unchanged` without stored inventory → 409
+`inventory_needed`; a device clock more than 10 min ahead is refused). A change (not the free space) writes history
+`inventory_changed`, the first report `inventory_received`; no audit record (SRS §7.4). `GET
+/api/v1/devices/{id}/inventory` (`device.read`, room reach). Console: "Hardware and system" card on the device page
+(unknown values with their reason, collection time by the computer clock, last confirmation). Agent: package
+`inventory` (45 s after start, then every 24 h ±10 %, full facts only when changed, else `unchanged`; 5 min retry
+while not active), `sysinfo.CollectInventory` (Linux: /sys/class/dmi, /proc, statfs, os-release; Windows: SMBIOS
+type 1 by GetSystemFirmwareTable, registry, GlobalMemoryStatusEx, GetDiskFreeSpaceEx; placeholders such as "To be
+filled by O.E.M." become unknown). **Not built:** installed software (AC-07.2), health (FR-INV-002), missing updates
+(FR-INV-004), collection on request (needs tasks, FR-AGENT-006). Windows collection compiled and vetted, not run on
+Windows.
+
+### C-7a room enrollment codes (2026-12-26)
+
+D-176 as a vertical slice: change file 0032, room codes service and routes (scope-limited), `roomCode` in
+`POST /agent/v1/enroll` placing the device in the room, agent `enroll -room-code`, console "Installation codes" on the
+room page. Checks: server RoomEnrollmentCodesDatabaseTest 5/5, RoomCodeSecretsTest 3/3, enrollment tests green; Go
+tests and vet (Linux, Windows); Vitest roomCodes 5/5 and the room pages. Details: `CLASSROOM_TRACK.md` (C-7a).
+Not accepted; not run on Windows.

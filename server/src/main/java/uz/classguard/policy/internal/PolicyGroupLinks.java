@@ -46,7 +46,13 @@ public class PolicyGroupLinks implements GroupPolicies {
                 groups.toArray())) {
             found.computeIfAbsent(r.getUuid("group_id"), g -> new ArrayList<>()).add(r.getString("name"));
         }
-        found.replaceAll((g, names) -> List.copyOf(names));
+        // Map 7.8: a group's website rule set counts as an assigned policy too (it is named and confirmed on delete).
+        for (Row r : session.query("SELECT a.group_id, s.name FROM app.group_site_rules a JOIN app.site_rule_set s"
+                + " ON s.organization_id = a.organization_id AND s.id = a.rule_set_id WHERE a.group_id IN ("
+                + String.join(", ", Collections.nCopies(groups.size(), "?")) + ")", groups.toArray())) {
+            found.computeIfAbsent(r.getUuid("group_id"), g -> new ArrayList<>()).add(r.getString("name"));
+        }
+        found.replaceAll((g, names) -> names.stream().sorted(String.CASE_INSENSITIVE_ORDER).toList());
         return found;
     }
 
@@ -59,6 +65,19 @@ public class PolicyGroupLinks implements GroupPolicies {
         List<Row> sorted = new ArrayList<>(rows);
         sorted.sort((x, y) -> x.getString("name").compareToIgnoreCase(y.getString("name")));
         List<String> names = new ArrayList<>();
+        session.queryOne("DELETE FROM app.group_site_rules a USING app.site_rule_set s WHERE a.group_id = ?"
+                + " AND s.organization_id = a.organization_id AND s.id = a.rule_set_id RETURNING s.id, s.name", group)
+                .ifPresent(r -> {
+                    names.add(r.getString("name"));
+                    TreeMap<String, String> details = new TreeMap<>();
+                    details.put("level", "group");
+                    details.put("target", groupName);
+                    details.put("change", "ended");
+                    details.put("reason", "group_deleted");
+                    audit.recordInOrganization(session, new AuditRecord(requestId, ActorKind.USER, actor.actor(),
+                            actor.actorName(), address, "siterules.assignment_changed", AuditResult.SUCCESS,
+                            "site_rules", r.getUuid("id"), r.getString("name"), details));
+                });
         for (Row r : sorted) {
             String name = r.getString("name");
             names.add(name);
@@ -71,6 +90,6 @@ public class PolicyGroupLinks implements GroupPolicies {
                     actor.actorName(), address, "policy.assignment_changed", AuditResult.SUCCESS, "policy",
                     r.getUuid("id"), name.length() > 200 ? name.substring(0, 200) : name, details));
         }
-        return List.copyOf(names);
+        return names.stream().sorted(String.CASE_INSENSITIVE_ORDER).toList();
     }
 }

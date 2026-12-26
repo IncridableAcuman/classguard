@@ -91,6 +91,14 @@ class AgentRulesController {
             answer.put("applied", p.appliedChecksum() == null ? null
                     : Map.of("checksum", p.appliedChecksum(), "at", p.appliedAt().toString(),
                             "current", p.appliedChecksum().equals(p.checksum())));
+            // Map 7.10 to 7.12: every level that reaches the device, nearest first, and why the winner wins.
+            answer.put("resolution", p.resolution().steps().stream().map(step -> {
+                Map<String, Object> item = RuleLevelController.assignment(step.assignment());
+                item.put("wins", step.wins());
+                item.put("reason", step.reason());
+                return item;
+            }).toList());
+            answer.put("lessonsApply", p.resolution().lessonsApply());
             return ResponseEntity.ok(answer);
         }).orElseGet(() -> ResponseEntity.status(HttpStatus.NOT_FOUND).body(ApiError.of("not_found", "Not found.")));
     }

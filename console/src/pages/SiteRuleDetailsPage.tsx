@@ -9,6 +9,7 @@ import { ErrorState, Loading } from '../components/States';
 import { Dialog } from '../components/Dialog';
 import { useToast } from '../components/Toasts';
 import { MODE_LABEL } from './SiteRulesPage';
+import { LEVEL_LABEL } from './RuleLevelsPage';
 import { FormError } from '../components/ui/alert';
 import { Button } from '../components/ui/button';
 import { Card, CardHeader } from '../components/ui/card';
@@ -203,6 +204,20 @@ export function SiteRuleDetailsPage() {
           <ul>{s.rooms.map((r) => <li key={r.id}><Link to={`/rooms/${r.id}`}>{r.name}</Link></li>)}</ul>
         )}
         <p className="text-muted-foreground">The computers of these rooms follow the published version once the agent applies it.</p>
+        {(s.levels?.length ?? 0) > 0 && (
+          <div className="mt-3" data-testid="rule-set-levels">
+            <p className="font-medium">Also used on</p>
+            <ul>
+              {s.levels!.map((l, i) => (
+                <li key={i}>
+                  {LEVEL_LABEL[l.level]}{l.level === 'organization' ? '' : ` ${l.name}`}
+                  {l.priority !== null ? ` (priority ${l.priority})` : ''}
+                </li>
+              ))}
+            </ul>
+            <Link to="/site-rule-levels">Where website rules apply</Link>
+          </div>
+        )}
       </Card>
 
       <Card as="section" className="mt-5" aria-labelledby="versions-title">
