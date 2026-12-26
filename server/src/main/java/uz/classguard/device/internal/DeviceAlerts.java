@@ -29,6 +29,7 @@ import uz.classguard.platform.api.ConsoleAuthentication.ConsolePrincipal;
 import uz.classguard.platform.api.OrganizationId;
 import uz.classguard.platform.api.Row;
 import uz.classguard.platform.api.Storage;
+import uz.classguard.platform.api.ServiceState;
 import uz.classguard.platform.api.StorageSession;
 import uz.classguard.platform.api.UserNotices;
 
@@ -119,11 +120,12 @@ public class DeviceAlerts implements AutoCloseable {
     private final ScheduledExecutorService runner;
     private final UserNotices notices;
     private final AlertMail mail;
+    private final ServiceState services;
 
     /** Alerts with the job running on its own thread every minute. */
     public static DeviceAlerts started(Storage storage, AuditLog audit, AuditStorageState storageState,
-            UserNotices notices, AlertMail mail, Clock clock) {
-        DeviceAlerts alerts = new DeviceAlerts(storage, audit, storageState, notices, mail, clock, true);
+            UserNotices notices, AlertMail mail, ServiceState services, Clock clock) {
+        DeviceAlerts alerts = new DeviceAlerts(storage, audit, storageState, notices, mail, services, clock, true);
         alerts.runner.scheduleWithFixedDelay(alerts::runSafely, EVERY.toSeconds(), EVERY.toSeconds(),
                 TimeUnit.SECONDS);
         return alerts;
@@ -131,18 +133,19 @@ public class DeviceAlerts implements AutoCloseable {
 
     /** Alerts whose job runs only when {@link #runJob()} is called (tests); no notices, no delivery. */
     public DeviceAlerts(Storage storage, AuditLog audit, AuditStorageState storageState, Clock clock) {
-        this(storage, audit, storageState, (s, o, u, k, d, n) -> { }, null, clock, false);
+        this(storage, audit, storageState, (s, o, u, k, d, n) -> { }, null, ServiceState.NONE, clock, false);
     }
 
     /** Alerts whose job runs only when {@link #runJob()} is called (tests). */
     DeviceAlerts(Storage storage, AuditLog audit, AuditStorageState storageState, UserNotices notices,
-            AlertMail mail, Clock clock) {
-        this(storage, audit, storageState, notices, mail, clock, false);
+            AlertMail mail, ServiceState services, Clock clock) {
+        this(storage, audit, storageState, notices, mail, services, clock, false);
     }
 
     private DeviceAlerts(Storage storage, AuditLog audit, AuditStorageState storageState, UserNotices notices,
-            AlertMail mail, Clock clock, boolean ownThread) {
+            AlertMail mail, ServiceState services, Clock clock, boolean ownThread) {
         this.notices = notices;
+        this.services = services;
         this.mail = mail;
         this.storage = storage;
         this.audit = audit;
@@ -199,7 +202,8 @@ public class DeviceAlerts implements AutoCloseable {
                     failed = true;
                     LOG.warn("alert check of an organization failed: {}", e.getClass().getSimpleName());
                 }
-                if (mail != null) {
+                // Map 18.11 (D-224): the operator may turn alert e-mail off for an organization.
+                if (mail != null && services.enabled(organization, "email_alerts")) {
                     try {
                         mail.deliver(organization);
                     } catch (RuntimeException e) {
@@ -274,7 +278,7 @@ public class DeviceAlerts implements AutoCloseable {
                 fresh.add(new Opened(device, kind, e.getValue()));
                 opened++;
             }
-            boolean email = AlertMail.enabled(s);
+            boolean email = AlertMail.enabled(s) && services.enabled(organization, "email_alerts");
             if (email && !fresh.isEmpty()) {
                 mailOpened(s, organization, fresh, now);
             }
@@ -526,7 +530,8 @@ public class DeviceAlerts implements AutoCloseable {
         OrganizationId organization = organization(reader, "device.read");
         return storage.inOrganization(organization, Access.READ_ONLY, s -> new Preferences(muted(s, reader.actor()),
                 s.queryOne("SELECT email FROM app.user_alert_preference WHERE user_id = ?", reader.actor())
-                        .map(r -> r.getBoolean("email")).orElse(false), AlertMail.enabled(s)));
+                        .map(r -> r.getBoolean("email")).orElse(false),
+                AlertMail.enabled(s) && services.enabled(organization, "email_alerts")));
     }
 
     /** Replaces the muted kinds; {@code email} null keeps the e-mail choice. */

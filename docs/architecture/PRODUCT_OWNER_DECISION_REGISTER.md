@@ -584,6 +584,18 @@ licensing, 17.1 to 17.9, "so that ClassGuard can be sold as a commercial product
 | D-220 | What happens at the end and at the limit (map 17.3, 17.5)? | **Warnings from 14 days before the end; 7 days of grace after it; then read-only**: no new computer enrolls and every change in the console is refused (403 `subscription_expired`), except signing in and out, the user's own account and entering an activation code | Enrolled computers keep receiving and applying their rules (lessons are not disrupted); at the device limit only a new enrollment is refused (`device_limit_reached`) | `APPROVED` |
 | D-221 | How are payments handled (map 17.6 to 17.8)? | **Recorded by the Platform Operator**: an invoice (plan, periods, amount) is issued and later marked paid (bank transfer, cash, card or other, with a reference), which applies the plan; or cancelled | No online payment, merchant account or card data in ClassGuard now; Payme or Click come later behind the same "payment recorded" step; every step is in the audit log and in the subscription history | `APPROVED` |
 
+### 1.42 Forty-first answer: alert e-mail and escalation (map 12.7, 12.10)
+
+Answer of 2026-12-26 to two questions asked when the Product Owner sent map section 12 (notifications and alerts):
+"Umumiy SMTP (Tavsiya)", "Vaqt bo'yicha (Tavsiya)". This lifts "SMTP is a later decision" of D-182 for alert e-mail
+only, and moves escalation (NOT-03) from RELEASE 2 into the current work. Change file 0046 names these decisions
+D-218 and D-219 in its comment; those numbers belong to §1.41 and an applied change file is never changed.
+
+| ID | Question | Decision | Conditions | Status |
+|---|---|---|---|---|
+| D-225 | How are alert e-mails sent (map 12.7)? | **Through the organization's own SMTP server**: host, port 25, 465, 587 or 2525, `starttls` or `tls`, an optional user name and password, the sender address; set with `policy.manage` and the whole organization; a test e-mail goes to the asking user. Each user turns e-mail on for their own account; one e-mail per user per check lists the alerts opened on computers the user reaches, of kinds the user did not mute | Never unencrypted, the certificate and name are checked; the password is stored encrypted (AES-256-GCM, key derived from the server key of D-105) and never answered back; no connection to loopback, link-local or multicast addresses; failures are stored as fixed reasons, never the server's text; up to five attempts, history kept 30 days; changes and tests are audited | `APPROVED` |
+| D-226 | What happens to an alert nobody handles (map 12.10)? | **Escalation after a delay**: an open alert nobody acknowledged for the organization's delay (30 minutes by default, 5 to 1440, 0 = off) is marked escalated once; every active owner gets one notice in the console per check and, when e-mail is on, one e-mail listing the escalated alerts | No second escalation level; the delay is part of the alert settings (`policy.manage`, whole organization, audited) | `APPROVED` |
+
 ## 2. Not decided
 
 | ID | Question | Recommendation or answer | Latest point | Status |

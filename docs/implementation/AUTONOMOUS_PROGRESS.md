@@ -727,10 +727,21 @@ kinds) and a count in the header. Checks: DeviceAlertsDatabaseTest 3/3, RouteRul
 alerts 2/2; At019 and At107 fail only on tables and the view of other sessions.
 
 Map 12 status: 12.1, 12.2, 12.3, 12.5, 12.6, 12.8, 12.9 built for device alerts; 12.4 security as suspected copies
-(sign-in security stays in the security notices of D-182). Open for the Product Owner: 12.7 e-mail (D-182: SMTP is a
-later decision; provider, sender address and secret needed), 12.10 escalation (NOT-03, R2), Telegram or other chat
-channels (NOT-04, R2; D-168 did not choose reports and Telegram alerts). The thresholds are those of D-202, not
-configurable yet.
+(sign-in security stays in the security notices of D-182). The thresholds are those of D-202, not configurable yet.
+
+**12.7 e-mail and 12.10 escalation (D-225, D-226, 2026-12-26).** Change file 0046: `app.email_setting` (SMTP server
+of an organization, TLS only, password encrypted), `app.email_message` (queued, sent, failed; five attempts; 30 days),
+`user_alert_preference.email`, `alert_setting.escalate_after_minutes`, `device_alert.escalated_at`. `SmtpClient`
+(JDK only, STARTTLS or TLS, certificate and name checked, AUTH PLAIN, no local addresses, fixed failure reasons),
+`MailPasswordCipher`, `AlertMail` (settings, test e-mail, history, delivery in the alert job). `DeviceAlerts.check`
+queues one e-mail per user and escalates; notices go through the new `platform.api.UserNotices` into the console
+notices. Routes `GET/PUT /api/v1/email-settings`, `POST /api/v1/email-settings/test`, `GET /api/v1/email-messages`;
+alert settings and preferences got `escalateAfterMinutes`, `email`, `emailAvailable`, alerts `escalatedAt`. Console:
+"Escalated" badge, escalation delay, own e-mail choice, "E-mail server" card with test and recent e-mails; the bell is
+now "Notifications" and describes escalations. Checks: DeviceAlertsDatabaseTest 4/4, SmtpClientTest 5/5 (local TLS
+test server), architecture, contract and route tests, Vitest alerts 3/3 and notices 2/2. Not sent through a real
+SMTP provider. Open: the `email_alerts` feature flag of map 18.11 (another session) is to be honoured by delivery once
+its `ServiceState` exists. Not accepted.
 
 ### Map section 11: remote device management (D-200 to D-204, 2026-12-26)
 

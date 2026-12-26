@@ -119,7 +119,7 @@ class DeviceAlertsDatabaseTest {
                 smtp.client(material), Clock.systemUTC());
         DeviceAlerts mailing = new DeviceAlerts(storage, audit, () -> false,
                 uz.classguard.identity.internal.notice.SecurityNotices::add, mail,
-                Clock.fixed(Instant.now().minusSeconds(3600), ZoneOffset.UTC));
+                uz.classguard.platform.api.ServiceState.NONE, Clock.fixed(Instant.now().minusSeconds(3600), ZoneOffset.UTC));
         UUID boss = UUID.fromString(owner(m));
         UUID viewer = UUID.fromString(account(m, "read_only"));
         UUID quiet = UUID.fromString(account(m, "read_only"));
@@ -195,6 +195,29 @@ class DeviceAlertsDatabaseTest {
         assertThat(mail.messages(admin)).extracting(AlertMail.Message::reason)
                 .contains("alert_opened", "alert_escalated", "test");
         assertThat(mail.settings(admin).passwordSet()).isTrue();
+        // The operator turns alert e-mail off for the organization (map 18.11): nothing more is queued.
+        mail.change(admin, new AlertMail.Change(true, "localhost", 587, "starttls", "mailer", null,
+                "alerts@school.example", 2L), "r", "192.0.2.1");
+        DeviceAlerts barred = new DeviceAlerts(storage, audit, () -> false, (s, o, u, k, d, n) -> { }, mail,
+                new uz.classguard.platform.api.ServiceState() {
+                    @Override
+                    public java.util.Optional<Maintenance> maintenance() {
+                        return java.util.Optional.empty();
+                    }
+
+                    @Override
+                    public Set<String> disabledFeatures(OrganizationId organization) {
+                        return Set.of("email_alerts");
+                    }
+
+                    @Override
+                    public void refresh() {
+                    }
+                }, Clock.fixed(Instant.now().minusSeconds(3600), ZoneOffset.UTC));
+        sample(device(m, "Mail-PC-02", "now()", false), m, 98);
+        String before = org(m, "SELECT count(*) FROM app.email_message;");
+        assertThat(barred.check(m).opened()).isEqualTo(1);
+        assertThat(org(m, "SELECT count(*) FROM app.email_message;")).isEqualTo(before);
         // Another organization sees neither the server nor the e-mails.
         ConsolePrincipal other = user(b, UUID.fromString(owner(b)), "device.read", "policy.manage");
         assertThat(mail.settings(other).configured()).isFalse();

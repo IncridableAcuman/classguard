@@ -92,8 +92,9 @@ class DeviceConfiguration {
     /** Alerts on devices and their job (map section 12). */
     @Bean(destroyMethod = "close")
     DeviceAlerts deviceAlerts(Storage storage, AuditLog audit, AuditStorageState storageState,
-            uz.classguard.platform.api.UserNotices notices, AlertMail mail) {
-        return DeviceAlerts.started(storage, audit, storageState, notices, mail, Clock.systemUTC());
+            uz.classguard.platform.api.UserNotices notices, AlertMail mail,
+            uz.classguard.platform.api.ServiceState services) {
+        return DeviceAlerts.started(storage, audit, storageState, notices, mail, services, Clock.systemUTC());
     }
 
     /** E-mail of alerts (map 12.7, D-225): the password key is derived from the server key file of D-105. */
