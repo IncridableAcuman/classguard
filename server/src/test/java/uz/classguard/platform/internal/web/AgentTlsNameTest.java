@@ -86,7 +86,7 @@ class AgentTlsNameTest {
                 agent.serverCertificate(), agent.serverKey()));
         tomcat.setConnector(connector);
         Context context = tomcat.addContext("", directory.toString());
-        Tomcat.addServlet(context, "echo", new HttpServlet() {
+        org.apache.catalina.Wrapper echo = Tomcat.addServlet(context, "echo", new HttpServlet() {
             @Override
             protected void doGet(HttpServletRequest request, HttpServletResponse response) throws IOException {
                 String key = DeviceKeys.fromConnection(request.getAttribute(DeviceKeys.CERTIFICATE_ATTRIBUTE))
@@ -95,7 +95,7 @@ class AgentTlsNameTest {
                 response.getWriter().write("key=" + key + " host=" + request.getServerName());
             }
         });
-        context.addServletMappingDecoded("/*", "echo");
+        echo.addMapping("/*");
         tomcat.start();
         port = connector.getLocalPort();
     }

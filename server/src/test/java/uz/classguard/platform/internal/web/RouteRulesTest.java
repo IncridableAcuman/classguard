@@ -92,7 +92,9 @@ class RouteRulesTest {
             // M4-0 (D-155): token management only; no agent route (D-110).
             Map.entry("POST /api/v1/enrollment-tokens", "device.enroll"),
             Map.entry("GET /api/v1/enrollment-tokens", "device.enroll"),
-            Map.entry("DELETE /api/v1/enrollment-tokens/{id}", "device.enroll")));
+            Map.entry("DELETE /api/v1/enrollment-tokens/{id}", "device.enroll"),
+            // SRS §6.3 agent API: the proof is the enrollment token with the device key (D-110 option A, D-158).
+            Map.entry("POST /agent/v1/enroll", "OPEN")));
 
     private static final RecentVerification NEVER = p -> false;
     private static final RecentVerification ALWAYS = p -> true;

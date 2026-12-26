@@ -25,7 +25,8 @@ public enum FailureFamily {
     /** True when the action belongs to this family. */
     public boolean contains(String action) {
         return switch (this) {
-            case SIGN_IN -> action.startsWith("signin.") && !action.equals("signin.succeeded");
+            // The success is the only signin action outside this family.
+            case SIGN_IN -> action.startsWith("signin.") && !action.substring("signin.".length()).equals("succeeded");
             case ENROLLMENT -> action.equals("enrollment.refused");
         };
     }
