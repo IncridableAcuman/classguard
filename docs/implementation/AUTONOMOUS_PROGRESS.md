@@ -454,5 +454,6 @@ room; a branch with rooms cannot be deleted; deleting a room frees its devices. 
 (`branch.*`, `room.*`), routes under `/api/v1/branches` and `/api/v1/rooms` (read with `device.read`, change with
 `group.manage`), devices filtered by `roomId`; console pages Rooms and Room details; OpenAPI. Checks without Docker:
 server 750 tests, 0 failed, 3 skipped (need the container), `DeviceRoomsDatabaseTest` 5/5; console type check, Vitest
-91/91, build. **Not yet tested:** no console unit tests for the two room pages, no controller test, no Playwright run
-for rooms. Decision: D-165 (register §1.26). Not accepted.
+99/99 (with `rooms.test.tsx`), build; Playwright 37/37 (with `rooms.spec.ts`: create, duplicate, rename, add and remove
+a computer, read-only role, other organization, delete and audit) after migrating a database with rows to version 21.
+No controller unit test (covered by the route and Playwright tests). Decision: D-165 (register §1.26). Not accepted.
