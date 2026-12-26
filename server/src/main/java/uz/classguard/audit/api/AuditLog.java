@@ -34,10 +34,13 @@ public interface AuditLog {
     StoredAuditRecord recordInPlatform(StorageSession session, AuditRecord record);
 
     /**
-     * FR-AUD-004/1: stores a single record of a failed sign-in only while the log of the session's context has fewer
-     * than {@code perHour} such records in the present UTC hour and fewer than {@code perDay} in the present UTC day
-     * (actions starting with {@code signin.}, except success). The chain is locked first, so the limit also holds for
-     * parallel requests (criterion 7).
+     * FR-AUD-004/1: stores a single failure record only while the log of the session's context has fewer than
+     * {@code perHour} records of the same family in the present UTC hour and fewer than {@code perDay} in the present
+     * UTC day. Two families have their own count: failed sign-ins (actions starting with {@code signin.}, except
+     * success) and refused enrollments ({@code enrollment.refused}, D-160). The chain is locked first, so the limit also
+     * holds for parallel requests (criterion 7).
+     *
+     * @throws IllegalArgumentException for an action of neither family
      *
      * @return the stored record, or empty when the limit is reached (the caller then counts the event)
      */

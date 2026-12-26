@@ -69,7 +69,7 @@ final class ConsoleRequestFilter extends OncePerRequestFilter {
     }
 
     /** A request whose body was already read, within the limit. */
-    private static final class ReadBody extends HttpServletRequestWrapper {
+    static final class ReadBody extends HttpServletRequestWrapper {
 
         private final byte[] body;
 
