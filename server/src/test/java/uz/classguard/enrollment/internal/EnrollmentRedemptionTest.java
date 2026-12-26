@@ -328,6 +328,18 @@ class EnrollmentRedemptionTest {
     }
 
     @Test
+    void aRepeatIsASuccessAndDoesNotCountForTheLimit() {
+        // Found in the M4-1 end-to-end run: an agent that repeats after a lost answer must not use up its limit.
+        tokenRow = token("used", NOW.minus(Duration.ofHours(2)), deviceId);
+        when(devices.present(organization, deviceId, fingerprint(key), NOW)).thenReturn(Optional.of(
+                new DeviceRegistration.Present(deviceId, "pending", true, NOW.plus(Duration.ofDays(89)))));
+        for (int i = 0; i < 15; i++) {
+            assertThat(redeem(TOKEN, key, key)).isInstanceOf(EnrollmentRedemption.Outcome.Enrolled.class);
+        }
+        assertThat(failures).isEmpty();
+    }
+
+    @Test
     void invalidFactsAre422BeforeTheTokenIsLookedUp() {
         when(devices.check(any())).thenThrow(new DeviceRegistration.InvalidFact("os"));
         assertThat(redeem(TOKEN, key, key)).isEqualTo(new EnrollmentRedemption.Outcome.Invalid("os"));

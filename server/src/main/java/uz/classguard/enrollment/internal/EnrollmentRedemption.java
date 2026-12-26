@@ -124,8 +124,8 @@ public class EnrollmentRedemption {
         boolean counts = true;
         try {
             Outcome outcome = decide(request, connectionCertificates, address, requestId);
-            counts = !(outcome instanceof Outcome.Invalid)
-                    && !(outcome instanceof Outcome.Enrolled e && !e.repeated());
+            // D-159 counts failures only: a repeat (PA-11) is a success and needs the token and the private key.
+            counts = !(outcome instanceof Outcome.Invalid) && !(outcome instanceof Outcome.Enrolled);
             return outcome;
         } catch (RuntimeException e) {
             counts = false; // 503 or 500: not a failure of the caller
