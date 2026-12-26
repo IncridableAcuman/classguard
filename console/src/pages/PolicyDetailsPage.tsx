@@ -61,7 +61,7 @@ export function PolicyDetailsPage() {
 
       <StatusCard policy={p} />
 
-      <div className="grid">
+      <div className="card-grid">
         <DraftCard policy={p} manage={manage} onSaved={refresh} onPublish={() => setOpen('publish')} />
         <AssignmentsCard policy={p} manage={manage} onChange={() => setOpen('assign')} />
       </div>

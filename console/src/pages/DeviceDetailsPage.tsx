@@ -98,7 +98,7 @@ export function DeviceDetailsPage() {
         </div>
       )}
 
-      <div className="grid">
+      <div className="card-grid">
         <div className="card">
           <h2>Identity</h2>
           <dl className="facts">
