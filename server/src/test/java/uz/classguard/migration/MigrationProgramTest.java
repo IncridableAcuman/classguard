@@ -72,7 +72,7 @@ class MigrationProgramTest {
               FROM app.databasechangelog
             ORDER BY 1;""";
 
-    /** Change sets of the product change log (files 0001 to 0018; 0003 has two). */
+    /** Change sets of the product change log (files 0001 to 0019; 0003 has two). */
     private static final int CHANGE_SETS = 20;
 
     private static TestDatabase database;
