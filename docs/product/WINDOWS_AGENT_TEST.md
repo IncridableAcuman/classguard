@@ -3,20 +3,27 @@
 | Field | Value |
 |---|---|
 | Date | 2026-12-26 |
-| Status | Ready to prepare. **Not run on Windows yet.** Not accepted. |
+| Status | Linux side prepared (scripts, step 1 done); steps 2 to 5 are the Product Owner's. **Not run on Windows yet.** Not accepted. |
 | What is tested | `classguard-agent.exe` enrolls the computer, runs as the service `ClassGuardAgent`, the device becomes `active` within about 30 s, the console shows the account signed in now and warns when it is an administrator (D-157, D-169, D-171, D-173, D-174) |
 | Checked already | On Linux against the insecure-test server: enroll → `pending`, first heartbeat → `active` with `device.activated`, a revoked device gets 401 and the agent waits 5 s, 10 s, …; no token in the server log or the agent files |
 
-## 1. Before (Linux side, needs `sudo`; prepared with the developer)
+## 1. Before: the Linux side (scripts in `database/lan-test/`)
 
-D-120 ends for this run, because the agent name becomes reachable from the network:
+D-120 ends for this run (the agent name becomes reachable from the network). D-179: only the agent port 8444 on the
+LAN address answers, and only agent routes; the console stays on `https://localhost:8443`. D-180: the database
+`classguard_lan` in the existing PostgreSQL 18 cluster on 5432; the other databases there are not touched.
 
-1. The server runs as its own user `classguard-server` (DK-A: not in `docker`, no `sudo`), started by systemd with
-   `User=classguard-server` and `NoNewPrivileges=true`; only test data.
-2. A test certificate for the server's agent name on the local network (for example `agent.classguard.lan`), signed by
-   the test authority `ca.crt`; the server listens on the computer's LAN address.
-3. The firewall allows that port only from the local network.
-4. An enrollment token from the console (Devices → Enrollment tokens), saved in a file `token.txt`.
+| Step | Who | Command |
+|---|---|---|
+| 1 | developer (done 2026-12-26) | `database/lan-test/prepare-certificates.sh agent.classguard.lan 192.168.88.241` — test authority, certificates for the database, the console and the agent name, secrets in `~/.config/classguard/lan-test` |
+| 2 | **Product Owner, sudo** | `sudo database/lan-test/install.sh ~/.config/classguard/lan-test <WINDOWS-IP>` — user `classguard-server` (not in docker, sudo, adm), program in `/opt/classguard/server`, secrets in `/etc/classguard/server`, the cluster's TLS certificate (valid for 127.0.0.1 and localhost) and two `hostssl` lines for the ClassGuard accounts only (a copy `pg_hba.conf.before-classguard` is kept), ufw rule for the Windows computer if ufw is active, the systemd unit enabled but not started |
+| 3 | developer | `database/lan-test/prepare-database.sh` — database, roles, test mark, migration, the test school `sinov` with `owner@sinov.test` (password in `~/.config/classguard/lan-test/owner-password`) |
+| 4 | **Product Owner, sudo** | `sudo systemctl start classguard-server`; check with `systemctl status classguard-server` |
+| 5 | Product Owner | Console `https://localhost:8443` (trust `ca.crt` in the browser or accept the warning): organization `sinov`, then Devices → Enrollment tokens → one token, saved as `token.txt`; copy `ca.crt` and `classguard-agent.exe` (built with `GOOS=windows go build ./cmd/classguard-agent` in `agent/`) to the Windows computer |
+
+Note for step 2: a client of another database in that cluster that checks the server certificate by the computer's
+name (`sslmode=verify-full`) would now see the ClassGuard test certificate; clients with the default `prefer` or
+`require` are not affected.
 
 ## 2. On the Windows computer (PowerShell as administrator)
 
@@ -26,7 +33,7 @@ Windows 10 22H2 or Windows 11, 64-bit (D-28). The program is not signed yet (D-1
 New-Item -ItemType Directory "C:\Program Files\ClassGuard" | Out-Null
 # copy classguard-agent.exe, ca.crt and token.txt into that folder, then:
 cd "C:\Program Files\ClassGuard"
-.\classguard-agent.exe enroll -server agent.classguard.lan:8443 -address <LINUX-IP>:8443 -ca ca.crt -token-file token.txt
+.\classguard-agent.exe enroll -server agent.classguard.lan:8444 -address 192.168.88.241:8444 -ca ca.crt -token-file token.txt
 Remove-Item token.txt
 .\classguard-agent.exe install
 Start-Service ClassGuardAgent
@@ -59,3 +66,16 @@ Stop-Service ClassGuardAgent
 takeown /f C:\ProgramData\ClassGuard /r /d y; icacls C:\ProgramData\ClassGuard /grant Administrators:F /t
 Remove-Item -Recurse C:\ProgramData\ClassGuard, "C:\Program Files\ClassGuard"
 ```
+
+On Linux (sudo): stop the test server and give the cluster its earlier settings back.
+
+```bash
+sudo systemctl disable --now classguard-server
+sudo rm /etc/systemd/system/classguard-server.service && sudo systemctl daemon-reload
+sudo -u postgres psql -p 5432 -c "ALTER SYSTEM RESET ssl_cert_file" -c "ALTER SYSTEM RESET ssl_key_file"
+sudo cp -p /etc/postgresql/18/main/pg_hba.conf.before-classguard /etc/postgresql/18/main/pg_hba.conf
+sudo -u postgres psql -p 5432 -c "SELECT pg_reload_conf()"
+sudo ufw delete allow from <WINDOWS-IP> to 192.168.88.241 port 8444 proto tcp   # only if ufw was active
+```
+
+The database `classguard_lan` and the user `classguard-server` may stay for the next test.

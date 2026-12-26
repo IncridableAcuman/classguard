@@ -553,3 +553,16 @@ uid and 0700. Checks: go vet Linux and Windows, go test (new state tests; the Wi
 needs a Windows computer), Windows amd64 build; real Linux agent against the insecure-test server: a link in place of
 the folder is refused with nothing written, a 0777 folder of the same user is tightened to 0700, enroll and heartbeat
 → active. **Not run on Windows** (D-175 test steps updated). Not accepted.
+
+### LAN test of the Windows agent: Linux side (2026-12-26)
+
+PO answers (register §1.31): D-179 only an agent port on the LAN, D-180 database in the existing 5432 cluster. Code
+(in bd8f64c by a parallel session's path commit, tests green): `classguard.agent.network-address`/`network-port`
+(one IPv4 address, not wildcard or loopback, own port), an own Tomcat connector that knows only the agent TLS name,
+`AgentNameFilter` refuses on that port everything but agent routes on the agent name (also with a console TLS name and
+Host). Tests: ConfigurationValidatorTest, AgentNameFilterTest, AgentTlsNameTest (the network connector never shows the
+console certificate). Scripts `database/lan-test/`: prepare-certificates (done: CA, database/console/agent
+certificates for agent.classguard.lan and 192.168.88.241), install (root: user classguard-server, /opt and
+/etc/classguard/server, cluster TLS certificate and hostssl lines, ufw, hardened systemd unit), prepare-database
+(classguard_lan, roles, test mark, migration, test school). A local run of the server on the LAN address was stopped
+by the session's safety check; the real run is the PO's step 2 to 4 in `WINDOWS_AGENT_TEST.md`.

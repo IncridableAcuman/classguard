@@ -1,0 +1,46 @@
+# LAN test of the Windows agent (D-175, D-179): the insecure-test server as its own user (DK-A). Test data only.
+# Installed by database/lan-test/install.sh, which replaces @AGENT_NAME@ and @AGENT_IP@.
+[Unit]
+Description=ClassGuard server (insecure test build, LAN test of the Windows agent)
+After=network-online.target postgresql.service
+Wants=network-online.target
+
+[Service]
+Type=simple
+User=classguard-server
+Group=classguard-server
+WorkingDirectory=/opt/classguard/server
+ExecStart=/usr/bin/java -Xmx512m -cp /opt/classguard/server/classguard-insecure-test.jar:/opt/classguard/server/lib/* \
+    uz.classguard.insecure.InsecureTestApplication \
+    --classguard.server.address=127.0.0.1 --classguard.server.port=8443 \
+    --classguard.tls.certificate-file=/etc/classguard/server/console.crt \
+    --classguard.tls.private-key-file=/etc/classguard/server/console.key \
+    --classguard.database.application.url=jdbc:postgresql://127.0.0.1:5432/classguard_lan \
+    --classguard.database.application.username=classguard_app \
+    --classguard.database.application.password-file=/etc/classguard/server/app-db \
+    --classguard.database.ca-certificate-file=/etc/classguard/server/ca.crt \
+    --classguard.sign-in.failure-key-file=/etc/classguard/server/failure-key \
+    --classguard.agent.server-name=@AGENT_NAME@ \
+    --classguard.agent.certificate-file=/etc/classguard/server/agent.crt \
+    --classguard.agent.private-key-file=/etc/classguard/server/agent.key \
+    --classguard.agent.network-address=@AGENT_IP@ --classguard.agent.network-port=8444 \
+    --classguard.console.directory=/opt/classguard/server/console
+Restart=on-failure
+RestartSec=10
+NoNewPrivileges=yes
+CapabilityBoundingSet=
+AmbientCapabilities=
+ProtectSystem=strict
+ProtectHome=yes
+PrivateTmp=yes
+PrivateDevices=yes
+ProtectKernelTunables=yes
+ProtectKernelModules=yes
+ProtectControlGroups=yes
+RestrictAddressFamilies=AF_INET AF_INET6 AF_UNIX
+RestrictNamespaces=yes
+LockPersonality=yes
+UMask=0077
+
+[Install]
+WantedBy=multi-user.target
