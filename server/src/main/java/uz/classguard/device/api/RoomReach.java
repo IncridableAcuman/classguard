@@ -12,7 +12,10 @@ import uz.classguard.platform.api.StorageSession;
  */
 public interface RoomReach {
 
-    /** The given rooms that exist, with their names, locked against deletion until the end of the transaction. */
+    /**
+     * The given rooms that exist, with their names, locked (in the order of their identity) against deletion and
+     * against a parallel change of the same rooms until the end of the transaction.
+     */
     Map<UUID, String> lockExisting(StorageSession session, Collection<UUID> rooms);
 
     /** Names of the given rooms that exist (no lock). */

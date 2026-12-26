@@ -19,6 +19,13 @@ class SiteEntriesTest {
         // Internationalized names become their ASCII form, so equal names compare equal.
         assertThat(SiteEntries.domain("o'yin.uz")).isNull();
         assertThat(SiteEntries.domain("пример.рф")).isEqualTo("xn--e1afmkfd.xn--p1ai");
+        // Names that IDNA2003 (java.net.IDN) and the browsers map differently are refused, never mapped to another site.
+        assertThat(SiteEntries.domain("faß.de")).isNull();
+        assertThat(SiteEntries.domain("FAẞ.de")).isNull();
+        assertThat(SiteEntries.domain("σοφος\u03c2.gr")).isNull();
+        assertThat(SiteEntries.domain("a\u200db.com")).isNull();
+        assertThat(SiteEntries.page("https://faß.de/x")).isNull();
+        assertThat(SiteEntries.domain("fass.de")).isEqualTo("fass.de");
     }
 
     @Test

@@ -16,7 +16,8 @@ import java.util.regex.Pattern;
  * Accepted input: {@code YouTube.com}, {@code *.youtube.com}, {@code https://youtube.com/}, {@code www.youtube.com}
  * stays as written (it covers only that name and its subdomains). Stored in lower case, internationalized names as
  * ASCII ({@code IDN}); at least two labels of 1 to 63 letters, digits or hyphens (not at an end), at most 253
- * characters; a top label of letters (or {@code xn--}); no address made of numbers.</li>
+ * characters; a top label of letters (or {@code xn--}); no address made of numbers; no name with a character that
+ * IDNA2003 and the browsers' UTS-46 map differently ({@code ß}, {@code ς}, zero width joiner and non-joiner).</li>
  * <li>A <b>page</b> is one address: host and path, with the query if given, without scheme and fragment, for example
  * {@code youtube.com/watch?v=abc}. A path of only {@code /} is a domain, not a page. At most 2,000 characters.</li>
  * <li>Repeated entries are kept once, in the order of the first one; at most 1,000 entries together.</li>
@@ -30,6 +31,8 @@ final class SiteEntries {
     private static final Pattern LABEL = Pattern.compile("[a-z0-9]([a-z0-9-]{0,61}[a-z0-9])?");
     private static final Pattern TOP = Pattern.compile("[a-z]{2,63}|xn--[a-z0-9-]{1,59}");
     private static final Pattern PATH = Pattern.compile("[\\x21-\\x7e]*");
+    /** Sharp s, final sigma, zero width non-joiner and joiner: mapped differently by IDNA2003 and UTS-46. */
+    private static final String DEVIATIONS = "\u00df\u03c2\u200c\u200d";
 
     private SiteEntries() {
     }
@@ -136,6 +139,11 @@ final class SiteEntries {
 
     private static String host(String v) {
         if (v.isEmpty() || v.length() > 253 || v.contains("@") || v.contains(":")) {
+            return null;
+        }
+        // java.net.IDN follows IDNA2003, browsers UTS-46/IDNA2008. For the deviation characters the two give other
+        // names (faß.de: fass.de against xn--fa-hia.de), so a rule would hit the wrong site: such names are refused.
+        if (v.chars().anyMatch(c -> DEVIATIONS.indexOf(c) >= 0)) {
             return null;
         }
         String ascii;

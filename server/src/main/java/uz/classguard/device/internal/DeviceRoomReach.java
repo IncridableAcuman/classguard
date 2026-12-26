@@ -18,7 +18,9 @@ public class DeviceRoomReach implements RoomReach {
 
     @Override
     public Map<UUID, String> lockExisting(StorageSession session, Collection<UUID> rooms) {
-        return names(session, rooms, " FOR SHARE");
+        // FOR UPDATE, not FOR SHARE: two transactions that assign one room in parallel queue here, so the second
+        // sees the first one's row and moves it instead of failing on the room's primary key (23505).
+        return names(session, rooms, " FOR UPDATE");
     }
 
     @Override
