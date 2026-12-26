@@ -31,6 +31,9 @@ import org.springframework.test.web.servlet.MockMvc;
 import org.springframework.test.web.servlet.setup.MockMvcBuilders;
 import uz.classguard.enrollment.internal.EnrollmentInvalid;
 import uz.classguard.enrollment.internal.EnrollmentTokens;
+import uz.classguard.enrollment.internal.UserMinuteLimit;
+import java.time.Clock;
+import java.time.ZoneOffset;
 import uz.classguard.platform.api.ConsoleAuthentication.ConsolePrincipal;
 import uz.classguard.platform.api.OrganizationId;
 
@@ -47,7 +50,8 @@ class EnrollmentTokenControllerTest {
     @BeforeEach
     void setUp() {
         // Same reading rule as the server (application.properties: fail-on-unknown-properties, AT-084).
-        mvc = MockMvcBuilders.standaloneSetup(new EnrollmentTokenController(tokens))
+        mvc = MockMvcBuilders.standaloneSetup(new EnrollmentTokenController(tokens,
+                new UserMinuteLimit(Clock.fixed(NOW, ZoneOffset.UTC))))
                 .setMessageConverters(new JacksonJsonHttpMessageConverter(JsonMapper.builder()
                         .enable(DeserializationFeature.FAIL_ON_UNKNOWN_PROPERTIES).build()))
                 .setCustomArgumentResolvers(new AuthenticationPrincipalArgumentResolver()).build();
@@ -82,7 +86,7 @@ class EnrollmentTokenControllerTest {
     void theListNeverContainsAValueOrHash() throws Exception {
         when(tokens.list(admin, "expired", null, null)).thenReturn(new EnrollmentTokens.Page(List.of(
                 new EnrollmentTokens.Listed(id, null, "expired", NOW, "Admin", NOW.plusSeconds(86_400), null, null,
-                        null)), null));
+                        null, null)), null));
 
         String body = mvc.perform(get("/api/v1/enrollment-tokens").param("state", "expired"))
                 .andExpect(status().isOk())
@@ -145,5 +149,17 @@ class EnrollmentTokenControllerTest {
                 .andReturn().getResponse().getContentAsString();
         assertThat(body).doesNotContain(VALUE);
         verifyNoInteractions(tokens);
+    }
+
+    /** D-159: the token routes fall under the console limit of 300 requests per user per minute. */
+    @Test
+    void the301stRequestOfAUserInOneMinuteGets429WithAWaitingTime() throws Exception {
+        when(tokens.list(admin, null, null, null)).thenReturn(new EnrollmentTokens.Page(List.of(), null));
+        for (int i = 0; i < UserMinuteLimit.PER_MINUTE; i++) {
+            mvc.perform(get("/api/v1/enrollment-tokens")).andExpect(status().isOk());
+        }
+        mvc.perform(get("/api/v1/enrollment-tokens")).andExpect(status().isTooManyRequests())
+                .andExpect(jsonPath("$.code").value("limit_reached"))
+                .andExpect(header().exists("Retry-After"));
     }
 }

@@ -37,6 +37,9 @@ final class DeviceAnswers {
         item.put("ownership", d.ownership());
         item.put("groups", d.groups().stream().map(g -> Map.of("id", g.id().toString(), "name", g.name())).toList());
         item.put("keyProtection", d.keyProtection());
+        item.put("keyFingerprint", d.keyFingerprint());
+        item.put("credentialStartedAt", d.credentialStartedAt() == null ? null : d.credentialStartedAt().toString());
+        item.put("credentialExpiresAt", d.credentialExpiresAt() == null ? null : d.credentialExpiresAt().toString());
         item.put("suspectedCopy", d.suspectedCopy());
         item.put("possibleEarlierDevice", d.possibleEarlierDevice() == null ? null
                 : d.possibleEarlierDevice().toString());

@@ -39,11 +39,11 @@ final class DeviceEnrollment implements DeviceRegistration {
     @Override
     public Optional<Existing> find(StorageSession session, UUID deviceId) {
         requireOrganization(session);
-        return session.queryOne("SELECT d.id, d.name, d.state, c.fingerprint, c.expires_at FROM app.device d"
-                + " LEFT JOIN app.device_credential c ON c.organization_id = d.organization_id AND c.device_id = d.id"
-                + " AND c.ended_at IS NULL WHERE d.id = ? ORDER BY c.started_at DESC NULLS LAST LIMIT 1", deviceId)
-                .map(r -> new Existing(r.getUuid("id"), r.getString("name"), r.getString("state"),
-                        r.getString("fingerprint"), r.getInstant("expires_at")));
+        return session.queryOne("SELECT d.id, d.name, d.state, c.fingerprint, c.expires_at, c.ended_at"
+                + " FROM app.device d LEFT JOIN app.device_credential c ON c.organization_id = d.organization_id"
+                + " AND c.device_id = d.id WHERE d.id = ? ORDER BY c.started_at DESC NULLS LAST, c.id LIMIT 1",
+                deviceId).map(r -> new Existing(r.getUuid("id"), r.getString("name"), r.getString("state"),
+                        r.getString("fingerprint"), r.getInstant("expires_at"), r.getInstant("ended_at") != null));
     }
 
     private static void requireOrganization(StorageSession session) {

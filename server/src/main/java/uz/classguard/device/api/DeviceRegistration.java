@@ -32,8 +32,12 @@ public interface DeviceRegistration {
     record Enrolled(UUID deviceId, String name, String fingerprint, Instant credentialExpiresAt) {
     }
 
-    /** The device a used token created, with the state and present credential needed for a repeat (FR-DEV-002/4). */
-    record Existing(UUID deviceId, String name, String state, String fingerprint, Instant credentialExpiresAt) {
+    /**
+     * The device a used token created, with its state and its latest credential (also an ended one, so that a revoked
+     * device is recognized), as needed for a repeat (FR-DEV-002/4).
+     */
+    record Existing(UUID deviceId, String name, String state, String fingerprint, Instant credentialExpiresAt,
+            boolean credentialEnded) {
     }
 
     /**
@@ -42,7 +46,7 @@ public interface DeviceRegistration {
      */
     Enrolled register(StorageSession session, Facts facts, String fingerprint, Instant now);
 
-    /** The device with this identity and its present (not ended) credential, if any. */
+    /** The device with this identity and its latest credential, if any. */
     Optional<Existing> find(StorageSession session, UUID deviceId);
 
     /**

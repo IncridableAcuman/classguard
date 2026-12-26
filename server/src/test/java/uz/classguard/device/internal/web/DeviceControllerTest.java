@@ -108,12 +108,16 @@ class DeviceControllerTest {
         UUID group = UUID.randomUUID();
         when(directory.details(admin, id)).thenReturn(Optional.of(new DeviceDirectory.Details(
                 new DeviceDirectory.Listed(id, "PC", "linux", "never_connected", false, null, "revoked", null),
-                "24.04", "corporate", List.of(new DeviceDirectory.GroupRef(group, "Lab")), null, false, null,
+                "24.04", "corporate", List.of(new DeviceDirectory.GroupRef(group, "Lab")), "file", "ab".repeat(32),
+                NOW.minusSeconds(60), NOW.plusSeconds(90L * 86_400), false, null,
                 NOW.minusSeconds(60), null, NOW, null, null, null, 3)));
         mvc.perform(get("/api/v1/devices/" + id)).andExpect(status().isOk())
                 .andExpect(jsonPath("$.state").value("revoked"))
                 .andExpect(jsonPath("$.ownership").value("corporate"))
                 .andExpect(jsonPath("$.groups[0].name").value("Lab"))
+                .andExpect(jsonPath("$.keyProtection").value("file"))
+                .andExpect(jsonPath("$.keyFingerprint").value("ab".repeat(32)))
+                .andExpect(jsonPath("$.credentialExpiresAt").value(NOW.plusSeconds(90L * 86_400).toString()))
                 .andExpect(jsonPath("$.revokedAt").value(NOW.toString()))
                 .andExpect(jsonPath("$.revision").value(3));
     }

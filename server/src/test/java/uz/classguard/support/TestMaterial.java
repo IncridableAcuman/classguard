@@ -30,6 +30,11 @@ public final class TestMaterial implements AutoCloseable {
     private Path caCertificate;
     private Path serverCertificate;
     private Path serverKey;
+    private Path agentCertificate;
+    private Path agentKey;
+
+    /** The agent TLS name of the test runs (D-158). It resolves to ::1 on this machine; clients connect to 127.0.0.1. */
+    public static final String AGENT_NAME = "agent.localhost";
 
     private TestMaterial(Path root) throws IOException {
         this.root = root;
@@ -77,8 +82,11 @@ public final class TestMaterial implements AutoCloseable {
     /** All fake secret values written so far; used to search logs and messages for leaks. */
     public List<String> secretValues() {
         List<String> values = new ArrayList<>(secretValues.values());
-        if (serverKey != null) {
-            try (Stream<String> lines = Files.lines(serverKey)) {
+        for (Path key : new Path[] {serverKey, agentKey}) {
+            if (key == null) {
+                continue;
+            }
+            try (Stream<String> lines = Files.lines(key)) {
                 lines.filter(line -> !line.startsWith("-----")).forEach(values::add);
             } catch (IOException e) {
                 throw new UncheckedIOException(e);
@@ -112,6 +120,16 @@ public final class TestMaterial implements AutoCloseable {
                     "-keyout", "server.key", "-out", "server.csr", "-subj", "/CN=" + serverName);
             run(tls, "openssl", "x509", "-req", "-in", "server.csr", "-CA", "ca.crt", "-CAkey", "ca.key",
                     "-CAcreateserial", "-out", "server.crt", "-days", "1", "-extfile", "server.ext");
+            // The agent name of D-158 gets its own certificate from the same test authority.
+            Files.writeString(tls.resolve("agent.ext"), "basicConstraints=CA:FALSE\nkeyUsage=critical,digitalSignature\n"
+                    + "extendedKeyUsage=serverAuth\nsubjectAltName=DNS:" + AGENT_NAME + "\n");
+            run(tls, "openssl", "req", "-newkey", "ec", "-pkeyopt", "ec_paramgen_curve:P-256", "-nodes",
+                    "-keyout", "agent.key", "-out", "agent.csr", "-subj", "/CN=" + AGENT_NAME);
+            run(tls, "openssl", "x509", "-req", "-in", "agent.csr", "-CA", "ca.crt", "-CAkey", "ca.key",
+                    "-CAcreateserial", "-out", "agent.crt", "-days", "1", "-extfile", "agent.ext");
+            agentKey = tls.resolve("agent.key");
+            Files.setPosixFilePermissions(agentKey, PosixFilePermissions.fromString("rw-------"));
+            agentCertificate = tls.resolve("agent.crt");
             Files.delete(tls.resolve("ca.key")); // the test authority signs once; its key is not kept
             serverKey = tls.resolve("server.key");
             Files.setPosixFilePermissions(serverKey, PosixFilePermissions.fromString("rw-------"));
@@ -133,6 +151,21 @@ public final class TestMaterial implements AutoCloseable {
 
     public Path serverKey() {
         return serverKey;
+    }
+
+    public Path agentCertificate() {
+        return agentCertificate;
+    }
+
+    public Path agentKey() {
+        return agentKey;
+    }
+
+    /** The three settings of the agent TLS name (D-158). */
+    public List<String> agentArguments() {
+        return List.of("--classguard.agent.server-name=" + AGENT_NAME,
+                "--classguard.agent.tls.certificate-file=" + agentCertificate,
+                "--classguard.agent.tls.private-key-file=" + agentKey);
     }
 
     /**
@@ -158,6 +191,29 @@ public final class TestMaterial implements AutoCloseable {
                 "--classguard.database.application.username=" + TestDatabase.APP_ROLE,
                 "--classguard.database.application.password-file=" + app,
                 "--classguard.database.ca-certificate-file=" + caCertificate,
+                "--classguard.sign-in.failure-key-file=" + secretFile("sign-in-failure-key")));
+    }
+
+    /**
+     * A complete valid configuration against a native PostgreSQL when the system properties
+     * {@code classguard.test.native-database.url}, {@code .password-file} and {@code .ca-certificate-file} are given
+     * (local runs without Docker), otherwise against the shared test database.
+     */
+    public List<String> nativeOrSharedArguments(int port) {
+        String url = System.getProperty("classguard.test.native-database.url");
+        if (url == null) {
+            return validArguments(port);
+        }
+        return new ArrayList<>(List.of(
+                "--classguard.server.port=" + port,
+                "--classguard.tls.certificate-file=" + serverCertificate,
+                "--classguard.tls.private-key-file=" + serverKey,
+                "--classguard.database.application.url=" + url,
+                "--classguard.database.application.username=" + TestDatabase.APP_ROLE,
+                "--classguard.database.application.password-file="
+                        + System.getProperty("classguard.test.native-database.password-file"),
+                "--classguard.database.ca-certificate-file="
+                        + System.getProperty("classguard.test.native-database.ca-certificate-file"),
                 "--classguard.sign-in.failure-key-file=" + secretFile("sign-in-failure-key")));
     }
 

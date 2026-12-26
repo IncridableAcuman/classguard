@@ -217,7 +217,7 @@ public class DeviceEnrollmentService {
             return refuse(s, Reason.EXPIRED, token, label, requestId, address);
         }
         DeviceRegistration.Existing d = device.get();
-        if (!USABLE_DEVICE.contains(d.state())) {
+        if (!USABLE_DEVICE.contains(d.state()) || d.credentialEnded()) {
             return refuse(s, Reason.DEVICE_ENDED, token, label, requestId, address);
         }
         TreeMap<String, String> details = new TreeMap<>();
