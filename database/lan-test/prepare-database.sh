@@ -18,7 +18,7 @@ PSQL=(psql -X -q -v ON_ERROR_STOP=1 -h /var/run/postgresql -p 5432)
 umask 077
 
 if [ "$("${PSQL[@]}" -At -d postgres -c "SELECT count(*) FROM pg_database WHERE datname = '$DB'")" = 0 ]; then
-    "${PSQL[@]}" -d postgres -c "CREATE DATABASE $DB"
+    "${PSQL[@]}" -d postgres -c "CREATE DATABASE $DB TEMPLATE template0 ENCODING 'UTF8' LC_COLLATE 'C.UTF-8' LC_CTYPE 'C.UTF-8'"
 fi
 "${PSQL[@]}" -d "$DB" < "$ROOT/database/setup/roles.sql"
 "${PSQL[@]}" -d "$DB" < "$ROOT/database/setup/test-mark.sql"
