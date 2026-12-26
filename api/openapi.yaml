@@ -27,6 +27,7 @@ tags:
   - name: agent
   - name: dashboard
   - name: reports
+  - name: platform
 paths:
   /agent/v1/enroll:
     post:
@@ -4764,6 +4765,50 @@ paths:
         '401': {$ref: '#/components/responses/Error'}
         '403': {$ref: '#/components/responses/Error'}
         '503': {$ref: '#/components/responses/Error'}
+  /api/v1/platform/backup:
+    get:
+      tags: [platform]
+      operationId: getBackupState
+      summary: The state of the database and configuration backup (map section 16, D-213 to D-217)
+      description: >-
+        service.view (Platform Operator). Read from the state file of classguard-backup
+        (classguard.backup.state-file); it holds no secret and no customer data. Warnings: not_configured,
+        state_missing, base_missing (no successful base backup in 26 hours), base_failed, wal_stale (log not written to
+        the backup folder in 5 minutes, D-22), wal_error, verify_failed, verify_missing (26 hours), config_missing (26
+        hours), restore_test_failed, restore_test_missing (none passed in 35 days), space_low (under 10 % free). Only
+        configured and warnings are present when the backup is not configured or its state cannot be read.
+      security:
+        - userSession: []
+      responses:
+        '200':
+          description: The backup state.
+          content:
+            application/json:
+              schema:
+                type: object
+                additionalProperties: false
+                required: [configured, warnings]
+                properties:
+                  configured: {type: boolean}
+                  updatedAt: {type: [string, 'null'], format: date-time}
+                  repository: {type: [string, 'null']}
+                  retentionDays: {type: [integer, 'null']}
+                  baseCount: {type: integer, minimum: 0}
+                  oldestPoint: {type: [string, 'null'], format: date-time}
+                  lastBase: {$ref: '#/components/schemas/BackupStep'}
+                  baseRun: {$ref: '#/components/schemas/BackupStep'}
+                  wal: {$ref: '#/components/schemas/BackupStep'}
+                  walError: {$ref: '#/components/schemas/BackupStep'}
+                  verify: {$ref: '#/components/schemas/BackupStep'}
+                  config: {$ref: '#/components/schemas/BackupStep'}
+                  restoreTest: {$ref: '#/components/schemas/BackupStep'}
+                  freeBytes: {type: [integer, 'null'], format: int64}
+                  totalBytes: {type: [integer, 'null'], format: int64}
+                  warnings:
+                    type: array
+                    items: {type: string, enum: [not_configured, state_missing, base_missing, base_failed, wal_stale, wal_error, verify_failed, verify_missing, config_missing, restore_test_failed, restore_test_missing, space_low]}
+        '401': {$ref: '#/components/responses/Error'}
+        '403': {$ref: '#/components/responses/Error'}
   /api/v1/platform/audit-check:
     get:
       tags: [audit]
@@ -5868,6 +5913,17 @@ components:
           maxLength: 32
         revision:
           type: integer
+    BackupStep:
+      type: [object, 'null']
+      additionalProperties: false
+      required: [at, ok, message, name, bytes, seconds]
+      properties:
+        at: {type: [string, 'null'], format: date-time}
+        ok: {type: boolean}
+        message: {type: [string, 'null'], maxLength: 500}
+        name: {type: [string, 'null']}
+        bytes: {type: [integer, 'null'], format: int64}
+        seconds: {type: [integer, 'null'], format: int64}
     DeviceTaskRequest:
       type: object
       additionalProperties: false

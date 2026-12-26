@@ -102,6 +102,8 @@ class RouteRulesTest {
             // FR-AUD-002: chain value for the owner, last check for the operator.
             Map.entry("GET /api/v1/audit-chain", "organization.manage+W"),
             Map.entry("GET /api/v1/platform/audit-check", "service.view"),
+            // Map section 16 (D-216): the state of the backup for the Platform Operator.
+            Map.entry("GET /api/v1/platform/backup", "service.view"),
             Map.entry("POST /api/v1/users/{id}/password-reset", "user.manage+V"),
             Map.entry("POST /api/v1/password-resets/complete", "OPEN"),
             Map.entry("PUT /api/v1/me/password", "SESSION+V"),
