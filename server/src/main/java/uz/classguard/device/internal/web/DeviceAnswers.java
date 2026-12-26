@@ -37,9 +37,6 @@ final class DeviceAnswers {
         item.put("ownership", d.ownership());
         item.put("groups", d.groups().stream().map(g -> Map.of("id", g.id().toString(), "name", g.name())).toList());
         item.put("keyProtection", d.keyProtection());
-        item.put("keyFingerprint", d.keyFingerprint());
-        item.put("credentialStartedAt", d.credentialStartedAt() == null ? null : d.credentialStartedAt().toString());
-        item.put("credentialExpiresAt", d.credentialExpiresAt() == null ? null : d.credentialExpiresAt().toString());
         item.put("suspectedCopy", d.suspectedCopy());
         item.put("possibleEarlierDevice", d.possibleEarlierDevice() == null ? null
                 : d.possibleEarlierDevice().toString());
@@ -50,6 +47,21 @@ final class DeviceAnswers {
         item.put("retiredAt", time(d.retiredAt()));
         item.put("removalConfirmed", d.removalConfirmed());
         item.put("revision", d.revision());
+        item.put("credential", d.credential() == null ? null : credential(d.credential()));
+        return item;
+    }
+
+    /** Credential metadata (fingerprint of the key, times, state); never the key itself. */
+    static Map<String, Object> credential(DeviceDirectory.Credential c) {
+        Map<String, Object> item = new LinkedHashMap<>();
+        item.put("fingerprint", c.fingerprint());
+        item.put("state", c.state());
+        item.put("startedAt", time(c.startedAt()));
+        item.put("expiresAt", time(c.expiresAt()));
+        item.put("firstUsedAt", time(c.firstUsedAt()));
+        item.put("endedAt", time(c.endedAt()));
+        item.put("endReason", c.endReason());
+        item.put("keyProtection", c.keyProtection());
         return item;
     }
 

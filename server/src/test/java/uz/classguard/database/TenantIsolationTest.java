@@ -69,6 +69,43 @@ class TenantIsolationTest {
                     + " INSERT INTO app.organization_audit_window_account (organization_id, window_start, account_id)"
                     + " VALUES (" + id + ", to_timestamp(0), gen_random_uuid());"
                     + " INSERT INTO app.context_check (organization_id, id, note) VALUES (" + id + ", 1, 'x');");
+            // Device tables (0014, M4-1 enrollment): a device with its credential and history in each organization.
+            sql("WITH d AS (INSERT INTO app.device (organization_id, id, name, os, state, ownership, created_at,"
+                    + " suspected_copy, revision) VALUES (" + id + ", gen_random_uuid(), 'PC', 'linux', 'pending',"
+                    + " 'corporate', now(), false, 1) RETURNING id),"
+                    + " c AS (INSERT INTO app.device_credential (organization_id, id, device_id, fingerprint,"
+                    + " started_at) SELECT " + id + ", gen_random_uuid(), d.id, encode(sha256(gen_random_uuid()::text"
+                    + "::bytea), 'hex'), now() FROM d)"
+                    + " INSERT INTO app.device_event (organization_id, id, device_id, occurred_at, type, summary)"
+                    + " SELECT " + id + ", gen_random_uuid(), d.id, now(), 'enrolled', 'Enrolled' FROM d;");
+            // Groups, policies, enrollment tokens and password resets (0013 to 0016), so that every customer table
+            // has rows of both organizations.
+            sql("WITH g AS (INSERT INTO app.device_group (organization_id, id, name, created_at, revision) VALUES ("
+                    + id + ", gen_random_uuid(), 'Seed group', now(), 1) RETURNING id),"
+                    + " m AS (INSERT INTO app.device_group_member (organization_id, group_id, device_id, added_at)"
+                    + " SELECT " + id + ", g.id, d.id, now() FROM g, app.device d WHERE d.organization_id = " + id
+                    + "),"
+                    + " p AS (INSERT INTO app.policy (organization_id, id, name, draft_changed_at,"
+                    + " draft_changed_by_name, created_at, revision) VALUES (" + id + ", gen_random_uuid(), 'Seed',"
+                    + " now(), 'X', now(), 1) RETURNING id),"
+                    + " v AS (INSERT INTO app.policy_version (organization_id, policy_id, version, published_at,"
+                    + " published_by, published_by_name, firewall) SELECT " + id + ", p.id, 1, now(),"
+                    + " gen_random_uuid(), 'X', true FROM p)"
+                    + " INSERT INTO app.policy_assignment (organization_id, policy_id, group_id, assigned_at)"
+                    + " SELECT " + id + ", p.id, g.id, now() FROM p, g;"
+                    + " INSERT INTO app.enrollment_token (organization_id, id, token_hash, state, created_at,"
+                    + " created_by, created_by_name, expires_at) SELECT " + id + ", gen_random_uuid(),"
+                    + " encode(sha256(gen_random_uuid()::text::bytea), 'hex'), 'open', now(), u.id, 'U',"
+                    + " now() + interval '24 hours' FROM app.user_account u WHERE u.organization_id = " + id
+                    + " LIMIT 1;"
+                    + " WITH r AS (INSERT INTO app.user_account (organization_id, id, email, name, role, state,"
+                    + " password_hash, created_at, revision) VALUES (" + id + ", gen_random_uuid(), 'r@example.org',"
+                    + " 'R', 'read_only', 'active', chr(36) || 'argon2id' || chr(36) || 'v=19', now(), 1) RETURNING id)"
+                    + " INSERT INTO app.password_reset (organization_id, id, user_id, started_by, token_hash, reason,"
+                    + " started_at, expires_at, state) SELECT " + id + ", gen_random_uuid(), r.id, u.id,"
+                    + " encode(sha256(gen_random_uuid()::text::bytea), 'hex'), 'Seed', now(),"
+                    + " now() + interval '1 hour', 'open' FROM r, app.user_account u WHERE u.organization_id = " + id
+                    + " AND u.email = 'u@example.org';");
         }
         sql("INSERT INTO app.context_check (organization_id, id, note) VALUES (NULL, 1, 'platform');"
                 + " INSERT INTO app.sign_in_failure (id, key_hash, network, occurred_at, kind, state) VALUES"
@@ -136,10 +173,11 @@ class TenantIsolationTest {
     void everyTableHasOneRowRuleOfItsKind() {
         String[] rules = sql("""
                 SELECT t.name || '|' || t.relrowsecurity || '|' || t.relforcerowsecurity || '|' || t.parent || '|'
-                       || (SELECT count(*) FROM pg_policies pol WHERE pol.schemaname || '.' || pol.tablename = t.name)
+                       || (SELECT count(*) FROM pg_policies pol WHERE pol.schemaname || '.' || pol.tablename = t.name
+                           AND pol.permissive = 'PERMISSIVE')
                        || '|' || coalesce((SELECT string_agg(pol.permissive || ':' || pol.cmd || ':'
                        || (pol.qual = pol.with_check) || ':' || pol.qual, ';') FROM pg_policies pol
-                       WHERE pol.schemaname || '.' || pol.tablename = t.name), '')
+                       WHERE pol.schemaname || '.' || pol.tablename = t.name AND pol.permissive = 'PERMISSIVE'), '')
                   FROM (SELECT n.nspname || '.' || c.relname AS name, c.relrowsecurity, c.relforcerowsecurity,
                                coalesce((SELECT pn.nspname || '.' || pc.relname FROM pg_inherits i
                                   JOIN pg_class pc ON pc.oid = i.inhparent
@@ -151,6 +189,14 @@ class TenantIsolationTest {
                        'app.structure_version', 'app.context_check')
                  ORDER BY 1;""").split("\n");
         assertThat(rules).hasSizeGreaterThan(20);
+        // Restrictive rules only narrow what a permissive rule allows; the only ones are the insert rules of 0018
+        // (a new device is pending, a new credential is not ended), for the application account.
+        assertThat(sql("""
+                SELECT string_agg(schemaname || '.' || tablename || ' ' || policyname || ' ' || cmd || ' '
+                       || roles::text, ',' ORDER BY tablename)
+                  FROM pg_policies WHERE schemaname IN ('app', 'audit') AND permissive = 'RESTRICTIVE';"""))
+                .isEqualTo("app.device device_insert_pending INSERT {classguard_app},"
+                        + "app.device_credential device_credential_insert_new INSERT {classguard_app}");
         assertThat(CUSTOMER).as("customer tables found").containsKeys("app.organization", "app.user_account",
                 "app.user_session", "app.user_known_browser", "audit.organization_record", "app.invitation");
         assertThat(PLATFORM).as("platform tables found").contains("audit.platform_record", "app.sign_in_failure",
@@ -167,7 +213,7 @@ class TenantIsolationTest {
                         + "DELETE');")).as(line + ": no right on the part").isEqualTo("f");
                 continue;
             }
-            assertThat(f[4]).as(line + ": exactly one rule").isEqualTo("1");
+            assertThat(f[4]).as(line + ": exactly one permissive rule").isEqualTo("1");
             assertThat(f[5]).as(line + ": permissive, for all commands, same rule for reading and writing")
                     .startsWith("PERMISSIVE:ALL:true:");
             String qual = f[5].substring("PERMISSIVE:ALL:true:".length());

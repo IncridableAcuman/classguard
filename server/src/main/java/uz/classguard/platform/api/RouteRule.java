@@ -29,9 +29,8 @@ public record RouteRule(String method, String pattern, Access access, String per
         /** An open session whose role has the permission. */
         PERMISSION,
         /**
-         * Enrollment (ADR-009: the third kind of sign-in): a request on the agent name with a device key in the TLS
-         * connection that need not be known yet; the route checks the enrollment token itself. Only
-         * {@code /agent/v1/enroll} (SRS §6.5). A session is never used.
+         * An agent route (ADR-009, D-158): only with a device key proven in the TLS connection of the agent name, never
+         * with a session. Only for {@code /agent/} patterns.
          */
         ENROLLMENT
     }
@@ -54,7 +53,7 @@ public record RouteRule(String method, String pattern, Access access, String per
             throw new IllegalArgumentException("route rule: verification needs a session");
         }
         if ((access == Access.ENROLLMENT) != pattern.startsWith("/agent/")) {
-            throw new IllegalArgumentException("route rule: agent routes and only they use an agent sign-in");
+            throw new IllegalArgumentException("route rule: agent routes, and only they, need a device key");
         }
     }
 
@@ -62,7 +61,7 @@ public record RouteRule(String method, String pattern, Access access, String per
         return new RouteRule(method, pattern, Access.OPEN, null, false);
     }
 
-    /** An agent route that accepts an unknown device key with an enrollment token (ADR-009). */
+    /** An agent route that needs a device key in the TLS connection (ADR-009 "each route checks the kind"). */
     public static RouteRule enrollment(String method, String pattern) {
         return new RouteRule(method, pattern, Access.ENROLLMENT, null, false);
     }

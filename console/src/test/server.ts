@@ -99,6 +99,7 @@ export function details(overrides: Partial<DeviceDetails> = {}): DeviceDetails {
     retiredAt: null,
     removalConfirmed: null,
     revision: 3,
+    credential: null,
     ...overrides,
   };
 }

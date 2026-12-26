@@ -38,6 +38,42 @@ describe('device details', () => {
     expect(screen.getAllByText('Not reported').length).toBeGreaterThan(0);
   });
 
+  it('shows a pending device with its credential metadata and never a key', async () => {
+    const fingerprint = '9f'.repeat(32);
+    serve(details({
+      state: 'pending', connection: 'never_connected', lastSeen: null, activatedAt: null, keyProtection: 'file',
+      credential: {
+        fingerprint, state: 'valid', startedAt: '2026-12-26T10:00:00Z', expiresAt: '2027-03-26T10:00:00Z',
+        firstUsedAt: null, endedAt: null, endReason: null, keyProtection: 'file',
+      },
+    }));
+    renderAt('/devices/d-1');
+    expect(await screen.findByRole('heading', { name: 'Lab-PC-01', level: 1 })).toBeInTheDocument();
+    expect(screen.getByRole('note')).toHaveTextContent(/Enrolled, waiting for the first contact/);
+    const card = screen.getByRole('heading', { name: 'Credential' }).closest('.card') as HTMLElement;
+    expect(within(card).getByText('Valid')).toBeInTheDocument();
+    expect(within(card).getByLabelText('Key fingerprint')).toHaveTextContent(fingerprint);
+    expect(within(card).getByText('Not yet')).toBeInTheDocument();
+    expect(card).not.toHaveTextContent(/PRIVATE KEY|BEGIN/);
+  });
+
+  it('shows an ended credential with its reason after revocation', async () => {
+    serve(details({
+      state: 'revoked', revokedAt: '2026-12-26T11:00:00Z',
+      credential: {
+        fingerprint: 'ab'.repeat(32), state: 'ended', startedAt: '2026-12-26T10:00:00Z',
+        expiresAt: '2027-03-26T10:00:00Z', firstUsedAt: null, endedAt: '2026-12-26T11:00:00Z',
+        endReason: 'revoked', keyProtection: null,
+      },
+    }));
+    renderAt('/devices/d-1');
+    const heading = await screen.findByRole('heading', { name: 'Credential' });
+    const card = heading.closest('.card') as HTMLElement;
+    expect(card.querySelector('.badge-credential-ended')).toHaveTextContent('Ended');
+    expect(within(card).getByText(/\(revoked\)/)).toBeInTheDocument();
+    expect(screen.queryByText(/waiting for the first contact/)).not.toBeInTheDocument();
+  });
+
   it('reads the history, newest first, with a type filter and "Show more"', async () => {
     const server = serve(details());
     server.set('GET /api/v1/devices/d-1/events', (call) =>

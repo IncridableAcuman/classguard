@@ -51,6 +51,30 @@ class ConfigurationValidatorTest {
                 material.secretValues().forEach(secret -> assertThat(text).doesNotContain(secret)));
     }
 
+    /** D-158: without agent keys there is no agent name; with them, all three are needed and checked. */
+    @Test
+    void theAgentNameIsOptionalButCompleteWhenGiven() {
+        assertThat(validator.validate(environment).agent()).isNull();
+        assertThat(validator.validate(environment).agentServerName()).isEmpty();
+
+        environment.setProperty(ConfigurationValidator.AGENT_SERVER_NAME, "Agent.ClassGuard.test");
+        assertThatThrownBy(() -> validator.validate(environment)).isInstanceOf(ConfigurationException.class)
+                .hasMessageContaining(ConfigurationValidator.AGENT_CERTIFICATE_FILE + ": missing")
+                .hasMessageContaining(ConfigurationValidator.AGENT_PRIVATE_KEY_FILE);
+
+        environment.setProperty(ConfigurationValidator.AGENT_CERTIFICATE_FILE, material.serverCertificate().toString());
+        environment.setProperty(ConfigurationValidator.AGENT_PRIVATE_KEY_FILE, material.serverKey().toString());
+        ClassGuardConfiguration configuration = validator.validate(environment);
+        assertThat(configuration.agentServerName()).contains("agent.classguard.test");
+
+        for (String bad : new String[] {"localhost", "agent", "-agent.test", "agent..test", "agent_x.test"}) {
+            environment.setProperty(ConfigurationValidator.AGENT_SERVER_NAME, bad);
+            assertThatThrownBy(() -> validator.validate(environment)).as(bad)
+                    .isInstanceOf(ConfigurationException.class)
+                    .hasMessageContaining(ConfigurationValidator.AGENT_SERVER_NAME);
+        }
+    }
+
     /** AT-194: a missing required value refuses the start; only the key is named. */
     @ParameterizedTest
     @ValueSource(strings = {

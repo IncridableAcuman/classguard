@@ -1,0 +1,88 @@
+package uz.classguard.architecture;
+
+import static org.assertj.core.api.Assertions.assertThat;
+
+import com.tngtech.archunit.core.domain.JavaClass;
+import com.tngtech.archunit.core.domain.JavaClasses;
+import com.tngtech.archunit.core.importer.ClassFileImporter;
+import com.tngtech.archunit.core.importer.ImportOption;
+import java.io.InputStream;
+import java.nio.charset.StandardCharsets;
+import java.util.ArrayList;
+import java.util.List;
+import org.junit.jupiter.api.Test;
+
+/**
+ * The boundaries of enrollment after D-110 option A (M4-1, register §1.24): exactly one class of the server creates
+ * devices and credentials ({@code DeviceEnrollment}, behind {@code DeviceRegistration} of device), exactly one class
+ * marks a token as used ({@code EnrollmentRedemption}), and the only agent route is {@code POST /agent/v1/enroll}:
+ * agent authentication of every other agent route waits for D-157. The database enforces the rest: the application
+ * account may insert devices and credentials and write the use columns of a token, nothing more (change file 0018,
+ * {@code At107RightsListTest}).
+ */
+class EnrollmentBoundaryTest {
+
+    private static final JavaClasses SERVER = new ClassFileImporter()
+            .withImportOption(ImportOption.Predefined.DO_NOT_INCLUDE_TESTS)
+            .withImportOption(MigrationArchitectureTest.SERVER_ONLY)
+            .importPackages("uz.classguard");
+
+    private static String text(JavaClass c) throws Exception {
+        try (InputStream in = c.getSource().orElseThrow().getUri().toURL().openStream()) {
+            return new String(in.readAllBytes(), StandardCharsets.ISO_8859_1).toLowerCase(java.util.Locale.ROOT)
+                    .replaceAll("\\s+", " ");
+        }
+    }
+
+    @Test
+    void onlyDeviceEnrollmentCreatesDevicesAndCredentials() throws Exception {
+        List<String> writers = new ArrayList<>();
+        for (JavaClass c : SERVER) {
+            String text = text(c);
+            if (text.contains("insert into app.device (") || text.contains("insert into app.device_credential")) {
+                writers.add(c.getName());
+            }
+        }
+        assertThat(SERVER.size()).isGreaterThan(50);
+        assertThat(writers).containsExactly("uz.classguard.device.internal.DeviceEnrollment");
+    }
+
+    @Test
+    void theOnlyAgentRouteIsEnrollment() {
+        List<String> routes = SERVER.stream().flatMap(c -> c.getMethods().stream())
+                .flatMap(m -> m.getAnnotations().stream())
+                .filter(a -> a.getRawType().getPackageName().equals("org.springframework.web.bind.annotation"))
+                .flatMap(a -> a.getProperties().values().stream())
+                .map(v -> v instanceof Object[] array ? String.join(",", java.util.Arrays.stream(array)
+                        .map(String::valueOf).toList()) : String.valueOf(v))
+                .filter(v -> v.startsWith("/") && (v.contains("/agent") || v.contains("enroll")))
+                .sorted().toList();
+        assertThat(routes).containsExactly("/agent/v1/enroll", "/api/v1/enrollment-tokens",
+                "/api/v1/enrollment-tokens", "/api/v1/enrollment-tokens/{id}", "/enrollment-tokens");
+    }
+
+    @Test
+    void onlyTheRedemptionMarksATokenAsUsed() throws Exception {
+        List<String> users = new ArrayList<>();
+        for (JavaClass c : SERVER) {
+            String text = text(c);
+            if (text.contains("app.enrollment_token") && (text.contains("used_at =") || text.contains("device_id =")
+                    || text.contains("state = 'used'"))) {
+                users.add(c.getName());
+            }
+        }
+        assertThat(users).containsExactly("uz.classguard.enrollment.internal.EnrollmentRedemption");
+    }
+
+    /** Plan §4 slice 2: the device-key trust manager is used only by the agent TLS configuration (D-156 condition 8). */
+    @Test
+    void onlyTheAgentTlsConfigurationUsesTheDeviceKeyTrustManager() {
+        String manager = "uz.classguard.platform.internal.web.DeviceKeyTrustManager";
+        List<String> users = SERVER.stream()
+                .filter(c -> !c.getName().equals(manager) && !c.getName().startsWith(manager + "$"))
+                .filter(c -> c.getDirectDependenciesFromSelf().stream()
+                        .anyMatch(d -> d.getTargetClass().getName().equals(manager)))
+                .map(JavaClass::getName).distinct().sorted().toList();
+        assertThat(users).containsExactly("uz.classguard.platform.internal.web.AgentTlsConfiguration");
+    }
+}

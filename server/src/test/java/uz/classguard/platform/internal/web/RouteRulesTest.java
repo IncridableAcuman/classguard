@@ -93,8 +93,9 @@ class RouteRulesTest {
             Map.entry("POST /api/v1/enrollment-tokens", "device.enroll"),
             Map.entry("GET /api/v1/enrollment-tokens", "device.enroll"),
             Map.entry("DELETE /api/v1/enrollment-tokens/{id}", "device.enroll"),
-            // SRS §6.5: Auth "Enrollment token" (ADR-009, the third kind of sign-in; D-110 A).
-            Map.entry("POST /agent/v1/enroll", "ENROLLMENT")));
+            // SRS §6.3 agent API: a device key in the TLS connection, then the enrollment token with that key
+            // (D-110 option A, D-158, ADR-009: the route checks the kind of sign-in).
+            Map.entry("POST /agent/v1/enroll", "DEVICE_KEY")));
 
     private static final RecentVerification NEVER = p -> false;
     private static final RecentVerification ALWAYS = p -> true;
@@ -118,7 +119,7 @@ class RouteRulesTest {
                 case OPEN -> "OPEN";
                 case SESSION -> "SESSION";
                 case PERMISSION -> rule.permission();
-                case ENROLLMENT -> "ENROLLMENT";
+                case ENROLLMENT -> "DEVICE_KEY";
             };
             actual.put(rule.method() + " " + rule.pattern(), access + (rule.verification() ? "+V" : ""));
             if (rule.permission() != null) {
@@ -138,14 +139,18 @@ class RouteRulesTest {
             for (Map.Entry<String, Set<String>> role : roles.entrySet()) {
                 ConsolePrincipal principal = principal(role.getValue(), "platform_operator".equals(role.getKey()));
                 RouteAccess.Decision decision = RouteAccess.decide(rule, principal, ALWAYS);
-                // A session never opens an agent route (ADR-009, D-158).
-                boolean expected = rule.access() != RouteRule.Access.ENROLLMENT
-                        && (rule.access() != RouteRule.Access.PERMISSION || role.getValue().contains(rule.permission()));
+                if (rule.access() == RouteRule.Access.ENROLLMENT) {
+                    // A console session never opens an agent route (ADR-009).
+                    assertThat(decision).as("%s on %s", role.getKey(), rule.pattern())
+                            .isEqualTo(RouteAccess.Decision.CREDENTIAL_REFUSED);
+                    continue;
+                }
+                boolean expected = rule.access() != RouteRule.Access.PERMISSION
+                        || role.getValue().contains(rule.permission());
                 assertThat(decision == RouteAccess.Decision.ALLOW)
                         .as("%s on %s %s", role.getKey(), rule.method(), rule.pattern()).isEqualTo(expected);
                 if (!expected) {
-                    assertThat(decision).isEqualTo(rule.access() == RouteRule.Access.ENROLLMENT
-                            ? RouteAccess.Decision.CREDENTIAL_REFUSED : RouteAccess.Decision.PERMISSION_MISSING);
+                    assertThat(decision).isEqualTo(RouteAccess.Decision.PERMISSION_MISSING);
                 }
                 if ("platform_operator".equals(role.getKey()) && rule.permission() != null
                         && !Permissions.PLATFORM_OPERATOR.contains(rule.permission())) {
@@ -177,25 +182,31 @@ class RouteRulesTest {
         assertThat(RouteAccess.decide(plain, operator, NEVER)).isEqualTo(RouteAccess.Decision.ALLOW);
     }
 
-    /** ADR-009: three kinds of sign-in; an agent route needs a device key, a console route never accepts one. */
+    /** ADR-009, D-158: the kind of sign-in is checked on every route, also after a resumed TLS session. */
     @Test
-    void agentAndConsoleSignInsNeverMix() {
-        RouteRule enroll = RouteRule.enrollment("POST", "/agent/v1/enroll");
-        RouteRule open = RouteRule.open("POST", "/in");
-        RouteRule session = RouteRule.session("GET", "/me");
+    void agentRoutesNeedADeviceKeyAndConsoleRoutesNeverAcceptOne() {
+        RouteRule agent = RouteRule.enrollment("POST", "/agent/v1/enroll");
+        RouteRule open = RouteRule.open("POST", "/api/v1/session");
+        RouteRule session = RouteRule.session("GET", "/api/v1/me");
         ConsolePrincipal owner = principal(Permissions.of("owner"), false);
-        uz.classguard.platform.api.AgentKey key = uz.classguard.platform.api.AgentKey.of(java.util.HexFormat.of()
-                .parseHex("3059301306072a8648ce3d020106082a8648ce3d03010703420004" + "11".repeat(64)));
-        assertThat(RouteAccess.decide(enroll, null, key, NEVER)).isEqualTo(RouteAccess.Decision.ALLOW);
-        assertThat(RouteAccess.decide(enroll, owner, null, ALWAYS))
+
+        assertThat(RouteAccess.decide(agent, null, true, NEVER)).isEqualTo(RouteAccess.Decision.ALLOW);
+        assertThat(RouteAccess.decide(agent, null, false, NEVER)).isEqualTo(RouteAccess.Decision.CREDENTIAL_REFUSED);
+        assertThat(RouteAccess.decide(agent, owner, false, ALWAYS))
                 .isEqualTo(RouteAccess.Decision.CREDENTIAL_REFUSED);
-        assertThat(RouteAccess.decide(enroll, null, null, ALWAYS))
-                .isEqualTo(RouteAccess.Decision.CREDENTIAL_REFUSED);
-        assertThat(RouteAccess.decide(open, null, key, ALWAYS)).isEqualTo(RouteAccess.Decision.SESSION_ENDED);
-        assertThat(RouteAccess.decide(session, owner, key, ALWAYS)).isEqualTo(RouteAccess.Decision.SESSION_ENDED);
-        assertThatThrownBy(() -> RouteRule.enrollment("POST", "/api/v1/enroll"))
+        assertThat(RouteAccess.decide(open, null, true, NEVER)).isEqualTo(RouteAccess.Decision.SESSION_ENDED);
+        assertThat(RouteAccess.decide(session, owner, true, ALWAYS)).isEqualTo(RouteAccess.Decision.SESSION_ENDED);
+        assertThat(RouteAccess.decide(session, owner, false, ALWAYS)).isEqualTo(RouteAccess.Decision.ALLOW);
+    }
+
+    @Test
+    void onlyAgentPatternsAreAgentRoutes() {
+        org.assertj.core.api.Assertions.assertThatThrownBy(() -> RouteRule.enrollment("POST", "/api/v1/enroll"))
                 .isInstanceOf(IllegalArgumentException.class);
-        assertThatThrownBy(() -> RouteRule.open("POST", "/agent/v1/enroll"))
+        org.assertj.core.api.Assertions.assertThatThrownBy(() -> RouteRule.open("POST", "/agent/v1/enroll"))
+                .isInstanceOf(IllegalArgumentException.class);
+        org.assertj.core.api.Assertions.assertThatThrownBy(
+                () -> new RouteRule("POST", "/agent/v1/x", RouteRule.Access.ENROLLMENT, null, true))
                 .isInstanceOf(IllegalArgumentException.class);
     }
 

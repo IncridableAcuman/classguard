@@ -50,6 +50,19 @@ export interface DeviceDetails extends Device {
   retiredAt: string | null;
   removalConfirmed: boolean | null;
   revision: number;
+  /** Metadata of the latest credential: the key's fingerprint, never the key. */
+  credential: Credential | null;
+}
+
+export interface Credential {
+  fingerprint: string;
+  state: 'valid' | 'expired' | 'ended';
+  startedAt: string;
+  expiresAt: string;
+  firstUsedAt: string | null;
+  endedAt: string | null;
+  endReason: string | null;
+  keyProtection: string | null;
 }
 
 export interface DeviceChange {
@@ -181,6 +194,8 @@ export interface EnrollmentToken {
   cancelledAt: string | null;
   cancelledByName: string | null;
   usedAt: string | null;
+  /** The device that used the token (state used), else null. */
+  deviceId: string | null;
 }
 
 /** A new token as answered once by POST /api/v1/enrollment-tokens; kept in memory only, never stored. */
