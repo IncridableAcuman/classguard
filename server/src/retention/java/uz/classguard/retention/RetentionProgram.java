@@ -20,6 +20,7 @@ import java.util.Set;
 import java.util.regex.Pattern;
 import org.springframework.jdbc.datasource.DataSourceTransactionManager;
 import uz.classguard.audit.internal.AuditLogs;
+import uz.classguard.enrollment.internal.retention.EnrollmentTokenRetention;
 import uz.classguard.identity.internal.retention.SignInFailureRetention;
 import uz.classguard.platform.api.StorageException;
 import uz.classguard.platform.internal.config.DatabaseAccount;
@@ -33,7 +34,8 @@ import uz.classguard.platform.internal.storage.TestMark;
 
 /**
  * The retention program of ClassGuard (DATABASE_ARCHITECTURE §3: separate program, daily, own account and system
- * user). In M1 it deletes failed sign-ins after 24 hours (D-41, D-53) and records the run in the platform log. It is
+ * user). It deletes failed sign-ins after 24 hours (D-41, D-53) and enrollment tokens 30 days after their end (SRS
+ * §7.1, one organization after the other), and records each run in the audit log. It is
  * started by command (later by a daily timer) and in tests; the server never runs it.
  * <p>
  * Settings only as {@code --key=value} arguments; the secret only from a file (D-105, D-113). The program refuses the
@@ -118,10 +120,13 @@ public final class RetentionProgram {
                 return DATABASE;
             }
             PoolSettings settings = PoolSettings.defaults().withMaximumPoolSize(1);
-            long deleted = new SignInFailureRetention(new JdbcStorage(dataSource,
-                    new DataSourceTransactionManager(dataSource), settings), AuditLogs.jdbc(), Clock.systemUTC())
-                    .run();
-            out.println("retention: done; " + deleted + " failed sign-in(s) deleted");
+            JdbcStorage storage = new JdbcStorage(dataSource, new DataSourceTransactionManager(dataSource), settings);
+            long deleted = new SignInFailureRetention(storage, AuditLogs.jdbc(), Clock.systemUTC()).run();
+            EnrollmentTokenRetention.Outcome tokens = new EnrollmentTokenRetention(storage, AuditLogs.jdbc(),
+                    Clock.systemUTC()).run();
+            out.println("retention: done; " + deleted + " failed sign-in(s) deleted; " + tokens.deleted()
+                    + " enrollment token(s) deleted in " + tokens.organizationsWithDeletions() + " of "
+                    + tokens.organizations() + " organization(s)");
             return 0;
         } catch (StorageException e) {
             err.println("retention: database failure (SQLSTATE " + e.sqlState() + ")");

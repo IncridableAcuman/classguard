@@ -105,6 +105,7 @@ class At107RightsListTest {
                         "app.device_group_member classguard_app DELETE,INSERT,SELECT",
                         "app.invitation classguard_app INSERT,SELECT",
                         "app.enrollment_token classguard_app INSERT,SELECT",
+                        "app.enrollment_token classguard_retention DELETE",
                         "app.policy classguard_app INSERT,SELECT",
                         "app.policy_assignment classguard_app DELETE,INSERT,SELECT",
                         "app.policy_version classguard_app INSERT,SELECT",
@@ -118,6 +119,7 @@ class At107RightsListTest {
                         "app.organization_audit_window classguard_app INSERT,SELECT",
                         "app.organization_audit_window_account classguard_app INSERT,SELECT",
                         "app.organization_chain classguard_app INSERT,SELECT",
+                        "app.organization_chain classguard_retention SELECT",
                         "app.platform_audit_window classguard_app INSERT,SELECT",
                         "app.platform_chain classguard_app SELECT",
                         "app.platform_chain classguard_retention SELECT",
@@ -131,6 +133,7 @@ class At107RightsListTest {
                         "app.user_known_browser classguard_app DELETE,INSERT,SELECT",
                         "app.user_session classguard_app DELETE,INSERT,SELECT",
                         "audit.organization_record classguard_app INSERT,SELECT",
+                        "audit.organization_record classguard_retention INSERT,SELECT",
                         "audit.platform_record classguard_app INSERT,SELECT",
                         "audit.platform_record classguard_retention INSERT,SELECT")));
     }
@@ -169,6 +172,7 @@ class At107RightsListTest {
                         "app.platform_audit_window classguard_app UPDATE blocked,combined_start,last_at,no_wait,over_limit,overflow,summarized",
                         "app.platform_chain classguard_app UPDATE last_position,last_value",
                         "app.platform_chain classguard_retention UPDATE last_position,last_value",
+                        "app.organization_chain classguard_retention UPDATE last_position,last_value",
                         "app.sign_in_failure classguard_app UPDATE state",
                         "app.sign_in_serial classguard_app UPDATE singleton",
                         "app.telemetry_hour classguard_app UPDATE count",
@@ -176,6 +180,25 @@ class At107RightsListTest {
                         "app.user_known_browser classguard_app UPDATE end_reason,ended_at",
                         "app.user_session classguard_app UPDATE end_reason,ended_at,last_activity_at,"
                                 + "last_verified_at")));
+    }
+
+    /**
+     * SELECT only on some columns (without the table right): the retention account reads only what decides the end
+     * of an enrollment token, never its hash, label or creator (change file 0017).
+     */
+    @Test
+    void columnOnlyReadRightsMatchTheList() {
+        assertThat(lines("""
+                SELECT table_schema || '.' || table_name || ' ' || grantee || ' SELECT '
+                       || string_agg(column_name::text, ',' ORDER BY column_name)
+                  FROM information_schema.column_privileges
+                 WHERE table_schema IN ('app', 'audit') AND grantee LIKE 'classguard%'
+                   AND grantee NOT IN ('classguard_migration', 'classguard_partition_owner', 'classguard_lookup_owner')
+                   AND privilege_type = 'SELECT'
+                   AND NOT has_table_privilege(grantee, (table_schema || '.' || table_name)::regclass, 'SELECT')
+                 GROUP BY table_schema, table_name, grantee;"""))
+                .containsExactly("app.enrollment_token classguard_retention SELECT cancelled_at,expires_at,id,"
+                        + "organization_id,state,used_at");
     }
 
     /** Functions and views of the product schemas, with owner, rights and security mode. */
@@ -205,6 +228,8 @@ class At107RightsListTest {
                                 + " execute=classguard_app public=false",
                         "function lookup.organization_list(uuid,integer) owner=classguard_lookup_owner definer=true"
                                 + " execute=classguard_app public=false",
+                        "function lookup.organization_ids(uuid,integer) owner=classguard_lookup_owner definer=true"
+                                + " execute=classguard_retention public=false",
                         "function lookup.invitation(text) owner=classguard_lookup_owner definer=true"
                                 + " execute=classguard_app public=false",
                         "lookup column invitation.organization_id", "lookup column invitation.id",
@@ -269,7 +294,8 @@ class At107RightsListTest {
                                 + " create=-",
                         "schema audit owner=classguard_partition_owner usage=classguard_app,"
                                 + "classguard_partition_maintenance,classguard_retention create=-",
-                        "schema lookup owner=classguard_migration usage=classguard_app,classguard_lookup_owner create=classguard_lookup_owner",
+                        "schema lookup owner=classguard_migration usage=classguard_app,classguard_lookup_owner,classguard_retention"
+                                + " create=classguard_lookup_owner",
                         "schema public owner=pg_database_owner usage=- create=-")));
     }
 }

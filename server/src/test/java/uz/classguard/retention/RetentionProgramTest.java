@@ -37,7 +37,7 @@ class RetentionProgramTest {
 
     @BeforeEach
     void empty() {
-        sql("TRUNCATE app.sign_in_failure;");
+        sql("TRUNCATE app.sign_in_failure; DELETE FROM app.enrollment_token;");
     }
 
     private static String sql(String query) {
@@ -72,12 +72,92 @@ class RetentionProgramTest {
         Run run = run(database.retentionArguments(material));
 
         assertThat(run.code()).as(run.err()).isZero();
-        assertThat(run.out()).contains("retention: done; 4 failed sign-in(s) deleted");
+        assertThat(run.out()).contains("retention: done; 4 failed sign-in(s) deleted;");
         assertThat(sql("SELECT count(*), bool_and(occurred_at > now() - interval '24 hours')"
                 + " FROM app.sign_in_failure;")).isEqualTo("2|t");
         assertThat(sql("SELECT actor_kind, details->>'deleted' FROM audit.platform_record"
                 + " WHERE action = 'retention.sign_in_failures_deleted' ORDER BY position DESC LIMIT 1;"))
                 .isEqualTo("system|4");
+    }
+
+    private static final String ORG_A = "aaaaaaaa-0000-4000-8000-000000000001";
+    private static final String ORG_B = "bbbbbbbb-0000-4000-8000-000000000002";
+
+    /** Two organizations, each with an owner and a started audit chain; nothing if they exist. */
+    private static void organizations() {
+        sql("INSERT INTO app.organization (id, sign_in_name, display_name, state, created_at, revision) VALUES"
+                + " ('" + ORG_A + "', 'retention-a', 'A', 'active', now(), 1),"
+                + " ('" + ORG_B + "', 'retention-b', 'B', 'active', now(), 1) ON CONFLICT DO NOTHING;"
+                + " INSERT INTO app.user_account (organization_id, id, email, name, role, state, password_hash,"
+                + " created_at, revision) SELECT id, id, 'owner@example.org', 'Owner', 'owner', 'active',"
+                + " '$argon2id$x', now(), 1 FROM app.organization WHERE id IN ('" + ORG_A + "', '" + ORG_B + "')"
+                + " ON CONFLICT DO NOTHING;"
+                + " INSERT INTO app.organization_chain SELECT id, 0, repeat('0', 64) FROM app.organization"
+                + " WHERE id IN ('" + ORG_A + "', '" + ORG_B + "') ON CONFLICT DO NOTHING;");
+    }
+
+    /** A token created {@code created} ago; cancelled {@code cancelled} ago or never. */
+    private static void token(String organization, String label, String created, String cancelled) {
+        String cancelledAt = cancelled == null ? "NULL" : "now() - interval '" + cancelled + "'";
+        sql("INSERT INTO app.enrollment_token (organization_id, id, token_hash, label, state, created_at, created_by,"
+                + " created_by_name, expires_at, cancelled_at, cancelled_by_name) VALUES ('" + organization + "',"
+                + " gen_random_uuid(), encode(sha256(convert_to('" + label + "', 'UTF8')), 'hex'), '" + label + "', '"
+                + (cancelled == null ? "open" : "cancelled") + "', now() - interval '" + created + "', '"
+                + organization + "', 'Owner', now() - interval '" + created + "' + interval '24 hours', "
+                + cancelledAt + ", " + (cancelled == null ? "NULL" : "'Owner'") + ");");
+    }
+
+    /** SRS §7.1 EnrollmentToken: deleted 30 days after the end, per organization, with a record; audit kept. */
+    @Test
+    void deletesEnrollmentTokens30DaysAfterTheirEnd() {
+        organizations();
+        token(ORG_A, "open", "1 hour", null);
+        token(ORG_A, "expired-29-days", "30 days", null);
+        token(ORG_A, "expired-31-days", "32 days", null);
+        token(ORG_A, "cancelled-31-days", "40 days", "31 days");
+        token(ORG_A, "cancelled-29-days", "29 days 1 hour", "29 days");
+        token(ORG_A, "expired-31-cancelled-1", "32 days", "1 day");
+        token(ORG_B, "b-expired-31-days", "32 days", null);
+        token(ORG_B, "b-open", "1 hour", null);
+        sql("INSERT INTO audit.organization_record (organization_id, position, id, stored_at, actor_kind, action,"
+                + " result, target_kind, details, previous_value, chain_value) VALUES ('" + ORG_A + "', 99,"
+                + " gen_random_uuid(), now(), 'user', 'enrollment.token_created', 'success', 'enrollment_token',"
+                + " '{}', repeat('0', 64), repeat('1', 64));");
+
+        Run run = run(database.retentionArguments(material));
+
+        assertThat(run.code()).as(run.err()).isZero();
+        assertThat(run.out()).contains("4 enrollment token(s) deleted in 2 of 2 organization(s)");
+        assertThat(sql("SELECT string_agg(label, ',' ORDER BY label) FROM app.enrollment_token;"))
+                .isEqualTo("b-open,cancelled-29-days,expired-29-days,open");
+        assertThat(sql("SELECT organization_id || ':' || (details->>'deleted') FROM audit.organization_record"
+                + " WHERE action = 'retention.enrollment_tokens_deleted' ORDER BY organization_id;"))
+                .isEqualTo(ORG_A + ":3\n" + ORG_B + ":1");
+        assertThat(sql("SELECT count(*) FROM audit.organization_record WHERE action = 'enrollment.token_created';"))
+                .isEqualTo("1");
+        assertThat(sql("SELECT details->>'deleted' FROM audit.platform_record"
+                + " WHERE action = 'retention.enrollment_tokens_deleted' ORDER BY position DESC LIMIT 1;"))
+                .isEqualTo("4");
+
+        Run again = run(database.retentionArguments(material));
+        assertThat(again.out()).contains("0 enrollment token(s) deleted in 0 of 2 organization(s)");
+        assertThat(sql("SELECT count(*) FROM app.enrollment_token;")).isEqualTo("4");
+    }
+
+    /** No stored record about the deletion, no deletion (FR-ORG-005): the run fails and the token stays. */
+    @Test
+    void aTokenStaysWhenTheRecordOfItsDeletionCannotBeStored() {
+        organizations();
+        token(ORG_A, "expired-40-days", "41 days", null);
+        sql("DELETE FROM app.organization_chain WHERE organization_id = '" + ORG_A + "';");
+        try {
+            Run run = run(database.retentionArguments(material));
+            assertThat(run.code()).isEqualTo(3);
+            assertThat(sql("SELECT count(*) FROM app.enrollment_token;")).isEqualTo("1");
+        } finally {
+            sql("INSERT INTO app.organization_chain VALUES ('" + ORG_A + "', 0, repeat('0', 64))"
+                    + " ON CONFLICT DO NOTHING;");
+        }
     }
 
     @Test
@@ -110,7 +190,10 @@ class RetentionProgramTest {
                 "INSERT INTO app.sign_in_failure (id, key_hash, network, occurred_at, kind)"
                         + " VALUES (gen_random_uuid(), repeat('a', 64), 'x', now(), 'password');",
                 "DELETE FROM audit.platform_record;", "TRUNCATE app.sign_in_failure;",
-                "SELECT count(*) FROM app.operator_account;")) {
+                "SELECT count(*) FROM app.operator_account;", "SELECT token_hash FROM app.enrollment_token;",
+                "SELECT label FROM app.enrollment_token;", "UPDATE app.enrollment_token SET state = 'cancelled';",
+                "DELETE FROM audit.organization_record;", "SELECT * FROM lookup.organization_list(NULL, 10);",
+                "SELECT count(*) FROM app.device;")) {
             assertThat(database.psql("classguard", "SET ROLE classguard_retention; " + statement).getExitCode())
                     .as(statement).isNotZero();
         }
