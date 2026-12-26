@@ -664,8 +664,8 @@ function ManageDialog({
         )
       ) : (
         <div className="flex flex-col gap-5">
-          <section aria-labelledby="role-title" className="rounded-xl border p-4">
-            <h3 id="role-title" className="mb-3 text-sm font-semibold">Role</h3>
+          <section className="rounded-xl border p-4">
+            <h3 className="mb-3 text-sm font-semibold">Role</h3>
             <div className="flex flex-wrap items-end gap-2">
               <span className="min-w-56 flex-1">
                 <label className="sr-only" htmlFor="manage-role">Role</label>

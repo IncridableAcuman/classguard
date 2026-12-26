@@ -1,0 +1,284 @@
+import { screen, within } from '@testing-library/react';
+import userEvent from '@testing-library/user-event';
+import { describe, expect, it } from 'vitest';
+import type { Branch } from '../api/types';
+import type { OrgUser, Roles } from '../api/users';
+import { renderAt } from '../test/render';
+import { error, fakeServer, IT_ADMIN, me, SERVER_TIME } from '../test/server';
+import { parseImport } from './UsersPage';
+
+const OWNER = [...IT_ADMIN, 'user.manage'];
+
+function orgUser(overrides: Partial<OrgUser> = {}): OrgUser {
+  return {
+    id: 'u-2',
+    name: 'Bobur Teacher',
+    email: 'bobur@example.org',
+    role: 'read_only_operator',
+    customRoleId: null,
+    customRoleName: null,
+    scope: { organizationWide: true, branches: [], rooms: [] },
+    state: 'active',
+    revision: 3,
+    manageable: true,
+    ...overrides,
+  };
+}
+
+const ROLES: Roles = {
+  builtIn: [
+    { role: 'owner', permissions: OWNER, grantable: true },
+    { role: 'it_administrator', permissions: IT_ADMIN, grantable: true },
+    { role: 'read_only_operator', permissions: ['device.read'], grantable: true },
+  ],
+  custom: [
+    { id: 'c-1', name: 'Lab assistant', permissions: ['device.read'], users: 1, revision: 1, grantable: true },
+    { id: 'c-2', name: 'Auditor', permissions: ['audit.read'], users: 0, revision: 1, grantable: false },
+  ],
+  permissionCodes: OWNER,
+};
+
+const BRANCHES: Branch[] = [
+  {
+    id: 'b-1',
+    name: 'Yangiariq',
+    revision: 1,
+    rooms: [
+      { id: 'r-1', branchId: 'b-1', name: 'Room 3', deviceCount: 2, revision: 1 },
+      { id: 'r-2', branchId: 'b-1', name: 'Lab', deviceCount: 9, revision: 1 },
+    ],
+  },
+];
+
+function server(users: OrgUser[], extra: Parameters<typeof fakeServer>[0] = {}) {
+  return fakeServer({
+    'GET /api/v1/me': { status: 200, body: me(OWNER, 'owner') },
+    'GET /api/v1/users': { status: 200, body: { items: users, nextCursor: null, serverTime: SERVER_TIME } },
+    'GET /api/v1/roles': { status: 200, body: ROLES },
+    'GET /api/v1/branches': { status: 200, body: { items: BRANCHES } },
+    ...extra,
+  });
+}
+
+describe('users page', () => {
+  it('lists users with role, scope and state, and offers no controls for users beyond reach', async () => {
+    server([
+      orgUser(),
+      orgUser({
+        id: 'u-3',
+        name: 'Dilnoza Lab',
+        role: 'custom',
+        customRoleId: 'c-1',
+        customRoleName: 'Lab assistant',
+        scope: { organizationWide: false, branches: [], rooms: [{ id: 'r-1', name: 'Room 3', branchId: 'b-1' }] },
+        state: 'disabled',
+        manageable: false,
+      }),
+    ]);
+    renderAt('/users');
+    const row = (await screen.findByText('Dilnoza Lab')).closest('tr')!;
+    expect(within(row).getByText('Lab assistant')).toBeInTheDocument();
+    expect(within(row).getByText('Room 3')).toBeInTheDocument();
+    expect(within(row).getByText('Disabled')).toBeInTheDocument();
+    expect(within(row).getByRole('button', { name: 'Manage Dilnoza Lab' })).toBeDisabled();
+    const first = screen.getByText('Bobur Teacher').closest('tr')!;
+    expect(within(first).getByText('Read-only Operator')).toBeInTheDocument();
+    expect(within(first).getByText('Whole organization')).toBeInTheDocument();
+    expect(screen.getByRole('navigation', { name: 'Main' })).toHaveTextContent('Users');
+  });
+
+  it('filters the page by name or e-mail', async () => {
+    server([orgUser(), orgUser({ id: 'u-3', name: 'Aziz Nurse', email: 'aziz@example.org' })]);
+    renderAt('/users');
+    await screen.findByText('Aziz Nurse');
+    await userEvent.setup().type(screen.getByLabelText('Search users by name or e-mail'), 'bobur');
+    expect(screen.queryByText('Aziz Nurse')).not.toBeInTheDocument();
+    expect(screen.getByText('1 of 2 on this page')).toBeInTheDocument();
+  });
+
+  it('invites with a role and chosen rooms, shows the link once and can cancel it', async () => {
+    const s = server([], {
+      'POST /api/v1/invitations': {
+        status: 201,
+        body: { id: 'i-1', link: 'https://localhost:8443/invitation#secret-token', expiresAt: '2026-12-27T10:00:00Z' },
+      },
+      'DELETE /api/v1/invitations/i-1': { status: 204 },
+    });
+    renderAt('/users');
+    const user = userEvent.setup();
+    await user.click(await screen.findByRole('button', { name: /Invite user/ }));
+    const form = screen.getByRole('form', { name: 'Invite user' });
+    await user.type(within(form).getByLabelText('E-mail address'), 'new@example.org');
+    expect(within(form).queryByRole('option', { name: 'Auditor' })).not.toBeInTheDocument();
+    await user.selectOptions(within(form).getByLabelText('Role'), 'custom:c-1');
+    await user.click(within(form).getByRole('radio', { name: /Chosen branches and rooms/ }));
+    await user.click(within(form).getByRole('button', { name: 'Create invitation' }));
+    expect(await screen.findByText('Choose at least one branch or room.')).toBeInTheDocument();
+    await user.click(within(form).getByRole('checkbox', { name: 'Room 3 (Yangiariq)' }));
+    await user.click(within(form).getByRole('button', { name: 'Create invitation' }));
+    expect(await screen.findByLabelText('Invitation link for new@example.org')).toHaveTextContent('secret-token');
+    expect(s.callsTo('POST /api/v1/invitations')[0]?.body).toEqual({
+      email: 'new@example.org',
+      role: 'custom',
+      customRoleId: 'c-1',
+      scope: { organizationWide: false, branches: [], rooms: ['r-1'] },
+    });
+    await user.click(screen.getByRole('button', { name: 'Cancel invitation' }));
+    expect(s.callsTo('DELETE /api/v1/invitations/i-1')).toHaveLength(1);
+    expect(screen.queryByText(/secret-token/)).not.toBeInTheDocument();
+  });
+
+  it('keeps an owner in the whole organization', async () => {
+    server([]);
+    renderAt('/users');
+    const user = userEvent.setup();
+    await user.click(await screen.findByRole('button', { name: /Invite user/ }));
+    await user.selectOptions(screen.getByLabelText('Role'), 'owner');
+    expect(screen.getByRole('radio', { name: /Chosen branches and rooms/ })).toBeDisabled();
+    expect(screen.getByRole('radio', { name: /Whole organization/ })).toBeChecked();
+  });
+
+  it('changes the role with the last revision and explains the last-owner refusal', async () => {
+    const s = server([orgUser()], {
+      'PATCH /api/v1/users/u-2': ({ body }) =>
+        (body as { role: string }).role === 'it_administrator'
+          ? { status: 200, body: orgUser({ role: 'it_administrator', revision: 4 }) }
+          : error(409, 'state_conflict'),
+    });
+    renderAt('/users');
+    const user = userEvent.setup();
+    await user.click(await screen.findByRole('button', { name: 'Manage Bobur Teacher' }));
+    const dialog = screen.getByRole('dialog', { name: 'Manage Bobur Teacher' });
+    await user.selectOptions(within(dialog).getByLabelText('Role'), 'it_administrator');
+    await user.click(within(dialog).getByRole('button', { name: 'Change role' }));
+    expect(await screen.findByText(/is now IT Administrator/)).toBeInTheDocument();
+    expect(s.callsTo('PATCH /api/v1/users/u-2')[0]?.body).toEqual({ role: 'it_administrator', revision: 3 });
+    await user.selectOptions(within(dialog).getByLabelText('Role'), 'read_only_operator');
+    await user.click(within(dialog).getByRole('button', { name: 'Change role' }));
+    expect(await within(dialog).findByText(/last active owner/)).toBeInTheDocument();
+  });
+
+  it('changes the scope alone and disables a user after confirmation', async () => {
+    const s = server([orgUser()], {
+      'PATCH /api/v1/users/u-2': ({ body }) =>
+        'scope' in (body as object)
+          ? {
+              status: 200,
+              body: orgUser({
+                revision: 4,
+                scope: { organizationWide: false, branches: [{ id: 'b-1', name: 'Yangiariq' }], rooms: [] },
+              }),
+            }
+          : { status: 200, body: orgUser({ revision: 5, state: 'disabled' }) },
+    });
+    renderAt('/users');
+    const user = userEvent.setup();
+    await user.click(await screen.findByRole('button', { name: 'Manage Bobur Teacher' }));
+    const dialog = screen.getByRole('dialog');
+    await user.click(within(dialog).getByRole('radio', { name: /Chosen branches and rooms/ }));
+    await user.click(within(dialog).getByRole('checkbox', { name: 'Whole branch Yangiariq' }));
+    expect(within(dialog).queryByRole('checkbox', { name: 'Room 3 (Yangiariq)' })).not.toBeInTheDocument();
+    await user.click(within(dialog).getByRole('button', { name: 'Change scope' }));
+    expect(await screen.findByText(/Scope of Bobur Teacher changed/)).toBeInTheDocument();
+    expect(s.callsTo('PATCH /api/v1/users/u-2')[0]?.body).toEqual({
+      scope: { organizationWide: false, branches: ['b-1'], rooms: [] },
+      revision: 3,
+    });
+    await user.click(within(dialog).getByRole('button', { name: 'Disable…' }));
+    await user.click(within(dialog).getByRole('button', { name: 'Disable user' }));
+    expect(await screen.findByText(/is disabled and signed out/)).toBeInTheDocument();
+    expect(s.callsTo('PATCH /api/v1/users/u-2')[1]?.body).toEqual({ state: 'disabled', revision: 4 });
+  });
+
+  it('signs a user out everywhere and creates a password reset link with a reason', async () => {
+    const s = server([orgUser()], {
+      'DELETE /api/v1/users/u-2/sessions': { status: 200, body: { ended: 2 } },
+      'POST /api/v1/users/u-2/password-reset': {
+        status: 201,
+        body: { id: 'p-1', link: 'https://localhost:8443/password-reset#reset-token', expiresAt: '2026-12-26T10:00:00Z' },
+      },
+    });
+    renderAt('/users');
+    const user = userEvent.setup();
+    await user.click(await screen.findByRole('button', { name: 'Manage Bobur Teacher' }));
+    const dialog = screen.getByRole('dialog');
+    await user.click(within(dialog).getByRole('button', { name: 'Sign out everywhere…' }));
+    await user.click(within(dialog).getByRole('button', { name: 'End all sessions' }));
+    expect(await screen.findByText('2 sessions ended.')).toBeInTheDocument();
+    await user.click(within(dialog).getByRole('button', { name: 'Reset password…' }));
+    await user.click(within(dialog).getByRole('button', { name: 'Create reset link' }));
+    expect(within(dialog).getByText(/Give a reason/)).toBeInTheDocument();
+    await user.type(within(dialog).getByLabelText('Reason for the reset'), 'Forgot it');
+    await user.click(within(dialog).getByRole('button', { name: 'Create reset link' }));
+    expect(await within(dialog).findByLabelText('Password reset link for Bobur Teacher')).toHaveTextContent('reset-token');
+    expect(s.callsTo('POST /api/v1/users/u-2/password-reset')[0]?.body).toEqual({ reason: 'Forgot it' });
+  });
+
+  it('shows the activity of a user from the audit log', async () => {
+    const s = server([orgUser()], {
+      'GET /api/v1/audit-events': {
+        status: 200,
+        body: {
+          items: [
+            {
+              id: 'e-1',
+              time: '2026-12-25T09:00:00Z',
+              actor: { kind: 'user', id: 'u-2', name: 'Bobur Teacher' },
+              action: 'device.revoked',
+              target: { kind: 'device', id: 'd-1', name: 'Lab-PC-01' },
+              result: 'success',
+              address: null,
+              chainValue: 'x',
+            },
+          ],
+          nextCursor: null,
+          serverTime: SERVER_TIME,
+        },
+      },
+    });
+    renderAt('/users');
+    const user = userEvent.setup();
+    await user.click(await screen.findByRole('button', { name: 'Manage Bobur Teacher' }));
+    await user.click(screen.getByRole('tab', { name: 'Activity' }));
+    expect(await screen.findByText('device.revoked')).toBeInTheDocument();
+    expect(screen.getByText(/Lab-PC-01/)).toBeInTheDocument();
+    expect(s.callsTo('GET /api/v1/audit-events')[0]?.query.get('actor')).toBe('u-2');
+  });
+
+  it('imports several people as invitations, one by one, and reports a refused one', async () => {
+    const s = server([], {
+      'POST /api/v1/invitations': ({ body }) =>
+        (body as { email: string }).email === 'taken@example.org'
+          ? error(409, 'already_exists', 'email')
+          : { status: 201, body: { id: 'i-9', link: 'https://localhost:8443/invitation#tok-9', expiresAt: '2026-12-27T10:00:00Z' } },
+    });
+    renderAt('/users');
+    const user = userEvent.setup();
+    await user.click(await screen.findByRole('button', { name: /Import/ }));
+    await user.type(screen.getByLabelText('People'), 'a@example.org,it_administrator{enter}taken@example.org');
+    await user.click(screen.getByRole('button', { name: 'Create invitations' }));
+    expect(await screen.findByText('1 of 2 invitations created.')).toBeInTheDocument();
+    expect(screen.getByText(/already belongs to an active user/)).toBeInTheDocument();
+    expect(s.callsTo('POST /api/v1/invitations').map((c) => c.body)).toEqual([
+      { email: 'a@example.org', role: 'it_administrator', scope: { organizationWide: true } },
+      { email: 'taken@example.org', role: 'read_only_operator', scope: { organizationWide: true } },
+    ]);
+  });
+
+  it('parses import lines and refuses unknown roles, duplicates and bad addresses', () => {
+    expect(parseImport('email,role\nx@y.uz,Lab assistant\n\n# note\nz@y.uz', ROLES, 'read_only_operator')).toEqual([
+      { line: 2, email: 'x@y.uz', role: 'custom:c-1' },
+      { line: 5, email: 'z@y.uz', role: 'read_only_operator' },
+    ]);
+    expect(parseImport('x@y.uz,janitor', ROLES, 'owner')).toBe('Line 1: "janitor" is not a known role.');
+    expect(parseImport('x@y.uz\nX@y.uz', ROLES, 'owner')).toBe('Line 2: X@y.uz appears twice.');
+    expect(parseImport('not-an-address', ROLES, 'owner')).toBe('Line 1: "not-an-address" is not an e-mail address.');
+  });
+
+  it('reports a refused list and hides the page without user.manage', async () => {
+    fakeServer({ 'GET /api/v1/me': { status: 200, body: me(IT_ADMIN) } });
+    renderAt('/users');
+    expect(await screen.findByText('Not permitted')).toBeInTheDocument();
+    expect(screen.getByRole('navigation', { name: 'Main' })).not.toHaveTextContent('Users');
+  });
+});

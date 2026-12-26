@@ -21,11 +21,16 @@ import { ErrorState } from './components/States';
 import { EnrollmentTokensPage } from './pages/EnrollmentTokensPage';
 import { PoliciesPage } from './pages/PoliciesPage';
 import { PolicyDetailsPage } from './pages/PolicyDetailsPage';
+import { UsersPage } from './pages/UsersPage';
+import { ProfilePage } from './pages/ProfilePage';
+import { InvitationPage, PasswordResetPage } from './pages/AccountLinkPages';
 
 export function AppRoutes() {
   return (
     <Routes>
       <Route path="/sign-in" element={<SignInPage />} />
+      <Route path="/invitation" element={<InvitationPage />} />
+      <Route path="/password-reset" element={<PasswordResetPage />} />
       <Route
         element={
           <RequireAuth>
@@ -48,6 +53,8 @@ export function AppRoutes() {
         <Route path="/policies" element={<RequireAuth permission="policy.read"><PoliciesPage /></RequireAuth>} />
         <Route path="/policies/:id" element={<RequireAuth permission="policy.read"><PolicyDetailsPage /></RequireAuth>} />
         <Route path="/enrollment-tokens" element={<RequireAuth permission="device.enroll"><EnrollmentTokensPage /></RequireAuth>} />
+        <Route path="/users" element={<RequireAuth permission="user.manage"><UsersPage /></RequireAuth>} />
+        <Route path="/profile" element={<ProfilePage />} />
         <Route path="*" element={<ErrorState title="Page not found" message="This page does not exist." />} />
       </Route>
     </Routes>

@@ -3,6 +3,8 @@ import { NavLink, Outlet, useLocation, useNavigate } from 'react-router';
 import { AnimatePresence, motion } from 'framer-motion';
 import {
   Briefcase,
+  CircleUser,
+  UserCog,
   Building2,
   Network,
   ChevronRight,
@@ -36,6 +38,7 @@ interface Item {
   to: string;
   label: string;
   icon: ComponentType<{ className?: string }>;
+  /** Empty: every signed-in user. */
   permission: string;
 }
 
@@ -61,6 +64,14 @@ const SECTIONS: { title: string; items: Item[] }[] = [
     title: 'Setup',
     items: [{ to: '/enrollment-tokens', label: 'Enrollment tokens', icon: KeyRound, permission: 'device.enroll' }],
   },
+  {
+    title: 'Administration',
+    items: [{ to: '/users', label: 'Users', icon: UserCog, permission: 'user.manage' }],
+  },
+  {
+    title: 'Account',
+    items: [{ to: '/profile', label: 'Profile', icon: CircleUser, permission: '' }],
+  },
 ];
 
 export function Layout() {
@@ -84,7 +95,7 @@ export function Layout() {
     }
   }
 
-  const sections = SECTIONS.map((s) => ({ ...s, items: s.items.filter((i) => can(i.permission)) })).filter(
+  const sections = SECTIONS.map((s) => ({ ...s, items: s.items.filter((i) => !i.permission || can(i.permission)) })).filter(
     (s) => s.items.length > 0,
   );
   const current = SECTIONS.flatMap((s) => s.items).find((i) => location.pathname.startsWith(i.to));

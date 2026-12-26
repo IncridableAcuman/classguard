@@ -168,6 +168,7 @@ export function ScopePicker({
                 <div key={b.id} className="py-1">
                   <label className="flex cursor-pointer items-center gap-2.5 rounded-md px-2 py-1.5 text-sm font-medium hover:bg-accent">
                     <Checkbox
+                      aria-label={`Whole branch ${b.name}`}
                       checked={whole}
                       disabled={disabled}
                       onChange={(e) => {
