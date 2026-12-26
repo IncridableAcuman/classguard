@@ -23,6 +23,7 @@ import { SecurityPage } from './pages/SecurityPage';
 import { SiteRulesPage } from './pages/SiteRulesPage';
 import { UnwantedSoftwarePage } from './pages/UnwantedSoftwarePage';
 import { AlertsPage } from './pages/AlertsPage';
+import { ReportsPage } from './pages/ReportsPage';
 import { SiteRuleDetailsPage } from './pages/SiteRuleDetailsPage';
 import { RuleLevelsPage } from './pages/RuleLevelsPage';
 import { CompliancePage } from './pages/CompliancePage';
@@ -63,6 +64,7 @@ export function AppRoutes() {
         <Route path="/site-rules" element={<RequireAuth permission="policy.read"><SiteRulesPage /></RequireAuth>} />
         <Route path="/unwanted-software" element={<RequireAuth permission="device.read"><UnwantedSoftwarePage /></RequireAuth>} />
         <Route path="/alerts" element={<RequireAuth permission="device.read"><AlertsPage /></RequireAuth>} />
+        <Route path="/reports" element={<ReportsPage />} />
         <Route path="/site-rules/:id" element={<RequireAuth permission="policy.read"><SiteRuleDetailsPage /></RequireAuth>} />
         <Route path="/site-rule-levels" element={<RequireAuth permission="policy.read"><RuleLevelsPage /></RequireAuth>} />
         <Route path="/monitoring" element={<RequireAuth permission="device.read"><MonitoringPage /></RequireAuth>} />

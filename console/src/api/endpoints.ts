@@ -167,6 +167,18 @@ export const api = {
     request<{ mutedKinds: AlertKind[] }>('/api/v1/me/alert-preferences', { signal }),
   changeAlertPreferences: (mutedKinds: AlertKind[]) =>
     request<{ mutedKinds: AlertKind[] }>('/api/v1/me/alert-preferences', { method: 'PUT', body: { mutedKinds } }),
+  reports: (signal?: AbortSignal) =>
+    request<{ items: ReportEntry[]; canExport: boolean; canSchedule: boolean }>('/api/v1/reports', { signal }),
+  report: (id: string, period: { from?: string; to?: string }, signal?: AbortSignal) =>
+    request<BuiltReport>(`/api/v1/reports/${encodeURIComponent(id)}`, { query: period, signal }),
+  reportSchedules: (signal?: AbortSignal) =>
+    request<{ items: ReportSchedule[] }>('/api/v1/report-schedules', { signal }),
+  createReportSchedule: (reportId: string, frequency: 'daily' | 'weekly', periodDays?: number) =>
+    request<ReportSchedule>('/api/v1/report-schedules', { method: 'POST',
+      body: periodDays ? { reportId, frequency, periodDays } : { reportId, frequency } }),
+  removeReportSchedule: (id: string) =>
+    request<void>(`/api/v1/report-schedules/${encodeURIComponent(id)}`, { method: 'DELETE' }),
+  reportRuns: (signal?: AbortSignal) => request<{ items: ReportRun[] }>('/api/v1/report-runs', { signal }),
   unwantedSoftware: (signal?: AbortSignal) =>
     request<{ items: UnwantedPattern[] }>('/api/v1/unwanted-software', { signal }),
   unwantedFindings: (signal?: AbortSignal) =>
@@ -337,4 +349,43 @@ export interface AlertSettings {
   disabledKinds: AlertKind[];
   revision: number;
   kinds: AlertKind[];
+}
+
+/** A report of the catalog (map section 15). */
+export interface ReportEntry {
+  id: string;
+  title: string;
+  description: string;
+  permission: string;
+  /** Covers a period; otherwise the state now. */
+  periodic: boolean;
+}
+
+/** A built report: tables of display texts. */
+export interface BuiltReport extends ReportEntry {
+  from: string | null;
+  to: string | null;
+  generatedAt: string;
+  sections: { title: string; columns: string[]; rows: (string | null)[][] }[];
+}
+
+export interface ReportSchedule {
+  id: string;
+  reportId: string;
+  frequency: 'daily' | 'weekly';
+  periodDays: number;
+  nextRunAt: string;
+  createdAt: string;
+  createdByName: string;
+}
+
+export interface ReportRun {
+  id: string;
+  scheduleId: string | null;
+  reportId: string;
+  title: string;
+  from: string | null;
+  to: string | null;
+  generatedAt: string;
+  rows: number;
 }

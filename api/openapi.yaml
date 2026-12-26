@@ -25,6 +25,7 @@ tags:
   - name: policies
   - name: enrollment
   - name: agent
+  - name: reports
 paths:
   /agent/v1/enroll:
     post:
@@ -4606,6 +4607,226 @@ paths:
         '401': {$ref: '#/components/responses/Error'}
         '403': {$ref: '#/components/responses/Error'}
         '422': {$ref: '#/components/responses/Error'}
+        '503': {$ref: '#/components/responses/Error'}
+  /api/v1/reports:
+    get:
+      tags: [reports]
+      operationId: listReports
+      summary: The reports the reader may read (map section 15)
+      description: >-
+        A session; each report needs its own permission (devices, organization, applications device.read; compliance,
+        web-filtering policy.read; user-activity, security audit.read). canExport is data.export; canSchedule is a
+        reader of the whole organization.
+      security:
+        - userSession: []
+      responses:
+        '200':
+          description: The catalog.
+          content:
+            application/json:
+              schema:
+                type: object
+                additionalProperties: false
+                required: [items, canExport, canSchedule]
+                properties:
+                  items: {type: array, items: {type: object, additionalProperties: false, required: [id, title, description, permission, periodic], properties: {id: {type: string}, title: {type: string}, description: {type: string}, permission: {type: string}, periodic: {type: boolean}}}}
+                  canExport: {type: boolean}
+                  canSchedule: {type: boolean}
+        '401': {$ref: '#/components/responses/Error'}
+  /api/v1/reports/{id}:
+    get:
+      tags: [reports]
+      operationId: buildReport
+      summary: One report as tables of display texts (map 15.1 to 15.7)
+      description: >-
+        404 for an unknown report or one without its permission. A periodic report covers from to to (default the last
+        30 days, at most 366 days; 422 field from otherwise); other reports show the state now. A reader limited to
+        rooms sees only devices of reached rooms. The audit reports count as a reading of the audit log.
+      security:
+        - userSession: []
+      parameters:
+        - {name: id, in: path, required: true, schema: {type: string}}
+        - {name: from, in: query, required: false, schema: {type: string, format: date-time}}
+        - {name: to, in: query, required: false, schema: {type: string, format: date-time}}
+      responses:
+        '200':
+          description: The report.
+          content:
+            application/json:
+              schema:
+                type: object
+                additionalProperties: false
+                required: [id, title, description, permission, periodic, from, to, generatedAt, sections]
+                properties:
+                  id: {type: string}
+                  title: {type: string}
+                  description: {type: string}
+                  permission: {type: string}
+                  periodic: {type: boolean}
+                  from: {type: [string, 'null'], format: date-time}
+                  to: {type: [string, 'null'], format: date-time}
+                  generatedAt: {type: string, format: date-time}
+                  sections:
+                    type: array
+                    items:
+                      type: object
+                      additionalProperties: false
+                      required: [title, columns, rows]
+                      properties:
+                        title: {type: string}
+                        columns: {type: array, items: {type: string}}
+                        rows: {type: array, items: {type: array, items: {type: [string, 'null']}}}
+        '401': {$ref: '#/components/responses/Error'}
+        '403': {$ref: '#/components/responses/Error'}
+        '404': {$ref: '#/components/responses/Error'}
+        '422': {$ref: '#/components/responses/Error'}
+        '503': {$ref: '#/components/responses/Error'}
+  /api/v1/reports/{id}/export:
+    get:
+      tags: [reports]
+      operationId: exportReport
+      summary: One report as a CSV file (map 15.9)
+      description: >-
+        data.export and the report's permission (404 without it). UTF-8 with a byte order mark: a title line, then each
+        section with its columns. Values that start like a formula get a leading apostrophe. Recorded as report.exported.
+      security:
+        - userSession: []
+      parameters:
+        - {name: id, in: path, required: true, schema: {type: string}}
+        - {name: from, in: query, required: false, schema: {type: string, format: date-time}}
+        - {name: to, in: query, required: false, schema: {type: string, format: date-time}}
+      responses:
+        '200':
+          description: The CSV file.
+          content:
+            text/csv:
+              schema: {type: string}
+        '401': {$ref: '#/components/responses/Error'}
+        '403': {$ref: '#/components/responses/Error'}
+        '404': {$ref: '#/components/responses/Error'}
+        '422': {$ref: '#/components/responses/Error'}
+        '503': {$ref: '#/components/responses/Error'}
+  /api/v1/report-schedules:
+    get:
+      tags: [reports]
+      operationId: listReportSchedules
+      summary: Scheduled reports (map 15.8)
+      description: Schedules of reports the reader may read; empty for a reader limited to rooms.
+      security:
+        - userSession: []
+      responses:
+        '200':
+          description: The schedules.
+          content:
+            application/json:
+              schema:
+                type: object
+                additionalProperties: false
+                required: [items]
+                properties:
+                  items: {type: array, items: {type: object, additionalProperties: false, required: [id, reportId, frequency, periodDays, nextRunAt, createdAt, createdByName], properties: {id: {type: string, format: uuid}, reportId: {type: string}, frequency: {type: string, enum: [daily, weekly]}, periodDays: {type: integer, minimum: 1, maximum: 90}, nextRunAt: {type: string, format: date-time}, createdAt: {type: string, format: date-time}, createdByName: {type: string}}}}
+        '401': {$ref: '#/components/responses/Error'}
+    post:
+      tags: [reports]
+      operationId: createReportSchedule
+      summary: Build a report every day or week (map 15.8)
+      description: >-
+        The report's permission and the whole organization (403 otherwise). periodDays (1 to 90) is the period of a
+        periodic report, by default 1 for daily and 7 for weekly. The job report_schedule (every 15 minutes) stores each
+        run for 90 days; nothing is e-mailed (D-182). At most 50 schedules (409 too_many_schedules). Audited.
+      security:
+        - userSession: []
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              type: object
+              additionalProperties: false
+              required: [reportId, frequency]
+              properties:
+                reportId: {type: string}
+                frequency: {type: string, enum: [daily, weekly]}
+                periodDays: {type: integer, minimum: 1, maximum: 90}
+      responses:
+        '201':
+          description: The schedule.
+          content:
+            application/json:
+              schema: {type: object, additionalProperties: false, required: [id, reportId, frequency, periodDays, nextRunAt, createdAt, createdByName], properties: {id: {type: string, format: uuid}, reportId: {type: string}, frequency: {type: string, enum: [daily, weekly]}, periodDays: {type: integer, minimum: 1, maximum: 90}, nextRunAt: {type: string, format: date-time}, createdAt: {type: string, format: date-time}, createdByName: {type: string}}}
+        '401': {$ref: '#/components/responses/Error'}
+        '403': {$ref: '#/components/responses/Error'}
+        '409': {$ref: '#/components/responses/Error'}
+        '422': {$ref: '#/components/responses/Error'}
+        '503': {$ref: '#/components/responses/Error'}
+  /api/v1/report-schedules/{id}:
+    delete:
+      tags: [reports]
+      operationId: removeReportSchedule
+      summary: Remove a schedule; its runs stay (map 15.8)
+      description: The report's permission and the whole organization (404 otherwise). Audited.
+      security:
+        - userSession: []
+      parameters:
+        - {name: id, in: path, required: true, schema: {type: string}}
+      responses:
+        '204': {description: Removed.}
+        '401': {$ref: '#/components/responses/Error'}
+        '404': {$ref: '#/components/responses/Error'}
+        '503': {$ref: '#/components/responses/Error'}
+  /api/v1/report-runs:
+    get:
+      tags: [reports]
+      operationId: listReportRuns
+      summary: Stored runs of scheduled reports, newest first (map 15.8)
+      description: Runs of reports the reader may read, at most 200; empty for a reader limited to rooms.
+      security:
+        - userSession: []
+      responses:
+        '200':
+          description: The runs.
+          content:
+            application/json:
+              schema:
+                type: object
+                additionalProperties: false
+                required: [items]
+                properties:
+                  items:
+                    type: array
+                    items:
+                      type: object
+                      additionalProperties: false
+                      required: [id, scheduleId, reportId, title, from, to, generatedAt, rows]
+                      properties:
+                        id: {type: string, format: uuid}
+                        scheduleId: {type: [string, 'null'], format: uuid}
+                        reportId: {type: string}
+                        title: {type: string}
+                        from: {type: [string, 'null'], format: date-time}
+                        to: {type: [string, 'null'], format: date-time}
+                        generatedAt: {type: string, format: date-time}
+                        rows: {type: integer, minimum: 0}
+        '401': {$ref: '#/components/responses/Error'}
+  /api/v1/report-runs/{id}/content:
+    get:
+      tags: [reports]
+      operationId: downloadReportRun
+      summary: The CSV of a stored run (map 15.8, 15.9)
+      description: data.export, the report's permission and the whole organization (404 otherwise). Recorded as report.exported.
+      security:
+        - userSession: []
+      parameters:
+        - {name: id, in: path, required: true, schema: {type: string}}
+      responses:
+        '200':
+          description: The CSV file.
+          content:
+            text/csv:
+              schema: {type: string}
+        '401': {$ref: '#/components/responses/Error'}
+        '403': {$ref: '#/components/responses/Error'}
+        '404': {$ref: '#/components/responses/Error'}
         '503': {$ref: '#/components/responses/Error'}
   /api/v1/security-events:
     get:

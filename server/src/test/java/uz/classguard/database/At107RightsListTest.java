@@ -68,6 +68,8 @@ class At107RightsListTest {
                         "app.device_alert " + ORG,
                         "app.alert_setting " + ORG,
                         "app.user_alert_preference " + ORG,
+                        "app.report_schedule " + ORG,
+                        "app.report_run " + ORG,
                         "app.organization_daily_statistic " + ORG,
                         "app.user_dashboard " + ORG,
                         "app.device_metric " + ORG,
@@ -153,6 +155,9 @@ class At107RightsListTest {
                         "app.device_alert classguard_app DELETE,INSERT,SELECT",
                         "app.alert_setting classguard_app INSERT,SELECT",
                         "app.user_alert_preference classguard_app INSERT,SELECT",
+                        // Map section 15 (0041): report schedules and their stored runs.
+                        "app.report_schedule classguard_app DELETE,INSERT,SELECT",
+                        "app.report_run classguard_app DELETE,INSERT,SELECT",
                         // Map section 14 (0042, D-209 to D-212): daily history (365 days) and chosen widgets.
                         "app.organization_daily_statistic classguard_app DELETE,INSERT,SELECT",
                         "app.user_dashboard classguard_app INSERT,SELECT",
@@ -278,6 +283,7 @@ class At107RightsListTest {
                                 + "seen_at",
                         "app.alert_setting classguard_app UPDATE changed_at,disabled_kinds,revision",
                         "app.user_alert_preference classguard_app UPDATE muted_kinds",
+                        "app.report_schedule classguard_app UPDATE next_run_at",
                         "app.organization_daily_statistic classguard_app UPDATE active,devices,devices_unwanted,"
                                 + "online,open_critical,open_warning,recorded_at,rules_current,rules_total,"
                                 + "seen_last_day",

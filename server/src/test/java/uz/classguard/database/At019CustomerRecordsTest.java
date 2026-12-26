@@ -89,6 +89,12 @@ class At019CustomerRecordsTest {
                     + " VALUES (?, '{}', " + NOW + ", 1)",
             "INSERT INTO app.user_alert_preference (organization_id, user_id, muted_kinds)"
                     + " VALUES (?, gen_random_uuid(), '{}')",
+            // Report schedules and runs (0041, map section 15).
+            "INSERT INTO app.report_schedule (organization_id, id, report_id, frequency, period_days, next_run_at,"
+                    + " created_at, created_by, created_by_name) VALUES (?, gen_random_uuid(), 'devices', 'daily', 1, "
+                    + NOW + ", " + NOW + ", gen_random_uuid(), 'U')",
+            "INSERT INTO app.report_run (organization_id, id, report_id, generated_at, content, rows_count)"
+                    + " VALUES (?, gen_random_uuid(), 'devices', " + NOW + ", 'x', 0)",
             // Dashboard (0042, map section 14).
             "INSERT INTO app.organization_daily_statistic (organization_id, day, devices, active, online,"
                     + " seen_last_day, open_critical, open_warning, devices_unwanted, rules_current, rules_total,"
@@ -207,6 +213,7 @@ class At019CustomerRecordsTest {
                 + " + (SELECT count(*) FROM app.unwanted_software) + (SELECT count(*) FROM app.device_task)"
                 + " + (SELECT count(*) FROM app.device_alert) + (SELECT count(*) FROM app.alert_setting)"
                 + " + (SELECT count(*) FROM app.user_alert_preference)"
+                + " + (SELECT count(*) FROM app.report_schedule) + (SELECT count(*) FROM app.report_run)"
                 + " + (SELECT count(*) FROM app.organization_daily_statistic) + (SELECT count(*) FROM app.user_dashboard)"
                 + " + (SELECT count(*) FROM app.device_metric) + (SELECT count(*) FROM app.device_metric_hour)"
                 + " + (SELECT count(*) FROM app.policy_version) + (SELECT count(*) FROM app.policy_assignment)"

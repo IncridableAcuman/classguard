@@ -113,6 +113,12 @@ class TenantIsolationTest {
                     + " INSERT INTO app.user_alert_preference (organization_id, user_id, muted_kinds)"
                     + " SELECT " + id + ", u.id, '{}' FROM app.user_account u WHERE u.organization_id = " + id
                     + " LIMIT 1;");
+            // Report schedules (0041, map section 15): a schedule and a stored run.
+            sql("INSERT INTO app.report_schedule (organization_id, id, report_id, frequency, period_days, next_run_at,"
+                    + " created_at, created_by, created_by_name) VALUES (" + id + ", gen_random_uuid(), 'devices',"
+                    + " 'weekly', 7, now(), now(), gen_random_uuid(), 'Seed');"
+                    + " INSERT INTO app.report_run (organization_id, id, report_id, generated_at, content, rows_count)"
+                    + " VALUES (" + id + ", gen_random_uuid(), 'devices', now(), 'seed', 0);");
             // Dashboard (0042, map section 14): a line of history and a user's widgets.
             sql("INSERT INTO app.organization_daily_statistic (organization_id, day, devices, active, online,"
                     + " seen_last_day, open_critical, open_warning, devices_unwanted, rules_current, rules_total,"

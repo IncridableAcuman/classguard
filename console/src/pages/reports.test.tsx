@@ -1,0 +1,75 @@
+import { screen, within } from '@testing-library/react';
+import userEvent from '@testing-library/user-event';
+import { describe, expect, it } from 'vitest';
+import { renderAt } from '../test/render';
+import { fakeServer, IT_ADMIN, me, READ_ONLY } from '../test/server';
+
+const DEVICES = { id: 'devices', title: 'Devices', description: 'Every computer.', permission: 'device.read', periodic: false };
+const SECURITY = { id: 'security', title: 'Security', description: 'Failed sign-ins.', permission: 'audit.read', periodic: true };
+
+function serve(permissions: string[], catalog: object, extra: Parameters<typeof fakeServer>[0] = {}) {
+  return fakeServer({
+    'GET /api/v1/me': { status: 200, body: me(permissions) },
+    'GET /api/v1/alerts': { status: 200, body: { items: [], fresh: 0 } },
+    'GET /api/v1/reports': { status: 200, body: catalog },
+    'GET /api/v1/reports/devices': { status: 200, body: { ...DEVICES, from: null, to: null,
+      generatedAt: '2026-12-26T10:00:00Z',
+      sections: [{ title: 'Devices', columns: ['Name', 'Connection'], rows: [['Lab-PC-01', 'online'], ['Lab-PC-02', null]] }] } },
+    'GET /api/v1/reports/security': (call) => ({ status: 200, body: { ...SECURITY, from: call.query.get('from'),
+      to: call.query.get('to'), generatedAt: '2026-12-26T10:00:00Z',
+      sections: [{ title: 'Summary', columns: ['Event', 'Records'], rows: [['signin.failed', '3']] }] } }),
+    ...extra,
+  });
+}
+
+describe('reports', () => {
+  it('shows the reports of the role as tables, without export or schedules for a read-only user', async () => {
+    serve(READ_ONLY, { items: [DEVICES], canExport: false, canSchedule: false });
+    renderAt('/reports');
+    const table = await screen.findByRole('table', { name: 'Devices' });
+    expect(within(table).getByRole('cell', { name: 'Lab-PC-01' })).toBeInTheDocument();
+    expect(within(table).getByRole('cell', { name: '—' })).toBeInTheDocument();
+    expect(screen.getByText(/State now/)).toBeInTheDocument();
+    expect(screen.queryByRole('button', { name: 'Export CSV' })).not.toBeInTheDocument();
+    expect(screen.queryByRole('region', { name: 'Scheduled reports' })).not.toBeInTheDocument();
+  });
+
+  it('asks a periodic report for the chosen days and manages schedules', async () => {
+    const server = serve(IT_ADMIN, { items: [DEVICES, SECURITY], canExport: true, canSchedule: true }, {
+      'GET /api/v1/report-schedules': { status: 200, body: { items: [{ id: 's-1', reportId: 'security',
+        frequency: 'weekly', periodDays: 7, nextRunAt: '2026-12-27T10:00:00Z', createdAt: '2026-12-20T10:00:00Z',
+        createdByName: 'Aziza Admin' }] } },
+      'GET /api/v1/report-runs': { status: 200, body: { items: [{ id: 'r-1', scheduleId: 's-1', reportId: 'security',
+        title: 'Security', from: '2026-12-19T10:00:00Z', to: '2026-12-26T10:00:00Z', generatedAt: '2026-12-26T10:00:00Z',
+        rows: 4 }] } },
+      'POST /api/v1/report-schedules': { status: 201, body: { id: 's-2', reportId: 'devices', frequency: 'daily',
+        periodDays: 1, nextRunAt: '2026-12-26T10:00:00Z', createdAt: '2026-12-26T10:00:00Z', createdByName: 'Me' } },
+      'DELETE /api/v1/report-schedules/s-1': { status: 204 },
+    });
+    renderAt('/reports');
+    const user = userEvent.setup();
+    expect(await screen.findByRole('button', { name: 'Export CSV' })).toBeInTheDocument();
+    await user.click(screen.getByRole('button', { name: 'Security' }));
+    const form = await screen.findByRole('form', { name: 'Period' });
+    await user.clear(within(form).getByLabelText('From'));
+    await user.type(within(form).getByLabelText('From'), '2026-12-01');
+    await user.clear(within(form).getByLabelText('To'));
+    await user.type(within(form).getByLabelText('To'), '2026-12-10');
+    await user.click(within(form).getByRole('button', { name: 'Show' }));
+    expect(await screen.findByRole('cell', { name: 'signin.failed' })).toBeInTheDocument();
+    const last = server.callsTo('GET /api/v1/reports/security').at(-1)!;
+    expect(last.query.get('from')).toBe('2026-12-01T00:00:00Z');
+    expect(last.query.get('to')).toBe('2026-12-11T00:00:00Z');
+
+    const schedules = screen.getByRole('region', { name: 'Scheduled reports' });
+    expect(within(schedules).getByRole('cell', { name: 'Aziza Admin' })).toBeInTheDocument();
+    expect(screen.getByRole('button', { name: /Download Security of/ })).toBeInTheDocument();
+    await user.selectOptions(within(schedules).getByLabelText('Report'), 'devices');
+    await user.selectOptions(within(schedules).getByLabelText('Every'), 'daily');
+    await user.click(within(schedules).getByRole('button', { name: 'Add schedule' }));
+    expect(await screen.findByText('Devices will be built every day.')).toBeInTheDocument();
+    expect(server.callsTo('POST /api/v1/report-schedules')[0]?.body).toEqual({ reportId: 'devices', frequency: 'daily' });
+    await user.click(within(schedules).getByRole('button', { name: 'Remove schedule of Security' }));
+    expect(await screen.findByText('Schedule of Security removed.')).toBeInTheDocument();
+  });
+});
