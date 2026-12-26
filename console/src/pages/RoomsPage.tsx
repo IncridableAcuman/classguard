@@ -9,6 +9,13 @@ import { EmptyState, ErrorState, Loading } from '../components/States';
 import { Dialog } from '../components/Dialog';
 import { useToast } from '../components/Toasts';
 import { groupNameProblem } from '../groupName';
+import { Alert, FormError } from '../components/ui/alert';
+import { Button } from '../components/ui/button';
+import { Card, CardHeader } from '../components/ui/card';
+import { Field } from '../components/ui/field';
+import { Input } from '../components/ui/input';
+import { PageActions, PageHeader } from '../components/ui/page-header';
+import { Table, TableBody, TableCell, TableHead, TableHeader, TableRow } from '../components/ui/table';
 
 /**
  * Branches and their rooms (classroom track C-1, GET /api/v1/branches). Each room collects the computers of one
@@ -21,12 +28,12 @@ export function RoomsPage() {
 
   return (
     <section aria-labelledby="rooms-title">
-      <div className="page-head">
+      <PageHeader>
         <div>
           <h1 id="rooms-title">Rooms</h1>
-          <p className="muted">Branches and their classrooms. Each computer belongs to at most one room.</p>
+          <p className="text-muted-foreground">Branches and their classrooms. Each computer belongs to at most one room.</p>
         </div>
-      </div>
+      </PageHeader>
 
       {manage && <NameForm label="New branch name" button="Create branch" aria="Create branch"
         create={(name) => api.createBranch(name).then((b) => `Branch ${b.name} created.`)}
@@ -52,39 +59,37 @@ function BranchCard({ branch, manage, onChange }: { branch: Branch; manage: bool
   const [open, setOpen] = useState<null | 'rename' | 'delete'>(null);
   const titleId = `branch-${branch.id}`;
   return (
-    <section className="card section" aria-labelledby={titleId}>
-      <div className="card-head">
+    <Card as="section" className="mt-5" aria-labelledby={titleId}>
+      <CardHeader>
         <h2 id={titleId}>{branch.name}</h2>
         {manage && (
-          <div className="actions">
-            <button type="button" className="button" onClick={() => setOpen('rename')}
-              aria-label={`Rename branch ${branch.name}`}>Rename…</button>
-            <button type="button" className="button button-danger" onClick={() => setOpen('delete')}
-              aria-label={`Delete branch ${branch.name}`}>Delete…</button>
-          </div>
+          <PageActions>
+            <Button variant="outline" onClick={() => setOpen('rename')}
+              aria-label={`Rename branch ${branch.name}`}>Rename…</Button>
+            <Button variant="destructive" onClick={() => setOpen('delete')}
+              aria-label={`Delete branch ${branch.name}`}>Delete…</Button>
+          </PageActions>
         )}
-      </div>
+      </CardHeader>
       {branch.rooms.length === 0 ? (
-        <p className="muted">No rooms in this branch yet.</p>
+        <p className="text-muted-foreground">No rooms in this branch yet.</p>
       ) : (
-        <div className="table-wrap">
-          <table className="table">
-            <thead>
-              <tr>
-                <th scope="col">Room</th>
-                <th scope="col">Computers</th>
-              </tr>
-            </thead>
-            <tbody>
-              {branch.rooms.map((r) => (
-                <tr key={r.id}>
-                  <td><Link to={`/rooms/${r.id}`}>{r.name}</Link></td>
-                  <td>{r.deviceCount}</td>
-                </tr>
-              ))}
-            </tbody>
-          </table>
-        </div>
+        <Table>
+          <TableHeader>
+            <TableRow>
+              <TableHead scope="col">Room</TableHead>
+              <TableHead scope="col">Computers</TableHead>
+            </TableRow>
+          </TableHeader>
+          <TableBody>
+            {branch.rooms.map((r) => (
+              <TableRow key={r.id}>
+                <TableCell><Link to={`/rooms/${r.id}`}>{r.name}</Link></TableCell>
+                <TableCell>{r.deviceCount}</TableCell>
+              </TableRow>
+            ))}
+          </TableBody>
+      </Table>
       )}
       {manage && <NameForm label={`New room in ${branch.name}`} button="Add room" aria={`Add room to ${branch.name}`}
         create={(name) => api.createRoom(branch.id, name).then((r) => `Room ${r.name} added to ${branch.name}.`)}
@@ -95,7 +100,7 @@ function BranchCard({ branch, manage, onChange }: { branch: Branch; manage: bool
           taken="Another branch already has this name." />
       )}
       {open === 'delete' && <DeleteBranchDialog branch={branch} onClose={() => setOpen(null)} onDone={onChange} />}
-    </section>
+    </Card>
   );
 }
 
@@ -131,14 +136,14 @@ function NameForm({ label, button, aria, create, taken, onDone }: {
   }
 
   return (
-    <form className="card create" onSubmit={onSubmit} noValidate aria-label={aria}>
-      <label className="field grow">
+    <Card as="form" className="mb-5 flex flex-wrap items-end gap-3 [&>label]:mb-0" onSubmit={onSubmit} noValidate aria-label={aria}>
+      <Field className="min-w-56 flex-1">
         <span>{label}</span>
-        <input maxLength={100} value={name} onChange={(e) => setName(e.target.value)} aria-invalid={!!problem} />
-      </label>
-      <button type="submit" className="button button-primary" disabled={busy}>{busy ? 'Saving…' : button}</button>
-      {problem && <p className="form-error full" role="alert">{problem}</p>}
-    </form>
+        <Input maxLength={100} value={name} onChange={(e) => setName(e.target.value)} aria-invalid={!!problem} />
+      </Field>
+      <Button type="submit" disabled={busy}>{busy ? 'Saving…' : button}</Button>
+      {problem && <FormError className="basis-full">{problem}</FormError>}
+    </Card>
   );
 }
 
@@ -176,14 +181,14 @@ export function RenameDialog({ title, name: initial, save, taken, onClose, onDon
   return (
     <Dialog title={title} onClose={onClose} busy={busy}>
       <form onSubmit={onSubmit} noValidate>
-        <label className="field">
+        <Field>
           <span>Name</span>
-          <input value={name} maxLength={100} onChange={(e) => setName(e.target.value)} aria-invalid={!!problem} />
-        </label>
-        {problem && <p className="form-error" role="alert">{problem}</p>}
-        <div className="dialog-actions">
-          <button type="button" className="button" onClick={onClose} disabled={busy}>Cancel</button>
-          <button type="submit" className="button button-primary" disabled={busy}>{busy ? 'Saving…' : 'Save'}</button>
+          <Input value={name} maxLength={100} onChange={(e) => setName(e.target.value)} aria-invalid={!!problem} />
+        </Field>
+        {problem && <FormError>{problem}</FormError>}
+        <div className="mt-6 flex flex-wrap justify-end gap-2">
+          <Button variant="outline" onClick={onClose} disabled={busy}>Cancel</Button>
+          <Button type="submit" disabled={busy}>{busy ? 'Saving…' : 'Save'}</Button>
         </div>
       </form>
     </Dialog>
@@ -216,19 +221,19 @@ function DeleteBranchDialog({ branch, onClose, onDone }: { branch: Branch; onClo
   return (
     <Dialog title="Delete branch" onClose={onClose} busy={busy}>
       {hasRooms ? (
-        <p className="notice notice-warning" role="alert">
+        <Alert as="p" variant="warning" role="alert">
           <strong>{branch.name}</strong> still has {branch.rooms.length} {branch.rooms.length === 1 ? 'room' : 'rooms'}.
           Delete the rooms first.
-        </p>
+        </Alert>
       ) : (
         <p>Delete <strong>{branch.name}</strong>? It has no rooms.</p>
       )}
-      {error && <p className="form-error" role="alert">{error}</p>}
-      <div className="dialog-actions">
-        <button type="button" className="button" onClick={onClose} disabled={busy} data-autofocus>Cancel</button>
-        <button type="button" className="button button-danger" onClick={onDelete} disabled={busy || hasRooms}>
+      {error && <FormError>{error}</FormError>}
+      <div className="mt-6 flex flex-wrap justify-end gap-2">
+        <Button variant="outline" onClick={onClose} disabled={busy} data-autofocus>Cancel</Button>
+        <Button variant="destructive" onClick={onDelete} disabled={busy || hasRooms}>
           {busy ? 'Deleting…' : 'Delete branch'}
-        </button>
+        </Button>
       </div>
     </Dialog>
   );

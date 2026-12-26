@@ -20,6 +20,7 @@ function serve(device: DeviceDetails | (() => unknown), permissions = IT_ADMIN, 
       },
     ]),
     'GET /api/v1/groups': page([group()]),
+    'GET /api/v1/devices/d-1/effective-rules': { status: 200, body: { checksum: 'c'.repeat(64), keyId: null, signed: false, content: { room: null, timeZone: 'Asia/Tashkent', outsideLessons: null, lessons: [], ruleSets: {} } } },
     ...extra,
   });
 }

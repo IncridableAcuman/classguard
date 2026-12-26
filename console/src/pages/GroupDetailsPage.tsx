@@ -12,6 +12,15 @@ import { Pager } from '../components/Pager';
 import { useToast } from '../components/Toasts';
 import { osLabel } from '../format';
 import { groupNameProblem } from '../groupName';
+import { Alert, FormError } from '../components/ui/alert';
+import { Badge } from '../components/ui/badge';
+import { Button } from '../components/ui/button';
+import { Card, CardHeader } from '../components/ui/card';
+import { Checkbox } from '../components/ui/checkbox';
+import { Field } from '../components/ui/field';
+import { Input } from '../components/ui/input';
+import { Breadcrumb, PageActions, PageHeader } from '../components/ui/page-header';
+import { Table, TableBody, TableCell, TableHead, TableHeader, TableRow } from '../components/ui/table';
 
 /** The server has no route for one group: it is found in the group list (GET /api/v1/groups), page by page. */
 async function findGroup(id: string, signal: AbortSignal): Promise<Group | null> {
@@ -57,47 +66,46 @@ export function GroupDetailsPage() {
 
   return (
     <section aria-labelledby="group-title">
-      <p className="breadcrumb">
+      <Breadcrumb>
         <Link to="/groups">Groups</Link> / {g.name}
-      </p>
-      <div className="page-head">
+      </Breadcrumb>
+      <PageHeader>
         <div>
           <h1 id="group-title">{g.name}</h1>
-          <p className="muted">
+          <p className="text-muted-foreground">
             {g.deviceCount} {g.deviceCount === 1 ? 'device' : 'devices'} ·{' '}
             {g.policies.length === 0 ? 'no policy assigned' : `${g.policies.length} ${g.policies.length === 1 ? 'policy' : 'policies'} assigned`}
           </p>
         </div>
         {manage && (
-          <div className="actions">
-            <button type="button" className="button" onClick={() => setOpen('rename')}>Rename…</button>
-            <button type="button" className="button button-danger" onClick={() => setOpen('delete')}>Delete…</button>
-          </div>
+          <PageActions>
+            <Button variant="outline" onClick={() => setOpen('rename')}>Rename…</Button>
+            <Button variant="destructive" onClick={() => setOpen('delete')}>Delete…</Button>
+          </PageActions>
         )}
-      </div>
+      </PageHeader>
 
       <AssignedPolicies group={g} />
 
-      <section className="card section" aria-labelledby="members-title">
-        <div className="card-head">
+      <Card as="section" className="mt-5" aria-labelledby="members-title">
+        <CardHeader>
           <h2 id="members-title">Members</h2>
           {manage && (
-            <div className="actions">
+            <PageActions>
               {selected.size > 0 && (
-                <button
-                  type="button"
-                  className="button"
-                  onClick={() => setOpen({ remove: items.filter((d) => selected.has(d.id)) })}
-                >
+                <Button variant="outline"
+                 
+                 
+                  onClick={() => setOpen({ remove: items.filter((d) => selected.has(d.id)) })}>
                   Remove {selected.size} selected…
-                </button>
+                </Button>
               )}
-              <button type="button" className="button button-primary" onClick={() => setOpen('add')}>
+              <Button onClick={() => setOpen('add')}>
                 Add devices…
-              </button>
-            </div>
+              </Button>
+            </PageActions>
           )}
-        </div>
+        </CardHeader>
         {members.loading && !members.data ? (
           <Loading label="Loading members" />
         ) : members.error ? (
@@ -108,44 +116,42 @@ export function GroupDetailsPage() {
           </EmptyState>
         ) : (
           <>
-            <div className="table-wrap">
-              <table className="table">
-                <thead>
-                  <tr>
-                    {manage && <th scope="col"><span className="sr-only">Select</span></th>}
-                    <th scope="col">Name</th>
-                    <th scope="col">State</th>
-                    <th scope="col">Connection</th>
-                    <th scope="col">Operating system</th>
-                  </tr>
-                </thead>
-                <tbody>
-                  {items.map((d) => (
-                    <tr key={d.id}>
-                      {manage && (
-                        <td>
-                          <input
-                            type="checkbox"
-                            aria-label={`Select ${d.name}`}
-                            checked={selected.has(d.id)}
-                            onChange={(e) => {
-                              const next = new Set(selected);
-                              if (e.target.checked) next.add(d.id);
-                              else next.delete(d.id);
-                              setSelected(next);
-                            }}
-                          />
-                        </td>
-                      )}
-                      <td><Link to={`/devices/${d.id}`}>{d.name}</Link></td>
-                      <td><StateBadge state={d.state} /></td>
-                      <td><ConnectionBadge connection={d.connection} stale={d.stale} /></td>
-                      <td>{osLabel(d.os)}</td>
-                    </tr>
-                  ))}
-                </tbody>
-              </table>
-            </div>
+            <Table>
+              <TableHeader>
+                <TableRow>
+                  {manage && <TableHead scope="col"><span className="sr-only">Select</span></TableHead>}
+                  <TableHead scope="col">Name</TableHead>
+                  <TableHead scope="col">State</TableHead>
+                  <TableHead scope="col">Connection</TableHead>
+                  <TableHead scope="col">Operating system</TableHead>
+                </TableRow>
+              </TableHeader>
+              <TableBody>
+                {items.map((d) => (
+                  <TableRow key={d.id}>
+                    {manage && (
+                      <TableCell>
+                        <Checkbox
+                          type="checkbox"
+                          aria-label={`Select ${d.name}`}
+                          checked={selected.has(d.id)}
+                          onChange={(e) => {
+                            const next = new Set(selected);
+                            if (e.target.checked) next.add(d.id);
+                            else next.delete(d.id);
+                            setSelected(next);
+                          }}
+                        />
+                      </TableCell>
+                    )}
+                    <TableCell><Link to={`/devices/${d.id}`}>{d.name}</Link></TableCell>
+                    <TableCell><StateBadge state={d.state} /></TableCell>
+                    <TableCell><ConnectionBadge connection={d.connection} stale={d.stale} /></TableCell>
+                    <TableCell>{osLabel(d.os)}</TableCell>
+                  </TableRow>
+                ))}
+              </TableBody>
+          </Table>
             <Pager
               page={cursors.length}
               hasPrevious={cursors.length > 1}
@@ -155,7 +161,7 @@ export function GroupDetailsPage() {
             />
           </>
         )}
-      </section>
+      </Card>
 
       {open === 'rename' && <RenameDialog group={g} onClose={() => setOpen(null)} onDone={refresh} />}
       {open === 'delete' && <DeleteDialog group={g} onClose={() => setOpen(null)} onStale={group.reload} />}
@@ -199,14 +205,14 @@ function RenameDialog({ group, onClose, onDone }: { group: Group; onClose: () =>
   return (
     <Dialog title="Rename group" onClose={onClose} busy={busy}>
       <form onSubmit={onSubmit} noValidate>
-        <label className="field">
+        <Field>
           <span>Name</span>
-          <input value={name} maxLength={100} onChange={(e) => setName(e.target.value)} aria-invalid={!!problem} />
-        </label>
-        {problem && <p className="form-error" role="alert">{problem}</p>}
-        <div className="dialog-actions">
-          <button type="button" className="button" onClick={onClose} disabled={busy}>Cancel</button>
-          <button type="submit" className="button button-primary" disabled={busy}>{busy ? 'Saving…' : 'Save'}</button>
+          <Input value={name} maxLength={100} onChange={(e) => setName(e.target.value)} aria-invalid={!!problem} />
+        </Field>
+        {problem && <FormError>{problem}</FormError>}
+        <div className="mt-6 flex flex-wrap justify-end gap-2">
+          <Button variant="outline" onClick={onClose} disabled={busy}>Cancel</Button>
+          <Button type="submit" disabled={busy}>{busy ? 'Saving…' : 'Save'}</Button>
         </div>
       </form>
     </Dialog>
@@ -227,10 +233,10 @@ function AssignedPolicies({ group }: { group: Group }) {
   );
   const byName = new Map((list.data ?? []).map((p) => [p.name, p]));
   return (
-    <section className="card section" aria-labelledby="group-policies-title">
+    <Card as="section" className="mt-5" aria-labelledby="group-policies-title">
       <h2 id="group-policies-title">Assigned policies</h2>
       {group.policies.length === 0 ? (
-        <p className="muted">
+        <p className="text-muted-foreground">
           No policy is assigned to this group.
           {can('policy.manage') && (
             <> Assign one from its page under <Link to="/policies">Policies</Link>.</>
@@ -238,26 +244,26 @@ function AssignedPolicies({ group }: { group: Group }) {
         </p>
       ) : (
         <>
-          <ul className="plain policy-links">
+          <ul className="m-0 list-none p-0 policy-links">
             {group.policies.map((name) => {
               const policy = byName.get(name);
               return (
                 <li key={name}>
                   {policy ? <Link to={`/policies/${policy.id}`}>{name}</Link> : <span>{name}</span>}
                   {policy?.currentVersion != null && (
-                    <span className="badge badge-state-active">Version {policy.currentVersion}</span>
+                    <Badge variant="success">Version {policy.currentVersion}</Badge>
                   )}
                 </li>
               );
             })}
           </ul>
-          <p className="muted small">
+          <p className="text-muted-foreground text-xs">
             Assigned means the devices of this group are meant to receive these policies. No device has received or
             applied them yet: delivery needs the ClassGuard agent.
           </p>
         </>
       )}
-    </section>
+    </Card>
   );
 }
 
@@ -309,24 +315,24 @@ function DeleteDialog({ group, onClose, onStale }: { group: Group; onClose: () =
         are removed. The devices themselves are not changed.
       </p>
       {policies.length > 0 && (
-        <div className="notice notice-warning" role="alert">
+        <Alert variant="warning" role="alert">
           <p>
             {policies.length === 1 ? 'This policy is' : 'These policies are'} assigned to the group:{' '}
             <strong>{policies.join(', ')}</strong>. Deleting the group ends {policies.length === 1 ? 'this assignment' : 'these assignments'}.
           </p>
-          <label className="pick">
-            <input type="checkbox" checked={confirmed} onChange={(e) => setConfirmed(e.target.checked)} />
+          <label className="flex cursor-pointer items-center gap-2.5 rounded-md px-2 py-1.5 text-sm hover:bg-accent">
+            <Checkbox type="checkbox" checked={confirmed} onChange={(e) => setConfirmed(e.target.checked)} />
             End the policy {policies.length === 1 ? 'assignment' : 'assignments'} with the group
           </label>
-        </div>
+        </Alert>
       )}
-      {error && <p className="form-error" role="alert">{error}</p>}
-      <div className="dialog-actions">
-        <button type="button" className="button" onClick={onClose} disabled={busy} data-autofocus>Cancel</button>
-        <button type="button" className="button button-danger" onClick={onDelete}
+      {error && <FormError>{error}</FormError>}
+      <div className="mt-6 flex flex-wrap justify-end gap-2">
+        <Button variant="outline" onClick={onClose} disabled={busy} data-autofocus>Cancel</Button>
+        <Button variant="destructive" onClick={onDelete}
           disabled={busy || (policies.length > 0 && !confirmed)}>
           {busy ? 'Deleting…' : 'Delete group'}
-        </button>
+        </Button>
       </div>
     </Dialog>
   );
@@ -334,12 +340,12 @@ function DeleteDialog({ group, onClose, onStale }: { group: Group; onClose: () =
 
 function PreviewText({ preview }: { preview: MemberChange }) {
   return (
-    <p className="notice" role="status">
+    <Alert as="p" role="status">
       {preview.affectedDevices === 0
         ? 'Nothing would change.'
         : `${preview.affectedDevices} ${preview.affectedDevices === 1 ? 'device' : 'devices'} would change.`}{' '}
       Affected policies: {preview.affectedPolicies.length === 0 ? 'none' : preview.affectedPolicies.join(', ')}.
-    </p>
+    </Alert>
   );
 }
 
@@ -401,45 +407,45 @@ function AddDevicesDialog({ group, onClose, onDone }: { group: Group; onClose: (
   return (
     <Dialog title={`Add devices to ${group.name}`} onClose={onClose} busy={busy}>
       <form
-        className="search"
+        className="flex gap-1.5"
         onSubmit={(e) => {
           e.preventDefault();
           setQuery(search.trim());
         }}
       >
         <label className="sr-only" htmlFor="member-search">Search devices</label>
-        <input id="member-search" type="search" placeholder="Search by name" maxLength={100} value={search}
+        <Input id="member-search" type="search" placeholder="Search by name" maxLength={100} value={search}
           onChange={(e) => setSearch(e.target.value)} />
-        <button type="submit" className="button">Search</button>
+        <Button variant="outline" type="submit">Search</Button>
       </form>
-      <div className="pick-list">
+      <div className="my-3 max-h-64 overflow-auto rounded-lg border p-1.5">
         {candidates.loading ? (
           <Loading label="Loading devices" />
         ) : candidates.error ? (
-          <p className="form-error" role="alert">{describeError(candidates.error)}</p>
+          <FormError>{describeError(candidates.error)}</FormError>
         ) : offered.length === 0 ? (
-          <p className="muted">No pending or active device found. Devices appear after the agent enrolls them.</p>
+          <p className="text-muted-foreground">No pending or active device found. Devices appear after the agent enrolls them.</p>
         ) : (
           offered.map((d) => (
-            <label key={d.id} className="pick">
-              <input type="checkbox" checked={chosen.has(d.id)} onChange={(e) => toggle(d, e.target.checked)} />
-              {d.name} <span className="muted small">{osLabel(d.os)}</span>
+            <label key={d.id} className="flex cursor-pointer items-center gap-2.5 rounded-md px-2 py-1.5 text-sm hover:bg-accent">
+              <Checkbox type="checkbox" checked={chosen.has(d.id)} onChange={(e) => toggle(d, e.target.checked)} />
+              {d.name} <span className="text-muted-foreground text-xs">{osLabel(d.os)}</span>
             </label>
           ))
         )}
       </div>
       {preview && <PreviewText preview={preview} />}
-      {error && <p className="form-error" role="alert">{error}</p>}
-      <div className="dialog-actions">
-        <button type="button" className="button" onClick={onClose} disabled={busy}>Cancel</button>
+      {error && <FormError>{error}</FormError>}
+      <div className="mt-6 flex flex-wrap justify-end gap-2">
+        <Button variant="outline" onClick={onClose} disabled={busy}>Cancel</Button>
         {preview ? (
-          <button type="button" className="button button-primary" onClick={onConfirm} disabled={busy || preview.affectedDevices === 0}>
+          <Button onClick={onConfirm} disabled={busy || preview.affectedDevices === 0}>
             {busy ? 'Adding…' : 'Confirm'}
-          </button>
+          </Button>
         ) : (
-          <button type="button" className="button button-primary" onClick={onPreview} disabled={busy}>
+          <Button onClick={onPreview} disabled={busy}>
             {busy ? 'Checking…' : `Preview (${chosen.size})`}
-          </button>
+          </Button>
         )}
       </div>
     </Dialog>
@@ -484,20 +490,20 @@ function RemoveDialog({
       <p>Remove these devices from <strong>{group.name}</strong>? The devices themselves are not changed.</p>
       <ul>{devices.map((d) => <li key={d.id}>{d.name}</li>)}</ul>
       {preview.loading && <Loading label="Checking the effect" />}
-      {preview.error !== null && <p className="form-error" role="alert">{describeError(preview.error)}</p>}
+      {preview.error !== null && <FormError>{describeError(preview.error)}</FormError>}
       {preview.data && <PreviewText preview={preview.data} />}
       {preview.data && policies.length > 0 && preview.data.affectedDevices > 0 && (
-        <p className="notice notice-warning">
+        <Alert as="p" variant="warning">
           After removal, these devices are no longer meant to receive {policies.join(', ')} through this group (they may
           still get a policy through another group).
-        </p>
+        </Alert>
       )}
-      {error && <p className="form-error" role="alert">{error}</p>}
-      <div className="dialog-actions">
-        <button type="button" className="button" onClick={onClose} disabled={busy} data-autofocus>Cancel</button>
-        <button type="button" className="button button-danger" onClick={onRemove} disabled={busy || !preview.data}>
+      {error && <FormError>{error}</FormError>}
+      <div className="mt-6 flex flex-wrap justify-end gap-2">
+        <Button variant="outline" onClick={onClose} disabled={busy} data-autofocus>Cancel</Button>
+        <Button variant="destructive" onClick={onRemove} disabled={busy || !preview.data}>
           {busy ? 'Removing…' : 'Remove'}
-        </button>
+        </Button>
       </div>
     </Dialog>
   );

@@ -191,6 +191,17 @@ public class Timetables {
             if (!will.isEmpty()) {
                 details.put("lessons", SiteRules.list(will));
             }
+            // What changed, so a removed lesson stays traceable (each description counted as often as it occurs).
+            List<String> removed = new ArrayList<>(was);
+            will.forEach(removed::remove);
+            List<String> added = new ArrayList<>(will);
+            was.forEach(added::remove);
+            if (!removed.isEmpty()) {
+                details.put("lessons_removed", SiteRules.list(removed));
+            }
+            if (!added.isEmpty()) {
+                details.put("lessons_added", SiteRules.list(added));
+            }
             record(s, admin, requestId, address, "timetable.changed", "room", room, room0.get(room), details);
             return new Result.Done(load(s, room));
         });
@@ -213,8 +224,13 @@ public class Timetables {
                 return new Result.ZoneDone(before);
             }
             if (before.revision() == 0) {
-                s.update("INSERT INTO app.timetable_setting (organization_id, time_zone, changed_at, changed_by_name,"
-                        + " revision) VALUES (?, ?, ?, ?, 1)", organization, zone, now, actorName(admin));
+                // No row yet, so FOR UPDATE locked nothing: a parallel first setting may have inserted it meanwhile.
+                // ON CONFLICT waits for it and then inserts nothing, which is an old revision (not a 23505 conflict).
+                if (s.update("INSERT INTO app.timetable_setting (organization_id, time_zone, changed_at,"
+                        + " changed_by_name, revision) VALUES (?, ?, ?, ?, 1) ON CONFLICT (organization_id) DO NOTHING",
+                        organization, zone, now, actorName(admin)) != 1) {
+                    return new Result.OldRevision();
+                }
             } else {
                 s.update("UPDATE app.timetable_setting SET time_zone = ?, changed_at = ?, changed_by_name = ?,"
                         + " revision = ?", zone, now, actorName(admin), before.revision() + 1);
@@ -344,7 +360,8 @@ public class Timetables {
         return new Timetable(room, name.get(room), zone, outside, List.copyOf(lessons), revision, now);
     }
 
-    private static String describe(int weekday, LocalTime start, LocalTime end, String set) {
+    /** A lesson in audit records: "Mon 08:30-09:15 Rule set". */
+    static String describe(int weekday, LocalTime start, LocalTime end, String set) {
         return DAYS[weekday] + " " + start + "-" + end + " " + set;
     }
 

@@ -16,6 +16,13 @@ class PolicyConfiguration {
         return new Policies(storage, audit, storageState, groups, Clock.systemUTC());
     }
 
+    /** Signed effective rules of the devices (classroom track C-4). */
+    @Bean
+    EffectiveRules effectiveRules(Storage storage, uz.classguard.device.api.RoomReach rooms,
+            uz.classguard.device.api.AgentIdentity agents, uz.classguard.platform.api.RulesSigningKey key) {
+        return new EffectiveRules(storage, rooms, agents, key, Clock.systemUTC());
+    }
+
     /** Lesson timetables (classroom track C-3, D-168). */
     @Bean
     Timetables timetables(Storage storage, AuditLog audit, AuditStorageState storageState,

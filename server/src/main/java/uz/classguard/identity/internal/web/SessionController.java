@@ -83,7 +83,8 @@ class SessionController {
             @CookieValue(name = SessionCookies.BROWSER, required = false) String browserCookie) {
         List<String> browsers = KnownBrowsers.parse(browserCookie);
         return answer(signIn.signIn(new SignInService.Attempt(body.signInName(), body.email(), body.password(),
-                request.getRemoteAddr(), RequestNumber.current(), browsers)), earlierUser, earlierOperator, browsers);
+                request.getRemoteAddr(), RequestNumber.current(), browsers, request.getHeader(HttpHeaders.USER_AGENT))),
+                earlierUser, earlierOperator, browsers);
     }
 
     /** {@code POST /api/v1/operator-session}: the same neutral answers and limits as for users (SRS §6). */
@@ -95,7 +96,8 @@ class SessionController {
             @CookieValue(name = SessionCookies.BROWSER, required = false) String browserCookie) {
         List<String> browsers = KnownBrowsers.parse(browserCookie);
         return answer(signIn.signInOperator(new SignInService.OperatorAttempt(body.email(), body.password(),
-                request.getRemoteAddr(), RequestNumber.current(), browsers)), earlierUser, earlierOperator, browsers);
+                request.getRemoteAddr(), RequestNumber.current(), browsers, request.getHeader(HttpHeaders.USER_AGENT))),
+                earlierUser, earlierOperator, browsers);
     }
 
     private ResponseEntity<?> answer(SignInResult result, String earlierUser, String earlierOperator,

@@ -74,6 +74,12 @@ class RouteRulesTest {
             Map.entry("POST /api/v1/users/{id}/password-reset", "user.manage+V"),
             Map.entry("POST /api/v1/password-resets/complete", "OPEN"),
             Map.entry("PUT /api/v1/me/password", "SESSION+V"),
+            // D-184: own sessions, own sign-in history, forced sign-out.
+            Map.entry("GET /api/v1/me/sessions", "SESSION"),
+            Map.entry("DELETE /api/v1/me/sessions", "SESSION"),
+            Map.entry("DELETE /api/v1/me/sessions/{id}", "SESSION"),
+            Map.entry("GET /api/v1/me/sign-ins", "SESSION"),
+            Map.entry("DELETE /api/v1/users/{id}/sessions", "user.manage"),
             Map.entry("GET /api/v1/devices", "device.read"),
             Map.entry("GET /api/v1/devices/{id}", "device.read"),
             Map.entry("GET /api/v1/devices/{id}/events", "device.read"),
@@ -124,7 +130,10 @@ class RouteRulesTest {
             // (D-110 option A, D-158, ADR-009: the route checks the kind of sign-in).
             Map.entry("POST /agent/v1/enroll", "DEVICE_KEY"),
             // C-5a (D-157): the heartbeat; the device is known only from the TLS key, checked on every request.
-            Map.entry("POST /agent/v1/heartbeat", "DEVICE_KEY")));
+            Map.entry("POST /agent/v1/heartbeat", "DEVICE_KEY"),
+            // C-4: the signed effective rules of the device of the TLS key, and their preview in the console.
+            Map.entry("GET /agent/v1/rules", "DEVICE_KEY"),
+            Map.entry("GET /api/v1/devices/{id}/effective-rules", "policy.read")));
 
     private static final RecentVerification NEVER = p -> false;
     private static final RecentVerification ALWAYS = p -> true;

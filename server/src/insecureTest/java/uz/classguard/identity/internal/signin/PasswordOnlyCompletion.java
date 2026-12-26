@@ -31,8 +31,9 @@ public final class PasswordOnlyCompletion implements SignInCompletion {
         UUID session = UUID.randomUUID();
         Instant now = clock.instant().truncatedTo(ChronoUnit.MICROS);
         if (accepted.organization() == null) {
-            s.update("INSERT INTO app.operator_session (id, operator_id, token_hash, started_at, last_activity_at)"
-                    + " VALUES (?, ?, ?, ?, ?)", session, accepted.user(), token.hash(), now, now);
+            s.update("INSERT INTO app.operator_session (id, operator_id, token_hash, started_at, last_activity_at,"
+                    + " network_address, browser) VALUES (?, ?, ?, ?, ?, ?, ?)", session, accepted.user(), token.hash(),
+                    now, now, SessionDetails.address(accepted), SessionDetails.browser(accepted));
             TreeMap<String, String> details = new TreeMap<>();
             details.put("session_id", session.toString());
             audit.recordInPlatform(s, new AuditRecord(accepted.attempt().requestId(), ActorKind.OPERATOR,
@@ -42,8 +43,9 @@ public final class PasswordOnlyCompletion implements SignInCompletion {
                     KnownBrowsers.register(s, accepted, now));
         }
         s.update("INSERT INTO app.user_session (organization_id, id, user_id, token_hash, started_at,"
-                + " last_activity_at) VALUES (?, ?, ?, ?, ?, ?)", accepted.organization(), session, accepted.user(),
-                token.hash(), now, now);
+                + " last_activity_at, network_address, browser) VALUES (?, ?, ?, ?, ?, ?, ?, ?)",
+                accepted.organization(), session, accepted.user(), token.hash(), now, now,
+                SessionDetails.address(accepted), SessionDetails.browser(accepted));
         TreeMap<String, String> details = new TreeMap<>();
         details.put("session_id", session.toString());
         audit.recordInOrganization(s, new AuditRecord(accepted.attempt().requestId(), ActorKind.USER, accepted.user(),

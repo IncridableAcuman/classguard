@@ -3,7 +3,9 @@ package uz.classguard.organization.internal;
 import java.time.Duration;
 import java.time.Instant;
 import java.time.temporal.ChronoUnit;
+import java.util.HashSet;
 import java.util.Locale;
+import java.util.Set;
 import java.util.Optional;
 import java.util.UUID;
 import java.util.regex.Pattern;
@@ -27,17 +29,52 @@ class InvitationService implements Invitations {
     private static final Pattern TOKEN = Pattern.compile("[A-Za-z0-9_-]{43}");
 
     @Override
-    public Issued issue(StorageSession session, EmailAddress email, Role role, Instant now) {
+    public Issued issue(StorageSession session, EmailAddress email, Grant grant, Instant now) {
         requireOrganization(session);
         Instant created = now.truncatedTo(ChronoUnit.MICROS);
         UUID id = UUID.randomUUID();
         InvitationToken token = InvitationSecrets.newToken();
         Instant expires = created.plus(VALIDITY);
-        session.update("INSERT INTO app.invitation (organization_id, id, email, role, first_owner, token_hash,"
-                + " created_at, expires_at, state, revision) VALUES (?, ?, ?, ?, false, ?, ?, ?, 'open', 1)",
-                session.organization().orElseThrow(), id, email.value(), role.code(), InvitationSecrets.hash(token),
-                created, expires);
+        session.update("INSERT INTO app.invitation (organization_id, id, email, role, custom_role_id, scope,"
+                + " first_owner, token_hash, created_at, expires_at, state, revision)"
+                + " VALUES (?, ?, ?, ?, ?, ?, false, ?, ?, ?, 'open', 1)",
+                session.organization().orElseThrow(), id, email.value(), grant.role().code(), grant.customRoleId(),
+                grant.organizationWide() ? "organization" : "limited", InvitationSecrets.hash(token), created,
+                expires);
+        for (UUID branch : grant.branches()) {
+            session.update("INSERT INTO app.invitation_scope (organization_id, id, invitation_id, branch_id)"
+                    + " VALUES (?, ?, ?, ?)", session.organization().orElseThrow(), UUID.randomUUID(), id, branch);
+        }
+        for (UUID room : grant.rooms()) {
+            session.update("INSERT INTO app.invitation_scope (organization_id, id, invitation_id, room_id)"
+                    + " VALUES (?, ?, ?, ?)", session.organization().orElseThrow(), UUID.randomUUID(), id, room);
+        }
         return new Issued(id, token, expires);
+    }
+
+    @Override
+    public Optional<Grant> grant(StorageSession session, UUID id) {
+        requireOrganization(session);
+        return session.queryOne("SELECT role, custom_role_id, scope FROM app.invitation WHERE id = ?", id)
+                .map(r -> grant(session, id, r));
+    }
+
+    private static Grant grant(StorageSession session, UUID id, Row r) {
+        Set<UUID> branches = new HashSet<>();
+        Set<UUID> rooms = new HashSet<>();
+        boolean whole = !"limited".equals(r.getString("scope"));
+        if (!whole) {
+            for (Row x : session.query("SELECT branch_id, room_id FROM app.invitation_scope WHERE invitation_id = ?",
+                    id)) {
+                if (x.getUuid("branch_id") != null) {
+                    branches.add(x.getUuid("branch_id"));
+                } else {
+                    rooms.add(x.getUuid("room_id"));
+                }
+            }
+        }
+        return new Grant(Role.valueOf(r.getString("role").toUpperCase(Locale.ROOT)), r.getUuid("custom_role_id"),
+                whole, branches, rooms);
     }
 
     @Override
@@ -71,8 +108,8 @@ class InvitationService implements Invitations {
     @Override
     public Optional<Claimed> claim(StorageSession session, UUID id, Instant now) {
         requireOrganization(session);
-        Optional<Row> row = session.queryOne("SELECT email, role, state, expires_at FROM app.invitation"
-                + " WHERE id = ? FOR UPDATE", id);
+        Optional<Row> row = session.queryOne("SELECT email, role, custom_role_id, scope, state, expires_at"
+                + " FROM app.invitation WHERE id = ? FOR UPDATE", id);
         if (row.isEmpty() || !usable(row.get().getString("state"), row.get().getInstant("expires_at"), now)) {
             return Optional.empty();
         }
@@ -82,7 +119,7 @@ class InvitationService implements Invitations {
             return Optional.empty();
         }
         return Optional.of(new Claimed(id, new EmailAddress(row.get().getString("email")),
-                Role.valueOf(row.get().getString("role").toUpperCase(Locale.ROOT))));
+                grant(session, id, row.get())));
     }
 
     /** FR-ORG-002/2: refused after use, after cancellation and after 72 hours. */

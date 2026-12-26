@@ -1,0 +1,103 @@
+package uz.classguard.policy.internal.web;
+
+import jakarta.servlet.http.HttpServletRequest;
+import java.util.Base64;
+import java.util.LinkedHashMap;
+import java.util.List;
+import java.util.Map;
+import java.util.UUID;
+import org.springframework.http.CacheControl;
+import org.springframework.http.HttpStatus;
+import org.springframework.http.MediaType;
+import org.springframework.http.ResponseEntity;
+import org.springframework.security.core.annotation.AuthenticationPrincipal;
+import org.springframework.stereotype.Component;
+import org.springframework.web.bind.annotation.GetMapping;
+import org.springframework.web.bind.annotation.PathVariable;
+import org.springframework.web.bind.annotation.RequestHeader;
+import org.springframework.web.bind.annotation.RestController;
+import uz.classguard.platform.api.ApiError;
+import uz.classguard.platform.api.ConsoleAuthentication.ConsolePrincipal;
+import uz.classguard.platform.api.DeviceKeys;
+import uz.classguard.platform.api.RouteRule;
+import uz.classguard.platform.api.RouteRules;
+import uz.classguard.policy.internal.EffectiveRules;
+
+/**
+ * The signed effective rules of a device (classroom track C-4). {@code GET /agent/v1/rules}: only on the agent TLS
+ * name with the device key in TLS (ADR-009, D-157), like the heartbeat; the agent polls it with
+ * {@code If-None-Match: "<checksum>"} and gets 304 while nothing changed. 200 carries the canonical JSON document as
+ * base64 and its Ed25519 signature; 503 {@code rules_unavailable} while no signing key is configured.
+ * {@code GET /api/v1/devices/{id}/effective-rules} shows the same content in the console ({@code policy.read}).
+ */
+@RestController
+class AgentRulesController {
+
+    private final EffectiveRules rules;
+
+    AgentRulesController(EffectiveRules rules) {
+        this.rules = rules;
+    }
+
+    @GetMapping(path = "/agent/v1/rules", produces = MediaType.APPLICATION_JSON_VALUE)
+    ResponseEntity<?> rules(@RequestHeader(name = "If-None-Match", required = false) String known,
+            HttpServletRequest request) {
+        String checksum = known == null ? null : known.strip().replace("W/", "").replace("\"", "");
+        return switch (rules.deliver(request.getAttribute(DeviceKeys.CERTIFICATE_ATTRIBUTE), checksum)) {
+            case EffectiveRules.Delivery.Signed s -> {
+                Map<String, Object> answer = new LinkedHashMap<>();
+                answer.put("format", EffectiveRules.FORMAT);
+                answer.put("keyId", s.keyId());
+                answer.put("checksum", s.checksum());
+                answer.put("document", Base64.getEncoder().encodeToString(s.document()));
+                answer.put("signature", Base64.getEncoder().encodeToString(s.signature()));
+                yield ResponseEntity.ok().cacheControl(CacheControl.noStore()).eTag("\"" + s.checksum() + "\"")
+                        .body(answer);
+            }
+            case EffectiveRules.Delivery.NotModified n -> ResponseEntity.status(HttpStatus.NOT_MODIFIED)
+                    .cacheControl(CacheControl.noStore()).eTag("\"" + n.checksum() + "\"").build();
+            case EffectiveRules.Delivery.Refused r -> ResponseEntity.status(HttpStatus.UNAUTHORIZED)
+                    .cacheControl(CacheControl.noStore()).body(ApiError.of("credential_refused", "Credential refused."));
+            case EffectiveRules.Delivery.Suspended s -> ResponseEntity.status(HttpStatus.FORBIDDEN)
+                    .cacheControl(CacheControl.noStore())
+                    .body(ApiError.of("organization_suspended", "The organization is suspended."));
+            case EffectiveRules.Delivery.Unavailable u -> ResponseEntity.status(HttpStatus.SERVICE_UNAVAILABLE)
+                    .cacheControl(CacheControl.noStore())
+                    .body(ApiError.of("rules_unavailable", "Rules are not signed on this server yet."));
+        };
+    }
+
+    @GetMapping(path = "/api/v1/devices/{id}/effective-rules", produces = MediaType.APPLICATION_JSON_VALUE)
+    ResponseEntity<?> preview(@PathVariable("id") String id, @AuthenticationPrincipal ConsolePrincipal principal) {
+        UUID device;
+        try {
+            device = UUID.fromString(id);
+            if (!device.toString().equals(id.toLowerCase())) {
+                device = null;
+            }
+        } catch (IllegalArgumentException e) {
+            device = null;
+        }
+        if (device == null) {
+            return ResponseEntity.status(HttpStatus.NOT_FOUND).body(ApiError.of("not_found", "Not found."));
+        }
+        return rules.preview(principal, device).<ResponseEntity<?>>map(p -> {
+            Map<String, Object> answer = new LinkedHashMap<>();
+            answer.put("checksum", p.checksum());
+            answer.put("keyId", p.keyId());
+            answer.put("signed", p.keyId() != null);
+            answer.put("content", p.content());
+            return ResponseEntity.ok(answer);
+        }).orElseGet(() -> ResponseEntity.status(HttpStatus.NOT_FOUND).body(ApiError.of("not_found", "Not found.")));
+    }
+
+    /** Route rules of this controller. */
+    @Component
+    static class Routes implements RouteRules {
+        @Override
+        public List<RouteRule> rules() {
+            return List.of(RouteRule.enrollment("GET", "/agent/v1/rules"),
+                    RouteRule.permission("GET", "/api/v1/devices/{id}/effective-rules", "policy.read"));
+        }
+    }
+}

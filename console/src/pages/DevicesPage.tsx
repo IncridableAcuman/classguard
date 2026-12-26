@@ -8,6 +8,12 @@ import { EmptyState, ErrorState, Loading } from '../components/States';
 import { ConnectionBadge, StateBadge } from '../components/Badges';
 import { Pager } from '../components/Pager';
 import { ago, dateTime, osLabel } from '../format';
+import { Alert } from '../components/ui/alert';
+import { Button } from '../components/ui/button';
+import { Input } from '../components/ui/input';
+import { NativeSelect } from '../components/ui/native-select';
+import { PageHeader } from '../components/ui/page-header';
+import { Table, TableBody, TableCell, TableHead, TableHeader, TableRow } from '../components/ui/table';
 
 const PAGE_SIZE = 50;
 
@@ -53,19 +59,19 @@ export function DevicesPage() {
 
   return (
     <section aria-labelledby="devices-title">
-      <div className="page-head">
+      <PageHeader>
         <div>
           <h1 id="devices-title">Devices</h1>
-          <p className="muted">Devices of your organization. Connection state is computed by the server.</p>
+          <p className="text-muted-foreground">Devices of your organization. Connection state is computed by the server.</p>
         </div>
-      </div>
+      </PageHeader>
 
-      <div className="toolbar" role="search">
-        <form onSubmit={onSearch} className="search">
+      <div className="mb-4 flex flex-wrap items-center gap-2 rounded-xl border bg-card/60 p-2 shadow-xs" role="search">
+        <form onSubmit={onSearch} className="flex gap-1.5">
           <label className="sr-only" htmlFor="device-search">
             Search devices by name
           </label>
-          <input
+          <Input
             id="device-search"
             type="search"
             placeholder="Search by name"
@@ -73,9 +79,9 @@ export function DevicesPage() {
             value={search}
             onChange={(e) => setSearch(e.target.value)}
           />
-          <button type="submit" className="button">
+          <Button variant="outline" type="submit">
             Search
-          </button>
+          </Button>
         </form>
         <Select label="State" value={filter.state ?? ''} onChange={(v) => update('state', v)}
           options={[['', 'All states'], ['pending', 'Pending'], ['active', 'Active'], ['revoked', 'Revoked'], ['retired', 'Retired']]} />
@@ -87,32 +93,31 @@ export function DevicesPage() {
           options={[['', 'Any group'], ...(groups.data?.items ?? []).map((g) => [g.id, g.name] as [string, string])]} />
         <Select label="Sort" value={filter.sort ?? 'name'} onChange={(v) => update('sort', v === 'name' ? '' : v)}
           options={[['name', 'Name (A–Z)'], ['lastSeen', 'Last seen (newest)']]} />
-        <button type="button" className="button button-quiet" aria-pressed={filter.state === 'pending'}
+        <Button variant="ghost" aria-pressed={filter.state === 'pending'}
           onClick={() => update('state', filter.state === 'pending' ? '' : 'pending')}>
           Pending enrollment
-        </button>
+        </Button>
         {filtered && (
-          <button
-            type="button"
-            className="button button-quiet"
+          <Button variant="ghost"
+           
+           
             onClick={() => {
               setSearch('');
               setParams(filter.sort === 'lastSeen' ? { sort: 'lastSeen' } : {});
-            }}
-          >
+            }}>
             Clear filters
-          </button>
+          </Button>
         )}
       </div>
       {filter.state === 'pending' && (
-        <p className="notice" role="note">
+        <Alert as="p" role="note">
           Pending devices have enrolled with a token and wait for their first contact. A device becomes active with
           its first heartbeat, which the server does not accept yet (D-157): until then every enrolled device stays
           pending.
-        </p>
+        </Alert>
       )}
       {filter.groupId && (
-        <p className="muted">Showing members of group <strong>{groupName ?? filter.groupId}</strong>.</p>
+        <p className="text-muted-foreground">Showing members of group <strong>{groupName ?? filter.groupId}</strong>.</p>
       )}
 
       {page.loading && !page.data ? (
@@ -134,34 +139,32 @@ export function DevicesPage() {
         )
       ) : page.data ? (
         <>
-          <div className="table-wrap" aria-busy={page.loading}>
-            <table className="table">
-              <thead>
-                <tr>
-                  <th scope="col">Name</th>
-                  <th scope="col">State</th>
-                  <th scope="col">Connection</th>
-                  <th scope="col">Operating system</th>
-                  <th scope="col">Last seen</th>
-                  <th scope="col">Agent</th>
-                </tr>
-              </thead>
-              <tbody>
-                {page.data.items.map((d) => (
-                  <tr key={d.id}>
-                    <td>
-                      <Link to={`/devices/${d.id}`}>{d.name}</Link>
-                    </td>
-                    <td><StateBadge state={d.state} /></td>
-                    <td><ConnectionBadge connection={d.connection} stale={d.stale} /></td>
-                    <td>{osLabel(d.os)}</td>
-                    <td title={dateTime(d.lastSeen)}>{ago(d.lastSeen, page.data?.serverTime)}</td>
-                    <td>{d.agentVersion ?? <span className="muted">Not reported</span>}</td>
-                  </tr>
-                ))}
-              </tbody>
-            </table>
-          </div>
+          <Table aria-busy={page.loading}>
+            <TableHeader>
+              <TableRow>
+                <TableHead scope="col">Name</TableHead>
+                <TableHead scope="col">State</TableHead>
+                <TableHead scope="col">Connection</TableHead>
+                <TableHead scope="col">Operating system</TableHead>
+                <TableHead scope="col">Last seen</TableHead>
+                <TableHead scope="col">Agent</TableHead>
+              </TableRow>
+            </TableHeader>
+            <TableBody>
+              {page.data.items.map((d) => (
+                <TableRow key={d.id}>
+                  <TableCell>
+                    <Link to={`/devices/${d.id}`}>{d.name}</Link>
+                  </TableCell>
+                  <TableCell><StateBadge state={d.state} /></TableCell>
+                  <TableCell><ConnectionBadge connection={d.connection} stale={d.stale} /></TableCell>
+                  <TableCell>{osLabel(d.os)}</TableCell>
+                  <TableCell title={dateTime(d.lastSeen)}>{ago(d.lastSeen, page.data?.serverTime)}</TableCell>
+                  <TableCell>{d.agentVersion ?? <span className="text-muted-foreground">Not reported</span>}</TableCell>
+                </TableRow>
+              ))}
+            </TableBody>
+        </Table>
           <Pager
             page={cursors.length}
             hasPrevious={cursors.length > 1}
@@ -188,15 +191,15 @@ function Select({
   onChange: (value: string) => void;
 }) {
   return (
-    <label className="inline-field">
+    <label className="inline-flex">
       <span className="sr-only">{label}</span>
-      <select aria-label={label} value={value} onChange={(e) => onChange(e.target.value)}>
+      <NativeSelect aria-label={label} value={value} onChange={(e) => onChange(e.target.value)}>
         {options.map(([v, text]) => (
           <option key={v} value={v}>
             {text}
           </option>
         ))}
-      </select>
+      </NativeSelect>
     </label>
   );
 }

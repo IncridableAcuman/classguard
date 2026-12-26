@@ -6,6 +6,10 @@ import { Dialog } from '../components/Dialog';
 import { useToast } from '../components/Toasts';
 import { useLoad } from '../components/useLoad';
 import { Loading } from '../components/States';
+import { FormError } from '../components/ui/alert';
+import { Button } from '../components/ui/button';
+import { Field } from '../components/ui/field';
+import { NativeSelect } from '../components/ui/native-select';
 
 /** Adds one device to a static group (POST /api/v1/groups/{id}/members). */
 export function AddToGroupDialog({
@@ -51,26 +55,26 @@ export function AddToGroupDialog({
         {groups.loading ? (
           <Loading label="Loading groups" />
         ) : groups.error ? (
-          <p className="form-error" role="alert">{describeError(groups.error)}</p>
+          <FormError>{describeError(groups.error)}</FormError>
         ) : available.length === 0 ? (
-          <p className="muted">No other group exists. Create one on the Groups page.</p>
+          <p className="text-muted-foreground">No other group exists. Create one on the Groups page.</p>
         ) : (
-          <label className="field">
+          <Field>
             <span>Group</span>
-            <select value={groupId} onChange={(e) => setGroupId(e.target.value)}>
+            <NativeSelect value={groupId} onChange={(e) => setGroupId(e.target.value)}>
               <option value="">Choose a group</option>
               {available.map((g) => (
                 <option key={g.id} value={g.id}>{g.name}</option>
               ))}
-            </select>
-          </label>
+            </NativeSelect>
+          </Field>
         )}
-        {error && <p className="form-error" role="alert">{error}</p>}
-        <div className="dialog-actions">
-          <button type="button" className="button" onClick={onClose} disabled={busy}>Cancel</button>
-          <button type="submit" className="button button-primary" disabled={busy || available.length === 0}>
+        {error && <FormError>{error}</FormError>}
+        <div className="mt-6 flex flex-wrap justify-end gap-2">
+          <Button variant="outline" onClick={onClose} disabled={busy}>Cancel</Button>
+          <Button type="submit" disabled={busy || available.length === 0}>
             {busy ? 'Adding…' : 'Add'}
-          </button>
+          </Button>
         </div>
       </form>
     </Dialog>

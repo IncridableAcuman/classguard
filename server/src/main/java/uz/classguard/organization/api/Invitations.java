@@ -1,7 +1,9 @@
 package uz.classguard.organization.api;
 
 import java.time.Instant;
+import java.util.Objects;
 import java.util.Optional;
+import java.util.Set;
 import java.util.UUID;
 import uz.classguard.platform.api.OrganizationId;
 import uz.classguard.platform.api.StorageSession;
@@ -22,8 +24,43 @@ public interface Invitations {
     record Found(OrganizationId organization, UUID id) {
     }
 
+    /**
+     * Role and scope an invitation gives (D-185, D-186): a built-in role, or {@link Role#CUSTOM} with the custom role;
+     * the whole organization, or the named branches and rooms. An owner always gets the whole organization.
+     */
+    record Grant(Role role, UUID customRoleId, boolean organizationWide, Set<UUID> branches, Set<UUID> rooms) {
+
+        public Grant {
+            Objects.requireNonNull(role, "role");
+            branches = Set.copyOf(branches);
+            rooms = Set.copyOf(rooms);
+            if ((role == Role.CUSTOM) != (customRoleId != null)) {
+                throw new IllegalArgumentException("grant: a custom role, and only it, names its role");
+            }
+            if (organizationWide && (!branches.isEmpty() || !rooms.isEmpty())) {
+                throw new IllegalArgumentException("grant: the whole organization names no branch or room");
+            }
+            if (role == Role.OWNER && !organizationWide) {
+                throw new IllegalArgumentException("grant: an owner has the whole organization");
+            }
+        }
+
+        /** A built-in role for the whole organization. */
+        public static Grant of(Role role) {
+            return new Grant(role, null, true, Set.of(), Set.of());
+        }
+    }
+
     /** What an accepted invitation gives to the new account. */
-    record Claimed(UUID id, EmailAddress email, Role role) {
+    record Claimed(UUID id, EmailAddress email, Grant grant) {
+
+        public Claimed(UUID id, EmailAddress email, Role role) {
+            this(id, email, Grant.of(role));
+        }
+
+        public Role role() {
+            return grant.role();
+        }
     }
 
     /** Outcome of a cancellation. */
@@ -32,10 +69,18 @@ public interface Invitations {
     }
 
     /** Creates an open invitation for the address and role in the session's organization. */
-    Issued issue(StorageSession session, EmailAddress email, Role role, Instant now);
+    default Issued issue(StorageSession session, EmailAddress email, Role role, Instant now) {
+        return issue(session, email, Grant.of(role), now);
+    }
+
+    /** Creates an open invitation for the address, role and scope in the session's organization. */
+    Issued issue(StorageSession session, EmailAddress email, Grant grant, Instant now);
 
     /** Cancels an open invitation of the session's organization (a foreign identifier is not found). */
     Cancellation cancel(StorageSession session, UUID id);
+
+    /** The grant of an invitation of the session's organization, or empty for an unknown identifier. */
+    Optional<Grant> grant(StorageSession session, UUID id);
 
     /**
      * Finds the invitation of a link by the hash of its token, in the platform context (early lookup, way 3 of

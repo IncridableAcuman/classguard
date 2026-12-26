@@ -13,6 +13,14 @@ import { useToast } from '../components/Toasts';
 import { osLabel } from '../format';
 import { RenameDialog } from './RoomsPage';
 import { TimetableSection } from './TimetableSection';
+import { FormError } from '../components/ui/alert';
+import { Button } from '../components/ui/button';
+import { Card, CardHeader } from '../components/ui/card';
+import { Checkbox } from '../components/ui/checkbox';
+import { Field } from '../components/ui/field';
+import { Input } from '../components/ui/input';
+import { Breadcrumb, PageActions, PageHeader } from '../components/ui/page-header';
+import { Table, TableBody, TableCell, TableHead, TableHeader, TableRow } from '../components/ui/table';
 
 type Open = null | 'rename' | 'delete' | 'add';
 
@@ -57,33 +65,33 @@ export function RoomDetailsPage() {
 
   return (
     <section aria-labelledby="room-title">
-      <p className="breadcrumb">
+      <Breadcrumb>
         <Link to="/rooms">Rooms</Link> / {branchName ? `${branchName} / ` : ''}{r.name}
-      </p>
-      <div className="page-head">
+      </Breadcrumb>
+      <PageHeader>
         <div>
           <h1 id="room-title">{r.name}</h1>
-          <p className="muted">
+          <p className="text-muted-foreground">
             {branchName ? `${branchName} · ` : ''}{r.deviceCount} {r.deviceCount === 1 ? 'computer' : 'computers'}
           </p>
         </div>
         {manage && (
-          <div className="actions">
-            <button type="button" className="button" onClick={() => setOpen('rename')}>Rename…</button>
-            <button type="button" className="button button-danger" onClick={() => setOpen('delete')}>Delete…</button>
-          </div>
+          <PageActions>
+            <Button variant="outline" onClick={() => setOpen('rename')}>Rename…</Button>
+            <Button variant="destructive" onClick={() => setOpen('delete')}>Delete…</Button>
+          </PageActions>
         )}
-      </div>
+      </PageHeader>
 
       {readRules && <TimetableSection roomId={r.id} manage={can('policy.manage')} />}
 
-      <section className="card section" aria-labelledby="room-devices-title">
-        <div className="card-head">
+      <Card as="section" className="mt-5" aria-labelledby="room-devices-title">
+        <CardHeader>
           <h2 id="room-devices-title">Computers</h2>
           {manage && (
-            <button type="button" className="button button-primary" onClick={() => setOpen('add')}>Add computers…</button>
+            <Button onClick={() => setOpen('add')}>Add computers…</Button>
           )}
-        </div>
+        </CardHeader>
         {devices.loading && !devices.data ? (
           <Loading label="Loading computers" />
         ) : devices.error ? (
@@ -94,35 +102,33 @@ export function RoomDetailsPage() {
           </EmptyState>
         ) : (
           <>
-            <div className="table-wrap">
-              <table className="table">
-                <thead>
-                  <tr>
-                    <th scope="col">Name</th>
-                    <th scope="col">State</th>
-                    <th scope="col">Connection</th>
-                    <th scope="col">Operating system</th>
-                    {manage && <th scope="col"><span className="sr-only">Actions</span></th>}
-                  </tr>
-                </thead>
-                <tbody>
-                  {items.map((d) => (
-                    <tr key={d.id}>
-                      <td><Link to={`/devices/${d.id}`}>{d.name}</Link></td>
-                      <td><StateBadge state={d.state} /></td>
-                      <td><ConnectionBadge connection={d.connection} stale={d.stale} /></td>
-                      <td>{osLabel(d.os)}</td>
-                      {manage && (
-                        <td>
-                          <button type="button" className="button" aria-label={`Remove ${d.name} from the room`}
-                            onClick={() => remove(d, r)}>Remove</button>
-                        </td>
-                      )}
-                    </tr>
-                  ))}
-                </tbody>
-              </table>
-            </div>
+            <Table>
+              <TableHeader>
+                <TableRow>
+                  <TableHead scope="col">Name</TableHead>
+                  <TableHead scope="col">State</TableHead>
+                  <TableHead scope="col">Connection</TableHead>
+                  <TableHead scope="col">Operating system</TableHead>
+                  {manage && <TableHead scope="col"><span className="sr-only">Actions</span></TableHead>}
+                </TableRow>
+              </TableHeader>
+              <TableBody>
+                {items.map((d) => (
+                  <TableRow key={d.id}>
+                    <TableCell><Link to={`/devices/${d.id}`}>{d.name}</Link></TableCell>
+                    <TableCell><StateBadge state={d.state} /></TableCell>
+                    <TableCell><ConnectionBadge connection={d.connection} stale={d.stale} /></TableCell>
+                    <TableCell>{osLabel(d.os)}</TableCell>
+                    {manage && (
+                      <TableCell>
+                        <Button variant="outline" aria-label={`Remove ${d.name} from the room`}
+                          onClick={() => remove(d, r)}>Remove</Button>
+                      </TableCell>
+                    )}
+                  </TableRow>
+                ))}
+              </TableBody>
+          </Table>
             <Pager
               page={cursors.length}
               hasPrevious={cursors.length > 1}
@@ -132,7 +138,7 @@ export function RoomDetailsPage() {
             />
           </>
         )}
-      </section>
+      </Card>
 
       {open === 'rename' && (
         <RenameDialog title="Rename room" name={r.name} onClose={() => setOpen(null)} onDone={refresh}
@@ -170,12 +176,12 @@ function DeleteRoomDialog({ room, onClose }: { room: Room; onClose: () => void }
         Delete <strong>{room.name}</strong>? Its {room.deviceCount} {room.deviceCount === 1 ? 'computer is' : 'computers are'} then
         in no room. The computers themselves are not changed.
       </p>
-      {error && <p className="form-error" role="alert">{error}</p>}
-      <div className="dialog-actions">
-        <button type="button" className="button" onClick={onClose} disabled={busy} data-autofocus>Cancel</button>
-        <button type="button" className="button button-danger" onClick={onDelete} disabled={busy}>
+      {error && <FormError>{error}</FormError>}
+      <div className="mt-6 flex flex-wrap justify-end gap-2">
+        <Button variant="outline" onClick={onClose} disabled={busy} data-autofocus>Cancel</Button>
+        <Button variant="destructive" onClick={onDelete} disabled={busy}>
           {busy ? 'Deleting…' : 'Delete room'}
-        </button>
+        </Button>
       </div>
     </Dialog>
   );
@@ -218,33 +224,33 @@ function AddComputersDialog({ room, onClose, onDone }: { room: Room; onClose: ()
 
   return (
     <Dialog title={`Add computers to ${room.name}`} onClose={onClose} busy={busy}>
-      <label className="field">
+      <Field>
         <span>Search by name</span>
-        <input value={query} onChange={(e) => setQuery(e.target.value.trim())} />
-      </label>
-      <p className="muted small">A computer that is already in another room moves to this one.</p>
+        <Input value={query} onChange={(e) => setQuery(e.target.value.trim())} />
+      </Field>
+      <p className="text-muted-foreground text-xs">A computer that is already in another room moves to this one.</p>
       {candidates.loading && !candidates.data ? (
         <Loading label="Loading computers" />
       ) : offered.length === 0 ? (
-        <p className="muted">No pending or active computers found.</p>
+        <p className="text-muted-foreground">No pending or active computers found.</p>
       ) : (
-        <ul className="plain pick-list">
+        <ul className="m-0 list-none p-0 my-3 max-h-64 overflow-auto rounded-lg border p-1.5">
           {offered.map((d) => (
             <li key={d.id}>
-              <label className="pick">
-                <input type="checkbox" checked={chosen.has(d.id)} onChange={(e) => toggle(d, e.target.checked)} />
+              <label className="flex cursor-pointer items-center gap-2.5 rounded-md px-2 py-1.5 text-sm hover:bg-accent">
+                <Checkbox type="checkbox" checked={chosen.has(d.id)} onChange={(e) => toggle(d, e.target.checked)} />
                 {d.name}
               </label>
             </li>
           ))}
         </ul>
       )}
-      {error && <p className="form-error" role="alert">{error}</p>}
-      <div className="dialog-actions">
-        <button type="button" className="button" onClick={onClose} disabled={busy}>Cancel</button>
-        <button type="button" className="button button-primary" onClick={onAdd} disabled={busy}>
+      {error && <FormError>{error}</FormError>}
+      <div className="mt-6 flex flex-wrap justify-end gap-2">
+        <Button variant="outline" onClick={onClose} disabled={busy}>Cancel</Button>
+        <Button onClick={onAdd} disabled={busy}>
           {busy ? 'Adding…' : `Add ${chosen.size || ''} ${chosen.size === 1 ? 'computer' : 'computers'}`.replace('  ', ' ')}
-        </button>
+        </Button>
       </div>
     </Dialog>
   );

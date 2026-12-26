@@ -143,6 +143,46 @@ paths:
         '415': {$ref: '#/components/responses/Error'}
         '422': {$ref: '#/components/responses/Error'}
         '503': {$ref: '#/components/responses/Error'}
+  /agent/v1/rules:
+    get:
+      tags: [agent]
+      operationId: agentRules
+      summary: The signed effective rules of the device (classroom track C-4)
+      description: >-
+        Only on the agent TLS name, with the device key in TLS, checked like the heartbeat (401 credential_refused,
+        403 organization_suspended). The document is canonical JSON (keys sorted, no white space, UTF-8) sent as
+        base64; signature is the Ed25519 signature of exactly those bytes with the key named by keyId, which the
+        agent knows from its installation. The document holds format, organizationId, deviceId, room, timeZone,
+        outsideLessons (a key of ruleSets or null), lessons (weekday 1 = Monday, start, end as HH:MM, ruleSet),
+        ruleSets ("<set id>/<version>" to name, mode, domains, pages), checksum (SHA-256 hex of the same document
+        without checksum and issuedAt) and issuedAt. The agent refuses a document with another signature or older
+        than the one it applied. Polled with If-None-Match "<checksum>"; 304 while nothing changed. 503
+        rules_unavailable while the server has no signing key (classguard.rules.signing-key-file).
+      parameters:
+        - {name: If-None-Match, in: header, required: false, schema: {type: string}}
+      responses:
+        '200':
+          description: The signed document.
+          headers:
+            ETag: {schema: {type: string}}
+            Cache-Control: {schema: {type: string, const: no-store}}
+          content:
+            application/json:
+              schema:
+                type: object
+                additionalProperties: false
+                required: [format, keyId, checksum, document, signature]
+                properties:
+                  format: {type: integer, const: 1}
+                  keyId: {type: string, pattern: '^[0-9a-f]{16}$'}
+                  checksum: {type: string, pattern: '^[0-9a-f]{64}$'}
+                  document: {type: string, contentEncoding: base64}
+                  signature: {type: string, contentEncoding: base64}
+        '304':
+          description: Unchanged since the checksum of If-None-Match.
+        '401': {$ref: '#/components/responses/Error'}
+        '403': {$ref: '#/components/responses/Error'}
+        '503': {$ref: '#/components/responses/Error'}
   /api/v1/session:
     post:
       tags: [session]
@@ -1848,6 +1888,33 @@ paths:
         '403': {$ref: '#/components/responses/Error'}
         '409': {$ref: '#/components/responses/Error'}
         '422': {$ref: '#/components/responses/Error'}
+        '503': {$ref: '#/components/responses/Error'}
+  /api/v1/devices/{id}/effective-rules:
+    get:
+      tags: [policies]
+      operationId: getDeviceEffectiveRules
+      summary: What the device gets from GET /agent/v1/rules now, without signature (classroom track C-4)
+      security:
+        - userSession: []
+      parameters:
+        - {name: id, in: path, required: true, schema: {type: string, format: uuid}}
+      responses:
+        '200':
+          description: The content, its checksum and the key that signs it (null while none is configured).
+          content:
+            application/json:
+              schema:
+                type: object
+                additionalProperties: false
+                required: [checksum, keyId, signed, content]
+                properties:
+                  checksum: {type: string, pattern: '^[0-9a-f]{64}$'}
+                  keyId: {type: [string, 'null']}
+                  signed: {type: boolean}
+                  content: {type: object, description: The document of GET /agent/v1/rules without checksum and issuedAt.}
+        '401': {$ref: '#/components/responses/Error'}
+        '403': {$ref: '#/components/responses/Error'}
+        '404': {$ref: '#/components/responses/Error'}
         '503': {$ref: '#/components/responses/Error'}
   /api/v1/enrollment-tokens:
     get:

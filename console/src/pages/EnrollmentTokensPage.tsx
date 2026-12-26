@@ -10,6 +10,14 @@ import { Pager } from '../components/Pager';
 import { Dialog } from '../components/Dialog';
 import { useToast } from '../components/Toasts';
 import { dateTime } from '../format';
+import { Alert, FormError } from '../components/ui/alert';
+import { Button } from '../components/ui/button';
+import { Card } from '../components/ui/card';
+import { Field } from '../components/ui/field';
+import { Input } from '../components/ui/input';
+import { NativeSelect } from '../components/ui/native-select';
+import { PageHeader } from '../components/ui/page-header';
+import { Table, TableBody, TableCell, TableHead, TableHeader, TableRow } from '../components/ui/table';
 
 const STATE_LABELS: Record<EnrollmentTokenState, string> = {
   open: 'Open',
@@ -57,31 +65,31 @@ export function EnrollmentTokensPage() {
 
   return (
     <section aria-labelledby="tokens-title">
-      <div className="page-head">
+      <PageHeader>
         <div>
           <h1 id="tokens-title">Enrollment tokens</h1>
-          <p className="muted">
+          <p className="text-muted-foreground">
             A token permits one organization-owned device to enroll, once, within 24 hours. An agent redeems it on the
             server's agent address; the device then appears as pending. Creating a token does not enroll any device by
             itself.
           </p>
         </div>
-      </div>
+      </PageHeader>
 
       {manage && created === null && <CreateForm onCreated={(tokens) => { setCreated(tokens); list.reload(); }} />}
       {created !== null && <Reveal tokens={created} onDone={() => setCreated(null)} />}
 
-      <div className="toolbar">
-        <label className="field">
+      <div className="mb-4 flex flex-wrap items-center gap-2 rounded-xl border bg-card/60 p-2 shadow-xs">
+        <Field>
           <span>State</span>
-          <select value={state} onChange={(e) => onFilter(e.target.value)}>
+          <NativeSelect value={state} onChange={(e) => onFilter(e.target.value)}>
             <option value="">All</option>
             <option value="open">Open</option>
             <option value="expired">Expired</option>
             <option value="used">Used</option>
             <option value="cancelled">Cancelled</option>
-          </select>
-        </label>
+          </NativeSelect>
+        </Field>
       </div>
 
       {list.loading && !list.data ? (
@@ -94,62 +102,60 @@ export function EnrollmentTokensPage() {
         </EmptyState>
       ) : list.data ? (
         <>
-          <div className="table-wrap">
-            <table className="table">
-              <thead>
-                <tr>
-                  <th scope="col">Label</th>
-                  <th scope="col">State</th>
-                  <th scope="col">Created</th>
-                  <th scope="col">Ends</th>
-                  {manage && <th scope="col"><span className="sr-only">Actions</span></th>}
-                </tr>
-              </thead>
-              <tbody>
-                {list.data.items.map((t) => (
-                  <tr key={t.id}>
-                    <td>{t.label ?? <span className="muted">No label</span>}</td>
-                    <td>
-                      <span className={`badge badge-token-${t.state}`}>{STATE_LABELS[t.state]}</span>
-                      {t.state === 'cancelled' && t.cancelledAt && (
-                        <div className="muted small">
-                          {dateTime(t.cancelledAt)}{t.cancelledByName ? ` by ${t.cancelledByName}` : ''}
-                        </div>
-                      )}
-                      {t.state === 'used' && t.usedAt && <div className="muted small">{dateTime(t.usedAt)}</div>}
-                      {t.state === 'used' && t.deviceId && (
-                        <div className="small">
-                          {readDevices ? (
-                            <Link to={`/devices/${t.deviceId}`}
-                              aria-label={`Device enrolled with token ${t.label ?? 'without label'}`}>
-                              View device
-                            </Link>
-                          ) : (
-                            <span className="muted">Enrolled a device</span>
-                          )}
-                        </div>
-                      )}
-                    </td>
-                    <td>
-                      {dateTime(t.createdAt)}
-                      <div className="muted small">by {t.createdByName}</div>
-                    </td>
-                    <td>{dateTime(t.expiresAt)}</td>
-                    {manage && (
-                      <td>
-                        {(t.state === 'open' || t.state === 'expired') && (
-                          <button type="button" className="button button-small" onClick={() => setCancelling(t)}
-                            aria-label={`Cancel token ${t.label ?? 'without label'} created ${dateTime(t.createdAt)}`}>
-                            Cancel
-                          </button>
-                        )}
-                      </td>
+          <Table>
+            <TableHeader>
+              <TableRow>
+                <TableHead scope="col">Label</TableHead>
+                <TableHead scope="col">State</TableHead>
+                <TableHead scope="col">Created</TableHead>
+                <TableHead scope="col">Ends</TableHead>
+                {manage && <TableHead scope="col"><span className="sr-only">Actions</span></TableHead>}
+              </TableRow>
+            </TableHeader>
+            <TableBody>
+              {list.data.items.map((t) => (
+                <TableRow key={t.id}>
+                  <TableCell>{t.label ?? <span className="text-muted-foreground">No label</span>}</TableCell>
+                  <TableCell>
+                    <span className={`badge badge-token-${t.state}`}>{STATE_LABELS[t.state]}</span>
+                    {t.state === 'cancelled' && t.cancelledAt && (
+                      <div className="text-muted-foreground text-xs">
+                        {dateTime(t.cancelledAt)}{t.cancelledByName ? ` by ${t.cancelledByName}` : ''}
+                      </div>
                     )}
-                  </tr>
-                ))}
-              </tbody>
-            </table>
-          </div>
+                    {t.state === 'used' && t.usedAt && <div className="text-muted-foreground text-xs">{dateTime(t.usedAt)}</div>}
+                    {t.state === 'used' && t.deviceId && (
+                      <div className="text-xs">
+                        {readDevices ? (
+                          <Link to={`/devices/${t.deviceId}`}
+                            aria-label={`Device enrolled with token ${t.label ?? 'without label'}`}>
+                            View device
+                          </Link>
+                        ) : (
+                          <span className="text-muted-foreground">Enrolled a device</span>
+                        )}
+                      </div>
+                    )}
+                  </TableCell>
+                  <TableCell>
+                    {dateTime(t.createdAt)}
+                    <div className="text-muted-foreground text-xs">by {t.createdByName}</div>
+                  </TableCell>
+                  <TableCell>{dateTime(t.expiresAt)}</TableCell>
+                  {manage && (
+                    <TableCell>
+                      {(t.state === 'open' || t.state === 'expired') && (
+                        <Button variant="outline" size="sm" onClick={() => setCancelling(t)}
+                          aria-label={`Cancel token ${t.label ?? 'without label'} created ${dateTime(t.createdAt)}`}>
+                          Cancel
+                        </Button>
+                      )}
+                    </TableCell>
+                  )}
+                </TableRow>
+              ))}
+            </TableBody>
+        </Table>
           <Pager page={cursors.length} hasPrevious={cursors.length > 1} hasNext={!!list.data.nextCursor}
             onPrevious={() => setCursors((c) => c.slice(0, -1))}
             onNext={() => setCursors((c) => [...c, list.data?.nextCursor ?? undefined])} />
@@ -189,22 +195,22 @@ function CreateForm({ onCreated }: { onCreated: (tokens: CreatedEnrollmentToken[
   }
 
   return (
-    <form className="card create" onSubmit={onSubmit} noValidate aria-label="Create enrollment tokens">
-      <label className="field">
+    <Card as="form" className="mb-5 flex flex-wrap items-end gap-3 [&>label]:mb-0" onSubmit={onSubmit} noValidate aria-label="Create enrollment tokens">
+      <Field>
         <span>Number of tokens</span>
-        <input name="count" inputMode="numeric" value={count} onChange={(e) => setCount(e.target.value)}
+        <Input name="count" inputMode="numeric" value={count} onChange={(e) => setCount(e.target.value)}
           aria-invalid={!!problem} aria-describedby={problem ? 'token-problem' : undefined} />
-      </label>
-      <label className="field grow">
+      </Field>
+      <Field className="min-w-56 flex-1">
         <span>Label (optional)</span>
-        <input name="label" maxLength={100} value={label} onChange={(e) => setLabel(e.target.value)}
+        <Input name="label" maxLength={100} value={label} onChange={(e) => setLabel(e.target.value)}
           placeholder="For example: Room 101" />
-      </label>
-      <button type="submit" className="button button-primary" disabled={busy}>
+      </Field>
+      <Button type="submit" disabled={busy}>
         {busy ? 'Creating…' : 'Create tokens'}
-      </button>
-      {problem && <p id="token-problem" className="form-error full" role="alert">{problem}</p>}
-    </form>
+      </Button>
+      {problem && <FormError className="basis-full" id="token-problem">{problem}</FormError>}
+    </Card>
   );
 }
 
@@ -224,35 +230,35 @@ function Reveal({ tokens, onDone }: { tokens: CreatedEnrollmentToken[]; onDone: 
   }
 
   return (
-    <section className="card reveal" aria-labelledby="reveal-title">
+    <Card as="section" className="reveal" aria-labelledby="reveal-title">
       <h2 id="reveal-title">{tokens.length === 1 ? 'New enrollment token' : `${tokens.length} new enrollment tokens`}</h2>
-      <p className="notice notice-warning" role="alert">
+      <Alert as="p" variant="warning" role="alert">
         Copy {tokens.length === 1 ? 'this token' : 'these tokens'} now. {tokens.length === 1 ? 'It is' : 'They are'} shown
         only this once and cannot be viewed again; ClassGuard stores only a fingerprint. Treat each token like a
         password: whoever has it can enroll one device into this organization until it ends or is cancelled.
-      </p>
+      </Alert>
       <ul className="token-list">
         {tokens.map((t, index) => (
           <li key={t.id}>
             <code className="token-value" aria-label={`Token ${index + 1}`}>{t.token}</code>
-            <span className="muted small">ends {dateTime(t.expiresAt)}</span>
-            <button type="button" className="button button-small" onClick={() => copy(t.id, t.token)}>
+            <span className="text-muted-foreground text-xs">ends {dateTime(t.expiresAt)}</span>
+            <Button variant="outline" size="sm" onClick={() => copy(t.id, t.token)}>
               {copied.has(t.id) ? 'Copied' : `Copy token ${index + 1}`}
-            </button>
+            </Button>
           </li>
         ))}
       </ul>
-      <div className="dialog-actions">
+      <div className="mt-6 flex flex-wrap justify-end gap-2">
         {tokens.length > 1 && (
-          <button type="button" className="button" onClick={() => copy('all', tokens.map((t) => t.token).join('\n'))}>
+          <Button variant="outline" onClick={() => copy('all', tokens.map((t) => t.token).join('\n'))}>
             {copied.has('all') ? 'All copied' : 'Copy all'}
-          </button>
+          </Button>
         )}
-        <button type="button" className="button button-primary" onClick={onDone}>
+        <Button onClick={onDone}>
           I have copied {tokens.length === 1 ? 'it' : 'them'}; hide
-        </button>
+        </Button>
       </div>
-    </section>
+    </Card>
   );
 }
 
@@ -286,12 +292,12 @@ function CancelDialog({ token, onClose, onDone }: { token: EnrollmentToken; onCl
         Cancel the token <strong>{token.label ?? 'without label'}</strong> created {dateTime(token.createdAt)}? It can
         never be used afterwards. This cannot be undone.
       </p>
-      {error && <p className="form-error" role="alert">{error}</p>}
-      <div className="dialog-actions">
-        <button type="button" className="button" onClick={onClose} disabled={busy} data-autofocus>Keep token</button>
-        <button type="button" className="button button-danger" onClick={onCancel} disabled={busy}>
+      {error && <FormError>{error}</FormError>}
+      <div className="mt-6 flex flex-wrap justify-end gap-2">
+        <Button variant="outline" onClick={onClose} disabled={busy} data-autofocus>Keep token</Button>
+        <Button variant="destructive" onClick={onCancel} disabled={busy}>
           {busy ? 'Cancelling…' : 'Cancel token'}
-        </button>
+        </Button>
       </div>
     </Dialog>
   );

@@ -4,6 +4,10 @@ import { ApiError, describeError } from '../api/client';
 import type { DeviceDetails } from '../api/types';
 import { Dialog } from '../components/Dialog';
 import { useToast } from '../components/Toasts';
+import { Alert, FormError } from '../components/ui/alert';
+import { Button } from '../components/ui/button';
+import { Field } from '../components/ui/field';
+import { Textarea } from '../components/ui/textarea';
 
 const TEXT = {
   revoke: {
@@ -100,14 +104,14 @@ export function LifecycleDialog({
         <p>
           <strong>{device.name}</strong>
         </p>
-        <ul className="consequences">
+        <ul className="my-3 list-disc space-y-1 pl-5 text-sm">
           {(kind === 'revoke' ? text.consequences : retireConsequences).map((c) => (
             <li key={c}>{c}</li>
           ))}
         </ul>
-        <label className="field">
+        <Field>
           <span>Reason (required)</span>
-          <textarea
+          <Textarea
             name="reason"
             rows={3}
             maxLength={500}
@@ -116,26 +120,26 @@ export function LifecycleDialog({
             aria-invalid={!!error}
             aria-describedby="reason-help"
           />
-          <span id="reason-help" className="muted small">
+          <span id="reason-help" className="text-muted-foreground text-xs">
             Stored in the history and the audit log. {reason.trim().length}/500
           </span>
-        </label>
+        </Field>
         {verification && (
-          <div className="notice notice-warning" role="alert">
+          <Alert variant="warning" role="alert">
             <strong>Second-factor verification required.</strong> The server refused this action because it needs a
             second-factor verification within the last 5 minutes. Second-factor verification is not available yet
             (decision B-8 is open). Nothing was changed.
-          </div>
+          </Alert>
         )}
         {error && (
-          <p className="form-error" role="alert">
+          <FormError>
             {error}
-          </p>
+          </FormError>
         )}
-        <div className="dialog-actions">
-          <button type="button" className="button" onClick={onClose} disabled={busy}>
+        <div className="mt-6 flex flex-wrap justify-end gap-2">
+          <Button variant="outline" onClick={onClose} disabled={busy}>
             Cancel
-          </button>
+          </Button>
           <button type="submit" className={`button ${kind === 'revoke' ? 'button-danger' : 'button-primary'}`} disabled={busy}>
             {busy ? 'Working…' : text.action}
           </button>

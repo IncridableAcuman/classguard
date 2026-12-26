@@ -390,6 +390,18 @@ public class SiteRules implements RoomRules {
         return ended.map(r -> r.getString("name"));
     }
 
+    @Override
+    public List<String> lessonsOfDeletedRoom(StorageSession s, UUID room) {
+        List<String> lessons = new ArrayList<>();
+        for (Row r : s.query("SELECT l.weekday, l.starts_at::text AS starts_at, l.ends_at::text AS ends_at,"
+                + " r.name FROM app.room_lesson l JOIN app.site_rule_set r ON r.organization_id = l.organization_id"
+                + " AND r.id = l.rule_set_id WHERE l.room_id = ? ORDER BY l.weekday, l.starts_at", room)) {
+            lessons.add(Timetables.describe(r.getInteger("weekday"), java.time.LocalTime.parse(r.getString("starts_at")),
+                    java.time.LocalTime.parse(r.getString("ends_at")), r.getString("name")));
+        }
+        return lessons;
+    }
+
     // ---------------------------------------------------------------- helpers
 
     private Details load(StorageSession s, UUID id, boolean lock) {

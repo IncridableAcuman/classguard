@@ -44,16 +44,24 @@ public interface ConsoleAuthentication {
      * @param permissions codes of SRS §5
      * @param endsAt the end of the session if no further activity follows
      * @param verifiedAt the last verification of this session (FR-IAM-005), or {@code null}
+     * @param scope the part of the organization the user reaches (D-185, D-186); whole for an operator
      */
     record ConsolePrincipal(OrganizationId organization, UUID actor, String actorName, UUID session,
-            Set<String> permissions, Instant endsAt, Instant verifiedAt) {
+            Set<String> permissions, Instant endsAt, Instant verifiedAt, AccessScope scope) {
 
         public ConsolePrincipal {
             Objects.requireNonNull(actor, "actor");
             Objects.requireNonNull(actorName, "actorName");
             Objects.requireNonNull(session, "session");
             Objects.requireNonNull(endsAt, "endsAt");
+            Objects.requireNonNull(scope, "scope");
             permissions = Set.copyOf(permissions);
+        }
+
+        /** A principal that reaches the whole organization. */
+        public ConsolePrincipal(OrganizationId organization, UUID actor, String actorName, UUID session,
+                Set<String> permissions, Instant endsAt, Instant verifiedAt) {
+            this(organization, actor, actorName, session, permissions, endsAt, verifiedAt, AccessScope.ORGANIZATION);
         }
     }
 }

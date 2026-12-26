@@ -5,6 +5,10 @@ import { ApiError, describeError } from '../api/client';
 import { motion } from 'framer-motion';
 import { ArrowRight, Building2, Globe, LoaderCircle, Lock, Mail, Monitor, ShieldCheck } from 'lucide-react';
 import { Logo } from '../components/Logo';
+import { Alert, FormError } from '../components/ui/alert';
+import { Button } from '../components/ui/button';
+import { Field } from '../components/ui/field';
+import { Input } from '../components/ui/input';
 
 /**
  * Sign-in with the organization's sign-in name, e-mail and password (FR-IAM-001, D-05). The password stays only in
@@ -76,7 +80,7 @@ export function SignInPage() {
           <p className="text-white/70">
             Manage devices, rooms, website rules and lesson timetables of your organization from one console.
           </p>
-          <ul className="plain mt-8 grid gap-3 text-sm text-white/85">
+          <ul className="m-0 list-none p-0 mt-8 grid gap-3 text-sm text-white/85">
             {[
               [Monitor, 'Every computer and its connection at a glance'],
               [Globe, 'Website rules that follow the lesson timetable'],
@@ -111,18 +115,18 @@ export function SignInPage() {
           <h1 id="signin-title" className="mt-8 text-3xl lg:mt-0">
             Sign in
           </h1>
-          <p className="muted mb-8 text-sm">Welcome back. Sign in to your organization&apos;s console.</p>
+          <p className="text-muted-foreground mb-8 text-sm">Welcome back. Sign in to your organization&apos;s console.</p>
           {sessionEnded && (
-            <p className="notice" role="status">
+            <Alert as="p" role="status">
               Your session has ended. Sign in again to continue.
-            </p>
+            </Alert>
           )}
-          <label className="field">
+          <Field>
             <span>Organization sign-in name</span>
             <span className="relative">
               <Building2 className="pointer-events-none absolute top-1/2 left-3 size-4 -translate-y-1/2 text-muted-foreground" aria-hidden="true" />
-              <input
-                className="w-full pl-9"
+              <Input className="w-full pl-9"
+               
                 name="signInName"
                 autoComplete="organization"
                 placeholder="your-school"
@@ -131,13 +135,13 @@ export function SignInPage() {
                 required
               />
             </span>
-          </label>
-          <label className="field">
+          </Field>
+          <Field>
             <span>E-mail address</span>
             <span className="relative">
               <Mail className="pointer-events-none absolute top-1/2 left-3 size-4 -translate-y-1/2 text-muted-foreground" aria-hidden="true" />
-              <input
-                className="w-full pl-9"
+              <Input className="w-full pl-9"
+               
                 name="email"
                 type="email"
                 autoComplete="username"
@@ -147,13 +151,13 @@ export function SignInPage() {
                 required
               />
             </span>
-          </label>
-          <label className="field">
+          </Field>
+          <Field>
             <span>Password</span>
             <span className="relative">
               <Lock className="pointer-events-none absolute top-1/2 left-3 size-4 -translate-y-1/2 text-muted-foreground" aria-hidden="true" />
-              <input
-                className="w-full pl-9"
+              <Input className="w-full pl-9"
+               
                 name="password"
                 type="password"
                 autoComplete="current-password"
@@ -162,27 +166,27 @@ export function SignInPage() {
                 required
               />
             </span>
-          </label>
+          </Field>
           {message && (
-            <p className="form-error" role="alert">
+            <FormError>
               {message}
-            </p>
+            </FormError>
           )}
           {factor && (
-            <div className="notice notice-warning" role="alert">
+            <Alert variant="warning" role="alert">
               <strong>Second factor required.</strong> The password was correct, but this server requires a second
               factor, and second-factor registration is not available in the console yet (decision B-8 is open). You
               are not signed in.
-            </div>
+            </Alert>
           )}
-          <button type="submit" className="button button-primary mt-2 h-10 w-full" disabled={busy}>
+          <Button className="mt-2 h-10 w-full" type="submit" disabled={busy}>
             {busy ? (
               <LoaderCircle className="animate-spin" aria-hidden="true" />
             ) : null}
             {busy ? 'Signing in…' : 'Sign in'}
             {!busy && <ArrowRight aria-hidden="true" />}
-          </button>
-          <p className="muted mt-6 text-center text-xs">
+          </Button>
+          <p className="text-muted-foreground mt-6 text-center text-xs">
             Protected connection. Your password is sent only once and never stored in the browser.
           </p>
         </motion.form>

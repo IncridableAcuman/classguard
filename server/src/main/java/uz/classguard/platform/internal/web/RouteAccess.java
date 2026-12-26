@@ -15,7 +15,7 @@ import uz.classguard.platform.api.RouteRules;
  * {@code credential_refused}); its proof, the token with the device key of the connection, is checked by enrollment,
  * which records every refusal, also a missing key (D-160), and counts it for the address limit (D-159). A console route
  * never accepts a request on the agent name or with a device key (401 {@code session_ended}), even if a resumed TLS
- * session got past the name check. Then for console routes: no session gives 401 {@code session_ended}; a missing permission 403 {@code permission_missing}; a missing recent
+ * session got past the name check. Then for console routes: no session gives 401 {@code session_ended}; a missing permission 403 {@code permission_missing}; a route for the whole organization with a scope limited to branches or rooms 403 {@code scope_insufficient} (D-186); a missing recent
  * verification on a "V" route 403 {@code verification_required}. The organization of a record is checked later by the
  * module, with 404 for a foreign identifier (FR-ORG-004/2).
  */
@@ -23,7 +23,7 @@ final class RouteAccess {
 
     /** Result of the check. */
     enum Decision {
-        ALLOW, SESSION_ENDED, CREDENTIAL_REFUSED, PERMISSION_MISSING, VERIFICATION_REQUIRED
+        ALLOW, SESSION_ENDED, CREDENTIAL_REFUSED, PERMISSION_MISSING, SCOPE_INSUFFICIENT, VERIFICATION_REQUIRED
     }
 
     private RouteAccess() {
@@ -53,6 +53,9 @@ final class RouteAccess {
         }
         if (rule.access() == RouteRule.Access.PERMISSION && !principal.permissions().contains(rule.permission())) {
             return Decision.PERMISSION_MISSING;
+        }
+        if (rule.organizationWide() && !principal.scope().organizationWide()) {
+            return Decision.SCOPE_INSUFFICIENT;
         }
         if (rule.verification() && !verification.isRecent(principal)) {
             return Decision.VERIFICATION_REQUIRED;

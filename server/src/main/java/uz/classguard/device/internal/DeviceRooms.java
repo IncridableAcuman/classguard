@@ -270,12 +270,19 @@ public class DeviceRooms {
             int devices = s.update("DELETE FROM app.room_device WHERE room_id = ?", id);
             Optional<String> siteRules = roomRules.endForDeletedRoom(s, id, found.get().name(), admin, requestId,
                     address);
+            // The timetable goes with the room (ON DELETE CASCADE); the record names its lessons.
+            List<String> lessons = roomRules.lessonsOfDeletedRoom(s, id);
             if (s.update("DELETE FROM app.room WHERE id = ?", id) != 1) {
                 throw new IllegalStateException("room delete: room not deleted");
             }
             TreeMap<String, String> details = new TreeMap<>();
             details.put("devices_removed", Integer.toString(devices));
             siteRules.ifPresent(name -> details.put("site_rules_ended", name.length() > 500 ? name.substring(0, 500) : name));
+            if (!lessons.isEmpty()) {
+                String all = String.join(", ", lessons);
+                details.put("lessons_ended", Integer.toString(lessons.size()));
+                details.put("lessons", all.length() > 500 ? all.substring(0, 497) + "..." : all);
+            }
             record(s, admin, requestId, address, "room.deleted", "room", id, found.get().name(), details);
             return new Result.Deleted();
         });

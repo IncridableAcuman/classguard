@@ -8,6 +8,12 @@ import { useLoad } from '../components/useLoad';
 import { EmptyState, ErrorState, Loading } from '../components/States';
 import { useToast } from '../components/Toasts';
 import { groupNameProblem } from '../groupName';
+import { FormError } from '../components/ui/alert';
+import { Button } from '../components/ui/button';
+import { Card } from '../components/ui/card';
+import { Input } from '../components/ui/input';
+import { NativeSelect } from '../components/ui/native-select';
+import { PageHeader } from '../components/ui/page-header';
 
 export const MODE_LABEL: Record<SiteRuleMode, string> = {
   block: 'Block listed sites',
@@ -25,12 +31,12 @@ export function SiteRulesPage() {
 
   return (
     <section aria-labelledby="site-rules-title">
-      <div className="page-head">
+      <PageHeader>
         <div>
           <h1 id="site-rules-title">Website rules</h1>
-          <p className="muted">Block distracting sites in a classroom, or allow only the sites of the lesson.</p>
+          <p className="text-muted-foreground">Block distracting sites in a classroom, or allow only the sites of the lesson.</p>
         </div>
-      </div>
+      </PageHeader>
       <TimeZoneCard manage={manage} />
       {manage && <CreateForm />}
       {list.loading && !list.data ? (
@@ -42,7 +48,7 @@ export function SiteRulesPage() {
           {manage ? 'Create a rule set, add sites, publish it and choose its rooms.' : null}
         </EmptyState>
       ) : (
-        <div className="table-wrap card section">
+        <Card className="table-wrap mt-5">
           <table className="table">
             <thead>
               <tr>
@@ -65,7 +71,7 @@ export function SiteRulesPage() {
               ))}
             </tbody>
           </table>
-        </div>
+        </Card>
       )}
     </section>
   );
@@ -107,18 +113,18 @@ function TimeZoneCard({ manage }: { manage: boolean }) {
   }
 
   return (
-    <form className="card section form-inline" onSubmit={onSave} aria-label="Time zone">
+    <Card as="form" className="mt-5 flex flex-wrap items-end gap-2" onSubmit={onSave} aria-label="Time zone">
       <label>
         Time zone of lesson timetables
-        <select value={shown} onChange={(e) => setZone(e.target.value)} disabled={!manage || busy}>
+        <NativeSelect value={shown} onChange={(e) => setZone(e.target.value)} disabled={!manage || busy}>
           {options.map((z) => <option key={z} value={z}>{z}</option>)}
-        </select>
+        </NativeSelect>
       </label>
       {manage && (
-        <button type="submit" className="button" disabled={busy || shown === s.timeZone}>Save time zone</button>
+        <Button variant="outline" type="submit" disabled={busy || shown === s.timeZone}>Save time zone</Button>
       )}
-      {error && <p className="form-error" role="alert">{error}</p>}
-    </form>
+      {error && <FormError>{error}</FormError>}
+    </Card>
   );
 }
 
@@ -152,22 +158,22 @@ function CreateForm() {
   }
 
   return (
-    <form className="card section form-inline" onSubmit={onSubmit} aria-label="New rule set" noValidate>
+    <Card as="form" className="mt-5 flex flex-wrap items-end gap-2" onSubmit={onSubmit} aria-label="New rule set" noValidate>
       <label>
         Name
-        <input value={name} onChange={(e) => setName(e.target.value)} maxLength={100} disabled={busy} />
+        <Input value={name} onChange={(e) => setName(e.target.value)} maxLength={100} disabled={busy} />
       </label>
       <label>
         Mode
-        <select value={mode} onChange={(e) => setMode(e.target.value as SiteRuleMode)} disabled={busy}>
+        <NativeSelect value={mode} onChange={(e) => setMode(e.target.value as SiteRuleMode)} disabled={busy}>
           <option value="block">{MODE_LABEL.block}</option>
           <option value="allow_only">{MODE_LABEL.allow_only}</option>
-        </select>
+        </NativeSelect>
       </label>
-      <button type="submit" className="button button-primary" disabled={busy}>
+      <Button type="submit" disabled={busy}>
         {busy ? 'Creating…' : 'Create rule set'}
-      </button>
-      {error && <p className="form-error" role="alert">{error}</p>}
-    </form>
+      </Button>
+      {error && <FormError>{error}</FormError>}
+    </Card>
   );
 }

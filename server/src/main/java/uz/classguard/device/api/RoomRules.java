@@ -1,5 +1,6 @@
 package uz.classguard.device.api;
 
+import java.util.List;
 import java.util.Optional;
 import java.util.UUID;
 import uz.classguard.platform.api.ConsoleAuthentication.ConsolePrincipal;
@@ -21,4 +22,13 @@ public interface RoomRules {
      */
     Optional<String> endForDeletedRoom(StorageSession session, UUID room, String roomName, ConsolePrincipal actor,
             String requestId, String address);
+
+    /**
+     * The lessons of the room's timetable (classroom track C-3) that end with the room, described for the record of
+     * the deletion ("Mon 08:30-09:15 Rule set"), in timetable order. The caller holds the room row lock, which a
+     * timetable change takes too, so the list is the one that is deleted.
+     */
+    default List<String> lessonsOfDeletedRoom(StorageSession session, UUID room) {
+        return List.of();
+    }
 }

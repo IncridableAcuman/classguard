@@ -4,6 +4,10 @@ import { describeError } from '../api/client';
 import type { DeviceEvent } from '../api/types';
 import { dateTime, eventTypeLabel } from '../format';
 import { EmptyState, ErrorState, Loading } from '../components/States';
+import { Badge } from '../components/ui/badge';
+import { Button } from '../components/ui/button';
+import { Card, CardHeader } from '../components/ui/card';
+import { NativeSelect } from '../components/ui/native-select';
 
 const TYPES = ['', 'revoked', 'retirement_requested', 'retired', 'ownership_changed'];
 
@@ -51,18 +55,18 @@ export function DeviceHistory({ deviceId, version }: { deviceId: string; version
   }
 
   return (
-    <section className="card section" aria-labelledby="history-title">
-      <div className="card-head">
+    <Card as="section" className="mt-5" aria-labelledby="history-title">
+      <CardHeader>
         <h2 id="history-title">History</h2>
-        <label className="inline-field">
+        <label className="inline-flex">
           <span className="sr-only">Event type</span>
-          <select aria-label="Event type" value={type} onChange={(e) => setType(e.target.value)}>
+          <NativeSelect aria-label="Event type" value={type} onChange={(e) => setType(e.target.value)}>
             {TYPES.map((t) => (
               <option key={t} value={t}>{t ? eventTypeLabel(t) : 'All events'}</option>
             ))}
-          </select>
+          </NativeSelect>
         </label>
-      </div>
+      </CardHeader>
       {error ? (
         <ErrorState message={describeError(error)} onRetry={() => setAttempt((n) => n + 1)} />
       ) : loading && items.length === 0 ? (
@@ -75,18 +79,18 @@ export function DeviceHistory({ deviceId, version }: { deviceId: string; version
             {items.map((e) => (
               <li key={e.id}>
                 <time dateTime={e.time}>{dateTime(e.time)}</time>
-                <span className="badge">{eventTypeLabel(e.type)}</span>
+                <Badge>{eventTypeLabel(e.type)}</Badge>
                 <span>{e.summary}</span>
               </li>
             ))}
           </ol>
           {next && (
-            <button type="button" className="button" onClick={more} disabled={loading}>
+            <Button variant="outline" onClick={more} disabled={loading}>
               {loading ? 'Loading…' : 'Show more'}
-            </button>
+            </Button>
           )}
         </>
       )}
-    </section>
+    </Card>
   );
 }

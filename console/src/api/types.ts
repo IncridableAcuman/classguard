@@ -138,6 +138,20 @@ export interface Timetable {
   now: { ruleSet: RoomRef | null; lesson: string | null; until: string | null };
 }
 
+/** What a computer gets as signed rules (classroom track C-4), shown without the signature. */
+export interface EffectiveRules {
+  checksum: string;
+  keyId: string | null;
+  signed: boolean;
+  content: {
+    room: { id: string; name: string } | null;
+    timeZone: string;
+    outsideLessons: string | null;
+    lessons: { weekday: number; start: string; end: string; ruleSet: string }[];
+    ruleSets: Record<string, { name: string; mode: SiteRuleMode; domains: string[]; pages: string[] }>;
+  };
+}
+
 export interface TimetableSettings {
   timeZone: string;
   revision: number;

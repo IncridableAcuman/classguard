@@ -5,6 +5,9 @@ import type { DeviceDetails, Ownership } from '../api/types';
 import { Dialog } from '../components/Dialog';
 import { useToast } from '../components/Toasts';
 import { ownershipLabel } from '../format';
+import { Alert, FormError } from '../components/ui/alert';
+import { Button } from '../components/ui/button';
+import { Checkbox } from '../components/ui/checkbox';
 
 const TYPES: Ownership[] = ['corporate', 'byod', 'shared', 'kiosk'];
 
@@ -63,7 +66,7 @@ export function OwnershipDialog({
           <legend>Ownership type of {device.name}</legend>
           {TYPES.map((t) => (
             <label key={t} className={t !== 'corporate' ? 'disabled' : undefined}>
-              <input
+              <Checkbox
                 type="radio"
                 name="ownership"
                 value={t}
@@ -75,28 +78,28 @@ export function OwnershipDialog({
                 }}
               />
               {ownershipLabel(t)}
-              {t !== 'corporate' && <span className="muted small"> — not supported in this version</span>}
+              {t !== 'corporate' && <span className="text-muted-foreground text-xs"> — not supported in this version</span>}
             </label>
           ))}
         </fieldset>
-        {unchanged && <p className="muted small">The device already has this ownership type.</p>}
+        {unchanged && <p className="text-muted-foreground text-xs">The device already has this ownership type.</p>}
         {confirming && (
-          <p className="notice" role="status">
+          <Alert as="p" role="status">
             Save ownership type <strong>{ownershipLabel(value)}</strong> for {device.name}? Press Save again to confirm.
-          </p>
+          </Alert>
         )}
         {error && (
-          <p className="form-error" role="alert">
+          <FormError>
             {error}
-          </p>
+          </FormError>
         )}
-        <div className="dialog-actions">
-          <button type="button" className="button" onClick={onClose} disabled={busy}>
+        <div className="mt-6 flex flex-wrap justify-end gap-2">
+          <Button variant="outline" onClick={onClose} disabled={busy}>
             Cancel
-          </button>
-          <button type="submit" className="button button-primary" disabled={busy}>
+          </Button>
+          <Button type="submit" disabled={busy}>
             {busy ? 'Saving…' : confirming ? 'Save' : 'Continue'}
-          </button>
+          </Button>
         </div>
       </form>
     </Dialog>

@@ -7,6 +7,13 @@ import { useLoad } from '../components/useLoad';
 import { ErrorState, Loading } from '../components/States';
 import { Dialog } from '../components/Dialog';
 import { useToast } from '../components/Toasts';
+import { FormError } from '../components/ui/alert';
+import { Button } from '../components/ui/button';
+import { Card, CardHeader } from '../components/ui/card';
+import { Input } from '../components/ui/input';
+import { NativeSelect } from '../components/ui/native-select';
+import { PageActions } from '../components/ui/page-header';
+import { Table, TableBody, TableCell, TableHead, TableHeader, TableRow } from '../components/ui/table';
 
 export const WEEKDAYS = ['', 'Monday', 'Tuesday', 'Wednesday', 'Thursday', 'Friday', 'Saturday', 'Sunday'];
 
@@ -46,13 +53,13 @@ export function TimetableSection({ roomId, manage }: { roomId: string; manage: b
   const t = timetable.data;
 
   return (
-    <section className="card section" aria-labelledby="timetable-title">
-      <div className="card-head">
+    <Card as="section" className="mt-5" aria-labelledby="timetable-title">
+      <CardHeader>
         <h2 id="timetable-title">Lesson timetable</h2>
         {manage && t && (
-          <button type="button" className="button" onClick={() => setEditing(true)}>Edit timetable…</button>
+          <Button variant="outline" onClick={() => setEditing(true)}>Edit timetable…</Button>
         )}
-      </div>
+      </CardHeader>
       {timetable.loading && !t ? (
         <Loading label="Loading timetable" />
       ) : timetable.error ? (
@@ -65,41 +72,39 @@ export function TimetableSection({ roomId, manage }: { roomId: string; manage: b
             {t.now.lesson ? ' (lesson)' : ' (outside lessons)'}
             {t.now.until ? ` until ${t.now.until}` : ''}
           </p>
-          <p className="muted" data-testid="room-site-rules">
+          <p className="text-muted-foreground" data-testid="room-site-rules">
             Website rules outside lessons:{' '}
             {t.outsideLessons ? <Link to={`/site-rules/${t.outsideLessons.id}`}>{t.outsideLessons.name}</Link> : 'none'}
             {' · '}Time zone {t.timeZone}
           </p>
           {t.lessons.length === 0 ? (
-            <p className="muted">No lessons. Add lessons to apply other website rules during them.</p>
+            <p className="text-muted-foreground">No lessons. Add lessons to apply other website rules during them.</p>
           ) : (
-            <div className="table-wrap">
-              <table className="table">
-                <thead>
-                  <tr>
-                    <th scope="col">Day</th>
-                    <th scope="col">Time</th>
-                    <th scope="col">Website rules</th>
-                  </tr>
-                </thead>
-                <tbody>
-                  {t.lessons.map((l) => (
-                    <tr key={l.id} aria-current={t.now.lesson === l.id ? 'true' : undefined}>
-                      <td>{WEEKDAYS[l.weekday]}</td>
-                      <td>{l.start}–{l.end}</td>
-                      <td><Link to={`/site-rules/${l.ruleSet.id}`}>{l.ruleSet.name}</Link></td>
-                    </tr>
-                  ))}
-                </tbody>
-              </table>
-            </div>
+            <Table>
+              <TableHeader>
+                <TableRow>
+                  <TableHead scope="col">Day</TableHead>
+                  <TableHead scope="col">Time</TableHead>
+                  <TableHead scope="col">Website rules</TableHead>
+                </TableRow>
+              </TableHeader>
+              <TableBody>
+                {t.lessons.map((l) => (
+                  <TableRow key={l.id} aria-current={t.now.lesson === l.id ? 'true' : undefined}>
+                    <TableCell>{WEEKDAYS[l.weekday]}</TableCell>
+                    <TableCell>{l.start}–{l.end}</TableCell>
+                    <TableCell><Link to={`/site-rules/${l.ruleSet.id}`}>{l.ruleSet.name}</Link></TableCell>
+                  </TableRow>
+                ))}
+              </TableBody>
+          </Table>
           )}
         </>
       ) : null}
       {editing && t && (
         <TimetableDialog timetable={t} onClose={() => setEditing(false)} onDone={timetable.replace} />
       )}
-    </section>
+    </Card>
   );
 }
 
@@ -158,66 +163,66 @@ function TimetableDialog({ timetable, onClose, onDone }: {
 
   return (
     <Dialog title={`Timetable of ${timetable.roomName}`} onClose={onClose} busy={busy}>
-      <p className="muted">Times are in {timetable.timeZone}. Lessons of one day may follow each other but not overlap.</p>
+      <p className="text-muted-foreground">Times are in {timetable.timeZone}. Lessons of one day may follow each other but not overlap.</p>
       {sets.loading && !sets.data ? (
         <Loading label="Loading rule sets" />
       ) : published.length === 0 ? (
         <p>Publish a website rule set first; a lesson applies one.</p>
       ) : (
         <table className="table">
-          <thead>
-            <tr>
-              <th scope="col">Day</th>
-              <th scope="col">Start</th>
-              <th scope="col">End</th>
-              <th scope="col">Website rules</th>
-              <th scope="col"><span className="sr-only">Remove</span></th>
-            </tr>
-          </thead>
-          <tbody>
+          <TableHeader>
+            <TableRow>
+              <TableHead scope="col">Day</TableHead>
+              <TableHead scope="col">Start</TableHead>
+              <TableHead scope="col">End</TableHead>
+              <TableHead scope="col">Website rules</TableHead>
+              <TableHead scope="col"><span className="sr-only">Remove</span></TableHead>
+            </TableRow>
+          </TableHeader>
+          <TableBody>
             {rows.map((r, i) => (
-              <tr key={i}>
-                <td>
-                  <select aria-label={`Day of lesson ${i + 1}`} value={r.weekday}
+              <TableRow key={i}>
+                <TableCell>
+                  <NativeSelect aria-label={`Day of lesson ${i + 1}`} value={r.weekday}
                     onChange={(e) => change(i, { weekday: Number(e.target.value) })}>
                     {[1, 2, 3, 4, 5, 6, 7].map((d) => <option key={d} value={d}>{WEEKDAYS[d]}</option>)}
-                  </select>
-                </td>
-                <td>
-                  <input type="time" aria-label={`Start of lesson ${i + 1}`} value={r.start} required
+                  </NativeSelect>
+                </TableCell>
+                <TableCell>
+                  <Input type="time" aria-label={`Start of lesson ${i + 1}`} value={r.start} required
                     onChange={(e) => change(i, { start: e.target.value })} />
-                </td>
-                <td>
-                  <input type="time" aria-label={`End of lesson ${i + 1}`} value={r.end} required
+                </TableCell>
+                <TableCell>
+                  <Input type="time" aria-label={`End of lesson ${i + 1}`} value={r.end} required
                     onChange={(e) => change(i, { end: e.target.value })} />
-                </td>
-                <td>
-                  <select aria-label={`Rule set of lesson ${i + 1}`} value={r.ruleSetId}
+                </TableCell>
+                <TableCell>
+                  <NativeSelect aria-label={`Rule set of lesson ${i + 1}`} value={r.ruleSetId}
                     onChange={(e) => change(i, { ruleSetId: e.target.value })}>
                     <option value="">Choose…</option>
                     {published.map((s) => <option key={s.id} value={s.id}>{s.name}</option>)}
-                  </select>
-                </td>
-                <td>
-                  <button type="button" className="button" aria-label={`Remove lesson ${i + 1}`}
-                    onClick={() => setRows(rows.filter((_, j) => j !== i))}>Remove</button>
-                </td>
-              </tr>
+                  </NativeSelect>
+                </TableCell>
+                <TableCell>
+                  <Button variant="outline" aria-label={`Remove lesson ${i + 1}`}
+                    onClick={() => setRows(rows.filter((_, j) => j !== i))}>Remove</Button>
+                </TableCell>
+              </TableRow>
             ))}
-          </tbody>
+          </TableBody>
         </table>
       )}
-      <div className="actions">
-        <button type="button" className="button" onClick={add} disabled={busy || published.length === 0}>Add lesson</button>
-        <button type="button" className="button" onClick={copyMonday}
-          disabled={busy || !rows.some((r) => r.weekday === 1)}>Copy Monday to Tuesday–Friday</button>
-      </div>
-      {error && <p className="form-error" role="alert">{error}</p>}
-      <div className="dialog-actions">
-        <button type="button" className="button" onClick={onClose} disabled={busy} data-autofocus>Cancel</button>
-        <button type="button" className="button button-primary" onClick={onSave} disabled={busy}>
+      <PageActions>
+        <Button variant="outline" onClick={add} disabled={busy || published.length === 0}>Add lesson</Button>
+        <Button variant="outline" onClick={copyMonday}
+          disabled={busy || !rows.some((r) => r.weekday === 1)}>Copy Monday to Tuesday–Friday</Button>
+      </PageActions>
+      {error && <FormError>{error}</FormError>}
+      <div className="mt-6 flex flex-wrap justify-end gap-2">
+        <Button variant="outline" onClick={onClose} disabled={busy} data-autofocus>Cancel</Button>
+        <Button onClick={onSave} disabled={busy}>
           {busy ? 'Saving…' : 'Save timetable'}
-        </button>
+        </Button>
       </div>
     </Dialog>
   );

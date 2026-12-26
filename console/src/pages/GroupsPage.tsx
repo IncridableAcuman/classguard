@@ -8,6 +8,13 @@ import { EmptyState, ErrorState, Loading } from '../components/States';
 import { Pager } from '../components/Pager';
 import { useToast } from '../components/Toasts';
 import { groupNameProblem } from '../groupName';
+import { FormError } from '../components/ui/alert';
+import { Button } from '../components/ui/button';
+import { Card } from '../components/ui/card';
+import { Field } from '../components/ui/field';
+import { Input } from '../components/ui/input';
+import { PageHeader } from '../components/ui/page-header';
+import { Table, TableBody, TableCell, TableHead, TableHeader, TableRow } from '../components/ui/table';
 
 /** Static groups (FR-DEV-007, GET/POST /api/v1/groups). */
 export function GroupsPage() {
@@ -45,18 +52,18 @@ export function GroupsPage() {
 
   return (
     <section aria-labelledby="groups-title">
-      <div className="page-head">
+      <PageHeader>
         <div>
           <h1 id="groups-title">Groups</h1>
-          <p className="muted">Static groups collect devices, for example per classroom or department.</p>
+          <p className="text-muted-foreground">Static groups collect devices, for example per classroom or department.</p>
         </div>
-      </div>
+      </PageHeader>
 
       {can('group.manage') && (
-        <form className="card create" onSubmit={onCreate} noValidate aria-label="Create group">
-          <label className="field grow">
+        <Card as="form" className="mb-5 flex flex-wrap items-end gap-3 [&>label]:mb-0" onSubmit={onCreate} noValidate aria-label="Create group">
+          <Field className="min-w-56 flex-1">
             <span>New group name</span>
-            <input
+            <Input
               name="name"
               maxLength={100}
               value={name}
@@ -64,16 +71,16 @@ export function GroupsPage() {
               aria-invalid={!!problem}
               aria-describedby={problem ? 'group-problem' : undefined}
             />
-          </label>
-          <button type="submit" className="button button-primary" disabled={busy}>
+          </Field>
+          <Button type="submit" disabled={busy}>
             {busy ? 'Creating…' : 'Create group'}
-          </button>
+          </Button>
           {problem && (
-            <p id="group-problem" className="form-error full" role="alert">
+            <FormError className="basis-full" id="group-problem">
               {problem}
-            </p>
+            </FormError>
           )}
-        </form>
+        </Card>
       )}
 
       {groups.loading && !groups.data ? (
@@ -86,26 +93,24 @@ export function GroupsPage() {
         </EmptyState>
       ) : groups.data ? (
         <>
-          <div className="table-wrap">
-            <table className="table">
-              <thead>
-                <tr>
-                  <th scope="col">Name</th>
-                  <th scope="col">Devices</th>
-                  <th scope="col">Policies</th>
-                </tr>
-              </thead>
-              <tbody>
-                {groups.data.items.map((g) => (
-                  <tr key={g.id}>
-                    <td><Link to={`/groups/${g.id}`}>{g.name}</Link></td>
-                    <td>{g.deviceCount}</td>
-                    <td className="muted">{g.policies.length === 0 ? 'None' : g.policies.join(', ')}</td>
-                  </tr>
-                ))}
-              </tbody>
-            </table>
-          </div>
+          <Table>
+            <TableHeader>
+              <TableRow>
+                <TableHead scope="col">Name</TableHead>
+                <TableHead scope="col">Devices</TableHead>
+                <TableHead scope="col">Policies</TableHead>
+              </TableRow>
+            </TableHeader>
+            <TableBody>
+              {groups.data.items.map((g) => (
+                <TableRow key={g.id}>
+                  <TableCell><Link to={`/groups/${g.id}`}>{g.name}</Link></TableCell>
+                  <TableCell>{g.deviceCount}</TableCell>
+                  <TableCell className="text-muted-foreground">{g.policies.length === 0 ? 'None' : g.policies.join(', ')}</TableCell>
+                </TableRow>
+              ))}
+            </TableBody>
+        </Table>
           <Pager
             page={cursors.length}
             hasPrevious={cursors.length > 1}

@@ -9,6 +9,12 @@ import { ErrorState, Loading } from '../components/States';
 import { Dialog } from '../components/Dialog';
 import { useToast } from '../components/Toasts';
 import { MODE_LABEL } from './SiteRulesPage';
+import { FormError } from '../components/ui/alert';
+import { Button } from '../components/ui/button';
+import { Card, CardHeader } from '../components/ui/card';
+import { Checkbox } from '../components/ui/checkbox';
+import { Breadcrumb, PageActions, PageHeader } from '../components/ui/page-header';
+import { Textarea } from '../components/ui/textarea';
 
 const lines = (text: string) => text.split('\n').map((l) => l.trim()).filter((l) => l !== '');
 
@@ -125,84 +131,84 @@ export function SiteRuleDetailsPage() {
 
   return (
     <section aria-labelledby="site-rule-title">
-      <p className="breadcrumb"><Link to="/site-rules">Website rules</Link> / {s.name}</p>
-      <div className="page-head">
+      <Breadcrumb><Link to="/site-rules">Website rules</Link> / {s.name}</Breadcrumb>
+      <PageHeader>
         <div>
           <h1 id="site-rule-title">{s.name}</h1>
-          <p className="muted">
+          <p className="text-muted-foreground">
             {archived ? 'Archived · ' : ''}
             {s.currentVersion ? `Version ${s.currentVersion} published` : 'Not published yet'}
             {!archived && s.currentVersion && !s.draft.published ? ' · the draft has unpublished changes' : ''}
           </p>
         </div>
         {editable && (
-          <div className="actions">
-            <button type="button" className="button button-primary" disabled={busy || dirty || s.draft.published}
-              onClick={() => publish(s)}>Publish draft</button>
-            <button type="button" className="button button-danger" disabled={busy} onClick={() => archive(s)}>
+          <PageActions>
+            <Button disabled={busy || dirty || s.draft.published}
+              onClick={() => publish(s)}>Publish draft</Button>
+            <Button variant="destructive" disabled={busy} onClick={() => archive(s)}>
               Archive
-            </button>
-          </div>
+            </Button>
+          </PageActions>
         )}
-      </div>
-      {error && <p className="form-error" role="alert">{error}</p>}
+      </PageHeader>
+      {error && <FormError>{error}</FormError>}
 
-      <section className="card section" aria-labelledby="draft-title">
+      <Card as="section" className="mt-5" aria-labelledby="draft-title">
         <h2 id="draft-title">Draft</h2>
         <fieldset disabled={!editable || busy}>
           <legend>Mode</legend>
           {(['block', 'allow_only'] as const).map((m) => (
-            <label key={m} className="radio">
-              <input type="radio" name="mode" value={m} checked={mode === m} onChange={() => setMode(m)} />
+            <label key={m} className="inline-flex items-center gap-2 text-sm">
+              <Checkbox type="radio" name="mode" value={m} checked={mode === m} onChange={() => setMode(m)} />
               {MODE_LABEL[m]}
             </label>
           ))}
         </fieldset>
-        <p className="muted">
+        <p className="text-muted-foreground">
           {mode === 'block'
             ? 'Every site opens except the ones listed.'
             : 'Only the listed sites open; everything else is closed. The list cannot be published empty.'}
         </p>
         <label>
           Domains, one per line (a domain also covers its subdomains)
-          <textarea rows={8} value={domains} onChange={(e) => setDomains(e.target.value)} disabled={!editable || busy}
+          <Textarea rows={8} value={domains} onChange={(e) => setDomains(e.target.value)} disabled={!editable || busy}
             placeholder="youtube.com" spellCheck={false} />
         </label>
         <label>
           Pages, one address per line
-          <textarea rows={4} value={pages} onChange={(e) => setPages(e.target.value)} disabled={!editable || busy}
+          <Textarea rows={4} value={pages} onChange={(e) => setPages(e.target.value)} disabled={!editable || busy}
             placeholder="youtube.com/watch?v=…" spellCheck={false} />
         </label>
         {editable && (
-          <div className="actions">
-            <button type="button" className="button" disabled={busy || !dirty} onClick={() => save(s)}>
+          <PageActions>
+            <Button variant="outline" disabled={busy || !dirty} onClick={() => save(s)}>
               {busy ? 'Saving…' : 'Save draft'}
-            </button>
-          </div>
+            </Button>
+          </PageActions>
         )}
-        <p className="muted">Last changed by {s.draft.changedBy}, {new Date(s.draft.changedAt).toLocaleString()}.</p>
-      </section>
+        <p className="text-muted-foreground">Last changed by {s.draft.changedBy}, {new Date(s.draft.changedAt).toLocaleString()}.</p>
+      </Card>
 
-      <section className="card section" aria-labelledby="rooms-title">
-        <div className="card-head">
+      <Card as="section" className="mt-5" aria-labelledby="rooms-title">
+        <CardHeader>
           <h2 id="rooms-title">Rooms</h2>
           {editable && (
-            <button type="button" className="button" disabled={!s.currentVersion} onClick={() => setRooms(true)}
-              title={s.currentVersion ? undefined : 'Publish a version first'}>Choose rooms…</button>
+            <Button variant="outline" disabled={!s.currentVersion} onClick={() => setRooms(true)}
+              title={s.currentVersion ? undefined : 'Publish a version first'}>Choose rooms…</Button>
           )}
-        </div>
+        </CardHeader>
         {s.rooms.length === 0 ? (
-          <p className="muted">No room uses this rule set.</p>
+          <p className="text-muted-foreground">No room uses this rule set.</p>
         ) : (
           <ul>{s.rooms.map((r) => <li key={r.id}><Link to={`/rooms/${r.id}`}>{r.name}</Link></li>)}</ul>
         )}
-        <p className="muted">The computers of these rooms follow the published version once the agent applies it.</p>
-      </section>
+        <p className="text-muted-foreground">The computers of these rooms follow the published version once the agent applies it.</p>
+      </Card>
 
-      <section className="card section" aria-labelledby="versions-title">
+      <Card as="section" className="mt-5" aria-labelledby="versions-title">
         <h2 id="versions-title">Versions</h2>
         {s.versions.length === 0 ? (
-          <p className="muted">Nothing published yet.</p>
+          <p className="text-muted-foreground">Nothing published yet.</p>
         ) : (
           <ul>
             {s.versions.map((v) => (
@@ -213,7 +219,7 @@ export function SiteRuleDetailsPage() {
             ))}
           </ul>
         )}
-      </section>
+      </Card>
 
       {rooms && <RoomsDialog rules={s} onClose={() => setRooms(false)} onDone={set.reload} />}
     </section>
@@ -269,8 +275,8 @@ function RoomsDialog({ rules, onClose, onDone }: { rules: SiteRules; onClose: ()
             {b.rooms.map((r) => {
               const other = otherSet(r.id);
               return (
-                <label key={r.id} className="checkbox">
-                  <input type="checkbox" checked={chosen.has(r.id)} onChange={(e) => toggle(r.id, e.target.checked)} />
+                <label key={r.id} className="inline-flex items-center gap-2 text-sm">
+                  <Checkbox type="checkbox" checked={chosen.has(r.id)} onChange={(e) => toggle(r.id, e.target.checked)} />
                   {r.name}{other && !chosen.has(r.id) ? ` (uses ${other})` : ''}
                   {other && chosen.has(r.id) ? ` (moves from ${other})` : ''}
                 </label>
@@ -279,12 +285,12 @@ function RoomsDialog({ rules, onClose, onDone }: { rules: SiteRules; onClose: ()
           </fieldset>
         ))
       )}
-      {error && <p className="form-error" role="alert">{error}</p>}
-      <div className="dialog-actions">
-        <button type="button" className="button" onClick={onClose} disabled={busy} data-autofocus>Cancel</button>
-        <button type="button" className="button button-primary" onClick={onSave} disabled={busy}>
+      {error && <FormError>{error}</FormError>}
+      <div className="mt-6 flex flex-wrap justify-end gap-2">
+        <Button variant="outline" onClick={onClose} disabled={busy} data-autofocus>Cancel</Button>
+        <Button onClick={onSave} disabled={busy}>
           {busy ? 'Saving…' : 'Save rooms'}
-        </button>
+        </Button>
       </div>
     </Dialog>
   );

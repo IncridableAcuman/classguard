@@ -14,8 +14,11 @@ import java.util.regex.Pattern;
  * @param access what the caller needs
  * @param permission the permission code of SRS §5 when {@code access} is {@link Access#PERMISSION}, else {@code null}
  * @param verification "V" of SRS §6.1: a verification within the last 5 minutes (FR-IAM-005)
+ * @param organizationWide the route acts on the organization as a whole (D-186): a user whose scope is limited to
+ *        branches or rooms is refused with 403 {@code scope_insufficient}
  */
-public record RouteRule(String method, String pattern, Access access, String permission, boolean verification) {
+public record RouteRule(String method, String pattern, Access access, String permission, boolean verification,
+        boolean organizationWide) {
 
     private static final Pattern METHOD = Pattern.compile("GET|POST|PUT|PATCH|DELETE");
     private static final Pattern PERMISSION = Pattern.compile("[a-z]+\\.[a-z]+");
@@ -55,6 +58,18 @@ public record RouteRule(String method, String pattern, Access access, String per
         if ((access == Access.ENROLLMENT) != pattern.startsWith("/agent/")) {
             throw new IllegalArgumentException("route rule: agent routes, and only they, need a device key");
         }
+        if (organizationWide && access != Access.PERMISSION) {
+            throw new IllegalArgumentException("route rule: only a permission route can need the whole organization");
+        }
+    }
+
+    public RouteRule(String method, String pattern, Access access, String permission, boolean verification) {
+        this(method, pattern, access, permission, verification, false);
+    }
+
+    /** The same rule for a route that acts on the organization as a whole (D-186). */
+    public RouteRule organizationWide() {
+        return new RouteRule(method, pattern, access, permission, verification, true);
     }
 
     public static RouteRule open(String method, String pattern) {

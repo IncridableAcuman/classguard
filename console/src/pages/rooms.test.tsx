@@ -122,6 +122,7 @@ describe('room details', () => {
         body: details({ room: { id: 'r-1', name: 'Room 3', branchId: 'b-1', branchName: 'Yangiariq' } }),
       },
       'GET /api/v1/devices/d-1/events': page([]),
+      'GET /api/v1/devices/d-1/effective-rules': { status: 200, body: { checksum: 'c'.repeat(64), keyId: null, signed: false, content: { room: null, timeZone: 'Asia/Tashkent', outsideLessons: null, lessons: [], ruleSets: {} } } },
     });
     renderAt('/devices/d-1');
     expect(await screen.findByRole('link', { name: 'Room 3' })).toHaveAttribute('href', '/rooms/r-1');

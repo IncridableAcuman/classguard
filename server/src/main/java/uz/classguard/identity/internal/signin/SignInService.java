@@ -53,10 +53,15 @@ public final class SignInService {
      * nothing.
      */
     public record Attempt(String signInName, String email, String password, String networkAddress, String requestId,
-            List<String> knownBrowsers) {
+            List<String> knownBrowsers, String userAgent) {
 
         public Attempt {
             knownBrowsers = List.copyOf(knownBrowsers);
+        }
+
+        public Attempt(String signInName, String email, String password, String networkAddress, String requestId,
+                List<String> knownBrowsers) {
+            this(signInName, email, password, networkAddress, requestId, knownBrowsers, null);
         }
 
         public Attempt(String signInName, String email, String password, String networkAddress, String requestId) {
@@ -71,7 +76,12 @@ public final class SignInService {
 
     /** Typed input of the operator's password step ({@code POST /api/v1/operator-session}); hides its values. */
     public record OperatorAttempt(String email, String password, String networkAddress, String requestId,
-            List<String> knownBrowsers) {
+            List<String> knownBrowsers, String userAgent) {
+
+        public OperatorAttempt(String email, String password, String networkAddress, String requestId,
+                List<String> knownBrowsers) {
+            this(email, password, networkAddress, requestId, knownBrowsers, null);
+        }
 
         public OperatorAttempt(String email, String password, String networkAddress, String requestId) {
             this(email, password, networkAddress, requestId, List.of());
@@ -148,7 +158,7 @@ public final class SignInService {
      */
     public SignInResult signInOperator(OperatorAttempt attempt) {
         return run(new Attempt(null, attempt.email(), attempt.password(), attempt.networkAddress(),
-                attempt.requestId(), attempt.knownBrowsers()), true);
+                attempt.requestId(), attempt.knownBrowsers(), attempt.userAgent()), true);
     }
 
     private SignInResult run(Attempt attempt, boolean operator) {

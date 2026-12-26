@@ -22,7 +22,7 @@ import uz.classguard.platform.api.RouteRules;
 /**
  * Access rules of every route (BACKEND_ARCHITECTURE §1, SECURITY_ARCHITECTURE §2, FR-IAM-007): the default is
  * "refuse". Each module names the access of its routes as {@link RouteRule} entries; a route without an entry is
- * refused. The decision is {@link RouteAccess}: 401 {@code session_ended}, 403 {@code permission_missing} or 403
+ * refused. The decision is {@link RouteAccess}: 401 {@code session_ended}, 403 {@code permission_missing}, 403 {@code scope_insufficient} or 403
  * {@code verification_required}. Sessions come from {@link SessionCookieFilter}. Spring Security's own sessions, forms, basic sign-in
  * and CSRF tokens are off: sessions are the server's own (stored as hashes), and forged requests are refused by the
  * exact {@code Origin} and JSON only ({@link ConsoleRequestFilter}). Response headers: HSTS, no type guessing, no
@@ -82,6 +82,9 @@ class WebSecurityConfiguration {
                             if (Boolean.TRUE.equals(request.getAttribute(VERIFICATION_MISSING))) {
                                 ApiErrorWriter.write(response, 403, "verification_required",
                                         "Verification required.");
+                            } else if (Boolean.TRUE.equals(request.getAttribute(SCOPE_MISSING))) {
+                                ApiErrorWriter.write(response, 403, "scope_insufficient",
+                                        "Needs the whole organization.");
                             } else {
                                 ApiErrorWriter.write(response, 403, "permission_missing", "Not permitted.");
                             }
@@ -103,6 +106,9 @@ class WebSecurityConfiguration {
     /** Request attribute set when only the recent verification is missing (SRS §6.1 "V"). */
     static final String VERIFICATION_MISSING = "uz.classguard.verificationMissing";
 
+    /** Request attribute set when a route for the whole organization meets a limited scope (D-186). */
+    static final String SCOPE_MISSING = "uz.classguard.scopeMissing";
+
     /**
      * Spring's check for one entry. An anonymous caller is denied, so Spring answers through the entry point (401);
      * a signed-in caller without the permission or the verification is denied with 403.
@@ -120,6 +126,9 @@ class WebSecurityConfiguration {
             RouteAccess.Decision decision = RouteAccess.decide(rule, console, deviceKey, onAgentName, verification);
             if (decision == RouteAccess.Decision.CREDENTIAL_REFUSED) {
                 context.getRequest().setAttribute(CREDENTIAL_MISSING, Boolean.TRUE);
+            }
+            if (decision == RouteAccess.Decision.SCOPE_INSUFFICIENT) {
+                context.getRequest().setAttribute(SCOPE_MISSING, Boolean.TRUE);
             }
             if (decision == RouteAccess.Decision.VERIFICATION_REQUIRED) {
                 context.getRequest().setAttribute(VERIFICATION_MISSING, Boolean.TRUE);

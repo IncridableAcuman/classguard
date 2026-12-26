@@ -17,6 +17,7 @@ import { AddToGroupDialog } from './AddToGroupDialog';
 type Open = null | 'revoke' | 'retire' | 'ownership' | 'group';
 
 /** Device details (FR-ADM-002, GET /api/v1/devices/{id}). Buttons appear only with the permission (criterion 3). */
+import { EffectiveRulesSection } from './EffectiveRulesSection';
 export function DeviceDetailsPage() {
   const { id = '' } = useParams();
   const { can } = useAuth();
@@ -202,6 +203,7 @@ export function DeviceDetailsPage() {
       </div>
 
       <DeviceHistory deviceId={d.id} version={historyVersion} />
+      {can('policy.read') && <EffectiveRulesSection deviceId={d.id} />}
       {can('audit.read') && <AuditTrail targetId={d.id} version={historyVersion} subject="device" />}
 
       {(open === 'revoke' || open === 'retire') && (

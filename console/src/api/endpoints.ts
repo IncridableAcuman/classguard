@@ -19,6 +19,7 @@ import type {
   RoomDeviceChange,
   ListedSiteRules,
   NewLesson,
+  EffectiveRules,
   Timetable,
   TimetableSettings,
   SiteRules,
@@ -107,6 +108,8 @@ export const api = {
       method: 'PUT',
       body: { lessons, revision },
     }),
+  effectiveRules: (deviceId: string, signal?: AbortSignal) =>
+    request<EffectiveRules>(`/api/v1/devices/${encodeURIComponent(deviceId)}/effective-rules`, { signal }),
   timetableSettings: (signal?: AbortSignal) => request<TimetableSettings>('/api/v1/timetable-settings', { signal }),
   changeTimetableSettings: (timeZone: string, revision: number) =>
     request<TimetableSettings>('/api/v1/timetable-settings', { method: 'PUT', body: { timeZone, revision } }),
