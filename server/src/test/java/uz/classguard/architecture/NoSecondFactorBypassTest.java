@@ -11,9 +11,10 @@ import org.junit.jupiter.api.Test;
 import uz.classguard.identity.internal.signin.SignInCompletion;
 
 /**
- * AT-004, build part (SECURITY_ARCHITECTURE §2.2, D-44): the normal program contains no code that completes a sign-in
- * without the second factor. Its only completion is {@code SecondFactorRequired}, and no class of it writes the record
- * of a successful sign-in.
+ * AT-004, build part (SECURITY_ARCHITECTURE §2.2, D-44, D-181): the normal program contains no code that completes a
+ * sign-in without the second factor. Its only completion after the password is {@code SecondFactorRequired}, which
+ * opens no session; the only class that writes the record of a successful sign-in is {@code SessionOpening}, and in
+ * the normal program only {@code SecondFactorStep} calls it, after a correct second factor.
  */
 class NoSecondFactorBypassTest {
 
@@ -30,18 +31,30 @@ class NoSecondFactorBypassTest {
         assertThat(completions).containsExactly(SignInCompletion.SecondFactorRequired.class.getName());
     }
 
-    /** FR-IAM-009 with FR-IAM-002/4: the only reset factor check of the normal program completes no reset (B-8). */
+    /** FR-IAM-009/3 with FR-IAM-002/4: the only reset factor check of the normal program checks the factor. */
     @Test
-    void theOnlyResetFactorCheckOfTheNormalProgramCompletesNothing() {
+    void theOnlyResetFactorCheckOfTheNormalProgramChecksTheFactor() {
         List<String> checks = SERVER.stream()
                 .filter(c -> c.isAssignableTo(uz.classguard.identity.internal.reset.ResetFactorCheck.class)
                         && !c.isInterface())
                 .map(JavaClass::getName).toList();
-        assertThat(checks).containsExactly(
-                uz.classguard.identity.internal.reset.ResetFactorCheck.FactorNotAvailable.class.getName());
+        assertThat(checks).containsExactlyInAnyOrder(
+                uz.classguard.identity.internal.reset.ResetFactorCheck.FactorNotAvailable.class.getName(),
+                uz.classguard.identity.internal.reset.SecondFactorResetCheck.class.getName());
         assertThat(new uz.classguard.identity.internal.reset.ResetFactorCheck.FactorNotAvailable()
                 .check(null, null, null, "123456"))
                 .isEqualTo(uz.classguard.identity.internal.reset.ResetFactorCheck.Outcome.NOT_AVAILABLE);
+    }
+
+    /** D-181: a session opens only through SessionOpening, and in the normal program only after the second step. */
+    @Test
+    void onlyTheSecondStepOpensASession() {
+        JavaClass opening = SERVER.get(uz.classguard.identity.internal.signin.SessionOpening.class);
+        List<String> callers = opening.getAccessesToSelf().stream()
+                .map(a -> a.getOriginOwner().getName())
+                .filter(n -> !n.equals(opening.getName()))
+                .distinct().toList();
+        assertThat(callers).containsExactly(uz.classguard.identity.internal.signin.SecondFactorStep.class.getName());
     }
 
     /** The bypass and the rule that requires the test mark exist, but only in the insecure-test build. */
@@ -61,7 +74,7 @@ class NoSecondFactorBypassTest {
 
     /** Searches the class files for the exact string constant (a UTF-8 entry with its 2-byte length). */
     @Test
-    void noClassOfTheNormalProgramWritesASuccessfulSignIn() throws Exception {
+    void onlySessionOpeningWritesASuccessfulSignIn() throws Exception {
         byte[] text = "signin.succeeded".getBytes(java.nio.charset.StandardCharsets.UTF_8);
         byte[] entry = new byte[text.length + 2];
         entry[1] = (byte) text.length;
@@ -78,7 +91,7 @@ class NoSecondFactorBypassTest {
             }
         }
         assertThat(SERVER.size()).isGreaterThan(50);
-        assertThat(writers).isEmpty();
+        assertThat(writers).containsExactly(uz.classguard.identity.internal.signin.SessionOpening.class.getName());
     }
 
     private static int indexOf(byte[] data, byte[] pattern) {

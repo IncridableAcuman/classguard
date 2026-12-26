@@ -879,7 +879,9 @@ Free scripts and commands are **not in the MVP**. FR-AGENT-006 permits only thre
 | `policy.manage` | — | Yes | Yes | — |
 | `data.export` | — | Yes | — | — |
 
-Roles are fixed in the MVP. A user belongs to one organization and has one role. Platform Operators belong to no organization.
+A user belongs to one organization and has one role. Platform Operators belong to no organization.
+
+**Custom roles and scopes (D-185 to D-188, replaces "roles are fixed in the MVP").** Besides the three built-in roles (Owner = administrator, IT Administrator = operator, Read-only Operator = viewer) an organization may define custom roles: a name and a set of the organization permissions of this table (never `org.manage`, `service.view`, `release.manage`); a managing permission brings its reading one (`device.enroll`, `device.manage`, `group.manage` → `device.read`; `policy.manage` → `policy.read`). Every user has a scope: the whole organization (always for an Owner) or up to 12 branches and 12 rooms; a branch brings all its rooms, also later ones. A limited user reaches only devices in its rooms (devices in no room need the whole organization) and is refused (403 `scope_insufficient`) on routes for the whole organization: audit, groups, generic policies, enrollment tokens, creating or deleting a branch, departments, rule set content, the organization time zone. A holder of `user.manage` manages only users whose permissions it holds and whose scope lies within its own, and gives nothing beyond its own (only an Owner gives or changes the Owner role).
 
 ## 6. Logical API
 

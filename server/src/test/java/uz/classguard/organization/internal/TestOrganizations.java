@@ -14,6 +14,10 @@ public final class TestOrganizations {
         return new OrganizationCreationService(storage, audit);
     }
 
+    public static uz.classguard.organization.api.Invitations invitations() {
+        return new InvitationService();
+    }
+
     public static uz.classguard.organization.api.OrganizationDirectory directory() {
         return new JdbcOrganizationDirectory();
     }

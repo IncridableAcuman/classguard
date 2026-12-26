@@ -225,11 +225,12 @@ class PasswordResetsTest {
     }
 
     @Test
-    void aWeakPasswordOrAMissingCodeIs422BeforeTheLink() {
+    void aWeakPasswordOrAnOverlongCodeIs422BeforeTheLink() {
         assertThatThrownBy(() -> resets().complete(ResetToken.random().reveal(), "short", "1", "r", null))
                 .isInstanceOf(InvalidInput.class).extracting("field").isEqualTo("newPassword");
-        assertThatThrownBy(() -> resets().complete(ResetToken.random().reveal(), PASSWORD, "", "r", null))
-                .isInstanceOf(InvalidInput.class).extracting("field").isEqualTo("factorCode");
+        // D-181: the code may be missing (no factor yet); the check refuses a missing code of a confirmed factor.
+        assertThatThrownBy(() -> resets().complete(ResetToken.random().reveal(), PASSWORD, "1".repeat(65), "r",
+                null)).isInstanceOf(InvalidInput.class).extracting("field").isEqualTo("factorCode");
         verifyNoInteractions(storage);
     }
 

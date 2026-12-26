@@ -8,9 +8,8 @@ import uz.classguard.platform.api.StorageSession;
  * The second-factor code that completes a reset (SRS §6.2 {@code factorCode}; a reset does not remove the second
  * factor, FR-IAM-009/3). Runs inside the completion transaction, so that a real check can mark a code as used.
  * <p>
- * The kind of factor is not decided (B-8: ADR-011 {@code PROPOSED}, SRS §6.1 step {@code OPEN}). The normal program
- * therefore has only {@link FactorNotAvailable}: no reset can be completed without a factor, exactly as no sign-in
- * opens a session without one (FR-IAM-002/4, D-44). Only the separate insecure-test build replaces it.
+ * The normal program uses {@link SecondFactorResetCheck} (D-181): a confirmed TOTP factor must give a correct code.
+ * {@link FactorNotAvailable} remains for tests of the refusal; only the insecure-test build skips the check.
  */
 public interface ResetFactorCheck {
 
@@ -18,7 +17,7 @@ public interface ResetFactorCheck {
 
     Outcome check(StorageSession session, OrganizationId organization, UUID user, String code);
 
-    /** The normal program until B-8 is decided: the factor step cannot be made, nothing changes. */
+    /** A check that can never be made: nothing changes (used in tests of the refusal). */
     final class FactorNotAvailable implements ResetFactorCheck {
         @Override
         public Outcome check(StorageSession session, OrganizationId organization, UUID user, String code) {

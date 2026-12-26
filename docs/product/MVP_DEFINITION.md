@@ -35,7 +35,8 @@ IDs refer to `PRODUCT_CAPABILITY_MAP.md`. "MF" numbers refer to the features in 
 | A | Authentication | MVP MUST HAVE | IAM-01, IAM-04, IAM-10 | MF-01 |
 | A | User management | MVP MUST HAVE | IAM-01, IAM-02 | MF-02 |
 | A | RBAC (fixed roles) | MVP MUST HAVE | IAM-02 | MF-02 |
-| A | Custom roles, single sign-on | RELEASE 2 | IAM-07, IAM-03 | — |
+| A | Custom roles, branch and room scopes, delegated administration | MVP (D-185 to D-188, 2026-12-26) | IAM-07 | MF-02 |
+| A | Single sign-on | RELEASE 2 | IAM-03 | — |
 | A | Organization management (one level) | MVP MUST HAVE | TEN-02 | MF-03 |
 | A | Multi-tenancy (isolation) | MVP MUST HAVE | TEN-01, TEN-04 | MF-03 |
 | A | Administrator audit | MVP MUST HAVE | AUD-01 | MF-04 |

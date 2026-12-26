@@ -500,9 +500,10 @@ paths:
       operationId: changeUser
       summary: Change the role or disable a user (FR-ORG-003)
       description: >-
-        Owner with user.manage and "V". Exactly one of role and state, with the last known revision.
-        All sessions of the user end. 409 old_revision, 409 state_conflict for the last active owner,
-        404 for an unknown or foreign identifier.
+        user.manage and "V". Exactly one of role (with customRoleId for custom), state and scope, with the
+        last known revision. All sessions of the user end. 409 old_revision, 409 state_conflict for the last
+        active owner, 404 for an unknown or foreign identifier or a user outside the actor's scope, 403
+        permission_missing for a user or a grant beyond the actor's own permissions or scope (D-187).
       security:
         - userSession: []
       parameters:
@@ -523,10 +524,15 @@ paths:
               properties:
                 role:
                   type: string
-                  enum: [owner, it_administrator, read_only_operator]
+                  enum: [owner, it_administrator, read_only_operator, custom]
+                customRoleId:
+                  type: string
+                  format: uuid
                 state:
                   type: string
                   enum: [active, disabled]
+                scope:
+                  $ref: '#/components/schemas/ScopeRequest'
                 revision:
                   type: integer
       responses:
@@ -552,14 +558,173 @@ paths:
           $ref: '#/components/responses/Error'
         '503':
           $ref: '#/components/responses/Error'
+  /api/v1/roles:
+    get:
+      tags: [users]
+      operationId: listRoles
+      summary: Built-in and custom roles (D-185)
+      description: user.manage. grantable says whether the reader may give the role (D-187).
+      security:
+        - userSession: []
+      responses:
+        '200':
+          description: The roles.
+          content:
+            application/json:
+              schema:
+                type: object
+                additionalProperties: false
+                required: [builtIn, custom, permissionCodes]
+                properties:
+                  builtIn:
+                    type: array
+                    items:
+                      type: object
+                      additionalProperties: false
+                      required: [role, permissions, grantable]
+                      properties:
+                        role:
+                          type: string
+                          enum: [owner, it_administrator, read_only_operator]
+                        permissions:
+                          type: array
+                          items:
+                            type: string
+                        grantable:
+                          type: boolean
+                  custom:
+                    type: array
+                    items:
+                      $ref: '#/components/schemas/CustomRole'
+                  permissionCodes:
+                    type: array
+                    items:
+                      type: string
+        '401':
+          $ref: '#/components/responses/Error'
+        '403':
+          $ref: '#/components/responses/Error'
+        '503':
+          $ref: '#/components/responses/Error'
+    post:
+      tags: [users]
+      operationId: createRole
+      summary: Create a custom role (D-185)
+      description: >-
+        user.manage, the whole organization (else 403 scope_insufficient) and "V". Permissions the actor
+        holds only (else 403 permission_missing); a managing permission brings its reading one (D-188).
+        409 already_exists for a used name, 409 state_conflict at 50 roles.
+      security:
+        - userSession: []
+      parameters:
+        - $ref: '#/components/parameters/Origin'
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              $ref: '#/components/schemas/RoleBody'
+      responses:
+        '201':
+          description: The new role.
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/CustomRole'
+        '400':
+          $ref: '#/components/responses/Error'
+        '401':
+          $ref: '#/components/responses/Error'
+        '403':
+          $ref: '#/components/responses/Error'
+        '409':
+          $ref: '#/components/responses/Error'
+        '415':
+          $ref: '#/components/responses/Error'
+        '422':
+          $ref: '#/components/responses/Error'
+        '503':
+          $ref: '#/components/responses/Error'
+  /api/v1/roles/{id}:
+    patch:
+      tags: [users]
+      operationId: changeRole
+      summary: Rename a custom role or change its permissions (D-185)
+      description: As createRole, with revision; applies to every user of the role at the next request.
+      security:
+        - userSession: []
+      parameters:
+        - $ref: '#/components/parameters/Origin'
+        - name: id
+          in: path
+          required: true
+          schema:
+            type: string
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              $ref: '#/components/schemas/RoleBody'
+      responses:
+        '200':
+          description: The changed role.
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/CustomRole'
+        '400':
+          $ref: '#/components/responses/Error'
+        '401':
+          $ref: '#/components/responses/Error'
+        '403':
+          $ref: '#/components/responses/Error'
+        '404':
+          $ref: '#/components/responses/Error'
+        '409':
+          $ref: '#/components/responses/Error'
+        '415':
+          $ref: '#/components/responses/Error'
+        '422':
+          $ref: '#/components/responses/Error'
+        '503':
+          $ref: '#/components/responses/Error'
+    delete:
+      tags: [users]
+      operationId: deleteRole
+      summary: Delete a custom role nobody has (D-185)
+      description: user.manage, the whole organization and "V". 409 state_conflict while a user or an open invitation has it.
+      security:
+        - userSession: []
+      parameters:
+        - $ref: '#/components/parameters/Origin'
+        - name: id
+          in: path
+          required: true
+          schema:
+            type: string
+      responses:
+        '204':
+          description: Deleted.
+        '401':
+          $ref: '#/components/responses/Error'
+        '403':
+          $ref: '#/components/responses/Error'
+        '404':
+          $ref: '#/components/responses/Error'
+        '409':
+          $ref: '#/components/responses/Error'
+        '503':
+          $ref: '#/components/responses/Error'
   /api/v1/invitations:
     post:
       tags: [users]
       operationId: invite
       summary: Invite a person with one role (FR-ORG-002)
       description: >-
-        Owner with user.manage and "V". The link is shown only in this answer, valid once for 72 hours.
-        409 already_exists when the address is already active in this organization.
+        user.manage and "V". The link is shown only in this answer, valid once for 72 hours.
+        409 already_exists when the address is already active in this organization. Role, custom role and
+        scope (default the whole organization) within the actor's own (D-187), else 403 permission_missing.
       security:
         - userSession: []
       parameters:
@@ -577,7 +742,12 @@ paths:
                   type: string
                 role:
                   type: string
-                  enum: [owner, it_administrator, read_only_operator]
+                  enum: [owner, it_administrator, read_only_operator, custom]
+                customRoleId:
+                  type: string
+                  format: uuid
+                scope:
+                  $ref: '#/components/schemas/ScopeRequest'
       responses:
         '201':
           description: The open invitation.
@@ -2687,7 +2857,7 @@ components:
         code:
           type: string
           enum: [malformed, sign_in_refused, session_ended, origin_refused, unsupported_type, overloaded,
-                 permission_missing, verification_required, not_found, already_exists, state_conflict,
+                 permission_missing, scope_insufficient, verification_required, not_found, already_exists, state_conflict,
                  old_revision, invalid_value, link_refused, code_refused, unexpected]
         message:
           type: string
@@ -3156,7 +3326,7 @@ components:
     User:
       type: object
       additionalProperties: false
-      required: [id, name, email, role, state, revision]
+      required: [id, name, email, role, customRoleId, customRoleName, scope, state, revision, manageable]
       properties:
         id:
           type: string
@@ -3167,12 +3337,113 @@ components:
           type: string
         role:
           type: string
-          enum: [owner, it_administrator, read_only_operator]
+          enum: [owner, it_administrator, read_only_operator, custom]
+        customRoleId:
+          type: [string, 'null']
+        customRoleName:
+          type: [string, 'null']
+        scope:
+          $ref: '#/components/schemas/UserScope'
         state:
           type: string
           enum: [active, disabled]
         revision:
           type: integer
+        manageable:
+          type: boolean
+          description: Whether the reader may change this user (D-187).
+    ScopeRequest:
+      description: The whole organization, or up to 12 branches and 12 rooms (D-186).
+      type: object
+      additionalProperties: false
+      required: [organizationWide]
+      properties:
+        organizationWide:
+          type: boolean
+        branches:
+          type: array
+          maxItems: 12
+          items:
+            type: string
+            format: uuid
+        rooms:
+          type: array
+          maxItems: 12
+          items:
+            type: string
+            format: uuid
+    UserScope:
+      type: object
+      additionalProperties: false
+      required: [organizationWide, branches, rooms]
+      properties:
+        organizationWide:
+          type: boolean
+        branches:
+          type: array
+          items:
+            type: object
+            additionalProperties: false
+            required: [id, name]
+            properties:
+              id:
+                type: string
+                format: uuid
+              name:
+                type: string
+        rooms:
+          type: array
+          items:
+            type: object
+            additionalProperties: false
+            required: [id, name, branchId]
+            properties:
+              id:
+                type: string
+                format: uuid
+              name:
+                type: string
+              branchId:
+                type: string
+                format: uuid
+    RoleBody:
+      type: object
+      additionalProperties: false
+      properties:
+        name:
+          type: string
+          minLength: 1
+          maxLength: 60
+        permissions:
+          type: array
+          minItems: 1
+          maxItems: 9
+          items:
+            type: string
+            enum: [user.manage, audit.read, device.read, device.enroll, device.manage, group.manage,
+                   policy.read, policy.manage, data.export]
+        revision:
+          type: integer
+    CustomRole:
+      type: object
+      additionalProperties: false
+      required: [id, name, permissions, users, revision, grantable]
+      properties:
+        id:
+          type: string
+          format: uuid
+        name:
+          type: string
+        permissions:
+          type: array
+          items:
+            type: string
+        users:
+          type: integer
+        revision:
+          type: integer
+        grantable:
+          type: boolean
     Me:
       type: object
       additionalProperties: false
@@ -3207,13 +3478,31 @@ components:
                   type: string
         role:
           type: string
-          enum: [platform_operator, owner, it_administrator, read_only_operator]
+          enum: [platform_operator, owner, it_administrator, read_only_operator, custom]
         permissions:
           type: array
           items:
             type: string
             enum: [org.manage, service.view, release.manage, user.manage, audit.read, device.read,
                    device.enroll, device.manage, group.manage, policy.read, policy.manage, data.export]
+        scope:
+          description: The part of the organization the user reaches (D-186); whole for an operator.
+          type: object
+          additionalProperties: false
+          required: [organizationWide, branches, rooms]
+          properties:
+            organizationWide:
+              type: boolean
+            branches:
+              type: array
+              items:
+                type: string
+                format: uuid
+            rooms:
+              type: array
+              items:
+                type: string
+                format: uuid
         sessionEndsAt:
           type: string
           format: date-time

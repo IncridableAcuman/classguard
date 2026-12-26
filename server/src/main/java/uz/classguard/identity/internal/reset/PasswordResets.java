@@ -136,9 +136,11 @@ public class PasswordResets {
         if (!PasswordRule.acceptable(newPassword)) {
             throw new InvalidInput("newPassword");
         }
-        if (factorCode == null || factorCode.isBlank() || factorCode.length() > 64) {
+        // D-181: the code is needed only when the user has a confirmed factor; the check refuses a missing one.
+        if (factorCode != null && factorCode.length() > 64) {
             throw new InvalidInput("factorCode");
         }
+        String code = factorCode == null || factorCode.isBlank() ? null : factorCode;
         storageState.refuseOrdinaryChange();
         if (token.isEmpty()) {
             return new Completion.LinkRefused();
@@ -167,7 +169,7 @@ public class PasswordResets {
             UUID user = reset.get().getUuid("user_id");
             Row account = s.queryOne("SELECT name, email FROM app.user_account WHERE id = ? FOR UPDATE", user)
                     .orElseThrow(() -> new IllegalStateException("password reset without its user"));
-            switch (factor.check(s, organization, user, factorCode)) {
+            switch (factor.check(s, organization, user, code)) {
                 case VERIFIED -> {
                 }
                 case REFUSED -> {
