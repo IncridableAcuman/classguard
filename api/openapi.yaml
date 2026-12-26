@@ -4765,6 +4765,118 @@ paths:
         '401': {$ref: '#/components/responses/Error'}
         '403': {$ref: '#/components/responses/Error'}
         '503': {$ref: '#/components/responses/Error'}
+  /api/v1/inquiries:
+    post:
+      tags: [organization]
+      operationId: submitInquiry
+      summary: An inquiry from the contact form of the landing page
+      description: >-
+        Open, no session. The page's address must be the console's or one named in
+        classguard.inquiry.allowed-origins (otherwise 403 origin_refused); a preflight from such an address is answered
+        204 with Access-Control-Allow-Origin. At most 5 inquiries an hour from one network and 200 an hour in all
+        (429 too_many_requests with Retry-After). A filled hidden field website is answered 201 and not stored. The
+        visitor's network address is not stored.
+      security: []
+      parameters:
+        - $ref: '#/components/parameters/Origin'
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              type: object
+              additionalProperties: false
+              required: [name, phone]
+              properties:
+                name: {type: string, minLength: 1, maxLength: 100}
+                organization: {type: [string, 'null'], maxLength: 150}
+                phone: {type: string, pattern: '^\+?[0-9 ()-]{5,32}$'}
+                computers: {type: [integer, 'null'], minimum: 1, maximum: 100000}
+                message: {type: [string, 'null'], maxLength: 2000}
+                language: {type: [string, 'null'], enum: [uz, ru, en, null]}
+                website: {type: [string, 'null'], description: Hidden field; people leave it empty.}
+      responses:
+        '201':
+          description: Stored.
+          content:
+            application/json:
+              schema:
+                type: object
+                additionalProperties: false
+                required: [id]
+                properties:
+                  id: {type: string, format: uuid}
+        '400': {$ref: '#/components/responses/Error'}
+        '403': {$ref: '#/components/responses/Error'}
+        '415': {$ref: '#/components/responses/Error'}
+        '422': {$ref: '#/components/responses/Error'}
+        '429': {$ref: '#/components/responses/Error'}
+    get:
+      tags: [organization]
+      operationId: listInquiries
+      summary: Inquiries of the landing page, newest first
+      description: Platform Operator with org.manage. open is the number of inquiries in the state new.
+      security:
+        - operatorSession: []
+      parameters:
+        - {name: state, in: query, required: false, schema: {type: string, enum: [new, contacted, closed]}}
+        - {name: cursor, in: query, required: false, schema: {type: string}}
+        - {name: limit, in: query, required: false, schema: {type: integer, minimum: 1, maximum: 200}}
+      responses:
+        '200':
+          description: One page.
+          content:
+            application/json:
+              schema:
+                type: object
+                additionalProperties: false
+                required: [items, nextCursor, open]
+                properties:
+                  items:
+                    type: array
+                    items: {$ref: '#/components/schemas/Inquiry'}
+                  nextCursor: {type: [string, 'null']}
+                  open: {type: integer, minimum: 0}
+        '401': {$ref: '#/components/responses/Error'}
+        '403': {$ref: '#/components/responses/Error'}
+        '422': {$ref: '#/components/responses/Error'}
+  /api/v1/inquiries/{id}:
+    patch:
+      tags: [organization]
+      operationId: changeInquiry
+      summary: Move an inquiry to new, contacted or closed
+      description: >-
+        Platform Operator with org.manage; recorded in the platform audit log (inquiry.state_changed). revision is the
+        one that was read; another gives 409 revision_conflict.
+      security:
+        - operatorSession: []
+      parameters:
+        - $ref: '#/components/parameters/Origin'
+        - {name: id, in: path, required: true, schema: {type: string, format: uuid}}
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              type: object
+              additionalProperties: false
+              required: [state, revision]
+              properties:
+                state: {type: string, enum: [new, contacted, closed]}
+                revision: {type: integer, format: int64, minimum: 1}
+      responses:
+        '200':
+          description: The inquiry after the change.
+          content:
+            application/json:
+              schema: {$ref: '#/components/schemas/Inquiry'}
+        '400': {$ref: '#/components/responses/Error'}
+        '401': {$ref: '#/components/responses/Error'}
+        '403': {$ref: '#/components/responses/Error'}
+        '404': {$ref: '#/components/responses/Error'}
+        '409': {$ref: '#/components/responses/Error'}
+        '415': {$ref: '#/components/responses/Error'}
+        '422': {$ref: '#/components/responses/Error'}
   /api/v1/platform/backup:
     get:
       tags: [platform]
@@ -5913,6 +6025,23 @@ components:
           maxLength: 32
         revision:
           type: integer
+    Inquiry:
+      type: object
+      additionalProperties: false
+      required: [id, createdAt, name, organization, phone, computers, message, language, state, changedAt, changedByName, revision]
+      properties:
+        id: {type: string, format: uuid}
+        createdAt: {type: string, format: date-time}
+        name: {type: string}
+        organization: {type: [string, 'null']}
+        phone: {type: string}
+        computers: {type: [integer, 'null']}
+        message: {type: [string, 'null']}
+        language: {type: string, enum: [uz, ru, en]}
+        state: {type: string, enum: [new, contacted, closed]}
+        changedAt: {type: [string, 'null'], format: date-time}
+        changedByName: {type: [string, 'null']}
+        revision: {type: integer, format: int64}
     BackupStep:
       type: [object, 'null']
       additionalProperties: false

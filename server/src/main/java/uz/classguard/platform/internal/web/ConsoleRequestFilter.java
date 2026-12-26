@@ -23,6 +23,20 @@ final class ConsoleRequestFilter extends OncePerRequestFilter {
 
     private static final Set<String> READING = Set.of("GET", "HEAD", "OPTIONS");
 
+    /** The one route a page on another address may send to: the contact form of the landing page. */
+    static final String INQUIRIES = "/api/v1/inquiries";
+
+    private final Set<String> inquiryOrigins;
+
+    ConsoleRequestFilter() {
+        this(Set.of());
+    }
+
+    /** @param inquiryOrigins addresses besides the console allowed to send {@code POST /api/v1/inquiries} */
+    ConsoleRequestFilter(Set<String> inquiryOrigins) {
+        this.inquiryOrigins = Set.copyOf(inquiryOrigins);
+    }
+
     /** NFR-SEC-006: the largest console request (1 MB); the inventory limit of 5 MB belongs to the agent API. */
     static final int MAX_BODY = 1024 * 1024;
 
@@ -35,7 +49,10 @@ final class ConsoleRequestFilter extends OncePerRequestFilter {
     protected void doFilterInternal(HttpServletRequest request, HttpServletResponse response, FilterChain chain)
             throws ServletException, IOException {
         String console = "https://localhost:" + request.getLocalPort();
-        if (!console.equals(request.getHeader("Origin"))) {
+        String origin = request.getHeader("Origin");
+        boolean inquiry = "POST".equals(request.getMethod()) && INQUIRIES.equals(request.getRequestURI())
+                && origin != null && inquiryOrigins.contains(origin);
+        if (!console.equals(origin) && !inquiry) {
             ApiErrorWriter.write(response, 403, "origin_refused", "Origin refused.");
             return;
         }

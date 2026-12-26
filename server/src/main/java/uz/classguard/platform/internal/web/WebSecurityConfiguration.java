@@ -47,8 +47,10 @@ class WebSecurityConfiguration {
             List<RouteRules> modules, RecentVerification verification, ConsoleRequestLimit consoleLimit,
             org.springframework.beans.factory.ObjectProvider<uz.classguard.platform.internal.config.ClassGuardConfiguration>
                     configuration,
-            org.springframework.beans.factory.ObjectProvider<uz.classguard.platform.api.AccessRefusals> refusalLog)
+            org.springframework.beans.factory.ObjectProvider<uz.classguard.platform.api.AccessRefusals> refusalLog,
+            org.springframework.core.env.Environment environment)
             throws Exception {
+        java.util.Set<String> inquiryOrigins = InquiryOrigins.parse(environment.getProperty(InquiryOrigins.KEY));
         uz.classguard.platform.api.AccessRefusals refusals =
                 refusalLog.getIfAvailable(() -> uz.classguard.platform.api.AccessRefusals.NONE);
         List<RouteRule> rules = RouteAccess.collect(modules);
@@ -63,7 +65,9 @@ class WebSecurityConfiguration {
                 .sessionManagement(s -> s.sessionCreationPolicy(SessionCreationPolicy.STATELESS))
                 // D-158: agent routes only on the agent name, nothing else there (first, before any console check).
                 .addFilterBefore(new AgentNameFilter(agentName, agentPort), AnonymousAuthenticationFilter.class)
-                .addFilterBefore(new ConsoleRequestFilter(), AnonymousAuthenticationFilter.class)
+                // The landing page's contact form from its own address (only /api/v1/inquiries).
+                .addFilterBefore(new InquiryCorsFilter(inquiryOrigins), AnonymousAuthenticationFilter.class)
+                .addFilterBefore(new ConsoleRequestFilter(inquiryOrigins), AnonymousAuthenticationFilter.class)
                 .addFilterBefore(new SessionCookieFilter(authentication), AnonymousAuthenticationFilter.class)
                 // D-159, Q5: the general console limit for every signed-in /api request.
                 .addFilterAfter(new ConsoleLimitFilter(consoleLimit), SessionCookieFilter.class)

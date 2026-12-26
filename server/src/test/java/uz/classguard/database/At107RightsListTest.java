@@ -97,6 +97,7 @@ class At107RightsListTest {
                         "app.policy_version " + ORG,
                         "app.password_reset " + ORG,
                         "app.job " + ORG,
+                        "app.inquiry " + ORG,
                         "app.operator_account " + ORG,
                         "app.operator_known_browser " + ORG,
                         "app.operator_recovery_code " + ORG,
@@ -205,6 +206,7 @@ class At107RightsListTest {
                         "app.policy_version classguard_app INSERT,SELECT",
                         "app.password_reset classguard_app INSERT,SELECT",
                         "app.job classguard_app SELECT",
+                        "app.inquiry classguard_app INSERT,SELECT",
                         "app.operator_account classguard_app SELECT",
                         "app.operator_known_browser classguard_app DELETE,INSERT,SELECT",
                         "app.operator_session classguard_app DELETE,INSERT,SELECT",
@@ -305,6 +307,7 @@ class At107RightsListTest {
                         "app.policy classguard_app UPDATE archived_at,current_version,draft_changed_at,"
                                 + "draft_changed_by_name,draft_firewall,draft_screen_lock_minutes,name,revision",
                         "app.password_reset classguard_app UPDATE ended_at,state",
+                        "app.inquiry classguard_app UPDATE changed_at,changed_by_name,revision,state",
                         "app.job classguard_app UPDATE last_finished_at,last_result,last_started_at,locked_by,"
                                 + "locked_until,next_start_at",
                         "app.operator_account classguard_app UPDATE completed_at,name,password_hash,revision,state",

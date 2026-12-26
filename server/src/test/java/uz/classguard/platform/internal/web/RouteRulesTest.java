@@ -65,6 +65,7 @@ class RouteRulesTest {
             Map.entry("GET /organization", "OPEN"),
             Map.entry("GET /organizations", "OPEN"),
             Map.entry("GET /backup", "OPEN"),
+            Map.entry("GET /inquiries", "OPEN"),
             Map.entry("GET /audit", "OPEN"),
             Map.entry("GET /roles", "OPEN"),
             Map.entry("GET /users", "OPEN"),
@@ -80,6 +81,10 @@ class RouteRulesTest {
             Map.entry("POST /api/v1/organizations", "org.manage+V"),
             Map.entry("GET /api/v1/organizations", "org.manage"),
             Map.entry("PATCH /api/v1/organizations/{id}", "org.manage+V"),
+            // Landing page contact form: open to send; the Platform Operator reads and handles.
+            Map.entry("POST /api/v1/inquiries", "OPEN"),
+            Map.entry("GET /api/v1/inquiries", "org.manage"),
+            Map.entry("PATCH /api/v1/inquiries/{id}", "org.manage"),
             Map.entry("GET /api/v1/users", "user.manage"),
             // Map 4.12 (register §1.35): the employee directory for every console session.
             Map.entry("GET /api/v1/directory", "SESSION"),
