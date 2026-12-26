@@ -67,6 +67,19 @@ weekdays), time zone on the Website rules page. Checks without Docker: server 77
 Playwright 45/45 (4 new in `e2e/timetables.spec.ts`). The computers evaluate the timetable themselves only with C-4 and
 C-5b. Not decided here (defaults chosen): lessons crossing midnight are not offered; at most 200 lessons per room.
 
+**C-4 built** (2026-12-26, not accepted; no change file): `GET /agent/v1/rules` on the agent name with the device key in
+TLS (the same checks as the heartbeat, through the new `device.api.AgentIdentity`) answers the device's room, time
+zone, rule set outside lessons, lessons and the published versions they use, as canonical JSON (keys sorted) signed
+with Ed25519; `checksum` (SHA-256 of the content) is the ETag, 304 while unchanged; 503 `rules_unavailable` while no
+key is set (`classguard.rules.signing-key-file`, PEM PKCS#8 Ed25519, optional). `GET /api/v1/devices/{id}/effective-rules`
+(`policy.read`) and the section "Website rules on this computer" on the device page show the same content. Checks
+without Docker: the new server tests pass on a clean copy (EffectiveRulesDatabaseTest 4 with real device keys and
+signature check, Ed25519RulesKeyTest 2, CanonicalJsonTest 2, RouteRulesTest, EnrollmentBoundaryTest); Vitest 119/119
+(3 new). Not run yet: the full server suite and Playwright, because main does not compile at af86d21 (RouteRule D-186
+work of another session) and the LAN install blocks `installInsecureTest`. Open for the Product Owner: where the
+signing key is kept in production (D-35 kind), how the public key reaches the agent (installer, C-7), whether the
+heartbeat's `policyChanged` should say when the checksum differs.
+
 **C-5a built** (2026-12-26, not accepted, not yet run on Windows): server `POST /agent/v1/heartbeat` (change file
 0023, `lookup.device_credential`, activation with `device.activated`, account signed in now as latest value, console
 "Signed in now" with an administrator warning); Go module `agent/` (DPAPI key file, enroll, heartbeat 30 s ±10 %,
