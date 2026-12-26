@@ -73,7 +73,7 @@ class MigrationProgramTest {
             ORDER BY 1;""";
 
     /** Change sets of the product change log (files 0001 to 0042; 0003 has two). */
-    private static final int CHANGE_SETS = 45;
+    private static final int CHANGE_SETS = 47;
 
     private static TestDatabase database;
     private static TestMaterial material;

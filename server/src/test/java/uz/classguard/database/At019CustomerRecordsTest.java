@@ -89,6 +89,13 @@ class At019CustomerRecordsTest {
                     + " VALUES (?, '{}', " + NOW + ", 1)",
             "INSERT INTO app.user_alert_preference (organization_id, user_id, muted_kinds)"
                     + " VALUES (?, gen_random_uuid(), '{}')",
+            // E-mail of alerts (0046, map 12.7).
+            "INSERT INTO app.email_setting (organization_id, enabled, host, port, security, from_address, changed_at,"
+                    + " revision) VALUES (?, false, 'smtp.example.org', 587, 'starttls', 'a@example.org', " + NOW
+                    + ", 1)",
+            "INSERT INTO app.email_message (organization_id, id, reason, recipient, subject, body, created_at, state,"
+                    + " next_attempt_at) VALUES (?, gen_random_uuid(), 'test', 'u@example.org', 'S', 'B', " + NOW
+                    + ", 'queued', " + NOW + ")",
             // Report schedules and runs (0041, map section 15).
             "INSERT INTO app.report_schedule (organization_id, id, report_id, frequency, period_days, next_run_at,"
                     + " created_at, created_by, created_by_name) VALUES (?, gen_random_uuid(), 'devices', 'daily', 1, "
@@ -213,6 +220,7 @@ class At019CustomerRecordsTest {
                 + " + (SELECT count(*) FROM app.unwanted_software) + (SELECT count(*) FROM app.device_task)"
                 + " + (SELECT count(*) FROM app.device_alert) + (SELECT count(*) FROM app.alert_setting)"
                 + " + (SELECT count(*) FROM app.user_alert_preference)"
+                + " + (SELECT count(*) FROM app.email_setting) + (SELECT count(*) FROM app.email_message)"
                 + " + (SELECT count(*) FROM app.report_schedule) + (SELECT count(*) FROM app.report_run)"
                 + " + (SELECT count(*) FROM app.organization_daily_statistic) + (SELECT count(*) FROM app.user_dashboard)"
                 + " + (SELECT count(*) FROM app.device_metric) + (SELECT count(*) FROM app.device_metric_hour)"

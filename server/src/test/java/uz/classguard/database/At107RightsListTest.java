@@ -68,6 +68,8 @@ class At107RightsListTest {
                         "app.device_alert " + ORG,
                         "app.alert_setting " + ORG,
                         "app.user_alert_preference " + ORG,
+                        "app.email_setting " + ORG,
+                        "app.email_message " + ORG,
                         "app.report_schedule " + ORG,
                         "app.report_run " + ORG,
                         "app.organization_daily_statistic " + ORG,
@@ -156,6 +158,9 @@ class At107RightsListTest {
                         "app.device_alert classguard_app DELETE,INSERT,SELECT",
                         "app.alert_setting classguard_app INSERT,SELECT",
                         "app.user_alert_preference classguard_app INSERT,SELECT",
+                        // Map 12.7 (0046, D-218): the SMTP server of an organization and its e-mails.
+                        "app.email_setting classguard_app INSERT,SELECT",
+                        "app.email_message classguard_app DELETE,INSERT,SELECT",
                         // Map section 15 (0041): report schedules and their stored runs.
                         "app.report_schedule classguard_app DELETE,INSERT,SELECT",
                         "app.report_run classguard_app DELETE,INSERT,SELECT",
@@ -281,10 +286,15 @@ class At107RightsListTest {
                         "app.department_room classguard_app UPDATE department_id",
                         "app.device_task classguard_app UPDATE delivered_at,finished_at,output,result_message,state",
                         // Map section 12 (0040): alerts, organization kinds, muted kinds of a user.
-                        "app.device_alert classguard_app UPDATE acknowledged_at,acknowledged_by_name,closed_at,level,"
-                                + "seen_at",
-                        "app.alert_setting classguard_app UPDATE changed_at,disabled_kinds,revision",
-                        "app.user_alert_preference classguard_app UPDATE muted_kinds",
+                        "app.device_alert classguard_app UPDATE acknowledged_at,acknowledged_by_name,closed_at,"
+                                + "escalated_at,level,seen_at",
+                        "app.alert_setting classguard_app UPDATE changed_at,disabled_kinds,escalate_after_minutes,"
+                                + "revision",
+                        "app.user_alert_preference classguard_app UPDATE email,muted_kinds",
+                        // Map 12.7 and 12.10 (0046, D-218, D-219).
+                        "app.email_setting classguard_app UPDATE changed_at,enabled,from_address,host,"
+                                + "password_key_id,password_sealed,port,revision,security,username",
+                        "app.email_message classguard_app UPDATE attempts,failure,finished_at,next_attempt_at,state",
                         "app.report_schedule classguard_app UPDATE next_run_at",
                         "app.organization_daily_statistic classguard_app UPDATE active,devices,devices_unwanted,"
                                 + "online,open_critical,open_warning,recorded_at,rules_current,rules_total,"
