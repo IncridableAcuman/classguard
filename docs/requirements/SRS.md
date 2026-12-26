@@ -869,6 +869,7 @@ Free scripts and commands are **not in the MVP**. FR-AGENT-006 permits only thre
 | `org.manage` | Yes | — | — | — |
 | `service.view` | Yes | — | — | — |
 | `release.manage` | Yes | — | — | — |
+| `organization.manage` | — | Yes | — | — |
 | `user.manage` | — | Yes | — | — |
 | `audit.read` | — | Yes | Yes | — |
 | `device.read` | — | Yes | Yes | Yes |

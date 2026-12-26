@@ -12,7 +12,7 @@ import java.util.TreeSet;
 public final class Permissions {
 
     private static final Set<String> OWNER = Set.of("user.manage", "audit.read", "device.read", "device.enroll",
-            "device.manage", "group.manage", "policy.read", "policy.manage", "data.export");
+            "device.manage", "group.manage", "policy.read", "policy.manage", "data.export", "organization.manage");
     private static final Set<String> IT_ADMINISTRATOR = Set.of("audit.read", "device.read", "device.enroll",
             "device.manage", "group.manage", "policy.read", "policy.manage");
     private static final Set<String> READ_ONLY = Set.of("device.read", "policy.read");
@@ -21,7 +21,7 @@ public final class Permissions {
     public static final Set<String> PLATFORM_OPERATOR = Set.of("org.manage", "service.view", "release.manage");
 
     /** Every permission code of SRS §5; a route rule may name only these (FR-IAM-007/2). */
-    public static final Set<String> ALL = Set.of("org.manage", "service.view", "release.manage", "user.manage",
+    public static final Set<String> ALL = Set.of("org.manage", "service.view", "release.manage", "organization.manage", "user.manage",
             "audit.read", "device.read", "device.enroll", "device.manage", "group.manage", "policy.read",
             "policy.manage", "data.export");
 

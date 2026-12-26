@@ -14,6 +14,9 @@ class OrganizationRoutes implements RouteRules {
         return List.of(
                 RouteRule.verified("POST", "/api/v1/organizations", "org.manage"),
                 RouteRule.permission("GET", "/api/v1/organizations", "org.manage"),
-                RouteRule.verified("PATCH", "/api/v1/organizations/{id}", "org.manage"));
+                RouteRule.verified("PATCH", "/api/v1/organizations/{id}", "org.manage"),
+                // Map item 3.5: the own organization; only the Owner changes its display name.
+                RouteRule.session("GET", "/api/v1/organization"),
+                RouteRule.permission("PATCH", "/api/v1/organization", "organization.manage").wholeOrganization());
     }
 }
