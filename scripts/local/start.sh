@@ -119,6 +119,7 @@ echo "== 5/5 server"
 cat <<INFO
 
   Open   https://localhost:$PORT   (accept the test certificate warning once)
+  Site   https://localhost:$PORT/welcome/   (the landing page; its contact form lands under Inquiries)
   Sign in: organization  sinov
            e-mail        $OWNER_EMAIL
            password      $(cat "$DIR/owner-password")
@@ -138,4 +139,5 @@ exec java -Xmx512m -cp "classguard-insecure-test.jar:lib/*" uz.classguard.insecu
     --classguard.database.ca-certificate-file="$S/ca.crt" \
     --classguard.sign-in.failure-key-file="$S/failure-key" \
     --classguard.rules.signing-key-file="$S/rules.key" \
-    --classguard.console.directory="$CONSOLE"
+    --classguard.console.directory="$CONSOLE" \
+    --classguard.landing.directory="$ROOT/landing"

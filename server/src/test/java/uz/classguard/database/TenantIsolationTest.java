@@ -136,6 +136,13 @@ class TenantIsolationTest {
             // Unwanted software list (0037, APP-01).
             sql("INSERT INTO app.unwanted_software (organization_id, id, pattern, created_at, created_by_name)"
                     + " VALUES (" + id + ", gen_random_uuid(), 'Seed', now(), 'Seed');");
+            // Security incidents (0047, map 13.15): an incident with a note.
+            sql("WITH i AS (INSERT INTO app.security_incident (organization_id, id, title, severity, state, opened_at,"
+                    + " opened_by, opened_by_name, changed_at, changed_by_name, revision) VALUES (" + id
+                    + ", gen_random_uuid(), 'Seed', 'low', 'open', now(), gen_random_uuid(), 'Seed', now(), 'Seed', 1)"
+                    + " RETURNING id) INSERT INTO app.security_incident_note (organization_id, id, incident_id,"
+                    + " written_at, author_id, author_name, text) SELECT " + id + ", gen_random_uuid(), i.id, now(),"
+                    + " gen_random_uuid(), 'Seed', 'Seed' FROM i;");
             // Groups, policies, enrollment tokens and password resets (0013 to 0016), so that every customer table
             // has rows of both organizations.
             sql("WITH g AS (INSERT INTO app.device_group (organization_id, id, name, created_at, revision) VALUES ("

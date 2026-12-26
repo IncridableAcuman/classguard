@@ -65,6 +65,12 @@ describe('sign-in with the second factor (D-181)', () => {
     expect(screen.getByRole('heading', { name: 'Sign in' })).toBeInTheDocument();
   });
 
+  it('leads back to the landing page', async () => {
+    fakeServer({ 'GET /api/v1/me': error(401, 'session_ended') });
+    renderAt('/sign-in');
+    expect(await screen.findByRole('link', { name: /Back to the ClassGuard website/ })).toHaveAttribute('href', '/welcome/');
+  });
+
   it('names a suspended organization (D-192)', async () => {
     fakeServer({
       'GET /api/v1/me': error(401, 'session_ended'),

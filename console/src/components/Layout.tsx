@@ -35,6 +35,7 @@ import {
   Activity,
   X,
 } from 'lucide-react';
+import { goToLanding } from '../lib/landing';
 import { useAuth } from '../auth/AuthContext';
 import { useToast } from './Toasts';
 import { describeError } from '../api/client';
@@ -129,10 +130,11 @@ export function Layout() {
 
   useEffect(() => setMenuOpen(false), [location.pathname]);
 
+  /** After signing out the visitor lands on the public landing page; it leads back to the console. */
   async function onSignOut() {
     try {
       await signOut();
-      navigate('/sign-in', { replace: true });
+      goToLanding();
     } catch (error) {
       // 503: the server could not confirm the end; the cookie is removed by its answer anyway.
       toast('error', describeError(error));

@@ -47,6 +47,7 @@
 
     document.querySelectorAll('[data-t]').forEach((el) => { el.textContent = get(T, el.dataset.t) ?? ''; });
     document.querySelectorAll('[data-t-aria]').forEach((el) => el.setAttribute('aria-label', get(T, el.dataset.tAria) ?? ''));
+    document.querySelectorAll('[data-t-title]').forEach((el) => el.setAttribute('title', get(T, el.dataset.tTitle) ?? ''));
     document.querySelectorAll('[data-list]').forEach((el) => {
       const tag = el.dataset.item || 'li';
       el.innerHTML = (get(T, el.dataset.list) || []).map((x) => `<${tag}>${esc(x)}</${tag}>`).join('');
@@ -97,14 +98,15 @@
         <div class="qa__a" id="qa-${i}" role="region" aria-labelledby="qb-${i}" hidden><p>${esc(f.a)}</p></div>
       </div>`).join('');
 
-    $('#founders-list').innerHTML = T.founders.people.map((p, i) => {
+    const people = T.founders.people;
+    $('#founders-list').innerHTML = people.map((p, i) => {
       const photo = FOUNDER_PHOTOS[i];
       const initials = p.n.split(/\s+/).map((w) => w[0]).join('').slice(0, 2);
       const img = photo
         ? `<picture><source srcset="${esc(photo)}.webp" type="image/webp"><img src="${esc(photo)}.jpg" alt="${esc(p.n)}" loading="lazy" width="640" height="827"></picture>`
         : `<span class="founder__initials" aria-hidden="true">${esc(initials)}</span>`;
       return `
-      <article class="founder reveal">
+      <article class="founder slider__slide" role="group" aria-roledescription="slide" aria-label="${esc(T.founders.slide)} ${i + 1} / ${people.length}">
         <div class="founder__photo">${img}</div>
         <div class="founder__body">
           <h3>${esc(p.n)}</h3>
@@ -130,6 +132,7 @@
           : `<span class="channel__missing">${esc(C.missing)}</span>`}
       </li>`).join('');
 
+    slider.reset(people.length);
     $('#form-note').textContent = '';
     observeReveal();
   }
@@ -153,6 +156,84 @@
     }), { rootMargin: '0px 0px -8% 0px' });
     items.forEach((el) => io.observe(el));
   }
+
+  // Founders: one card at a time, sliding along the x axis. Turns by itself every 5 s, stops while the pointer or the
+  // keyboard focus is on it, while the tab is hidden and when the system asks for reduced motion. Arrows, dots, the
+  // arrow keys and a swipe turn it by hand.
+  const slider = (function () {
+    const root = $('#founders-slider');
+    const track = $('#founders-list');
+    const dots = $('#founders-dots');
+    const controls = $('#founders-controls');
+    const reduced = matchMedia('(prefers-reduced-motion: reduce)');
+    const DELAY = 5000;
+    let count = 0;
+    let index = 0;
+    let timer = null;
+    let paused = false;
+
+    function show(next, fromUser) {
+      if (count === 0) return;
+      index = (next + count) % count;
+      track.style.transform = `translateX(${-index * 100}%)`;
+      track.querySelectorAll('.slider__slide').forEach((el, i) => {
+        el.setAttribute('aria-hidden', String(i !== index));
+        el.querySelectorAll('a, button').forEach((a) => { a.tabIndex = i === index ? 0 : -1; });
+      });
+      dots.querySelectorAll('button').forEach((b, i) => b.setAttribute('aria-current', String(i === index)));
+      if (fromUser) restart();
+    }
+    function stop() { clearInterval(timer); timer = null; }
+    function restart() {
+      stop();
+      if (count > 1 && !paused && !reduced.matches && !document.hidden) timer = setInterval(() => show(index + 1), DELAY);
+    }
+
+    root.addEventListener('click', (e) => {
+      const arrow = e.target.closest('[data-slide]');
+      if (arrow) show(index + (arrow.dataset.slide === 'next' ? 1 : -1), true);
+      const dot = e.target.closest('[data-dot]');
+      if (dot) show(Number(dot.dataset.dot), true);
+    });
+    root.addEventListener('keydown', (e) => {
+      if (e.key === 'ArrowRight') { show(index + 1, true); e.preventDefault(); }
+      if (e.key === 'ArrowLeft') { show(index - 1, true); e.preventDefault(); }
+    });
+    root.addEventListener('mouseenter', () => { paused = true; stop(); });
+    root.addEventListener('mouseleave', () => { paused = false; restart(); });
+    root.addEventListener('focusin', () => { paused = true; stop(); });
+    root.addEventListener('focusout', (e) => { if (!root.contains(e.relatedTarget)) { paused = false; restart(); } });
+    document.addEventListener('visibilitychange', restart);
+
+    let startX = null;
+    root.addEventListener('pointerdown', (e) => { if (e.pointerType !== 'mouse') startX = e.clientX; });
+    root.addEventListener('pointerup', (e) => {
+      if (startX === null) return;
+      const dx = e.clientX - startX;
+      startX = null;
+      if (Math.abs(dx) > 40) show(index + (dx < 0 ? 1 : -1), true);
+    });
+    root.addEventListener('pointercancel', () => { startX = null; });
+
+    return {
+      reset(n) {
+        count = n;
+        controls.hidden = n < 2;
+        dots.innerHTML = Array.from({ length: n }, (_, i) =>
+          `<button type="button" data-dot="${i}" aria-label="${esc(T.founders.slide)} ${i + 1}"></button>`).join('');
+        show(Math.min(index, Math.max(n - 1, 0)));
+        restart();
+      },
+    };
+  })();
+
+  // "Sign in": the ClassGuard console (SITE.console, else the server in SITE.api, else this page's own server).
+  const consoleBase = (SITE.console || SITE.api || '').replace(/\/$/, '');
+  $('#console-link').href = consoleBase + '/dashboard';
+
+  // Theme buttons (theme.js keeps and applies the choice).
+  document.querySelectorAll('[data-theme-mode]').forEach((b) => b.addEventListener('click', () => window.CLASSGUARD_THEME.set(b.dataset.themeMode)));
+  window.CLASSGUARD_THEME.apply();
 
   // Language buttons.
   document.querySelectorAll('[data-lang]').forEach((b) => b.addEventListener('click', () => {

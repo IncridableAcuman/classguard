@@ -74,6 +74,10 @@ class RouteRulesTest {
             Map.entry("GET /invitation", "OPEN"),
             Map.entry("GET /password-reset", "OPEN"),
             Map.entry("GET /assets/{name}", "OPEN"),
+            Map.entry("GET /welcome", "OPEN"),
+            Map.entry("GET /welcome/", "OPEN"),
+            Map.entry("GET /welcome/{name}", "OPEN"),
+            Map.entry("GET /welcome/assets/{name}", "OPEN"),
             Map.entry("POST /api/v1/session", "OPEN"),
             Map.entry("POST /api/v1/operator-session", "OPEN"),
             Map.entry("GET /api/v1/me", "SESSION"),
@@ -105,6 +109,12 @@ class RouteRulesTest {
             // Device map 13.7 and 13.9: security events and the audit export.
             Map.entry("GET /api/v1/audit-export", "data.export+W"),
             Map.entry("GET /api/v1/security-events", "audit.read+W"),
+            // Device map 13.15: security incidents.
+            Map.entry("GET /api/v1/security-incidents", "audit.read+W"),
+            Map.entry("POST /api/v1/security-incidents", "audit.read+W"),
+            Map.entry("GET /api/v1/security-incidents/{id}", "audit.read+W"),
+            Map.entry("PATCH /api/v1/security-incidents/{id}", "audit.read+W"),
+            Map.entry("POST /api/v1/security-incidents/{id}/notes", "audit.read+W"),
             // FR-AUD-002: chain value for the owner, last check for the operator.
             Map.entry("GET /api/v1/audit-chain", "organization.manage+W"),
             Map.entry("GET /api/v1/platform/audit-check", "service.view"),

@@ -8,6 +8,9 @@ const SITE = {
   // 'https://console.classguard.uz'. Empty: the same address as this page. The server must list this page's address
   // in classguard.inquiry.allowed-origins.
   api: '',
+  // Address of the ClassGuard web console that the "Sign in" button opens, for example 'https://console.classguard.uz'.
+  // Empty: the same server as `api` (or this page's own address when `api` is empty too).
+  console: '',
   // Contact details: leave a value empty to show it as "to be added".
   email: 'abdusharipovizzat03@gmail.com',
   phone: '+998 50 702 21 71',
@@ -24,7 +27,7 @@ const TEXT = {
       title: "ClassGuard — sinf kompyuterlarini boshqarish tizimi",
       description: "Dars jadvali bo'yicha sayt qoidalari, masofaviy boshqaruv, inventar, monitoring va audit — maktab va o'quv markazlari uchun bitta konsolda.",
     },
-    nav: { features: "Imkoniyatlar", how: "Qanday ishlaydi", setup: "Sozlash", pricing: "Narx", faq: "FAQ", founders: "Asoschilar", contact: "Bog'lanish", cta: "Pilotga yozilish", menu: "Menyu" },
+    nav: { features: "Imkoniyatlar", how: "Qanday ishlaydi", setup: "Sozlash", pricing: "Narx", faq: "FAQ", founders: "Asoschilar", contact: "Bog'lanish", cta: "Pilotga yozilish", menu: "Menyu", signIn: "Kirish", theme: "Mavzu", light: "Yorug'", dark: "Qorong'i", system: "Tizim" },
     hero: {
       badge: "Maktablar va o'quv markazlari uchun",
       title1: "Dars vaqtida\u00a0—",
@@ -142,6 +145,7 @@ const TEXT = {
       eyebrow: "Asoschilar",
       title: "Loyiha ortidagi jamoa",
       lead: "ClassGuard O'zbekistondagi maktab va o'quv markazlari uchun ishlab chiqilmoqda.",
+      prev: "Oldingi", next: "Keyingi", slide: "Asoschi",
       people: [
         { n: "Izzatbek Abdusharipov", r: "Asoschi · Software Engineer", b: "", github: "IncridableAcuman" },
         { n: "Bahrom Reyimberganov", r: "Asoschi · Full-stack & Embedded Engineer", b: "ESP32, FastAPI, React, Flutter, Kotlin", github: "Baxrom0311" },
@@ -163,7 +167,7 @@ const TEXT = {
       title: "ClassGuard — система управления компьютерами в классах",
       description: "Правила сайтов по расписанию уроков, удалённое управление, инвентаризация, мониторинг и аудит — для школ и учебных центров в одной консоли.",
     },
-    nav: { features: "Возможности", how: "Как работает", setup: "Настройка", pricing: "Цены", faq: "FAQ", founders: "Основатели", contact: "Контакты", cta: "Записаться на пилот", menu: "Меню" },
+    nav: { features: "Возможности", how: "Как работает", setup: "Настройка", pricing: "Цены", faq: "FAQ", founders: "Основатели", contact: "Контакты", cta: "Записаться на пилот", menu: "Меню", signIn: "Войти", theme: "Тема", light: "Светлая", dark: "Тёмная", system: "Системная" },
     hero: {
       badge: "Для школ и учебных центров",
       title1: "На уроке\u00a0—",
@@ -281,6 +285,7 @@ const TEXT = {
       eyebrow: "Основатели",
       title: "Команда проекта",
       lead: "ClassGuard создаётся для школ и учебных центров Узбекистана.",
+      prev: "Предыдущий", next: "Следующий", slide: "Основатель",
       people: [
         { n: "Иззатбек Абдушарипов", r: "Основатель · Software Engineer", b: "", github: "IncridableAcuman" },
         { n: "Бахром Рейимберганов", r: "Основатель · Full-stack & Embedded Engineer", b: "ESP32, FastAPI, React, Flutter, Kotlin", github: "Baxrom0311" },
@@ -302,7 +307,7 @@ const TEXT = {
       title: "ClassGuard — classroom computer management",
       description: "Website rules by lesson timetable, remote control, inventory, monitoring and audit — for schools and learning centres, in one console.",
     },
-    nav: { features: "Features", how: "How it works", setup: "Setup", pricing: "Pricing", faq: "FAQ", founders: "Founders", contact: "Contact", cta: "Join the pilot", menu: "Menu" },
+    nav: { features: "Features", how: "How it works", setup: "Setup", pricing: "Pricing", faq: "FAQ", founders: "Founders", contact: "Contact", cta: "Join the pilot", menu: "Menu", signIn: "Sign in", theme: "Theme", light: "Light", dark: "Dark", system: "System" },
     hero: {
       badge: "For schools and learning centres",
       title1: "During the lesson\u00a0—",
@@ -420,6 +425,7 @@ const TEXT = {
       eyebrow: "Founders",
       title: "The team behind the project",
       lead: "ClassGuard is built for schools and learning centres in Uzbekistan.",
+      prev: "Previous", next: "Next", slide: "Founder",
       people: [
         { n: "Izzatbek Abdusharipov", r: "Founder · Software Engineer", b: "", github: "IncridableAcuman" },
         { n: "Bahrom Reyimberganov", r: "Founder · Full-stack & Embedded Engineer", b: "ESP32, FastAPI, React, Flutter, Kotlin", github: "Baxrom0311" },

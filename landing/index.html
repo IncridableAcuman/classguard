@@ -9,6 +9,7 @@
   <meta property="og:title" content="ClassGuard">
   <meta property="og:type" content="website">
   <link rel="icon" href="assets/favicon.svg" type="image/svg+xml">
+  <script src="theme.js"></script>
   <link rel="stylesheet" href="styles.css">
 </head>
 <body>
@@ -35,6 +36,12 @@
           <button type="button" data-lang="ru">RU</button>
           <button type="button" data-lang="en">EN</button>
         </div>
+        <div class="theme" role="group" data-t-aria="nav.theme">
+          <button type="button" data-theme-mode="light" data-t-aria="nav.light" data-t-title="nav.light"><svg viewBox="0 0 24 24" aria-hidden="true"><circle cx="12" cy="12" r="4"/><path d="M12 2v2M12 20v2M4.9 4.9l1.4 1.4M17.7 17.7l1.4 1.4M2 12h2M20 12h2M4.9 19.1l1.4-1.4M17.7 6.3l1.4-1.4"/></svg></button>
+          <button type="button" data-theme-mode="dark" data-t-aria="nav.dark" data-t-title="nav.dark"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M20 14.5A8 8 0 0 1 9.5 4a8 8 0 1 0 10.5 10.5Z"/></svg></button>
+          <button type="button" data-theme-mode="system" data-t-aria="nav.system" data-t-title="nav.system"><svg viewBox="0 0 24 24" aria-hidden="true"><rect x="3" y="4" width="18" height="12" rx="2"/><path d="M8 20h8M12 16v4"/></svg></button>
+        </div>
+        <a class="btn btn--sm btn--ghost top__signin" id="console-link" href="/dashboard"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M15 3h4a2 2 0 0 1 2 2v14a2 2 0 0 1-2 2h-4M10 17l5-5-5-5M15 12H3"/></svg><span data-t="nav.signIn"></span></a>
         <a class="btn btn--sm btn--accent top__cta" href="#contact" data-t="nav.cta"></a>
         <button class="burger" type="button" aria-controls="nav" aria-expanded="false" data-t-aria="nav.menu"><span></span><span></span><span></span></button>
       </div>
@@ -174,7 +181,16 @@
           <h2 data-t="founders.title"></h2>
           <p class="sub" data-t="founders.lead"></p>
         </div>
-        <div class="founders" id="founders-list"></div>
+        <div class="slider reveal" id="founders-slider" role="region" aria-roledescription="carousel" data-t-aria="founders.title">
+          <div class="slider__viewport">
+            <div class="slider__track" id="founders-list" aria-live="off"></div>
+          </div>
+          <div class="slider__controls" id="founders-controls">
+            <button type="button" class="slider__arrow" data-slide="prev" data-t-aria="founders.prev"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="m15 18-6-6 6-6"/></svg></button>
+            <div class="slider__dots" id="founders-dots"></div>
+            <button type="button" class="slider__arrow" data-slide="next" data-t-aria="founders.next"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="m9 18 6-6-6-6"/></svg></button>
+          </div>
+        </div>
       </div>
     </section>
 

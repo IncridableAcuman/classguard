@@ -5234,6 +5234,152 @@ paths:
         '403': {$ref: '#/components/responses/Error'}
         '422': {$ref: '#/components/responses/Error'}
         '503': {$ref: '#/components/responses/Error'}
+  /api/v1/security-incidents:
+    get:
+      tags: [audit]
+      operationId: listSecurityIncidents
+      summary: Security incidents of the own organization (device map 13.15)
+      description: >-
+        audit.read (whole organization). The newest 200 incidents, optionally of one state (open, investigating,
+        closed) or unresolved (open and investigating), and the number of incidents that are not closed.
+      security:
+        - userSession: []
+      parameters:
+        - {name: state, in: query, required: false, schema: {type: string, enum: [open, investigating, closed, unresolved]}}
+      responses:
+        '200':
+          description: The incidents.
+          content:
+            application/json:
+              schema:
+                type: object
+                additionalProperties: false
+                required: [items, unresolved]
+                properties:
+                  items: {type: array, items: {$ref: '#/components/schemas/SecurityIncident'}}
+                  unresolved: {type: integer}
+        '401': {$ref: '#/components/responses/Error'}
+        '403': {$ref: '#/components/responses/Error'}
+        '422': {$ref: '#/components/responses/Error'}
+        '503': {$ref: '#/components/responses/Error'}
+    post:
+      tags: [audit]
+      operationId: openSecurityIncident
+      summary: Open a security incident (device map 13.15)
+      description: >-
+        audit.read (whole organization). Severity defaults to medium. sourceEventId, when given, must be an audit
+        record of the organization; its action and time are copied into the incident. Recorded as incident.opened.
+      security:
+        - userSession: []
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              type: object
+              additionalProperties: false
+              required: [title]
+              properties:
+                title: {type: string, minLength: 1, maxLength: 200}
+                description: {type: [string, 'null'], maxLength: 4000}
+                severity: {type: [string, 'null'], enum: [low, medium, high, null]}
+                sourceEventId: {type: [string, 'null'], format: uuid}
+      responses:
+        '201':
+          description: The opened incident.
+          content:
+            application/json:
+              schema: {$ref: '#/components/schemas/SecurityIncidentDetail'}
+        '400': {$ref: '#/components/responses/Error'}
+        '401': {$ref: '#/components/responses/Error'}
+        '403': {$ref: '#/components/responses/Error'}
+        '422': {$ref: '#/components/responses/Error'}
+        '503': {$ref: '#/components/responses/Error'}
+  /api/v1/security-incidents/{id}:
+    parameters:
+      - {name: id, in: path, required: true, schema: {type: string}}
+    get:
+      tags: [audit]
+      operationId: getSecurityIncident
+      summary: One security incident with its notes (device map 13.15)
+      security:
+        - userSession: []
+      responses:
+        '200':
+          description: The incident.
+          content:
+            application/json:
+              schema: {$ref: '#/components/schemas/SecurityIncidentDetail'}
+        '401': {$ref: '#/components/responses/Error'}
+        '403': {$ref: '#/components/responses/Error'}
+        '404': {$ref: '#/components/responses/Error'}
+        '503': {$ref: '#/components/responses/Error'}
+    patch:
+      tags: [audit]
+      operationId: changeSecurityIncident
+      summary: Change state or severity of a security incident (device map 13.15)
+      description: >-
+        audit.read (whole organization). A closed incident may be opened again. revision must be the one read (409
+        revision_conflict otherwise). Recorded as incident.changed with the old and new values.
+      security:
+        - userSession: []
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              type: object
+              additionalProperties: false
+              required: [revision]
+              properties:
+                state: {type: [string, 'null'], enum: [open, investigating, closed, null]}
+                severity: {type: [string, 'null'], enum: [low, medium, high, null]}
+                revision: {type: integer}
+      responses:
+        '200':
+          description: The incident.
+          content:
+            application/json:
+              schema: {$ref: '#/components/schemas/SecurityIncidentDetail'}
+        '400': {$ref: '#/components/responses/Error'}
+        '401': {$ref: '#/components/responses/Error'}
+        '403': {$ref: '#/components/responses/Error'}
+        '404': {$ref: '#/components/responses/Error'}
+        '409': {$ref: '#/components/responses/Error'}
+        '422': {$ref: '#/components/responses/Error'}
+        '503': {$ref: '#/components/responses/Error'}
+  /api/v1/security-incidents/{id}/notes:
+    parameters:
+      - {name: id, in: path, required: true, schema: {type: string}}
+    post:
+      tags: [audit]
+      operationId: addSecurityIncidentNote
+      summary: Add a note to a security incident (device map 13.15)
+      description: audit.read (whole organization). Notes are never changed or removed. Recorded as incident.note_added.
+      security:
+        - userSession: []
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              type: object
+              additionalProperties: false
+              required: [text]
+              properties:
+                text: {type: string, minLength: 1, maxLength: 4000}
+      responses:
+        '201':
+          description: The incident with the new note.
+          content:
+            application/json:
+              schema: {$ref: '#/components/schemas/SecurityIncidentDetail'}
+        '400': {$ref: '#/components/responses/Error'}
+        '401': {$ref: '#/components/responses/Error'}
+        '403': {$ref: '#/components/responses/Error'}
+        '404': {$ref: '#/components/responses/Error'}
+        '422': {$ref: '#/components/responses/Error'}
+        '503': {$ref: '#/components/responses/Error'}
   /api/v1/audit-events:
     get:
       tags: [audit]
@@ -5926,6 +6072,57 @@ components:
           type: [string, 'null']
         name:
           type: [string, 'null']
+    SecurityIncident:
+      type: object
+      additionalProperties: false
+      required: [id, title, description, severity, state, sourceEventId, sourceAction, sourceTime, openedAt,
+        openedByName, changedAt, changedByName, closedAt, revision]
+      properties:
+        id: {type: string, format: uuid}
+        title: {type: string}
+        description: {type: [string, 'null']}
+        severity: {type: string, enum: [low, medium, high]}
+        state: {type: string, enum: [open, investigating, closed]}
+        sourceEventId: {type: [string, 'null'], format: uuid}
+        sourceAction: {type: [string, 'null']}
+        sourceTime: {type: [string, 'null'], format: date-time}
+        openedAt: {type: string, format: date-time}
+        openedByName: {type: string}
+        changedAt: {type: string, format: date-time}
+        changedByName: {type: string}
+        closedAt: {type: [string, 'null'], format: date-time}
+        revision: {type: integer}
+    SecurityIncidentDetail:
+      type: object
+      additionalProperties: false
+      required: [id, title, description, severity, state, sourceEventId, sourceAction, sourceTime, openedAt,
+        openedByName, changedAt, changedByName, closedAt, revision, notes]
+      properties:
+        id: {type: string, format: uuid}
+        title: {type: string}
+        description: {type: [string, 'null']}
+        severity: {type: string, enum: [low, medium, high]}
+        state: {type: string, enum: [open, investigating, closed]}
+        sourceEventId: {type: [string, 'null'], format: uuid}
+        sourceAction: {type: [string, 'null']}
+        sourceTime: {type: [string, 'null'], format: date-time}
+        openedAt: {type: string, format: date-time}
+        openedByName: {type: string}
+        changedAt: {type: string, format: date-time}
+        changedByName: {type: string}
+        closedAt: {type: [string, 'null'], format: date-time}
+        revision: {type: integer}
+        notes:
+          type: array
+          items:
+            type: object
+            additionalProperties: false
+            required: [id, writtenAt, authorName, text]
+            properties:
+              id: {type: string, format: uuid}
+              writtenAt: {type: string, format: date-time}
+              authorName: {type: string}
+              text: {type: string}
     AuditEvent:
       type: object
       additionalProperties: false

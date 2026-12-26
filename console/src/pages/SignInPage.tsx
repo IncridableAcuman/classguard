@@ -3,13 +3,14 @@ import { Link, Navigate, useLocation, useNavigate } from 'react-router';
 import { useAuth } from '../auth/AuthContext';
 import { ApiError, describeError } from '../api/client';
 import { motion } from 'framer-motion';
-import { ArrowRight, Building2, Globe, LoaderCircle, Lock, Mail, Monitor, ShieldCheck } from 'lucide-react';
+import { ArrowLeft, ArrowRight, Building2, Globe, LoaderCircle, Lock, Mail, Monitor, ShieldCheck } from 'lucide-react';
 import { Logo } from '../components/Logo';
 import { Alert, FormError } from '../components/ui/alert';
 import { Button } from '../components/ui/button';
 import { Field } from '../components/ui/field';
 import { Input } from '../components/ui/input';
 import { SecondStepForm } from './SecondStepForm';
+import { LANDING_URL } from '../lib/landing';
 
 /**
  * Sign-in with the organization's sign-in name, e-mail and password (FR-IAM-001, D-05), then the second factor
@@ -203,6 +204,12 @@ export function SignInPage() {
             <Link className="text-muted-foreground underline-offset-4 hover:underline" to={operator ? '/sign-in' : '/sign-in?operator'}>
               {operator ? 'Sign in to an organization instead' : 'Platform operator sign-in'}
             </Link>
+          </p>
+          <p className="mt-2 text-center text-xs">
+            <a className="text-muted-foreground inline-flex items-center gap-1 underline-offset-4 hover:underline" href={LANDING_URL}>
+              <ArrowLeft className="size-3" aria-hidden="true" />
+              Back to the ClassGuard website
+            </a>
           </p>
         </motion.form>
         )}

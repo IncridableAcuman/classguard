@@ -47,6 +47,11 @@ class PlatformRoutes implements RouteRules {
                 RouteRule.open("GET", "/profile"),
                 RouteRule.open("GET", "/invitation"),
                 RouteRule.open("GET", "/password-reset"),
-                RouteRule.open("GET", "/assets/{name}"));
+                RouteRule.open("GET", "/assets/{name}"),
+                // The public landing page (LandingFiles): static files, no data.
+                RouteRule.open("GET", "/welcome"),
+                RouteRule.open("GET", "/welcome/"),
+                RouteRule.open("GET", "/welcome/{name}"),
+                RouteRule.open("GET", "/welcome/assets/{name}"));
     }
 }

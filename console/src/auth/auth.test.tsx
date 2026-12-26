@@ -1,6 +1,7 @@
 import { screen, waitFor } from '@testing-library/react';
 import userEvent from '@testing-library/user-event';
-import { describe, expect, it } from 'vitest';
+import { describe, expect, it, vi } from 'vitest';
+import * as landingPage from '../lib/landing';
 import { renderAt } from '../test/render';
 import { error, fakeServer, me, page, READ_ONLY } from '../test/server';
 
@@ -82,7 +83,8 @@ describe('authentication and protected routes', () => {
     expect(screen.getByRole('heading', { name: 'Sign in' })).toBeInTheDocument();
   });
 
-  it('signs out on the server and returns to sign-in', async () => {
+  it('signs out on the server and opens the landing page', async () => {
+    const landing = vi.spyOn(landingPage, 'goToLanding').mockImplementation(() => {});
     const server = fakeServer({
       'GET /api/v1/me': { status: 200, body: me() },
       'GET /api/v1/devices': page([]),
@@ -91,7 +93,7 @@ describe('authentication and protected routes', () => {
     });
     renderAt('/devices');
     await userEvent.setup().click(await screen.findByRole('button', { name: 'Sign out' }));
-    await waitFor(() => expect(screen.getByTestId('location')).toHaveTextContent('/sign-in'));
+    await waitFor(() => expect(landing).toHaveBeenCalledTimes(1));
     expect(server.callsTo('DELETE /api/v1/session')).toHaveLength(1);
   });
 
