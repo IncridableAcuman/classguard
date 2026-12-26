@@ -93,6 +93,15 @@ class At019CustomerRecordsTest {
                     + " VALUES (?, gen_random_uuid(), " + NOW + ", 'X', 1)",
             "INSERT INTO app.room_lesson (organization_id, id, room_id, weekday, starts_at, ends_at, rule_set_id)"
                     + " VALUES (?, gen_random_uuid(), gen_random_uuid(), 1, '08:30', '09:15', gen_random_uuid())",
+            // Identity completion (0027, D-181 to D-184).
+            "INSERT INTO app.user_second_factor (organization_id, user_id, secret_ciphertext, key_id, created_at)"
+                    + " VALUES (?, gen_random_uuid(), 'AAAAAAAAAAAAAAAAAAAAAAAA', '0123456789abcdef', " + NOW + ")",
+            "INSERT INTO app.user_recovery_code (organization_id, id, user_id, code_hash, created_at)"
+                    + " VALUES (?, gen_random_uuid(), gen_random_uuid(), chr(36) || 'argon2id' || chr(36), " + NOW + ")",
+            "INSERT INTO app.user_notice (organization_id, id, user_id, kind, details, created_at)"
+                    + " VALUES (?, gen_random_uuid(), gen_random_uuid(), 'unusual_sign_in', '{}', " + NOW + ")",
+            "INSERT INTO app.user_sign_in_network (organization_id, user_id, network, last_seen_at)"
+                    + " VALUES (?, gen_random_uuid(), '192.0.2.0/24', " + NOW + ")",
             "INSERT INTO app.policy_version (organization_id, policy_id, version, published_at, published_by,"
                     + " published_by_name, firewall) VALUES (?, gen_random_uuid(), 1, " + NOW
                     + ", gen_random_uuid(), 'X', true)",
@@ -106,7 +115,8 @@ class At019CustomerRecordsTest {
     private static final List<String> PLATFORM_TABLES = List.of("app.operator_account", "app.operator_session",
             "app.operator_known_browser", "app.operator_setup_link", "app.sign_in_failure", "app.job",
             "app.platform_chain", "app.platform_audit_window", "app.telemetry_hour", "app.sign_in_serial",
-            "audit.platform_record");
+            "audit.platform_record", "app.operator_second_factor", "app.operator_recovery_code",
+            "app.sign_in_challenge");
 
     /** Tables outside both lists, with their written reason. */
     private static final List<String> EXCEPTIONS = List.of(

@@ -164,10 +164,11 @@ GRANT SELECT, INSERT, DELETE ON app.user_sign_in_network TO classguard_app;
 GRANT UPDATE (last_seen_at) ON app.user_sign_in_network TO classguard_app;
 
 DO $$
+DECLARE changed integer;
 BEGIN
     UPDATE app.structure_version SET version = 27 WHERE version = 26;
-    IF NOT FOUND THEN
-        RAISE EXCEPTION 'structure version 26 expected';
+    GET DIAGNOSTICS changed = ROW_COUNT;
+    IF changed <> 1 THEN
+        RAISE EXCEPTION 'structure version: % rows changed, expected 1', changed;
     END IF;
-END
-$$;
+END $$;
