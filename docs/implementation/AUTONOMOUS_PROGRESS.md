@@ -300,3 +300,15 @@ D-159. Retention of invitations, password resets and sessions (same SRS §7.1 co
 extended without the PO: invitations also lack an end time for accepted and cancelled rows. **Recommendation:** the PO
 confirms whether the §7.1 times are working values for all retention rows (as for tokens), and decides PA-21.
 Done instead: `RetentionOnlyInTheRetentionProgramTest` (no server class uses a retention class; none is a Spring bean).
+
+### M4-1 prerequisite gate (2026-12-26)
+
+The M4-1 mission ("real device enrollment") was checked against the register before any code. **Gate failed; nothing
+implemented.** Register status: D-110 (rest) `OPEN`, D-158 `OPEN`, D-159 `OPEN`, D-160 `OPEN`, PA-11 open (`REVIEW
+REQUIRED`, SRS §11.1), D-161 `OPEN` (not a blocker of the endpoint, blocks `agentAddress`). D-155 explicitly keeps
+redemption, device registration and credential issuance closed. No recommendation in `M4_1_DECISION_REQUESTS.md` was
+treated as approval. Independent work checked: device list and details pages, the `used` state and `usedAt` on the
+token page already exist; a token → device link and key-fingerprint display have no data source until redemption
+exists (and the token list fields of SRS §6.3 do not include `deviceId`), so they were not built ahead of the decision.
+The general console limit is behind D-159. **Next:** PO answers to the four exact questions in
+`M4_1_DECISION_REQUESTS.md` §1–§4 plus D-158 and PA-11.
