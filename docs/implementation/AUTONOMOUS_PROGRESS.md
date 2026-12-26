@@ -822,3 +822,31 @@ on other sessions' uncommitted work at the time. Not accepted.
 Checks: AuditSecurityDatabaseTest, AuditChainDatabaseTest, RetentionProgramTest (with a real run),
 DeviceCredentialRenewalDatabaseTest, route rules, architecture; console security and audit tests; agent go test and
 vet (Linux, Windows). Not accepted.
+
+### Map section 16: backup and recovery (D-213 to D-217, 2026-12-26)
+
+New Go program `backup/` (`classguard-backup`). It runs on the host under the system user `classguard-backup`
+through the replication role `classguard_backup` (roles.sql, pg_hba `hostssl replication`); the database container
+gets only `max_slot_wal_keep_size=20GB`.
+- `stream` (service): pg_receivewal through the slot; complete segments, history files and the unfinished segment
+  every 30 s go to the backup folder (D-22).
+- `daily` (02:00): pg_basebackup, pg_verifybackup, 30-day retention (D-215), verification of every checksum and of the
+  log chain, timelines included.
+- `config` (03:30, as root): encrypted tar of `/etc/classguard` (16.8).
+- `restore` (refuses on a missing or damaged file, D-31 A; recovers to the newest point through `wal-fetch`),
+  `restore-test`, `decrypt`, `keygen`.
+
+Every file in the folder is encrypted with an age public key and has a `.sha256` beside it (D-214). The folder must
+exist (a disk or a NAS share, D-213). `database/backup/after-restore.sql` ends every session, open invitation,
+enrollment token, room code, password reset, setup link and known browser (D-217). Server: `GET
+/api/v1/platform/backup` (service.view) reads `classguard.backup.state-file` and gives 12 kinds of warning. Console:
+a "Backup" page and a "Platform" menu for the operator (Organizations, Backup). Install: `install-backup.sh`,
+5 systemd units. Runbook: `docs/operations/BACKUP_AND_RESTORE.md`.
+
+Checks: an end-to-end test on a real PostgreSQL 18 cluster ran base backup, stream, verification, configuration
+backup, decrypt, restore test and refusal (`CLASSGUARD_BACKUP_PGBIN=/usr/lib/postgresql/18/bin go test ./...`). The
+restore reached a row written only in the unfinished segment. A missing or damaged segment is refused. Retention and
+chain unit tests pass. Server: full suite 918 tests, 6 failures, all already on HEAD; BackupStateTest 3/3,
+AfterRestoreSqlTest 1/1 on the real structure, At107 roles, RouteRules, OpenAPI, ConsoleFiles. Console: tsc and 222
+tests. Not run: `install-backup.sh` and the systemd units (they need root), a restore of the Docker database volume
+with real data, and a NAS. The owner's WIP commit f9f1d16 holds the second step. Not accepted.
