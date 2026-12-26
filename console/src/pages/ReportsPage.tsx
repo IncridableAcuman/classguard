@@ -1,5 +1,4 @@
-import { useMemo, useState } from 'react';
-import { Printer } from 'lucide-react';
+import { useState } from 'react';
 import { api, type BuiltReport, type ReportEntry } from '../api/endpoints';
 import { describeError, download } from '../api/client';
 import { useLoad } from '../components/useLoad';
@@ -27,12 +26,9 @@ function period(from: string, to: string): { from?: string; to?: string } {
   };
 }
 
-const PRESETS = [7, 30, 90] as const;
-
 /**
- * Reports (map section 15): the reports the user may read, shown as tables, exported as CSV with data.export or
- * printed as PDF (the printed page, as for the dashboard, D-212), and scheduled daily or weekly by users who see the
- * whole organization; scheduled runs are kept 90 days.
+ * Reports (map section 15): the reports the user may read, shown as tables, exported as CSV with data.export, and
+ * scheduled daily or weekly by users who see the whole organization; scheduled runs are kept 90 days.
  */
 export function ReportsPage() {
   const catalog = useLoad((signal) => api.reports(signal), []);
@@ -58,7 +54,7 @@ export function ReportsPage() {
         <EmptyState title="No reports for your role">Ask an owner for a role that can read devices, rules or the audit log.</EmptyState>
       ) : (
         <>
-          <nav className="mt-5 flex flex-wrap gap-2 print:hidden" aria-label="Reports">
+          <nav className="mt-5 flex flex-wrap gap-2" aria-label="Reports">
             {items.map((r) => (
               <Button key={r.id} variant={current?.id === r.id ? 'default' : 'outline'}
                 aria-pressed={current?.id === r.id} onClick={() => setChosen(r.id)}>{r.title}</Button>
@@ -79,15 +75,6 @@ function ReportView({ entry, canExport }: { entry: ReportEntry; canExport: boole
   const [shown, setShown] = useState(() => period(day(-30), day(0)));
   const report = useLoad((signal) => api.report(entry.id, entry.periodic ? shown : {}, signal), [entry.id, shown]);
   const [busy, setBusy] = useState(false);
-  const [filter, setFilter] = useState('');
-
-  function preset(days: number) {
-    const f = day(-days);
-    const t = day(0);
-    setFrom(f);
-    setTo(t);
-    setShown(period(f, t));
-  }
 
   async function exportCsv() {
     setBusy(true);
@@ -107,14 +94,7 @@ function ReportView({ entry, canExport }: { entry: ReportEntry; canExport: boole
           <h2 className="text-lg font-semibold">{entry.title}</h2>
           <p className="text-muted-foreground text-sm">{entry.description}</p>
         </div>
-        <div className="flex flex-wrap items-end gap-2 print:hidden">
-          {entry.periodic && (
-            <div role="group" aria-label="Quick period" className="flex gap-1">
-              {PRESETS.map((n) => (
-                <Button key={n} type="button" size="sm" variant="ghost" onClick={() => preset(n)}>{n} days</Button>
-              ))}
-            </div>
-          )}
+        <div className="flex flex-wrap items-end gap-2">
           {entry.periodic && (
             <form className="flex flex-wrap items-end gap-2" aria-label="Period" onSubmit={(e) => {
               e.preventDefault();
@@ -134,9 +114,6 @@ function ReportView({ entry, canExport }: { entry: ReportEntry; canExport: boole
           {canExport && (
             <Button onClick={exportCsv} disabled={busy}>Export CSV</Button>
           )}
-          <Button variant="outline" onClick={() => window.print()}>
-            <Printer aria-hidden="true" /> Print or save as PDF
-          </Button>
         </div>
       </div>
       {report.loading && !report.data ? (
@@ -144,46 +121,23 @@ function ReportView({ entry, canExport }: { entry: ReportEntry; canExport: boole
       ) : report.error ? (
         <ErrorState message={describeError(report.error)} onRetry={report.reload} />
       ) : report.data ? (
-        <>
-          <label className="mt-4 flex max-w-sm flex-col gap-1.5 text-sm font-medium print:hidden">
-            Find in this report
-            <Input type="search" value={filter} onChange={(e) => setFilter(e.target.value)}
-              placeholder="Name, room, program…" />
-          </label>
-          <ReportTables report={report.data} filter={filter} />
-        </>
+        <ReportTables report={report.data} />
       ) : null}
     </Card>
   );
 }
 
-/** Rows that contain the filter text in any cell (case ignored); the whole report when the filter is empty. */
-function matching(rows: (string | null)[][], filter: string): (string | null)[][] {
-  const needle = filter.trim().toLocaleLowerCase();
-  if (!needle) return rows;
-  return rows.filter((row) => row.some((v) => v != null && v.toLocaleLowerCase().includes(needle)));
-}
-
-function ReportTables({ report, filter }: { report: BuiltReport; filter: string }) {
-  const sections = useMemo(() => report.sections.map((s) => ({ ...s, shown: matching(s.rows, filter) })),
-    [report, filter]);
+function ReportTables({ report }: { report: BuiltReport }) {
   return (
     <div>
       <p className="text-muted-foreground mt-3 text-sm">
         {report.from ? `${dateTime(report.from)} – ${dateTime(report.to)}` : 'State now'} · built {dateTime(report.generatedAt)}
       </p>
-      {sections.map((s) => (
-        <div key={s.title} className="mt-4 print:break-inside-avoid">
-          <h3 className="font-medium">
-            {s.title}{' '}
-            <span className="text-muted-foreground text-sm font-normal">
-              {s.shown.length === s.rows.length ? `${s.rows.length} rows` : `${s.shown.length} of ${s.rows.length} rows`}
-            </span>
-          </h3>
+      {report.sections.map((s) => (
+        <div key={s.title} className="mt-4">
+          <h3 className="font-medium">{s.title}</h3>
           {s.rows.length === 0 ? (
             <p className="text-muted-foreground text-sm">Nothing to show.</p>
-          ) : s.shown.length === 0 ? (
-            <p className="text-muted-foreground text-sm">No row contains “{filter.trim()}”.</p>
           ) : (
             <Table wrapClassName="mt-2" aria-label={s.title}>
               <TableHeader>
@@ -192,7 +146,7 @@ function ReportTables({ report, filter }: { report: BuiltReport; filter: string 
                 </TableRow>
               </TableHeader>
               <TableBody>
-                {s.shown.map((row, i) => (
+                {s.rows.map((row, i) => (
                   <TableRow key={i}>
                     {row.map((v, j) => <TableCell key={j}>{v ?? '—'}</TableCell>)}
                   </TableRow>
@@ -251,7 +205,7 @@ function Schedules({ items, canExport }: { items: ReportEntry[]; canExport: bool
   }
 
   return (
-    <div className="mt-5 grid gap-5 lg:grid-cols-2 print:hidden">
+    <div className="mt-5 grid gap-5 lg:grid-cols-2">
       <Card as="section" aria-label="Scheduled reports">
         <h2 className="text-lg font-semibold">Scheduled reports</h2>
         <p className="text-muted-foreground text-sm">

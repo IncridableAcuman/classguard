@@ -771,10 +771,6 @@ recorded (D-166, D-172), so there is no visited-sites report. D-168 did not choo
 Checks: ReportsDatabaseTest 4/4, RouteRulesTest, OpenApiContractTest, MigrationProgramTest, TenantIsolationTest,
 ArchitectureTest; console reports 2/2. At019 and At107 fail only on other sessions' tables and view. Not accepted.
 
-Added later (2026-12-26): each report has a print view for "save as PDF" (as for the dashboard, D-212), period presets
-(7, 30, 90 days), a row filter with row counts per section. Console reports 3/3, tsc, build; full console suite 225/226
-in a clean copy (the one failure, groups, passes alone: machine load).
-
 ### Map section 14: dashboard and analytics (D-209 to D-212, 2026-12-26)
 
 PO answers §1.39. Change file 0042: `app.organization_daily_statistic` (one line per organization and day, 365 days)

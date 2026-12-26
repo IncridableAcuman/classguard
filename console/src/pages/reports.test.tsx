@@ -1,6 +1,6 @@
 import { screen, within } from '@testing-library/react';
 import userEvent from '@testing-library/user-event';
-import { describe, expect, it, vi } from 'vitest';
+import { describe, expect, it } from 'vitest';
 import { renderAt } from '../test/render';
 import { fakeServer, IT_ADMIN, me, READ_ONLY } from '../test/server';
 
@@ -71,34 +71,5 @@ describe('reports', () => {
     expect(server.callsTo('POST /api/v1/report-schedules')[0]?.body).toEqual({ reportId: 'devices', frequency: 'daily' });
     await user.click(within(schedules).getByRole('button', { name: 'Remove schedule of Security' }));
     expect(await screen.findByText('Schedule of Security removed.')).toBeInTheDocument();
-  });
-
-  it('finds rows, asks a quick period and prints the report for PDF', async () => {
-    const server = serve(IT_ADMIN, { items: [DEVICES, SECURITY], canExport: false, canSchedule: false });
-    const print = vi.spyOn(window, 'print').mockImplementation(() => {});
-    renderAt('/reports');
-    const user = userEvent.setup();
-    const table = await screen.findByRole('table', { name: 'Devices' });
-    expect(screen.getByText('2 rows')).toBeInTheDocument();
-    await user.type(screen.getByLabelText('Find in this report'), 'pc-02');
-    expect(within(table).queryByRole('cell', { name: 'Lab-PC-01' })).not.toBeInTheDocument();
-    expect(within(table).getByRole('cell', { name: 'Lab-PC-02' })).toBeInTheDocument();
-    expect(screen.getByText('1 of 2 rows')).toBeInTheDocument();
-    await user.clear(screen.getByLabelText('Find in this report'));
-    await user.type(screen.getByLabelText('Find in this report'), 'nothing-like-this');
-    expect(screen.getByText('No row contains “nothing-like-this”.')).toBeInTheDocument();
-
-    await user.click(screen.getByRole('button', { name: 'Print or save as PDF' }));
-    expect(print).toHaveBeenCalledOnce();
-
-    await user.click(screen.getByRole('button', { name: 'Security' }));
-    await screen.findByRole('cell', { name: 'signin.failed' });
-    const before = server.callsTo('GET /api/v1/reports/security').length;
-    await user.click(within(screen.getByRole('group', { name: 'Quick period' })).getByRole('button', { name: '7 days' }));
-    await vi.waitFor(() => expect(server.callsTo('GET /api/v1/reports/security').length).toBe(before + 1));
-    const last = server.callsTo('GET /api/v1/reports/security').at(-1)!;
-    const days = (Date.parse(last.query.get('to')!) - Date.parse(last.query.get('from')!)) / 86_400_000;
-    expect(days).toBe(8);
-    print.mockRestore();
   });
 });
