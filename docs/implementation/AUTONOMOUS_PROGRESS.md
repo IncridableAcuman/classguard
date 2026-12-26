@@ -815,13 +815,22 @@ on other sessions' uncommitted work at the time. Not accepted.
   - `POST /agent/v1/credential` with the old key and the new key's proof; `/credential/confirm`, or a heartbeat with
     the new key, ends the old credential.
   - The agent renews after 30 days and keeps the earlier key 7 days.
-  - Not built: retrying the earlier key after a 401 (alternative flow).
+  - Alternative flow (9c46aec): after a 401 the agent tries the earlier key once, then both keys in turn at most
+    once per hour; when the server accepts the earlier key, it becomes the device key and a renewal starts at once.
 - 13.11 (encryption at rest): disk encryption by the host (SECURITY_ARCHITECTURE §10); second-factor secrets are
   encrypted (`FactorCipher`); tokens and sessions are stored only as hashes. Nothing new built.
 - 13.12 (secure transport): TLS 1.3 and 1.2 only on both names, HSTS, device keys in mutual TLS. Nothing new built.
 - 13.13 (secret management): secrets only in files with a checked owner and mode (`SecretFilePolicy`), never in a
   setting value or a log line. Nothing new built.
-- 13.15 (security incident management): no requirement. A PO decision is needed.
+- 13.15 (security incident management), minimal version chosen by the PO on 2026-12-26 (6695198, b7b92fe, change file
+  0047): an incident has a title, description, severity (low, medium, high) and state (open, investigating, closed;
+  closed can be opened again). It can be opened from a security event; that event's action and time are copied, so
+  retention can still remove the audit record. Notes can only be added. `audit.read` (whole organization) for
+  everything; `incident.opened`, `incident.changed` and `incident.note_added` are recorded in the same transaction;
+  changes check the revision. Console: Security incidents page and detail page, "Open incident" on Security events.
+  Checks: SecurityIncidentsDatabaseTest 7/7, MigrationProgramTest 8/8 (CHANGE_SETS 48), RouteRulesTest, At107,
+  OpenApiContractTest 4/4, architecture; console 233/233 (`--maxWorkers=4`), tsc, build. At019 and TenantIsolation
+  were already failing at HEAD (older table list, inquiry seed). Not accepted.
 
 Checks: AuditSecurityDatabaseTest, AuditChainDatabaseTest, RetentionProgramTest (with a real run),
 DeviceCredentialRenewalDatabaseTest, route rules, architecture; console security and audit tests; agent go test and
