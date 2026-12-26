@@ -401,6 +401,9 @@ class At107RightsListTest {
                                 + " execute=classguard_app public=false",
                         "lookup column device_credential.organization_id", "lookup column device_credential.device_id",
                         "lookup column device_credential.fingerprint", "lookup column device_credential.ended_at",
+                        // Change file 0028: rooms a limited user reaches (named rooms and the rooms of named
+                        // branches); security_invoker, so it runs with the caller's rights and row rules.
+                        "view app.user_room_scope",
                         "function lookup.password_reset(text) owner=classguard_lookup_owner definer=true"
                                 + " execute=classguard_app public=false",
                         "lookup column password_reset.organization_id", "lookup column password_reset.id",
