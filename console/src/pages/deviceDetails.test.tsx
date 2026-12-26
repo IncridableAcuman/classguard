@@ -196,4 +196,29 @@ describe('device details', () => {
     expect(await screen.findByText('Lab-PC-01 added to the group.')).toBeInTheDocument();
     expect(server.callsTo('POST /api/v1/groups/g-1/members')[0]?.body).toEqual({ add: ['d-1'] });
   });
+
+  it('shows a pending enrolled device with its credential: status, protection, grouped fingerprint and end', async () => {
+    serve(details({
+      state: 'pending', activatedAt: null, connection: 'never_connected', keyProtection: 'file',
+      keyFingerprint: 'a1b2c3d4'.repeat(8), credentialStartedAt: '2026-12-26T10:00:00Z',
+      credentialExpiresAt: '2099-03-26T10:00:00Z',
+    }));
+    renderAt('/devices/d-1');
+    expect(await screen.findByText('Waiting for the first heartbeat.')).toBeInTheDocument();
+    const card = screen.getByRole('heading', { name: 'Credential' }).closest('.card') as HTMLElement;
+    expect(within(card).getByText('Valid')).toBeInTheDocument();
+    expect(within(card).getByText('file')).toBeInTheDocument();
+    expect(within(card).getByLabelText('Key fingerprint')).toHaveTextContent('a1b2 c3d4 a1b2');
+  });
+
+  it('shows an ended credential after revocation and an expired one after its end', async () => {
+    serve(details({ state: 'revoked', revokedAt: '2026-12-26T11:00:00Z', keyProtection: 'file' }));
+    renderAt('/devices/d-1');
+    const card = (await screen.findByRole('heading', { name: 'Credential' })).closest('.card') as HTMLElement;
+    expect(within(card).getByText('Ended')).toBeInTheDocument();
+    expect(within(card).getAllByText('None').length).toBeGreaterThan(0);
+    const { credentialStatus } = await import('./DeviceDetailsPage');
+    expect(credentialStatus(details({ state: 'active', keyFingerprint: 'f'.repeat(64),
+      credentialExpiresAt: '2026-12-26T10:00:00Z' }), new Date('2026-12-27T00:00:00Z')).label).toBe('Expired');
+  });
 });

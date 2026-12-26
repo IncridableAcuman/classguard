@@ -11,6 +11,10 @@ info:
     (its answer is fixed by AT-099).
 servers:
   - url: https://localhost:8443
+  - url: https://agent.localhost:8443
+    description: >-
+      The agent TLS name (D-158 A): one port, two TLS names. Only /agent/ routes exist there, and only there; the
+      agent presents a self-signed EC P-256 certificate of its own key in the TLS connection (ADR-008, D-156).
 tags:
   - name: session
   - name: organization
@@ -19,6 +23,7 @@ tags:
   - name: devices
   - name: policies
   - name: enrollment
+  - name: agent
 paths:
   /api/v1/session:
     post:
@@ -633,7 +638,7 @@ paths:
         device.read. Sort name (default) or lastSeen (newest first, never connected last); pages of
         50 (at most 200). connection is computed from the server's time of the last heartbeat
         (online up to 180 s). The value checking is accepted but no device is in it yet (FR-MON-002/4
-        not built). Devices are created only by enrollment, which waits for D-110.
+        not built). Devices are created only by enrollment (POST /agent/v1/enroll, D-110 A).
       security:
         - userSession: []
       parameters:
@@ -1224,6 +1229,7 @@ paths:
         '401': {$ref: '#/components/responses/Error'}
         '403': {$ref: '#/components/responses/Error'}
         '422': {$ref: '#/components/responses/Error'}
+        '429': {$ref: '#/components/responses/Error'}
         '503': {$ref: '#/components/responses/Error'}
     post:
       tags: [enrollment]
@@ -1233,8 +1239,9 @@ paths:
         Needs device.enroll. The organization is the session's. Each value has 256 random bits (Base64url, 43
         characters), is returned only in this answer (Cache-Control no-store) and is stored only as its SHA-256 hash.
         Each token ends exactly 24 hours after creation and permits one enrollment. 409 state_conflict with field
-        count when the open tokens would exceed 200. agentAddress of SRS §6.3 is not returned: no agent address
-        exists (D-158 open), and redemption is not built (D-110). Refused with 503 in the storage state.
+        count when the open tokens would exceed 200. agentAddress of SRS §6.3 is not returned until D-161 is
+        decided. Refused with 503 in the storage state. 429 limit_reached with Retry-After above 300 requests per
+        user and minute on the token routes (D-159).
       security:
         - userSession: []
       requestBody:
@@ -1278,6 +1285,7 @@ paths:
         '403': {$ref: '#/components/responses/Error'}
         '409': {$ref: '#/components/responses/Error'}
         '422': {$ref: '#/components/responses/Error'}
+        '429': {$ref: '#/components/responses/Error'}
         '503': {$ref: '#/components/responses/Error'}
   /api/v1/enrollment-tokens/{id}:
     delete:
@@ -1299,6 +1307,62 @@ paths:
         '403': {$ref: '#/components/responses/Error'}
         '404': {$ref: '#/components/responses/Error'}
         '409': {$ref: '#/components/responses/Error'}
+        '429': {$ref: '#/components/responses/Error'}
+        '503': {$ref: '#/components/responses/Error'}
+  /agent/v1/enroll:
+    post:
+      tags: [agent]
+      operationId: enrollDevice
+      summary: Enroll a device with a token (FR-DEV-002, D-110 A); audit enrollment.token_used and device.enrolled
+      description: >-
+        Only on the agent TLS name, with the device's own self-signed EC P-256 certificate in the TLS connection
+        (proof of possession; no session, no cookie). The organization comes only from the token. publicKey must be
+        the key of the connection. A valid open token creates a pending device (ownership corporate, no group, no
+        policy) with one credential: the SHA-256 fingerprint of the key, valid 90 days; the private key never leaves
+        the device. The same token and key again within 24 hours of the use, while the device is pending or active,
+        give the same device (repeat; audit enrollment.repeated). Every other case (false, used, expired or
+        cancelled token, another key, a key already in use, a revoked or retired device) is the same 401
+        credential_refused and is recorded as enrollment.refused with its reason (D-160). 10 refusals per direct
+        address in 15 minutes give 429 limit_reached with Retry-After (D-159). 503 in the storage state.
+      security:
+        - deviceKey: []
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              type: object
+              additionalProperties: false
+              required: [token, publicKey, name, os, agentVersion, keyProtection]
+              properties:
+                token: {type: string, description: 'The enrollment token; a malformed value is refused like a false one.'}
+                publicKey: {type: string, contentEncoding: base64, description: 'Standard Base64 of the DER SubjectPublicKeyInfo of the connection key (EC P-256).'}
+                name: {type: string, minLength: 1, maxLength: 255, description: 'Host name; no control characters, no surrounding spaces.'}
+                os: {type: string, enum: [linux, windows, macos]}
+                osVersion: {type: [string, 'null'], maxLength: 100}
+                agentVersion: {type: string, minLength: 1, maxLength: 40}
+                keyProtection: {type: string, pattern: '^[a-z_]{1,40}$', description: 'How the private key is stored (FR-AGENT-002/3), for example file.'}
+      responses:
+        '200':
+          description: Enrolled, or the same device again within 24 hours.
+          headers:
+            Cache-Control: {schema: {type: string, const: no-store}}
+          content:
+            application/json:
+              schema:
+                type: object
+                additionalProperties: false
+                required: [deviceId, fingerprint, expiresAt]
+                properties:
+                  deviceId: {type: string, format: uuid}
+                  fingerprint: {type: string, pattern: '^[0-9a-f]{64}$'}
+                  expiresAt: {type: string, format: date-time, description: End of the credential (90 days).}
+        '400': {$ref: '#/components/responses/Error'}
+        '401': {$ref: '#/components/responses/Error'}
+        '413': {$ref: '#/components/responses/Error'}
+        '415': {$ref: '#/components/responses/Error'}
+        '422': {$ref: '#/components/responses/Error'}
+        '429': {$ref: '#/components/responses/Error'}
         '503': {$ref: '#/components/responses/Error'}
   /api/v1/audit-events:
     get:
@@ -1356,6 +1420,12 @@ components:
       type: apiKey
       in: cookie
       name: __Host-cg_operator
+    deviceKey:
+      type: mutualTLS
+      description: >-
+        A self-signed EC P-256 certificate of the device's own key in the TLS connection on the agent name (ADR-008,
+        D-156). TLS accepts any such key and gives no permission by that; the server looks the key up (enrollment:
+        together with a valid token).
   parameters:
     Origin:
       name: Origin
@@ -1491,6 +1561,9 @@ components:
                   id: {type: string, format: uuid}
                   name: {type: string}
             keyProtection: {type: [string, 'null']}
+            keyFingerprint: {type: [string, 'null'], pattern: '^[0-9a-f]{64}$', description: SHA-256 of the present device key; null without a present credential (for example after revocation).}
+            credentialStartedAt: {type: [string, 'null'], format: date-time}
+            credentialExpiresAt: {type: [string, 'null'], format: date-time, description: The device must enroll again after this time (FR-AGENT-004).}
             suspectedCopy: {type: boolean}
             possibleEarlierDevice: {type: [string, 'null'], format: uuid}
             createdAt: {type: string, format: date-time}
@@ -1549,7 +1622,7 @@ components:
     EnrollmentToken:
       type: object
       additionalProperties: false
-      required: [id, label, state, createdAt, createdByName, expiresAt, cancelledAt, cancelledByName, usedAt]
+      required: [id, label, state, createdAt, createdByName, expiresAt, cancelledAt, cancelledByName, usedAt, deviceId]
       properties:
         id: {type: string, format: uuid}
         label: {type: [string, 'null']}
@@ -1559,7 +1632,8 @@ components:
         expiresAt: {type: string, format: date-time}
         cancelledAt: {type: [string, 'null'], format: date-time}
         cancelledByName: {type: [string, 'null']}
-        usedAt: {type: [string, 'null'], format: date-time, description: Always null until redemption exists (D-110).}
+        usedAt: {type: [string, 'null'], format: date-time}
+        deviceId: {type: [string, 'null'], format: uuid, description: The device that a used token created.}
     ListedPolicy:
       type: object
       additionalProperties: false

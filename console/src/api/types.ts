@@ -41,6 +41,9 @@ export interface DeviceDetails extends Device {
   ownership: Ownership;
   groups: { id: string; name: string }[];
   keyProtection: string | null;
+  keyFingerprint: string | null;
+  credentialStartedAt: string | null;
+  credentialExpiresAt: string | null;
   suspectedCopy: boolean;
   possibleEarlierDevice: string | null;
   createdAt: string;
@@ -181,6 +184,7 @@ export interface EnrollmentToken {
   cancelledAt: string | null;
   cancelledByName: string | null;
   usedAt: string | null;
+  deviceId: string | null;
 }
 
 /** A new token as answered once by POST /api/v1/enrollment-tokens; kept in memory only, never stored. */
