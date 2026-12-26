@@ -131,8 +131,7 @@ public class UnwantedSoftware {
         Instant now = clock.instant().truncatedTo(ChronoUnit.MICROS);
         UUID id = UUID.randomUUID();
         return storage.inOrganization(organization, Access.READ_WRITE, s -> {
-            // One change at a time per organization: the organization row is the lock.
-            s.queryOne("SELECT id FROM app.organization WHERE id = ? FOR UPDATE", organization);
+            // Two adds of the same pattern at once: the unique index refuses the second.
             if (s.queryOne("SELECT id FROM app.unwanted_software WHERE lower(pattern) = lower(?)", p).isPresent()) {
                 return new Result.Used();
             }
@@ -158,12 +157,11 @@ public class UnwantedSoftware {
         OrganizationId organization = organization(admin, "policy.manage");
         storageState.refuseOrdinaryChange();
         return storage.inOrganization(organization, Access.READ_WRITE, s -> {
-            Optional<String> pattern = s.queryOne("SELECT pattern FROM app.unwanted_software WHERE id = ? FOR UPDATE",
+            Optional<String> pattern = s.queryOne("DELETE FROM app.unwanted_software WHERE id = ? RETURNING pattern",
                     id).map(r -> r.getString("pattern"));
             if (pattern.isEmpty()) {
                 return new Result.NotFound();
             }
-            s.update("DELETE FROM app.unwanted_software WHERE id = ?", id);
             record(s, admin, requestId, address, "software.unwanted_removed", id, pattern.get(), new TreeMap<>());
             return new Result.Done(null);
         });
