@@ -132,4 +132,56 @@ class ConfigurationValidatorTest {
         }
         return copy;
     }
+
+    /** D-158: the agent TLS name is optional; without it the server has no agent address. */
+    @Test
+    void theAgentNameIsOptional() {
+        assertThat(validator.validate(environment).agentTls()).isNull();
+    }
+
+    @Test
+    void theAgentNameIsAcceptedWithItsCertificate() {
+        environment.setProperty(ConfigurationValidator.AGENT_SERVER_NAME, TestMaterial.AGENT_NAME);
+        environment.setProperty(ConfigurationValidator.AGENT_TLS_CERTIFICATE_FILE,
+                material.agentCertificate().toString());
+        environment.setProperty(ConfigurationValidator.AGENT_TLS_PRIVATE_KEY_FILE, material.agentKey().toString());
+        ClassGuardConfiguration.AgentTls agent = validator.validate(environment).agentTls();
+        assertThat(agent.serverName()).isEqualTo(TestMaterial.AGENT_NAME);
+        assertThat(agent.privateKeyFile()).isEqualTo(material.agentKey());
+    }
+
+    @Test
+    void theAgentSettingsComeTogether() {
+        environment.setProperty(ConfigurationValidator.AGENT_SERVER_NAME, TestMaterial.AGENT_NAME);
+        assertThatThrownBy(() -> validator.validate(environment)).isInstanceOf(ConfigurationException.class)
+                .satisfies(e -> assertThat(((ConfigurationException) e).problems()).singleElement()
+                        .asString().contains("must be given together"));
+    }
+
+    @ParameterizedTest
+    @ValueSource(strings = {"localhost", "127.0.0.1", "Agent.Example.org", "agent..example", "-agent.example",
+        "agent.example."})
+    void theAgentNameMustBeALowerCaseDnsNameWithADot(String name) {
+        environment.setProperty(ConfigurationValidator.AGENT_SERVER_NAME, name);
+        environment.setProperty(ConfigurationValidator.AGENT_TLS_CERTIFICATE_FILE,
+                material.agentCertificate().toString());
+        environment.setProperty(ConfigurationValidator.AGENT_TLS_PRIVATE_KEY_FILE, material.agentKey().toString());
+        assertThatThrownBy(() -> validator.validate(environment)).isInstanceOf(ConfigurationException.class)
+                .satisfies(e -> assertThat(((ConfigurationException) e).problems())
+                        .containsExactly(ConfigurationValidator.AGENT_SERVER_NAME
+                                + ": not a lower-case DNS name with a dot"));
+    }
+
+    @Test
+    void theAgentKeyFollowsTheSecretFileRules() throws Exception {
+        java.nio.file.Files.setPosixFilePermissions(material.agentKey(),
+                java.nio.file.attribute.PosixFilePermissions.fromString("rw-r--r--"));
+        environment.setProperty(ConfigurationValidator.AGENT_SERVER_NAME, TestMaterial.AGENT_NAME);
+        environment.setProperty(ConfigurationValidator.AGENT_TLS_CERTIFICATE_FILE,
+                material.agentCertificate().toString());
+        environment.setProperty(ConfigurationValidator.AGENT_TLS_PRIVATE_KEY_FILE, material.agentKey().toString());
+        assertThatThrownBy(() -> validator.validate(environment)).isInstanceOf(ConfigurationException.class)
+                .satisfies(e -> assertThat(((ConfigurationException) e).problems()).singleElement().asString()
+                        .startsWith(ConfigurationValidator.AGENT_TLS_PRIVATE_KEY_FILE));
+    }
 }
