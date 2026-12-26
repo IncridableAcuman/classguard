@@ -1,4 +1,4 @@
-# M4-1 readiness: decision requests D-110, D-159, D-160, D-161 and dependency map (2026-12-26)
+# M4-1 readiness: decision requests D-110, D-158, D-159, D-160, D-161, PA-11 and dependency map (2026-12-26)
 
 **Nothing in this document is approved.** It prepares Product Owner decisions; every status below is the one in
 `docs/architecture/PRODUCT_OWNER_DECISION_REGISTER.md` on 2026-12-26. "Approved text" means SRS text entered under
@@ -170,3 +170,196 @@ token creation once the agent endpoint exists and absent until then?*
 2. **M4-1b:** revoked-device and copy rules of FR-DEV-003/FR-DEV-004 as far as PA-11/PA-16 decide.
 3. **M4-2 onward:** as in ENROLLMENT_AND_AGENT_READINESS §5.3 (Go agent, heartbeat after D-157, renewal, packaging,
    policy delivery).
+
+---
+
+# Part II: verification, D-158, PA-11 and the answer sheet (2026-12-26, second pass)
+
+§1–§6 above are unchanged. This part checks their claims against the SRS, the register and the code, adds the two
+missing analyses (D-158, PA-11) and ends with numbered questions (§12). **Still nothing is approved.**
+
+## 7. Verification of §1–§5
+
+| Claim | Result | Evidence |
+|---|---|---|
+| NFR-SEC-005: enrollment 10 failures per address in 15 min; console 300 per user per minute; 429 with waiting time | **Verified, verbatim.** SRS §1: all numbers are starting values, not measured. The register row D-159 still says "values to be measured with the endpoint", so the PO question is whether the starting values are built as they are | SRS §8 NFR-SEC-005, §1, §6.1 (429 `limit_reached`) |
+| Address from the direct connection only, no proxy | **Verified.** Every controller uses `getRemoteAddr()`; no `RemoteIpValve`, no `forward-headers-strategy`; the console has no development proxy (`console/vite.config.ts`). `FailureKey` already reduces IPv6 to /64 | SECURITY_ARCHITECTURE §8; DEPLOYMENT_ARCHITECTURE §1 |
+| No request limiter exists | **Verified.** No 429 / `limit_reached` anywhere in `server/src/main` | grep |
+| One process, so in-memory limits are exact | **Holds for candidate A only** (one server). ADR-014 is `PROPOSED` and says "several instances would need shared limits"; the hosting method is D-35 (`OPEN`) | ADR-014; DEPLOYMENT_ARCHITECTURE §1 |
+| D-160: "single records up to the FR-AUD-004/1 limits … same machinery as sign-in failures" | **Partly wrong.** FR-AUD-004/1 (200 per hour, 2,000 per day per log) is written for **failed sign-ins**. The code counts only `signin.*` actions (`JdbcAuditLog.FAILURE_ACTIONS`) and `CountedKind` has only sign-in kinds. Enrollment refusals therefore need a decision: own budget or shared with sign-in (§9.2, Q7), and a new counted kind (one migration of the window tables) | SRS FR-AUD-004/1–2; `JdbcAuditLog`, `CountedKind` |
+| D-160: "one address can produce at most 10 single records per window" | **True per address, not per log.** Many addresses (botnet, many IPv6 /64s) are bounded only by the per-log limit. That limit is the real protection against storage exhaustion; the address limit only slows one source | FR-AUD-004/7 ("all limits also hold … for many organizations") |
+| `fingerprint` unique across organizations (AC-05.3) | **Verified**, and permanent: the UNIQUE constraint covers ended credentials too. A key, once used, can never be registered again (relevant to PA-11) | `0014-device.sql` |
+| The token row can answer the repeat rule (FR-DEV-002/4, /5) | **Verified**: `device_id` on the token, and the credential fingerprint of that device. No new token column is needed | `0016-enrollment-token.sql` |
+| Documentation drift | ADR-008's own status line still says `PROPOSED` though D-156 approved it with conditions; COMMUNICATION_ARCHITECTURE §3 still says "TLS accepts any self-made P-256 certificate", which the trial disproved (readiness §2 case A). To correct together with the D-158 answer; not changed now because the ADR statuses are the PO's | ADR register; readiness §2 |
+| Docker-rights exception | **Not in §5 and relevant:** D-120 (DK-D) ends "before … the first network-exposed endpoint (for example agent communication)". M4-1 tested on loopback with a Java client stays inside it; a real agent on another machine (M4-2) does not | Register D-120; `application.properties` (`127.0.0.1`) |
+
+## 8. D-158: agent TLS and endpoint architecture
+
+**Approved today.** D-86: ADR-009 approved with conditions for console TLS and local test TLS only; "Agent TLS: M3;
+production TLS: D-35". D-156 (`CONDITIONALLY APPROVED`): the device-key model, conditions (1) agent HTTPS endpoint only,
+(3) no authorities for this trust model, (8) console and agent TLS boundaries separate, (9) TLS ≤1.1 refused. D-90/D-44:
+local test authority, new per run. DEPLOYMENT_ARCHITECTURE: TLS ends in the server program, `strictSni` on, no proxy;
+console and agent both on 443 in candidate A.
+
+**Implementation facts.** One Tomcat connector, one certificate (`classguard.tls.certificate-file`), bound to
+`127.0.0.1:8443` (D-81). No agent name, no client-certificate setting, no trust manager. Readiness §2 trial on the
+server's own Tomcat 11.0.30 / Spring Boot 4.2.1 (the version ADR-009 asked for): two names on one port work; `strictSni`
+gives 400 for name/Host mismatch in all three directions; the console name never asks for a client certificate; TLS 1.1
+refused. Not tested: TLS session resumption across names, a Go client.
+
+**The exact certificate model (two different certificates on the agent name).**
+
+| Direction | Certificate | Source in M4-1 (local) | Source in production | Validation |
+|---|---|---|---|---|
+| Server → agent | Server certificate for the **agent name** | Local test authority of the run (D-90), second name next to the console name | **D-35** (public authority or customer files) | Agent: system trust list, plus an own authority if configured (COMMUNICATION §3) |
+| Agent → server | Self-signed EC P-256 certificate made by the device, carrying only its key | The agent / Java test client | Same | Server: D-156 trust manager on the agent name only: exactly one self-signed P-256 certificate, no authority names sent, `certificateVerification` optional; identity = SHA-256 of SubjectPublicKeyInfo looked up in the database on every request (D-156 (4)–(6)) |
+| Console | Server certificate for the console name; **no** client certificate requested | Unchanged (D-86) | D-35 | Browser |
+
+**Relation to D-156.** D-156 approves *what* the device presents and how it is checked; it presupposes an agent TLS name
+it does not create ("no agent endpoint (D-158 open)"). D-158 decides *where* that check runs. Without D-158, D-156
+cannot be built; D-158 adds no new trust: it must not weaken any of D-156's nine conditions.
+
+**Options.**
+- **A (recommended): one port, two TLS names (SNI), `strictSni=true`.** Console name: current setup. Agent name: own
+  certificate, D-156 trust manager, client certificate optional (enrollment needs an unknown key, other routes a known
+  one, a request without key is refused by the route). Each route additionally checks the kind of sign-in (session /
+  known device key / enrollment), because a resumed TLS session can bypass the name check. `/agent/**` answers only on
+  the agent name, `/api/**` and the console only on the console name. *Consequences:* production uses 443 for both,
+  which school and company firewalls normally allow; matches every architecture document; the trial already passed.
+  Risk sits in configuration (strict SNI, the trust manager bound to one host config) → architecture tests must pin it.
+- **B: two ports** (two connectors, e.g. 443 console / 8444 agent). *Consequences:* stronger isolation (separate TLS
+  session caches, no dependence on `strictSni`), simpler reasoning; but a second port is often blocked outbound in school
+  and company networks, or needs a second IP address to use 443 twice; contradicts DEPLOYMENT_ARCHITECTURE and the
+  firewall diagram; `agentAddress` must carry a port.
+- **C: two processes / a proxy.** Excluded by ADR-009 and D-156 (TLS must end in the server program; a proxy hides the key).
+
+**Security implications of A.** (1) Misconfiguration risk: the trust manager must be attached to the agent host config
+only → test that the console name never sends a CertificateRequest. (2) Resumption: route-level sign-in-kind check is
+mandatory (already ARCH text). (3) Early data (0-RTT) off. (4) The agent name, once reachable from the network, ends the
+D-120 exception: M4-1 stays on loopback; M4-2 needs DK-A (own server user) first.
+
+**Sub-decisions that are only settings (no question):** local agent name, e.g. `agent.localhost`, made by the per-run
+test authority; the port is the server's port.
+
+**Dependencies.** Needs D-156 (satisfied). Feeds D-110 (endpoint), D-161 (`agentAddress` = agent name and port).
+Does not need D-35 for M4-1 (local certificates); production certificates stay with D-35.
+
+## 9. Further analysis of D-159 and D-160
+
+### 9.1 D-159 points the PO answer must cover
+
+| Point | Recommendation | Why it matters |
+|---|---|---|
+| What counts as a failure | Every 401 refusal of `/agent/v1/enroll` (unknown, used, expired, cancelled token, wrong key, key not equal to the TLS key, revoked device). 400 malformed is not counted (touches neither database nor audit) | Defines the counter |
+| Window | As FR-IAM-003: 10 failures in a rolling 15 minutes, then every request from that address 429 with `Retry-After` until the 15 minutes after the 10th failure end | SRS gives the number, not the window shape |
+| **Valid token while the address is limited** | **Refused with 429 too** (literal NFR-SEC-005: "requests above a limit receive 429"). Consequence: in a school behind one NAT address, a person who sends 10 bad tokens blocks enrollment for that school for up to 15 minutes. Alternative: check valid tokens anyway; then the limit no longer slows guessing and every request still costs a lookup | Real classroom risk; PO choice (Q4) |
+| Size of the in-memory table | Bounded (like D-76 for sign-in): at the bound, new addresses get 503 `overloaded` with waiting time, no entry is evicted early | Otherwise many addresses grow memory without limit (storage/memory DoS) |
+| Console limit | One general limit for **all** signed-in `/api/v1` routes, keyed by actor (user or operator), 300 per minute, 429 with `Retry-After`; not only the token routes | NFR-SEC-005 is general; building it only for tokens creates two rules. Sign-in keeps FR-IAM-003 (401, no 429) |
+| Agent limit (10 per device per minute) | Not M4-1: enrollment has no device identity yet | Belongs to the heartbeat milestone (D-157) |
+| Persistence | In memory; a restart resets (ADR-014). Acceptable: 256-bit tokens cannot be guessed; the limit protects database and audit volume | — |
+
+### 9.2 D-160 points the PO answer must cover
+
+| Point | Recommendation | Consequence of the alternative |
+|---|---|---|
+| Routing | §3 unchanged: token's organization while its row exists (30 days after its end), else platform log; never token, hash or key | Platform-only: owners never see attacks on their tokens |
+| **Volume budget** | **Own budget** for `enrollment.refused`, with the FR-AUD-004/1 numbers (200 per hour, 2,000 per day per log), separate from sign-in failures; above it an own counted kind in the 15-minute summary (at most 96 per log and day) | Shared budget: a flood of bad tokens in the platform log would push out the single records of sign-in attacks against unknown organizations, which FR-AUD-004 forbids ("hide an attack") |
+| Attempts refused by the address limit (429) | Only counted (summary of the platform log; the token is not looked up) | Recording each would reopen the storage attack |
+| Server-wide limit and guaranteed sizes | Stay with FR-AUD-004/1 and K-4 (sizes `OPEN`); the enrollment budget is inside the log's guaranteed size, never the reserve | — |
+| Timing | Both cases do the same work (one lookup, one record) before the answer; the answer is identical | Recording only known tokens would make the time differ |
+| `enrollment.repeated` (same token and key within the window) | A single record in the organization; it is not a failure, so it does not use the budget; bounded because the address limit does not apply to successes → cap: one record per token per hour, further repeats counted | Unbounded repeats from a looping agent |
+
+## 10. PA-11: revoked-device re-enrollment
+
+**Approved / proposed text.** SRS §11.1 PA-11 (Open, "First slice"): "Repetition only while the device is not revoked;
+proof of the private key". AT-126 (`PROPOSED`): "Enroll, revoke, repeat the same request within 24 hours; enroll with a
+public key without its private key → both refused and recorded." FR-DEV-004/2: "A revoked device cannot become active
+again; it must enroll again." FR-DEV-003/1–2: re-enrollment = new identity, link to the earlier record, no inheritance;
+FR-DEV-003/3: keys of revoked or retired devices "are only refused and recorded". BACKEND_ARCHITECTURE B-ENROLL: "a
+revoked device must not be returned". The register lists the PA-11 text as `REVIEW REQUIRED`.
+
+**Implementation facts.** Revocation already ends every open credential (`end_reason = 'revoked'`, `DeviceLifecycle`)
+and sets the device `revoked`; `fingerprint` is UNIQUE for ever; `app.device.earlier_device_id` exists.
+
+**Recommended behaviour (option A).**
+
+| Case | Answer | Record |
+|---|---|---|
+| Lost answer, same token and key, device pending or active, credential not ended, within the window | Same `deviceId` (FR-DEV-002/4) | `enrollment.repeated` |
+| Same token and key after the device was revoked or retired | 401, same as every refusal | `enrollment.refused`, reason `device_revoked` / `device_retired`, target the old device |
+| New token, **old key** of a revoked or retired device | 401; the new token is **not** consumed | `enrollment.refused`, reason `key_ended` |
+| New token, new key | New device (new UUID), pending, no group, no policy (FR-DEV-003/2) | `device.enrolled`; link to the earlier record only by the hardware hint of FR-DEV-003/1 (M4-1b / PA-16) |
+| Public key in the body ≠ key of the TLS connection (no proof of possession) | 401 | `enrollment.refused`, reason `key_mismatch` |
+
+**Old identity and history.** The revoked device keeps its UUID, state `revoked`, its ended credential and all audit
+records and events; nothing is merged into the new device, nothing is reactivated, and retention (§7.1, D-15) treats it
+as any revoked device. The console shows the new device as a separate device; the link (`possibleEarlierDevice`) is a
+hint, never proof (FR-DEV-003 security).
+
+**Options.** A as above (recommended; it is exactly the SRS §11.1 proposal plus the key rule FR-DEV-003/3 already
+implies). B: let a revoked device return to `pending` with a new token (same identity): contradicts FR-DEV-004/2 and
+FR-DEV-003/1. C: accept the old key with a new token for convenience: contradicts FR-DEV-003/3 and the UNIQUE
+fingerprint; a stolen key would survive revocation. **Security:** A guarantees that revocation is final for a key and
+an identity; the cost is that the agent must create a new key pair for every re-enrollment (normal in M4-2).
+
+**Window of FR-DEV-002/4 (open detail, needed for PA-11 and D-160).** "Within 24 hours" does not say from when.
+Recommended: 24 hours from the successful enrollment (`used_at`); the token row exists for 30 days after it, so the
+check needs no new column. Alternative: until the token's own `expires_at` (a token used at hour 23 would give a 1-hour
+repeat window).
+
+## 11. Verified dependency graph and classification
+
+```mermaid
+graph LR
+  D156["D-156 ADR-008<br/>COND. APPROVED"] --> D158["D-158 agent TLS"]
+  D158 --> D110["D-110 rest"]
+  D158 --> D161["D-161 agentAddress"]
+  D159["D-159 limits"] --> D160["D-160 refusal audit"]
+  PA11["PA-11 + 24 h window"] --> D160
+  D110 --> M41a["M4-1a endpoint + console"]
+  D159 --> M41a
+  D160 --> M41a
+  PA11 --> M41a
+  D161 -.-> M41a
+  PA16["PA-16"] --> M41b["M4-1b copies / links"]
+  M41a --> M41b
+  D120["D-120 ends: DK-A user"] --> M42["M4-2 Go agent on a network"]
+  M41a --> M42
+  D157["D-157 ADR-007"] --> M43["M4-3 heartbeat"]
+  D35["D-35 hosting, prod certs"] --> PILOT["Pilot"]
+  D16["D-16 outside review"] --> PILOT
+```
+
+| Class | Items |
+|---|---|
+| **Hard blockers (no M4-1 code can start)** | D-110 rest (redemption, device, credential), D-158 (no agent TLS name, no endpoint) |
+| **Needed before the endpoint is implemented** (behaviour of its code paths) | D-159, D-160, PA-11 with the 24 h window. In practice answered together with the two above |
+| **Needed for M4-1 console completeness, at the latest M4-2** | D-161 |
+| **Needed before M4-2** | D-120 → DK-A (agent reachable from another machine) |
+| **Needed before pilot** | D-35, D-16, PA-16, B-7, B-8, B-10, D-15, D-69, F3 reserve and K-4 sizes, ADR-014 final |
+| **Unrelated to M4-1** | D-157 (M4-3), D-151 to D-154, PA-36, ADR-016 to ADR-021, B-12, N-1, K-9 (console refusals; bounded indirectly by the console limit) |
+
+## 12. Answer sheet for the Product Owner
+
+Answer each with its number and "yes", "no", or the alternative letter. Recommended answers in **bold**.
+
+| # | Decision | Question | Recommended |
+|---|---|---|---|
+| Q1 | D-110 | Authorize option A: server-side redemption, pending device and credential under D-156's nine conditions, with the database rights it needs; agent authentication of other routes stays with D-157? | **Yes (A)** |
+| Q2 | D-158 | Approve option A: one port, two TLS names with `strictSni`; the D-156 trust manager only on the agent name; the console never requests a client certificate; routes check the kind of sign-in; agent server certificate from the local test authority until D-35; M4-1 stays on loopback? | **Yes (A)** |
+| Q3 | D-159 | Build NFR-SEC-005 as stated for enrollment: 10 refused attempts (401) per direct address (IPv6 /64) in 15 minutes, then 429 with `Retry-After`, in memory, bounded table, no header-based address? | **Yes** |
+| Q4 | D-159 | While an address is limited, are valid tokens refused too (literal NFR-SEC-005; accepts up to 15 minutes of lockout behind a shared NAT), or still accepted? | **Refused too** |
+| Q5 | D-159 | Build the console limit (300 per actor per minute, 429) for all signed-in `/api/v1` routes in M4-1, not only the token routes? | **Yes, all routes** |
+| Q6 | D-160 | Record every refusal in the token's organization while its row exists, otherwise in the platform log, never with token, hash or key (§3)? | **Yes** |
+| Q7 | D-160 | Give enrollment refusals their own volume budget (200 per hour, 2,000 per day per log, then 15-minute summaries), separate from sign-in failures, with 429-refused attempts only counted? | **Yes, own budget** |
+| Q8 | D-161 | `agentAddress` = one deployment setting (agent TLS name and port of D-158), returned by token creation once the agent endpoint exists, absent before? | **Yes (A)** |
+| Q9 | PA-11 | Approve the text: "A repeat returns the same device only while it is pending or active and its credential has not ended; otherwise the same 401, recorded. A revoked or retired device enrolls again only with a new token and a new key, as a new device; the old record, its ended credential and its history stay unchanged; the key of a revoked or retired device is never accepted again." | **Yes (A)** |
+| Q10 | FR-DEV-002/4 | The 24-hour repeat window counts from the successful enrollment (`used_at`)? | **Yes** |
+
+**Approval wording** (copy, adjust, and paste back; the register is updated only from such an answer):
+
+> D-110: APPROVED option A for M4-1. D-158: APPROVED option A. D-159: APPROVED, Q4 = refused too, Q5 = all routes.
+> D-160: APPROVED with own budget. D-161: APPROVED option A. PA-11: APPROVED text of Q9. FR-DEV-002/4 window: from `used_at`.
+
+After such an answer: register rows updated, ADR-008 and ADR-009 status lines and COMMUNICATION_ARCHITECTURE §3
+corrected, then M4-1a as in §6.

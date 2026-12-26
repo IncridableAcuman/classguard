@@ -301,18 +301,18 @@ tasks.test {
     environment("TESTCONTAINERS_RYUK_DISABLED", "true")
     // The contract test reads the API description (ADR-024, D-134).
     inputs.file(rootProject.layout.projectDirectory.file("../api/openapi.yaml"))
-    // Optional native PostgreSQL for the server tests that support it (AgentTlsTest), used when Docker is not:
-    // -Pclassguard.test.native-database.url=... plus password-file and ca-certificate-file. Unset: Testcontainers.
-    listOf("url", "password-file", "ca-certificate-file").forEach { key ->
-        providers.gradleProperty("classguard.test.native-database.$key").orNull?.let {
-            systemProperty("classguard.test.native-database.$key", it)
-        }
-    }
     // The packaged migration program is run as its own process by MigrationProgramProcessTest.
     dependsOn(installMigration)
     val distribution = layout.buildDirectory.dir("migration-dist")
     jvmArgumentProviders.add(CommandLineArgumentProvider {
         listOf("-Dclassguard.test.migration-dist=" + distribution.get().asFile.absolutePath)
+    })
+    // Without Docker: -Pclassguard.test.native-postgres=/usr/lib/postgresql/18/bin makes every test database a
+    // throwaway native PostgreSQL cluster (support/NativeCluster); tests that need the container are skipped.
+    val nativePostgres = providers.gradleProperty("classguard.test.native-postgres").orElse("")
+    inputs.property("nativePostgres", nativePostgres)
+    jvmArgumentProviders.add(CommandLineArgumentProvider {
+        listOf("-Dclassguard.test.native-postgres=" + nativePostgres.get())
     })
 }
 

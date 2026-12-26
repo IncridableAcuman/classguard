@@ -93,12 +93,12 @@ class OpenApiContractTest {
         material.close();
     }
 
-    /** The routes of the server under /api and the routes of the file are the same, with the same methods. */
+    /** The routes of the server under /api and /agent and the routes of the file are the same, with the same methods. */
     @Test
     void theFileDescribesExactlyTheRoutesOfTheServer() {
         Set<String> served = new TreeSet<>();
         server.getBean("requestMappingHandlerMapping", RequestMappingHandlerMapping.class).getHandlerMethods()
-                .keySet().forEach(info -> info.getPatternValues().stream().filter(p -> p.startsWith("/api/"))
+                .keySet().forEach(info -> info.getPatternValues().stream().filter(p -> p.startsWith("/api/") || p.startsWith("/agent/"))
                         .forEach(p -> info.getMethodsCondition().getMethods()
                                 .forEach(m -> served.add(m.name() + " " + p))));
         OpenAPI file = new OpenAPIV3Parser().read(FILE.toString());

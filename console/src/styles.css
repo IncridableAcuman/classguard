@@ -185,3 +185,9 @@ input[type='search'] { min-width: 220px; }
 .token-list li { display: flex; flex-wrap: wrap; gap: 10px; align-items: center; }
 .token-value { font-family: ui-monospace, monospace; font-size: 0.95rem; padding: 6px 10px; border-radius: 6px;
   background: #f4f5f7; user-select: all; word-break: break-all; }
+/* M4-1: credential state and long fingerprints on device details. */
+.badge-credential-valid { background: var(--ok-bg); color: var(--ok); }
+.badge-credential-expired { background: #eceef1; color: #4a5361; }
+.badge-credential-ended { background: var(--danger-bg); color: var(--danger); }
+.wrap { overflow-wrap: anywhere; word-break: break-all; }
+.button[aria-pressed="true"] { background: #eef3fb; color: var(--primary-dark); }

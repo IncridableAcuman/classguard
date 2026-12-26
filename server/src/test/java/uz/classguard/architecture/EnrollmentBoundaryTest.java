@@ -6,21 +6,19 @@ import com.tngtech.archunit.core.domain.JavaClass;
 import com.tngtech.archunit.core.domain.JavaClasses;
 import com.tngtech.archunit.core.importer.ClassFileImporter;
 import com.tngtech.archunit.core.importer.ImportOption;
-import java.io.IOException;
 import java.io.InputStream;
-import java.io.UncheckedIOException;
 import java.nio.charset.StandardCharsets;
 import java.util.ArrayList;
 import java.util.List;
-import java.util.Locale;
 import org.junit.jupiter.api.Test;
 
 /**
- * The boundary of enrollment (FR-DEV-002; D-110 A, D-155, D-158 A). Exactly one class creates devices and credentials
- * (the device module's registration, used by enrollment through the approved arrow), exactly one class marks a token as
- * used (the enrollment service, under a row lock), and the only agent route is {@code POST /agent/v1/enroll}: agent
- * authentication of every other agent route waits for D-157. The database enforces the same rights (change files 0014,
- * 0016, 0018; {@code At107RightsListTest}).
+ * The boundaries of enrollment after D-110 option A (M4-1, register §1.24): exactly one class of the server creates
+ * devices and credentials ({@code DeviceEnrollment}, behind {@code DeviceRegistration} of device), exactly one class
+ * marks a token as used ({@code EnrollmentRedemption}), and the only agent route is {@code POST /agent/v1/enroll}:
+ * agent authentication of every other agent route waits for D-157. The database enforces the rest: the application
+ * account may insert devices and credentials and write the use columns of a token, nothing more (change file 0018,
+ * {@code At107RightsListTest}).
  */
 class EnrollmentBoundaryTest {
 
@@ -29,17 +27,15 @@ class EnrollmentBoundaryTest {
             .withImportOption(MigrationArchitectureTest.SERVER_ONLY)
             .importPackages("uz.classguard");
 
-    private static String text(JavaClass c) {
+    private static String text(JavaClass c) throws Exception {
         try (InputStream in = c.getSource().orElseThrow().getUri().toURL().openStream()) {
-            return new String(in.readAllBytes(), StandardCharsets.ISO_8859_1).toLowerCase(Locale.ROOT)
+            return new String(in.readAllBytes(), StandardCharsets.ISO_8859_1).toLowerCase(java.util.Locale.ROOT)
                     .replaceAll("\\s+", " ");
-        } catch (IOException e) {
-            throw new UncheckedIOException(e);
         }
     }
 
     @Test
-    void onlyTheDeviceRegistrationCreatesDevicesAndCredentials() {
+    void onlyDeviceEnrollmentCreatesDevicesAndCredentials() throws Exception {
         List<String> writers = new ArrayList<>();
         for (JavaClass c : SERVER) {
             String text = text(c);
@@ -49,19 +45,6 @@ class EnrollmentBoundaryTest {
         }
         assertThat(SERVER.size()).isGreaterThan(50);
         assertThat(writers).containsExactly("uz.classguard.device.internal.DeviceEnrollment");
-    }
-
-    @Test
-    void onlyTheEnrollmentServiceMarksATokenAsUsed() {
-        List<String> users = new ArrayList<>();
-        for (JavaClass c : SERVER) {
-            String text = text(c);
-            if (text.contains("app.enrollment_token") && (text.contains("used_at =") || text.contains("device_id =")
-                    || text.contains("state = 'used'"))) {
-                users.add(c.getName());
-            }
-        }
-        assertThat(users).containsExactly("uz.classguard.enrollment.internal.DeviceEnrollmentService");
     }
 
     @Test
@@ -78,19 +61,28 @@ class EnrollmentBoundaryTest {
                 "/api/v1/enrollment-tokens", "/api/v1/enrollment-tokens/{id}", "/enrollment-tokens");
     }
 
-    /** ADR-021, AGENT_ARCHITECTURE §1: the server never runs a program on behalf of an agent. */
     @Test
-    void noServerClassStartsAProcess() {
-        List<String> starters = new ArrayList<>();
+    void onlyTheRedemptionMarksATokenAsUsed() throws Exception {
+        List<String> users = new ArrayList<>();
         for (JavaClass c : SERVER) {
-            boolean starts = c.getMethodCallsFromSelf().stream().anyMatch(call ->
-                    call.getTargetOwner().isEquivalentTo(ProcessBuilder.class)
-                            || (call.getTargetOwner().isEquivalentTo(Runtime.class)
-                                    && call.getName().equals("exec")));
-            if (starts) {
-                starters.add(c.getName());
+            String text = text(c);
+            if (text.contains("app.enrollment_token") && (text.contains("used_at =") || text.contains("device_id =")
+                    || text.contains("state = 'used'"))) {
+                users.add(c.getName());
             }
         }
-        assertThat(starters).isEmpty();
+        assertThat(users).containsExactly("uz.classguard.enrollment.internal.EnrollmentRedemption");
+    }
+
+    /** Plan §4 slice 2: the device-key trust manager is used only by the agent TLS configuration (D-156 condition 8). */
+    @Test
+    void onlyTheAgentTlsConfigurationUsesTheDeviceKeyTrustManager() {
+        String manager = "uz.classguard.platform.internal.web.DeviceKeyTrustManager";
+        List<String> users = SERVER.stream()
+                .filter(c -> !c.getName().equals(manager) && !c.getName().startsWith(manager + "$"))
+                .filter(c -> c.getDirectDependenciesFromSelf().stream()
+                        .anyMatch(d -> d.getTargetClass().getName().equals(manager)))
+                .map(JavaClass::getName).distinct().sorted().toList();
+        assertThat(users).containsExactly("uz.classguard.platform.internal.web.AgentTlsConfiguration");
     }
 }

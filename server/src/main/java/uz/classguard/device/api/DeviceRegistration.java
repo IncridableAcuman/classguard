@@ -1,77 +1,74 @@
 package uz.classguard.device.api;
 
+import java.time.Duration;
 import java.time.Instant;
 import java.util.Optional;
 import java.util.UUID;
 import uz.classguard.platform.api.StorageSession;
 
 /**
- * Creation of a device by enrollment (FR-DEV-002, D-110 A; approved arrow enrollment → device). Every method works
- * inside the caller's transaction, in the context of the token's organization; the row rules hide other organizations.
- * The credential is the device's own key, stored only as its fingerprint; the private key never reaches the server
- * (AC-05.2).
+ * Creation of devices by enrollment (FR-DEV-002, D-110 option A): enrollment, the higher module, uses this API of
+ * device (approved arrow enrollment → device). Every method works inside the caller's transaction in the context of
+ * the token's organization, so the device, its credential, the token use and their audit records are stored together
+ * or not at all (FR-AUD-004/4).
  */
 public interface DeviceRegistration {
 
-    /** Lifetime of a credential (FR-AGENT-004: "expired after 90 days: the device must enroll again"). */
-    java.time.Duration CREDENTIAL_LIFETIME = java.time.Duration.ofDays(90);
+    /** A credential ends 90 days after its start (FR-AGENT-004: "The credential expired after 90 days"). */
+    Duration CREDENTIAL_LIFETIME = Duration.ofDays(90);
 
     /**
-     * Basic facts sent by the agent at enrollment, already checked by the caller against {@link #checkFacts}.
+     * Basic facts sent by the agent at enrollment, and its key.
      *
-     * @param name host name, 1 to 255 characters without control characters
-     * @param os {@code linux}, {@code windows} or {@code macos}
-     * @param osVersion at most 100 characters, or {@code null}
-     * @param agentVersion 1 to 40 characters
-     * @param keyProtection how the private key is stored (FR-AGENT-002/3), {@code [a-z_]{1,40}}
+     * @param fingerprint SHA-256 hex of the device key's SubjectPublicKeyInfo
+     * @param keyProtection how the key is stored on the device (FR-AGENT-002/3), or {@code null} when not reported
      */
-    record Facts(String name, String os, String osVersion, String agentVersion, String keyProtection) {
+    record NewDevice(String name, String os, String osVersion, String agentVersion, String fingerprint,
+            String keyProtection) {
     }
 
-    /** A new or found device with its present credential. */
-    record Enrolled(UUID deviceId, String name, String fingerprint, Instant credentialExpiresAt) {
-    }
-
-    /**
-     * The device a used token created, with its state and its latest credential (also an ended one, so that a revoked
-     * device is recognized), as needed for a repeat (FR-DEV-002/4).
-     */
-    record Existing(UUID deviceId, String name, String state, String fingerprint, Instant credentialExpiresAt,
-            boolean credentialEnded) {
+    /** The pending device and its credential. */
+    record Registered(UUID deviceId, String fingerprint, Instant credentialExpiresAt) {
     }
 
     /**
-     * Creates a device in state {@code pending} (ownership corporate, FR-DEV-006/2; no group, no policy, FR-DEV-003/2)
-     * with one credential for {@code fingerprint}, and its first history entry.
+     * What enrollment needs to decide a repeat (FR-DEV-002/4, PA-11): the device state and whether the key is its
+     * present, not ended credential.
      */
-    Enrolled register(StorageSession session, Facts facts, String fingerprint, Instant now);
+    record Present(UUID deviceId, String state, boolean keyIsPresentCredential, Instant credentialExpiresAt) {
+    }
 
-    /** The device with this identity and its latest credential, if any. */
-    Optional<Existing> find(StorageSession session, UUID deviceId);
+    /** A fact is not acceptable; {@link #field()} names it. */
+    final class InvalidFact extends IllegalArgumentException {
+        private static final long serialVersionUID = 1L;
+        private final String field;
+
+        public InvalidFact(String field) {
+            super("device fact not acceptable: " + field);
+            this.field = field;
+        }
+
+        public String field() {
+            return field;
+        }
+    }
 
     /**
-     * The name of the first invalid field ({@code name}, {@code os}, {@code osVersion}, {@code agentVersion},
-     * {@code keyProtection}), or empty when all are valid. The same limits as the table checks.
+     * Checks and normalizes the facts without storing anything.
+     *
+     * @throws InvalidFact naming the first fact that is not acceptable
      */
-    static Optional<String> checkFacts(Facts f) {
-        if (f.name() == null || f.name().isEmpty() || f.name().length() > 255
-                || f.name().chars().anyMatch(Character::isISOControl) || !f.name().equals(f.name().strip())) {
-            return Optional.of("name");
-        }
-        if (f.os() == null || !java.util.Set.of("linux", "windows", "macos").contains(f.os())) {
-            return Optional.of("os");
-        }
-        if (f.osVersion() != null && (f.osVersion().length() > 100
-                || f.osVersion().chars().anyMatch(Character::isISOControl))) {
-            return Optional.of("osVersion");
-        }
-        if (f.agentVersion() == null || f.agentVersion().isEmpty() || f.agentVersion().length() > 40
-                || f.agentVersion().chars().anyMatch(Character::isISOControl)) {
-            return Optional.of("agentVersion");
-        }
-        if (f.keyProtection() == null || !f.keyProtection().matches("[a-z_]{1,40}")) {
-            return Optional.of("keyProtection");
-        }
-        return Optional.empty();
-    }
+    NewDevice check(NewDevice facts);
+
+    /**
+     * Creates the device as pending, ownership corporate (FR-DEV-002/3, FR-DEV-006), with its credential, a history
+     * entry and the record {@code device.enrolled}. The facts must have passed {@link #check}.
+     *
+     * @param enrolledWith the token used, named in the record (never its value)
+     */
+    Registered registerPending(StorageSession session, NewDevice facts, Instant now, UUID enrolledWith,
+            String requestId, String address);
+
+    /** The device's state and whether the key is its present credential; empty when the device does not exist. */
+    Optional<Present> present(StorageSession session, UUID deviceId, String fingerprint, Instant now);
 }

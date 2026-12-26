@@ -10,7 +10,7 @@ public enum CountedKind {
     COMBINED_START,
     /** Failures that start no waiting time (K-7) and are not recorded singly. */
     NO_WAIT,
-    /** Refused enrollments above the limit of single records (FR-DEV-002/3, FR-AUD-004/2, D-160). */
+    /** Refused enrollments above the limit of single records (FR-DEV-002/3, FR-AUD-004/2, D-160), apart from sign-in. */
     ENROLLMENT_REFUSED;
 
     String column() {

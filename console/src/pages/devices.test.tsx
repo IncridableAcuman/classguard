@@ -75,12 +75,33 @@ describe('device list', () => {
     expect(server.callsTo('GET /api/v1/devices').map((c) => c.query.get('cursor'))).toEqual([null, 'c2', null]);
   });
 
-  it('explains the real empty state: devices come only from enrollment by the agent', async () => {
+  it('explains the real empty state: devices come only from enrollment by an agent', async () => {
     base(page([]));
     renderAt('/devices');
     expect(await screen.findByText('No devices yet')).toBeInTheDocument();
-    expect(screen.getByRole('link', { name: 'enrollment token' })).toHaveAttribute('href', '/enrollment-tokens');
-    expect(screen.queryByRole('button', { name: /enrol/i })).not.toBeInTheDocument();
+    expect(screen.getByText(/after an agent enrolls them with an enrollment token/)).toBeInTheDocument();
+    // The console never creates a device itself.
+    expect(screen.queryByRole('button', { name: /^enrol/i })).not.toBeInTheDocument();
+  });
+
+  it('lists pending devices with one switch, explains them, and has its own empty state', async () => {
+    const server = base(page([device({ id: 'p-1', name: 'New-PC', state: 'pending', connection: 'never_connected',
+      lastSeen: null })]));
+    renderAt('/devices');
+    const user = userEvent.setup();
+    const pending = await screen.findByRole('button', { name: 'Pending enrollment' });
+    expect(pending).toHaveAttribute('aria-pressed', 'false');
+    await user.click(pending);
+    await waitFor(() => expect(server.callsTo('GET /api/v1/devices').at(-1)?.query.get('state')).toBe('pending'));
+    expect(screen.getByRole('button', { name: 'Pending enrollment' })).toHaveAttribute('aria-pressed', 'true');
+    expect(screen.getByRole('note')).toHaveTextContent(/wait for their first contact/);
+    expect(await screen.findByRole('link', { name: 'New-PC' })).toHaveAttribute('href', '/devices/p-1');
+  });
+
+  it('says when no device is pending', async () => {
+    base(page([]));
+    renderAt('/devices?state=pending');
+    expect(await screen.findByText('No pending devices')).toBeInTheDocument();
   });
 
   it('has a different empty state for filters, with a way to clear them', async () => {

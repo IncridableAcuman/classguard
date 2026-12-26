@@ -23,6 +23,10 @@ import org.testcontainers.utility.DockerImageName;
  * the same start file (database/postgres/entrypoint.sh), the same sign-in rules (pg_hba.conf, TLS only) and the
  * same setup (database/setup/roles.sql). Secrets are fake, random, and given as files, never as environment
  * values. Bound to 127.0.0.1 only. The test process needs Docker; the server never does (P3-15).
+ *
+ * <p>Without Docker: the system property {@value NativeCluster#PROPERTY} makes every instance a throwaway native
+ * PostgreSQL cluster with the same sign-in rules and setup ({@link NativeCluster}). Only {@link #exec} and
+ * {@link #container()} need the container; a test that uses them is then skipped (aborted), never passed.
  */
 public final class TestDatabase implements AutoCloseable {
 
@@ -38,11 +42,18 @@ public final class TestDatabase implements AutoCloseable {
 
     private final TestMaterial tls;
     private final GenericContainer<?> container;
+    private final Path nativeBin;
+    private NativeCluster cluster;
     private final int port;
 
     private TestDatabase(String serverName) {
         this.tls = TestMaterial.create().withTls(serverName);
         this.port = freePort();
+        this.nativeBin = NativeCluster.configured();
+        if (nativeBin != null) {
+            this.container = null;
+            return;
+        }
         String adminSecret = "fake-" + UUID.randomUUID() + UUID.randomUUID();
         @SuppressWarnings("resource")
         GenericContainer<?> c = new GenericContainer<>(DockerImageName.parse(IMAGE))
@@ -106,7 +117,24 @@ public final class TestDatabase implements AutoCloseable {
     }
 
     private void start() {
+        if (nativeBin != null) {
+            cluster = NativeCluster.started(nativeBin, port, tls.serverCertificate(), tls.serverKey(),
+                    DATABASE_DIR.resolve("postgres/pg_hba.conf"));
+            return;
+        }
         container.start();
+    }
+
+    /** True when this instance is a native cluster (no container). */
+    public boolean isNative() {
+        return cluster != null;
+    }
+
+    private void requireContainer(String what) {
+        if (cluster != null) {
+            throw new org.opentest4j.TestAbortedException(what + " needs the PostgreSQL container; skipped with "
+                    + NativeCluster.PROPERTY);
+        }
     }
 
     /** Runs database/setup/roles.sql as the administrator, through a file inside the container. */
@@ -181,6 +209,13 @@ public final class TestDatabase implements AutoCloseable {
     }
 
     private String runFile(byte[] sql, String database) {
+        if (cluster != null) {
+            ExecResult result = cluster.psql(database, new String(sql, StandardCharsets.UTF_8));
+            if (result.getExitCode() != 0) {
+                throw new IllegalStateException("psql failed: " + result.getStderr());
+            }
+            return result.getStdout().strip();
+        }
         String file = "/tmp/cg-" + UUID.randomUUID() + ".sql";
         container.copyFileToContainer(Transferable.of(sql, 0644), file);
         try {
@@ -197,6 +232,9 @@ public final class TestDatabase implements AutoCloseable {
 
     /** Runs SQL as the administrator without stopping the test on an error; returns the raw result. */
     public ExecResult psql(String database, String sql) {
+        if (cluster != null) {
+            return cluster.psql(database, "\\set VERBOSITY verbose\n" + sql);
+        }
         String file = "/tmp/cg-" + UUID.randomUUID() + ".sql";
         container.copyFileToContainer(Transferable.of(("\\set VERBOSITY verbose\n" + sql)
                 .getBytes(StandardCharsets.UTF_8), 0644), file);
@@ -209,6 +247,7 @@ public final class TestDatabase implements AutoCloseable {
 
     /** Runs a command as the PostgreSQL user inside the container. */
     public ExecResult exec(String... command) {
+        requireContainer("exec");
         try {
             return container.execInContainer(ExecConfig.builder().user("postgres").command(command).build());
         } catch (IOException e) {
@@ -236,25 +275,39 @@ public final class TestDatabase implements AutoCloseable {
     }
 
     public String containerId() {
+        requireContainer("containerId");
         return container.getContainerId();
     }
 
     public GenericContainer<?> container() {
+        requireContainer("container");
         return container;
     }
 
-    /** Stops the container (the data stays) and starts it again on the same port. */
+    /** Stops the container (the data stays) and starts it again on the same port; natively: the cluster. */
     public void stopContainer() {
+        if (cluster != null) {
+            cluster.stop();
+            return;
+        }
         container.getDockerClient().stopContainerCmd(container.getContainerId()).withTimeout(10).exec();
     }
 
     public void startContainer() {
+        if (cluster != null) {
+            cluster.start();
+            return;
+        }
         container.getDockerClient().startContainerCmd(container.getContainerId()).exec();
     }
 
     @Override
     public void close() {
-        container.stop();
+        if (cluster != null) {
+            cluster.close();
+        } else {
+            container.stop();
+        }
         tls.close();
     }
 

@@ -54,7 +54,7 @@ describe('enrollment tokens page', () => {
       token(),
       token({ id: 't-2', label: null, state: 'expired' }),
       token({ id: 't-3', state: 'cancelled', cancelledAt: '2026-12-25T09:30:00Z', cancelledByName: 'Olim Owner' }),
-      token({ id: 't-4', state: 'used', usedAt: '2026-12-25T09:20:00Z', deviceId: 'd-7' }),
+      token({ id: 't-4', state: 'used', usedAt: '2026-12-25T09:20:00Z', deviceId: 'd-9' }),
     ]);
     renderAt('/enrollment-tokens');
     const table = await screen.findByRole('table');
@@ -67,10 +67,10 @@ describe('enrollment tokens page', () => {
     expect(within(table).getAllByText('by Ilhom IT')).toHaveLength(4);
     // Open and expired tokens can be cancelled; used and cancelled ones cannot.
     expect(within(table).getAllByRole('button', { name: /^Cancel token/ })).toHaveLength(2);
-    // A used token links to the device it enrolled (FR-DEV-002, M4-1).
-    expect(within(table).getByRole('link', { name: 'View enrolled device' })).toHaveAttribute('href', '/devices/d-7');
-    expect(within(table).getAllByRole('link', { name: 'View enrolled device' })).toHaveLength(1);
-    expect(screen.getByText(/the device then appears as pending under Devices/)).toBeInTheDocument();
+    expect(screen.getByText(/Creating a token does not enroll any device by itself/)).toBeInTheDocument();
+    // A used token links to the device it enrolled.
+    expect(within(table).getByRole('link', { name: 'Device enrolled with token Room 101' }))
+      .toHaveAttribute('href', '/devices/d-9');
   });
 
   it('creates tokens, shows each value once with a warning, and forgets them when hidden', async () => {

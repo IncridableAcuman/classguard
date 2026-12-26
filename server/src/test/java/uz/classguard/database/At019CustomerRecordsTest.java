@@ -58,7 +58,26 @@ class At019CustomerRecordsTest {
             "INSERT INTO app.organization_audit_window (organization_id, window_start, first_at, last_at)"
                     + " VALUES (?, " + WINDOW + ", " + WINDOW + ", " + WINDOW + ")",
             "INSERT INTO app.organization_audit_window_account (organization_id, window_start, account_id)"
-                    + " VALUES (?, " + WINDOW + ", gen_random_uuid())");
+                    + " VALUES (?, " + WINDOW + ", gen_random_uuid())",
+            // Device and policy tables (0013 to 0015, 0018): rows that point to another row fail on their keys too,
+            // but the row rule refuses first, in both contexts.
+            "INSERT INTO app.device (organization_id, id, name, os, state, ownership, created_at, suspected_copy,"
+                    + " revision) VALUES (?, gen_random_uuid(), 'D', 'linux', 'pending', 'corporate', " + NOW
+                    + ", false, 1)",
+            "INSERT INTO app.device_credential (organization_id, id, device_id, fingerprint, started_at)"
+                    + " VALUES (?, gen_random_uuid(), gen_random_uuid(), '" + HASH + "', " + NOW + ")",
+            "INSERT INTO app.device_event (organization_id, id, device_id, occurred_at, type, summary)"
+                    + " VALUES (?, gen_random_uuid(), gen_random_uuid(), " + NOW + ", 'enrolled', 'S')",
+            "INSERT INTO app.device_group_member (organization_id, group_id, device_id, added_at)"
+                    + " VALUES (?, gen_random_uuid(), gen_random_uuid(), " + NOW + ")",
+            "INSERT INTO app.policy_version (organization_id, policy_id, version, published_at, published_by,"
+                    + " published_by_name, firewall) VALUES (?, gen_random_uuid(), 1, " + NOW
+                    + ", gen_random_uuid(), 'X', true)",
+            "INSERT INTO app.policy_assignment (organization_id, policy_id, group_id, assigned_at)"
+                    + " VALUES (?, gen_random_uuid(), gen_random_uuid(), " + NOW + ")",
+            "INSERT INTO app.password_reset (organization_id, id, user_id, started_by, token_hash, reason,"
+                    + " started_at, expires_at, state) VALUES (?, gen_random_uuid(), gen_random_uuid(),"
+                    + " gen_random_uuid(), '" + HASH + "', 'R', " + NOW + ", " + NOW + " + interval '1 hour', 'open')");
 
     /** Platform tables: closed in an organization context (§3). */
     private static final List<String> PLATFORM_TABLES = List.of("app.operator_account", "app.operator_session",
@@ -110,7 +129,11 @@ class At019CustomerRecordsTest {
                 + " + (SELECT count(*) FROM audit.organization_record) + (SELECT count(*) FROM app.user_account)"
                 + " + (SELECT count(*) FROM app.user_session) + (SELECT count(*) FROM app.user_known_browser)"
                 + " + (SELECT count(*) FROM app.organization_audit_window)"
-                + " + (SELECT count(*) FROM app.organization_audit_window_account);"))
+                + " + (SELECT count(*) FROM app.organization_audit_window_account)"
+                + " + (SELECT count(*) FROM app.device) + (SELECT count(*) FROM app.device_credential)"
+                + " + (SELECT count(*) FROM app.device_event) + (SELECT count(*) FROM app.device_group_member)"
+                + " + (SELECT count(*) FROM app.policy_version) + (SELECT count(*) FROM app.policy_assignment)"
+                + " + (SELECT count(*) FROM app.password_reset);"))
                 .isEqualTo("0");
     }
 

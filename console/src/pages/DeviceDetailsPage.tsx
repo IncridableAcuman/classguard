@@ -2,7 +2,7 @@ import { useState } from 'react';
 import { Link, useParams } from 'react-router';
 import { api } from '../api/endpoints';
 import { ApiError, describeError } from '../api/client';
-import type { DeviceDetails } from '../api/types';
+import type { Credential, DeviceDetails } from '../api/types';
 import { useAuth } from '../auth/AuthContext';
 import { useLoad } from '../components/useLoad';
 import { ErrorState, Loading } from '../components/States';
@@ -80,13 +80,6 @@ export function DeviceDetailsPage() {
         )}
       </div>
 
-      {d.state === 'pending' && (
-        <div className="notice" role="status">
-          <strong>Waiting for the first heartbeat.</strong> The agent enrolled this device with an enrollment token. It
-          becomes active when the server accepts its first heartbeat.
-        </div>
-      )}
-
       {d.suspectedCopy && (
         <div className="notice notice-warning" role="alert">
           <strong>Possible copy.</strong> The server saw signs that this device's credential is used by a copied
@@ -94,6 +87,14 @@ export function DeviceDetailsPage() {
           {d.possibleEarlierDevice && (
             <> Possible earlier device: <Link to={`/devices/${d.possibleEarlierDevice}`}>open</Link>.</>
           )}
+        </div>
+      )}
+
+      {d.state === 'pending' && (
+        <div className="notice" role="note">
+          <strong>Enrolled, waiting for the first contact.</strong> This device enrolled with an enrollment token. It
+          becomes active with its first heartbeat, which the server does not accept yet (D-157); until then it receives
+          no policy and no task.
         </div>
       )}
 
@@ -105,9 +106,10 @@ export function DeviceDetailsPage() {
             <dt>Device ID</dt><dd className="mono">{d.id}</dd>
             <dt>Operating system</dt><dd>{osLabel(d.os)}{d.osVersion ? ` ${d.osVersion}` : ''}</dd>
             <dt>Agent version</dt><dd>{d.agentVersion ?? <NotReported />}</dd>
+            <dt>Key protection</dt><dd>{d.keyProtection ?? <NotReported />}</dd>
           </dl>
         </div>
-        <CredentialCard device={d} />
+        <CredentialCard credential={d.credential} />
         <div className="card">
           <h2>Connection</h2>
           <dl className="facts">
@@ -189,44 +191,48 @@ export function DeviceDetailsPage() {
   );
 }
 
-/** Credential status (FR-AGENT-002/3, FR-AGENT-004): the device's own key, known to the server only by fingerprint. */
-export function credentialStatus(d: DeviceDetails, now: Date = new Date()): { label: string; tone: string } {
-  if (d.state === 'revoked' || d.state === 'retired') return { label: 'Ended', tone: 'badge-muted' };
-  if (!d.keyFingerprint || !d.credentialExpiresAt) return { label: 'None', tone: 'badge-muted' };
-  if (new Date(d.credentialExpiresAt).getTime() <= now.getTime()) return { label: 'Expired', tone: 'badge-warning' };
-  return { label: 'Valid', tone: 'badge-success' };
-}
-
-/** The fingerprint in groups of four, so that it can be compared with the agent's status output. */
-export function groupedFingerprint(fingerprint: string): string {
-  return fingerprint.match(/.{1,4}/g)?.join(' ') ?? fingerprint;
-}
-
-function CredentialCard({ device: d }: { device: DeviceDetails }) {
-  const status = credentialStatus(d);
-  return (
-    <div className="card">
-      <h2>Credential</h2>
-      <dl className="facts">
-        <dt>Status</dt><dd><span className={`badge ${status.tone}`}>{status.label}</span></dd>
-        <dt>Key protection</dt><dd>{d.keyProtection ?? <NotReported />}</dd>
-        <dt>Key fingerprint</dt>
-        <dd className="mono small" aria-label="Key fingerprint">
-          {d.keyFingerprint ? groupedFingerprint(d.keyFingerprint) : <span className="muted">None</span>}
-        </dd>
-        <dt>Issued</dt><dd>{dateTime(d.credentialStartedAt)}</dd>
-        <dt>Valid until</dt><dd>{dateTime(d.credentialExpiresAt)}</dd>
-      </dl>
-      <p className="muted small">
-        The device proves its identity with its own private key, which never leaves the device. The server keeps only
-        the SHA-256 fingerprint of the public key. After the credential ends, the device must enroll again.
-      </p>
-    </div>
-  );
-}
-
 function NotReported() {
   return <span className="muted">Not reported</span>;
 }
 
 export type { DeviceDetails };
+
+const CREDENTIAL_STATES: Record<Credential['state'], string> = {
+  valid: 'Valid',
+  expired: 'Expired',
+  ended: 'Ended',
+};
+
+/**
+ * Metadata of the device credential (SRS §7.1 DeviceCredential, FR-AGENT-002/3): the SHA-256 fingerprint of the
+ * device key, never the key; the private key never leaves the device (AC-05.2).
+ */
+function CredentialCard({ credential }: { credential: Credential | null }) {
+  return (
+    <div className="card">
+      <h2>Credential</h2>
+      {credential ? (
+        <dl className="facts">
+          <dt>State</dt>
+          <dd>
+            <span className={`badge badge-credential-${credential.state}`}>{CREDENTIAL_STATES[credential.state]}</span>
+          </dd>
+          <dt>Key fingerprint (SHA-256)</dt>
+          <dd className="mono wrap" aria-label="Key fingerprint">{credential.fingerprint}</dd>
+          <dt>Key protection</dt><dd>{credential.keyProtection ?? <NotReported />}</dd>
+          <dt>Issued</dt><dd>{dateTime(credential.startedAt)}</dd>
+          <dt>Expires</dt><dd>{dateTime(credential.expiresAt)}</dd>
+          <dt>First used</dt><dd>{credential.firstUsedAt ? dateTime(credential.firstUsedAt) : 'Not yet'}</dd>
+          {credential.endedAt && (
+            <>
+              <dt>Ended</dt>
+              <dd>{dateTime(credential.endedAt)}{credential.endReason ? ` (${credential.endReason})` : ''}</dd>
+            </>
+          )}
+        </dl>
+      ) : (
+        <p className="muted">No credential recorded.</p>
+      )}
+    </div>
+  );
+}

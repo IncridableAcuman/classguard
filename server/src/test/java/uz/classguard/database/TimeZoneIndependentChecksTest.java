@@ -11,7 +11,8 @@ import uz.classguard.support.TestDatabase;
  * Table checks never depend on the session time zone (change file 0019). For {@code timestamptz}, PostgreSQL adds an
  * interval of days, months or years in the session's time zone, which the JDBC driver takes from the JVM; across a change
  * of daylight saving time "+ 90 days" is then not 90 × 24 hours, while the server writes exact durations. Such a check
- * refused valid rows (sign-in and enrollment failed with the JVM in America/New_York). Lifetimes are written in hours.
+ * refused valid rows (sign-in failed with the JVM in America/New_York). Lifetimes are written in hours; a device
+ * credential's end is computed, not stored.
  */
 class TimeZoneIndependentChecksTest {
 
@@ -46,13 +47,11 @@ class TimeZoneIndependentChecksTest {
                 SELECT n.nspname || '.' || t.relname || ' ' || c.conname
                   FROM pg_constraint c JOIN pg_class t ON t.oid = c.conrelid
                   JOIN pg_namespace n ON n.oid = t.relnamespace
-                 WHERE c.conname IN ('device_credential_lifetime', 'user_known_browser_lifetime',
-                                     'operator_known_browser_lifetime')
+                 WHERE c.conname IN ('user_known_browser_lifetime', 'operator_known_browser_lifetime')
                    AND pg_get_constraintdef(c.oid) LIKE '%''2160:00:00''::interval%'
                  ORDER BY 1;
                 """);
         assertThat(out.strip().split("\n")).containsExactly(
-                "app.device_credential device_credential_lifetime",
                 "app.operator_known_browser operator_known_browser_lifetime",
                 "app.user_known_browser user_known_browser_lifetime");
     }

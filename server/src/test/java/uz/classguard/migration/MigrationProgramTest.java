@@ -72,8 +72,8 @@ class MigrationProgramTest {
               FROM app.databasechangelog
             ORDER BY 1;""";
 
-    /** Change sets of the product change log (files 0001, 0002, 0003 with two, 0004, 0005, 0006). */
-    private static final int CHANGE_SETS = 11;
+    /** Change sets of the product change log (files 0001 to 0018; 0003 has two). */
+    private static final int CHANGE_SETS = 20;
 
     private static TestDatabase database;
     private static TestMaterial material;
@@ -101,9 +101,10 @@ class MigrationProgramTest {
 
     /** Removes everything the change files made, as the one-time setup leaves it (admin only). */
     private static void resetToSetup() {
+        // Every early lookup of the change files lives in schema lookup (roles.sql makes the schema, not them).
         database.admin("classguard", "DROP SCHEMA app CASCADE; DROP SCHEMA audit CASCADE;"
-                + " DROP FUNCTION IF EXISTS lookup.sign_in_account(text, text), lookup.user_session(text),"
-                + " lookup.user_known_browser(text);");
+                + " DO $$ DECLARE f regprocedure; BEGIN FOR f IN SELECT p.oid::regprocedure FROM pg_proc p"
+                + " WHERE p.pronamespace = 'lookup'::regnamespace LOOP EXECUTE 'DROP FUNCTION ' || f; END LOOP; END $$;");
         database.setup();
     }
 

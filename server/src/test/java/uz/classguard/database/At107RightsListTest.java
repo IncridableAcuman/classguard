@@ -235,24 +235,16 @@ class At107RightsListTest {
                         "lookup column invitation.organization_id", "lookup column invitation.id",
                         "lookup column invitation.token_hash", "lookup column invitation.state",
                         "lookup column invitation.expires_at",
+                        // M4-1 (change file 0018): token by hash; no lookup of credentials across organizations.
+                        "function lookup.enrollment_token(text) owner=classguard_lookup_owner definer=true"
+                                + " execute=classguard_app public=false",
+                        "lookup column enrollment_token.organization_id", "lookup column enrollment_token.id",
+                        "lookup column enrollment_token.token_hash",
                         "function lookup.password_reset(text) owner=classguard_lookup_owner definer=true"
                                 + " execute=classguard_app public=false",
                         "lookup column password_reset.organization_id", "lookup column password_reset.id",
                         "lookup column password_reset.token_hash", "lookup column password_reset.state",
                         "lookup column password_reset.expires_at",
-                        // Change file 0018 (M4-1): enrollment by token hash, device key by fingerprint.
-                        "function lookup.enrollment_token(text) owner=classguard_lookup_owner definer=true"
-                                + " execute=classguard_app public=false",
-                        "lookup column enrollment_token.organization_id", "lookup column enrollment_token.id",
-                        "lookup column enrollment_token.token_hash", "lookup column enrollment_token.state",
-                        "lookup column enrollment_token.expires_at",
-                        "function lookup.device_credential(text) owner=classguard_lookup_owner definer=true"
-                                + " execute=classguard_app public=false",
-                        "lookup column device_credential.organization_id", "lookup column device_credential.id",
-                        "lookup column device_credential.device_id", "lookup column device_credential.fingerprint",
-                        "lookup column device_credential.ended_at", "lookup column device_credential.expires_at",
-                        "lookup column device.organization_id", "lookup column device.id",
-                        "lookup column device.state",
                         // Written exception (§3.4): the function owner may bypass row rules, only these columns.
                         "lookup column organization.id", "lookup column organization.display_name",
                         "lookup column organization.sign_in_name",

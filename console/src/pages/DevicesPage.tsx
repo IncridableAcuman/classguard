@@ -13,8 +13,8 @@ const PAGE_SIZE = 50;
 
 /**
  * Device list (FR-ADM-001, GET /api/v1/devices). Filters and sort live in the address, so a view can be shared and
- * reloaded. Devices come only from enrollment by the agent (POST /agent/v1/enroll, D-110 A); the console never
- * creates any.
+ * reloaded. Devices come only from enrollment by an agent with a token (FR-DEV-002); the console never creates any.
+ * "Pending" devices have enrolled and wait for their first contact.
  */
 export function DevicesPage() {
   const [params, setParams] = useSearchParams();
@@ -87,6 +87,10 @@ export function DevicesPage() {
           options={[['', 'Any group'], ...(groups.data?.items ?? []).map((g) => [g.id, g.name] as [string, string])]} />
         <Select label="Sort" value={filter.sort ?? 'name'} onChange={(v) => update('sort', v === 'name' ? '' : v)}
           options={[['name', 'Name (A–Z)'], ['lastSeen', 'Last seen (newest)']]} />
+        <button type="button" className="button button-quiet" aria-pressed={filter.state === 'pending'}
+          onClick={() => update('state', filter.state === 'pending' ? '' : 'pending')}>
+          Pending enrollment
+        </button>
         {filtered && (
           <button
             type="button"
@@ -100,6 +104,13 @@ export function DevicesPage() {
           </button>
         )}
       </div>
+      {filter.state === 'pending' && (
+        <p className="notice" role="note">
+          Pending devices have enrolled with a token and wait for their first contact. A device becomes active with
+          its first heartbeat, which the server does not accept yet (D-157): until then every enrolled device stays
+          pending.
+        </p>
+      )}
       {filter.groupId && (
         <p className="muted">Showing members of group <strong>{groupName ?? filter.groupId}</strong>.</p>
       )}
@@ -109,12 +120,16 @@ export function DevicesPage() {
       ) : page.error ? (
         <ErrorState message={describeError(page.error)} onRetry={page.reload} />
       ) : page.data && page.data.items.length === 0 ? (
-        filtered ? (
+        filter.state === 'pending' && !filter.search && !filter.connection && !filter.os && !filter.groupId ? (
+          <EmptyState title="No pending devices">
+            A device appears here as pending when an agent enrolls it with one of your enrollment tokens.
+          </EmptyState>
+        ) : filtered ? (
           <EmptyState title="No device matches these filters">Change or clear the filters.</EmptyState>
         ) : (
           <EmptyState title="No devices yet">
-            Devices appear here, first as pending, after the ClassGuard agent on a computer enrolls with an{' '}
-            <Link to="/enrollment-tokens">enrollment token</Link>.
+            Devices appear here after an agent enrolls them with an enrollment token. Create tokens on the
+            Enrollment tokens page.
           </EmptyState>
         )
       ) : page.data ? (

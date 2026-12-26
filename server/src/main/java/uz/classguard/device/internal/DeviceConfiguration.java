@@ -27,10 +27,10 @@ class DeviceConfiguration {
         return new DeviceGroups(storage, audit, storageState, policies, Clock.systemUTC());
     }
 
-    /** Creation of devices by enrollment (approved arrow enrollment → device, FR-DEV-002, D-110 A). */
+    /** Creation of pending devices by enrollment (approved arrow enrollment → device, D-110 option A). */
     @Bean
-    uz.classguard.device.api.DeviceRegistration deviceRegistration() {
-        return new DeviceEnrollment();
+    uz.classguard.device.api.DeviceRegistration deviceRegistration(AuditLog audit) {
+        return new DeviceEnrollment(audit);
     }
 
     /** Read access of policy to static groups (approved arrow policy → device, FR-POL-002). */

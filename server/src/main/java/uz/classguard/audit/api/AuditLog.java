@@ -34,18 +34,26 @@ public interface AuditLog {
     StoredAuditRecord recordInPlatform(StorageSession session, AuditRecord record);
 
     /**
-     * FR-AUD-004/1: stores a single failure record only while the log of the session's context has fewer than
-     * {@code perHour} records of the same family in the present UTC hour and fewer than {@code perDay} in the present
-     * UTC day. Two families have their own count: failed sign-ins (actions starting with {@code signin.}, except
-     * success) and refused enrollments ({@code enrollment.refused}, D-160). The chain is locked first, so the limit also
-     * holds for parallel requests (criterion 7).
-     *
-     * @throws IllegalArgumentException for an action of neither family
+     * FR-AUD-004/1: stores a single record of a failed sign-in only while the log of the session's context has fewer
+     * than {@code perHour} such records in the present UTC hour and fewer than {@code perDay} in the present UTC day
+     * (actions starting with {@code signin.}, except success). The chain is locked first, so the limit also holds for
+     * parallel requests (criterion 7).
      *
      * @return the stored record, or empty when the limit is reached (the caller then counts the event)
      */
     java.util.Optional<StoredAuditRecord> recordFailureWithinLimit(StorageSession session, AuditRecord record,
             int perHour, int perDay);
+
+    /**
+     * As {@link #recordFailureWithinLimit(StorageSession, AuditRecord, int, int)}, for the records of one
+     * {@link FailureFamily} (the record's action must belong to it). Each family has its own limit per log.
+     *
+     * @throws IllegalArgumentException if the action does not belong to the family
+     */
+    default java.util.Optional<StoredAuditRecord> recordFailureWithinLimit(StorageSession session, AuditRecord record,
+            FailureFamily family, int perHour, int perDay) {
+        throw new UnsupportedOperationException("failure families are not supported by this audit log");
+    }
 
     /**
      * FR-AUD-004/2, /3: counts one event in the 15-minute UTC window of the session's log. The first event of a
