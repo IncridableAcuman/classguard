@@ -398,3 +398,13 @@ up to date (`MigrationProgramTest`, At019, `TenantIsolationTest`, `DeviceDirecto
 731 tests, 0 failed, 3 skipped (need the container); console Vitest 90/90; Playwright 32/32, no token or key in the log.
 Record: `M4_1_DEVICE_ENROLLMENT.md`. Decision statuses unchanged (PA-11 open); the suspended-organization refusal and
 the repeat without record need PO confirmation. Not accepted.
+
+### Time-zone independent lifetimes (2026-12-26)
+
+Fix for the HIGH finding of the M4-1 audit: change file 0019 (structure version 19) writes the 90-day checks of known
+browsers (0005, older than M4-1) as 2160 hours, so they no longer depend on the session time zone. Before: with the JVM
+in `America/New_York`, sign-in gave 503 across a change of daylight saving time. Device credentials need no change in
+the unified build (main): their end is computed in Java (`started_at` + 90 days), not stored, so the
+`device_credential_lifetime` part of the first version of 0019 (written on `feat/part1`, where `expires_at` was stored)
+was dropped when `main` was merged into `feat/part1`. `TimeZoneIndependentChecksTest` refuses any check with a day,
+month or year interval; it runs on native PostgreSQL (`-Pclassguard.test.native-postgres`).

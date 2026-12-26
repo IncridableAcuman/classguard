@@ -27,6 +27,8 @@ Not built (open decisions): heartbeat and activation (D-157), `agentAddress` (D-
 the Go agent (M4-2). Not ported from `feat/part1`: `AgentTlsTest` (full-server TLS test); the TLS behaviour is covered
 by `AgentTlsNameTest`, `DeviceKeyTrustManagerTest` and the E2E run.
 
+**Time-zone fix (2026-12-26, change file 0019, structure version 19).** `+ interval '90 days'` in a table check depends on the session time zone (the JDBC driver takes it from the JVM): across a change of daylight saving time it is 2159 or 2161 hours, while the server writes exactly 2160. This hit the known-browser checks of 0005 (sign-in 503 with the JVM in `America/New_York`); 0019 rewrites them in hours (`user_known_browser_lifetime`, `operator_known_browser_lifetime`). The credential's end is computed, not stored, so no credential check exists. `TimeZoneIndependentChecksTest` refuses any check with a day, month or year interval.
+
 ## 2. Checks (2026-12-26, no Docker)
 
 | Check | Result |
