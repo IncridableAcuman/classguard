@@ -79,7 +79,8 @@ public final class ConsoleSessions implements ConsoleAuthentication {
             return Optional.empty();
         }
         return storage.inOrganization(open.organization(), Access.READ_WRITE, s -> {
-            Optional<Row> account = s.queryOne("SELECT u.name, u.state, " + UserGrants.COLUMNS + UserGrants.JOIN
+            Optional<Row> account = s.queryOne("SELECT u.name, u.state, u.password_change_required, "
+                    + UserGrants.COLUMNS + UserGrants.JOIN
                     + " WHERE u.id = ?", open.user());
             boolean organizationActive = organizations.current(s).map(OrganizationSummary::active).orElse(false);
             if (account.isEmpty() || !"active".equals(account.get().getString("state")) || !organizationActive) {
@@ -95,7 +96,8 @@ public final class ConsoleSessions implements ConsoleAuthentication {
             UserGrants.Grant grant = UserGrants.fromRow(s, open.user(), account.get());
             return Optional.of(new ConsolePrincipal(open.organization(), open.user(),
                     account.get().getString("name"), open.session(), grant.permissions(), endsAt,
-                    open.lastVerifiedAt(), UserGrants.reach(s, open.user(), grant)));
+                    open.lastVerifiedAt(), UserGrants.reach(s, open.user(), grant),
+                    Boolean.TRUE.equals(account.get().getBoolean("password_change_required"))));
         });
     }
 

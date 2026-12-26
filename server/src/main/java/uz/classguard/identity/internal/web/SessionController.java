@@ -152,6 +152,8 @@ class SessionController {
             scope.put("rooms", principal.scope().rooms().stream().map(Object::toString).sorted().toList());
             answer.put("scope", scope);
             answer.put("sessionEndsAt", principal.endsAt().toString());
+            // PO 2026-12-26: still the administrator's one-time password; the console asks for an own one first.
+            answer.put("passwordChangeRequired", principal.passwordChangeRequired());
             answer.put("notices", java.util.List.of());
             return ResponseEntity.ok(answer);
         }).orElseGet(() -> ResponseEntity.status(HttpStatus.UNAUTHORIZED)

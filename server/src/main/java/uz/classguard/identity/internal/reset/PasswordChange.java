@@ -18,6 +18,7 @@ import uz.classguard.organization.api.InvalidInput;
 import uz.classguard.platform.api.Access;
 import uz.classguard.platform.api.AuditStorageState;
 import uz.classguard.platform.api.ConsoleAuthentication.ConsolePrincipal;
+import uz.classguard.platform.api.Row;
 import uz.classguard.platform.api.Storage;
 import uz.classguard.platform.api.StorageSession;
 
@@ -44,6 +45,10 @@ public class PasswordChange {
         }
 
         record Busy() implements Result {
+        }
+
+        /** The first change, but the account has an own password already. */
+        record NotRequired() implements Result {
         }
     }
 
@@ -138,6 +143,69 @@ public class PasswordChange {
                     java.util.Map.of(), now);
         }
         return new Result.Changed(sessions);
+    }
+
+    /**
+     * {@code PUT /api/v1/me/initial-password} (PO decision 2026-12-26): a user who signed in with the administrator's
+     * one-time password sets an own one. Needs the one-time password again and a new password that differs from it;
+     * clears {@code password_change_required}. This session stays (it was opened with the second factor); every other
+     * session of the account ends. Recorded as {@code user.password_set}, with a security notice.
+     */
+    public Result initial(ConsolePrincipal principal, String currentPassword, String newPassword, String requestId,
+            String networkAddress) {
+        if (principal == null || principal.organization() == null) {
+            throw new IllegalStateException("first password change without a user session");
+        }
+        if (currentPassword == null || currentPassword.isEmpty() || currentPassword.length() > 1024) {
+            throw new InvalidInput("currentPassword");
+        }
+        if (!PasswordRule.acceptable(newPassword) || newPassword.equals(currentPassword)) {
+            throw new InvalidInput("newPassword");
+        }
+        storageState.refuseOrdinaryChange();
+        Optional<Row> stored = storage.inOrganization(principal.organization(), Access.READ_ONLY, s -> s.queryOne(
+                "SELECT password_hash, password_change_required FROM app.user_account WHERE id = ?",
+                principal.actor()));
+        if (stored.isEmpty()) {
+            throw new IllegalStateException("first password change: account of the session not found");
+        }
+        if (!Boolean.TRUE.equals(stored.get().getBoolean("password_change_required"))) {
+            return new Result.NotRequired();
+        }
+        String checkedHash = stored.get().getString("password_hash");
+        String newHash;
+        try {
+            if (!gate.run(() -> hashing.matches(currentPassword, checkedHash))) {
+                return new Result.WrongCurrentPassword();
+            }
+            newHash = gate.run(() -> hashing.hash(newPassword));
+        } catch (PasswordGate.Overloaded e) {
+            return new Result.Busy();
+        }
+        Instant now = clock.instant().truncatedTo(ChronoUnit.MICROS);
+        return storage.inOrganization(principal.organization(), Access.READ_WRITE, s -> {
+            Optional<String> locked = storedHash(s, "app.user_account", principal.actor(), true);
+            if (locked.isEmpty() || !locked.get().equals(checkedHash)) {
+                return new Result.WrongCurrentPassword();
+            }
+            int changed = s.update("UPDATE app.user_account SET password_hash = ?, password_change_required = false,"
+                    + " revision = revision + 1 WHERE id = ? AND password_change_required", newHash, principal.actor());
+            if (changed != 1) {
+                return new Result.NotRequired();
+            }
+            int sessions = s.update("UPDATE app.user_session SET ended_at = greatest(?, started_at), end_reason = ?"
+                    + " WHERE user_id = ? AND id <> ? AND ended_at IS NULL", now, "password_changed",
+                    principal.actor(), principal.session());
+            TreeMap<String, String> details = new TreeMap<>();
+            details.put("sessions_ended", Integer.toString(sessions));
+            details.put("end_reason", "password_changed");
+            audit.recordInOrganization(s, new AuditRecord(requestId, ActorKind.USER, principal.actor(),
+                    principal.actorName(), networkAddress, "user.password_set", AuditResult.SUCCESS, "user",
+                    principal.actor(), null, details));
+            SecurityNotices.add(s, principal.organization(), java.util.List.of(principal.actor()),
+                    SecurityNotices.PASSWORD_CHANGED, java.util.Map.of(), now);
+            return new Result.Changed(sessions);
+        });
     }
 
     /** Fixed table names only; the identity is a placeholder. */

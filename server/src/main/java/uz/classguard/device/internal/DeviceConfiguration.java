@@ -83,8 +83,22 @@ class DeviceConfiguration {
 
     /** Alerts on devices and their job (map section 12). */
     @Bean(destroyMethod = "close")
-    DeviceAlerts deviceAlerts(Storage storage, AuditLog audit, AuditStorageState storageState) {
-        return DeviceAlerts.started(storage, audit, storageState, Clock.systemUTC());
+    DeviceAlerts deviceAlerts(Storage storage, AuditLog audit, AuditStorageState storageState,
+            uz.classguard.platform.api.UserNotices notices, AlertMail mail) {
+        return DeviceAlerts.started(storage, audit, storageState, notices, mail, Clock.systemUTC());
+    }
+
+    /** E-mail of alerts (map 12.7, D-218): the password key is derived from the server key file of D-105. */
+    @Bean
+    AlertMail alertMail(Storage storage, AuditLog audit, AuditStorageState storageState,
+            uz.classguard.platform.api.ServerKeys keys) {
+        byte[] key = keys.signInFailureKey();
+        try {
+            return new AlertMail(storage, audit, storageState, MailPasswordCipher.derivedFrom(key), new SmtpClient(),
+                    Clock.systemUTC());
+        } finally {
+            java.util.Arrays.fill(key, (byte) 0);
+        }
     }
 
     /** Unwanted software: patterns and findings (APP-01, application map 9.6). */

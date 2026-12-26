@@ -57,4 +57,5 @@
     <include file="0045-inquiry.sql" relativeToChangelogFile="true"/>
     <include file="0046-alert-email-escalation.sql" relativeToChangelogFile="true"/>
     <include file="0047-security-incident.sql" relativeToChangelogFile="true"/>
+    <include file="0048-temporary-password.sql" relativeToChangelogFile="true"/>
 </databaseChangeLog>

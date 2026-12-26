@@ -24,6 +24,7 @@ export const SECURITY_LABELS: Record<string, { label: string; hint: string }> = 
   'device.suspected_copy': { label: 'Suspected copies', hint: 'A computer credential used by a copied system' },
   'device.revoked': { label: 'Revoked computers', hint: 'Trust in a computer ended' },
   'user.factor_reset': { label: 'Second factor resets', hint: 'An owner reset a user’s second factor' },
+  'user.password_reset': { label: 'One-time passwords reissued', hint: 'An administrator gave a user a new one-time password' },
   'user.password_reset_started': { label: 'Password resets started', hint: 'An owner started a reset' },
   'user.password_reset_completed': { label: 'Password resets completed', hint: 'A user set a new password by a reset' },
   'user.sessions_ended': { label: 'Sessions ended', hint: 'Sessions ended by an owner or by the user' },

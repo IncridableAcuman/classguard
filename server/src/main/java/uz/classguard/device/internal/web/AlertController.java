@@ -25,16 +25,17 @@ import uz.classguard.platform.api.RequestNumber;
 /**
  * Alert routes (map section 12). {@code GET /api/v1/alerts?state=open|closed}: alerts of reached devices with the
  * reader's number of new ones; {@code POST /api/v1/alerts/{id}/acknowledge} (409 {@code state_conflict} once closed);
- * {@code GET/PUT /api/v1/alert-settings}: kinds the organization does not raise (409 {@code old_revision});
- * {@code GET/PUT /api/v1/me/alert-preferences}: kinds the user does not count as new.
+ * {@code GET/PUT /api/v1/alert-settings}: kinds the organization does not raise and the escalation delay (409
+ * {@code old_revision}); {@code GET/PUT /api/v1/me/alert-preferences}: kinds the user does not count as new and
+ * whether the user gets alert e-mails.
  */
 @RestController
 class AlertController {
 
-    record SettingsBody(List<String> disabledKinds, Long revision) {
+    record SettingsBody(List<String> disabledKinds, Integer escalateAfterMinutes, Long revision) {
     }
 
-    record PreferencesBody(List<String> mutedKinds) {
+    record PreferencesBody(List<String> mutedKinds, Boolean email) {
     }
 
     private final DeviceAlerts alerts;
@@ -63,6 +64,7 @@ class AlertController {
             m.put("closedAt", DeviceAnswers.time(a.closedAt()));
             m.put("acknowledgedAt", DeviceAnswers.time(a.acknowledgedAt()));
             m.put("acknowledgedByName", a.acknowledgedByName());
+            m.put("escalatedAt", DeviceAnswers.time(a.escalatedAt()));
             return m;
         }).toList());
         answer.put("fresh", listing.fresh());
@@ -91,13 +93,13 @@ class AlertController {
         if (body == null) {
             return DeviceAnswers.malformed();
         }
-        return answer(alerts.changeSettings(principal, body.disabledKinds(), body.revision(), RequestNumber.current(),
-                request.getRemoteAddr()));
+        return answer(alerts.changeSettings(principal, body.disabledKinds(), body.escalateAfterMinutes(),
+                body.revision(), RequestNumber.current(), request.getRemoteAddr()));
     }
 
     @GetMapping(path = "/api/v1/me/alert-preferences", produces = MediaType.APPLICATION_JSON_VALUE)
     ResponseEntity<?> preferences(@AuthenticationPrincipal ConsolePrincipal principal) {
-        return ResponseEntity.ok(Map.of("mutedKinds", alerts.preferences(principal)));
+        return ResponseEntity.ok(preferences(alerts.preferences(principal)));
     }
 
     @PutMapping(path = "/api/v1/me/alert-preferences", consumes = MediaType.APPLICATION_JSON_VALUE,
@@ -107,16 +109,25 @@ class AlertController {
         if (body == null) {
             return DeviceAnswers.malformed();
         }
-        DeviceAlerts.Result result = alerts.changePreferences(principal, body.mutedKinds());
+        DeviceAlerts.Result result = alerts.changePreferences(principal, body.mutedKinds(), body.email());
         if (result instanceof DeviceAlerts.Result.Invalid i) {
             return DeviceAnswers.invalid(i.field());
         }
-        return ResponseEntity.ok(Map.of("mutedKinds", alerts.preferences(principal)));
+        return ResponseEntity.ok(preferences(alerts.preferences(principal)));
+    }
+
+    private static Map<String, Object> preferences(DeviceAlerts.Preferences p) {
+        Map<String, Object> m = new LinkedHashMap<>();
+        m.put("mutedKinds", p.mutedKinds());
+        m.put("email", p.email());
+        m.put("emailAvailable", p.emailAvailable());
+        return m;
     }
 
     private static Map<String, Object> settings(DeviceAlerts.Settings s) {
         Map<String, Object> m = new LinkedHashMap<>();
         m.put("disabledKinds", s.disabledKinds());
+        m.put("escalateAfterMinutes", s.escalateAfterMinutes());
         m.put("revision", s.revision());
         m.put("kinds", DeviceAlerts.KINDS);
         return m;

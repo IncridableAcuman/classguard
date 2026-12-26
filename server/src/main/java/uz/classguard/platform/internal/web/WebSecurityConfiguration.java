@@ -87,7 +87,10 @@ class WebSecurityConfiguration {
                             }
                         })
                         .accessDeniedHandler((request, response, failure) -> {
-                            if (Boolean.TRUE.equals(request.getAttribute(VERIFICATION_MISSING))) {
+                            if (Boolean.TRUE.equals(request.getAttribute(PASSWORD_CHANGE_MISSING))) {
+                                ApiErrorWriter.write(response, 403, "password_change_required",
+                                        "Set your own password first.");
+                            } else if (Boolean.TRUE.equals(request.getAttribute(VERIFICATION_MISSING))) {
                                 ApiErrorWriter.write(response, 403, "verification_required",
                                         "Verification required.");
                             } else if (Boolean.TRUE.equals(request.getAttribute(SCOPE_MISSING))) {
@@ -137,6 +140,9 @@ class WebSecurityConfiguration {
     /** Request attribute set when only the recent verification is missing (SRS §6.1 "V"). */
     static final String VERIFICATION_MISSING = "uz.classguard.verificationMissing";
 
+    /** Request attribute set when a session with a one-time password asks for another route (PO 2026-12-26). */
+    static final String PASSWORD_CHANGE_MISSING = "uz.classguard.passwordChangeMissing";
+
     /** Request attribute set when a route for the whole organization meets a limited scope (D-186). */
     static final String SCOPE_MISSING = "uz.classguard.scopeMissing";
 
@@ -164,6 +170,9 @@ class WebSecurityConfiguration {
             }
             if (decision == RouteAccess.Decision.VERIFICATION_REQUIRED) {
                 context.getRequest().setAttribute(VERIFICATION_MISSING, Boolean.TRUE);
+            }
+            if (decision == RouteAccess.Decision.PASSWORD_CHANGE_REQUIRED) {
+                context.getRequest().setAttribute(PASSWORD_CHANGE_MISSING, Boolean.TRUE);
             }
             return new AuthorizationDecision(decision == RouteAccess.Decision.ALLOW);
         };

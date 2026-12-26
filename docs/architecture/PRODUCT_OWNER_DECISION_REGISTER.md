@@ -570,6 +570,20 @@ stay; this answer chooses where, how and how long.
 | D-216 | Who sees the state of the backup (map 16.6, 16.7)? | **The Platform Operator** (`service.view`) on a "Backup" page: last base backup, last log written, verification, last restore test, configuration backup, free space, warnings | Organization administrators do not see it; the page reads the state file of the backup program and shows no secret | `APPROVED` |
 | D-217 | What does a restore do (map 16.5, 16.7, D-31)? | **Only a complete chain is restored, up to its newest point**; with a gap or a damaged file the restore refuses (D-31 A). After the restore every session, open invitation, enrollment token, room enrollment code, password reset and known browser ends | A consequence of D-06, D-31 and BACKUP_RESTORE_SECURITY_REVIEW §3; the configuration files (16.8) are backed up encrypted with the same key; a restore test is run with the private key and recorded, and the page warns after 35 days without one | `APPROVED` |
 
+### 1.41 Fortieth answer: subscription and licensing (map section 17)
+
+Answer of 2026-12-26 to four questions asked when the Product Owner asked to build map section 17 (subscription and
+licensing, 17.1 to 17.9, "so that ClassGuard can be sold as a commercial product"): "Plans with device limit
+(Recommended)", "Operator + activation code (Recommended)", "Grace, then read-only (Recommended)", "Manual records now
+(Recommended)". This lifts "billing" from the open points of §1.26 (CT-6) for these items only.
+
+| ID | Question | Decision | Conditions | Status |
+|---|---|---|---|---|
+| D-218 | How is ClassGuard priced and limited (map 17.1 to 17.3)? | **Plans with a device limit**: the Platform Operator keeps plans (name, device limit, period in days, price in UZS) and archives old ones; each organization has one subscription with a plan, a device limit and an end | A new organization starts with a trial of 30 days and 10 devices; an organization created before this answer has no subscription and no limit until the operator gives it one; computers waiting or active count against the limit | `APPROVED` |
+| D-219 | How is a subscription activated (map 17.4)? | **By the Platform Operator directly, or with a one-time activation code** that the operator issues for one organization and a plan, and the organization's owner (`organization.manage`) enters in the console | A code is shown once, stored only as a hash, valid 30 days, can be cancelled; activating the same plan before the end extends from the end, otherwise from now | `APPROVED` |
+| D-220 | What happens at the end and at the limit (map 17.3, 17.5)? | **Warnings from 14 days before the end; 7 days of grace after it; then read-only**: no new computer enrolls and every change in the console is refused (403 `subscription_expired`), except signing in and out, the user's own account and entering an activation code | Enrolled computers keep receiving and applying their rules (lessons are not disrupted); at the device limit only a new enrollment is refused (`device_limit_reached`) | `APPROVED` |
+| D-221 | How are payments handled (map 17.6 to 17.8)? | **Recorded by the Platform Operator**: an invoice (plan, periods, amount) is issued and later marked paid (bank transfer, cash, card or other, with a reference), which applies the plan; or cancelled | No online payment, merchant account or card data in ClassGuard now; Payme or Click come later behind the same "payment recorded" step; every step is in the audit log and in the subscription history | `APPROVED` |
+
 ## 2. Not decided
 
 | ID | Question | Recommendation or answer | Latest point | Status |

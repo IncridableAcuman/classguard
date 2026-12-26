@@ -35,10 +35,11 @@ class DeviceAlertsDatabaseTest {
     private static DeviceAlerts alerts;
     private static OrganizationId a;
     private static OrganizationId b;
+    private static FakeSmtpServer smtp;
 
     @BeforeAll
     static void start() {
-        material = TestMaterial.create();
+        material = TestMaterial.create().withTls();
         database = TestDatabase.dedicated("localhost");
         testStorage = new TestStorage(database, material);
         storage = testStorage.storage();
@@ -52,6 +53,9 @@ class DeviceAlertsDatabaseTest {
 
     @AfterAll
     static void stop() {
+        if (smtp != null) {
+            smtp.close();
+        }
         testStorage.close();
         database.close();
         material.close();
@@ -88,11 +92,113 @@ class DeviceAlertsDatabaseTest {
     }
 
     private static String owner(OrganizationId org) {
+        return account(org, "owner");
+    }
+
+    private static String account(OrganizationId org, String role) {
         UUID id = UUID.randomUUID();
         sql("INSERT INTO app.user_account (organization_id, id, email, name, role, state, password_hash, created_at,"
-                + " revision) VALUES ('" + org.value() + "', '" + id + "', 'u-" + id + "@example.org', 'U', 'owner',"
-                + " 'active', chr(36) || 'argon2id' || chr(36) || 'v=19', now(), 1);");
+                + " revision) VALUES ('" + org.value() + "', '" + id + "', 'u-" + id + "@example.org', 'U', '" + role
+                + "', 'active', chr(36) || 'argon2id' || chr(36) || 'v=19', now(), 1);");
         return id.toString();
+    }
+
+    /** A query of the organization's rows (the administrator account is not bound by row rules). */
+    private static String org(OrganizationId org, String query) {
+        return sql(query.replace("FROM app.email_message", "FROM app.email_message WHERE organization_id = '"
+                + org.value() + "' AND TRUE").replace("AND TRUE WHERE", "AND"));
+    }
+
+    @Test
+    void openedAlertsAreEmailedAndUnhandledOnesEscalateToTheOwners() {
+        OrganizationId m = organization("alert-mail");
+        smtp = new FakeSmtpServer(material, false);
+        byte[] key = new byte[32];
+        new java.security.SecureRandom().nextBytes(key);
+        AlertMail mail = new AlertMail(storage, audit, () -> false, MailPasswordCipher.derivedFrom(key),
+                smtp.client(material), Clock.systemUTC());
+        DeviceAlerts mailing = new DeviceAlerts(storage, audit, () -> false,
+                uz.classguard.identity.internal.notice.SecurityNotices::add, mail,
+                Clock.fixed(Instant.now().minusSeconds(3600), ZoneOffset.UTC));
+        UUID boss = UUID.fromString(owner(m));
+        UUID viewer = UUID.fromString(account(m, "read_only"));
+        UUID quiet = UUID.fromString(account(m, "read_only"));
+        ConsolePrincipal admin = user(m, boss, "device.read", "device.manage", "policy.manage");
+
+        // Settings: refused values, then a server; the password is never answered and stored encrypted.
+        assertThat(mail.change(admin, new AlertMail.Change(true, "localhost", 22, "starttls", null, null,
+                "alerts@school.example", 0L), "r", "192.0.2.1")).isEqualTo(new AlertMail.Result.Invalid("port"));
+        assertThat(mail.change(admin, new AlertMail.Change(true, "bad host", 587, "starttls", null, null,
+                "alerts@school.example", 0L), "r", "192.0.2.1")).isEqualTo(new AlertMail.Result.Invalid("host"));
+        assertThat(mail.change(admin, new AlertMail.Change(true, "localhost", 587, "none", null, null,
+                "alerts@school.example", 0L), "r", "192.0.2.1")).isEqualTo(new AlertMail.Result.Invalid("security"));
+        assertThat(mail.test(admin, "r", "192.0.2.1")).isInstanceOf(AlertMail.Result.NotConfigured.class);
+        AlertMail.Result saved = mail.change(admin, new AlertMail.Change(true, "localhost", 587, "starttls",
+                "mailer", "Pa55-word", "alerts@school.example", 0L), "r", "192.0.2.1");
+        assertThat(saved).isEqualTo(new AlertMail.Result.Saved(new AlertMail.Settings(true, true, "localhost", 587,
+                "starttls", "mailer", true, "alerts@school.example", 1)));
+        assertThat(org(m, "SELECT password_sealed FROM app.email_setting;")).doesNotContain("Pa55-word").isNotBlank();
+        assertThat(sql("SELECT string_agg(details::text, '') FROM audit.organization_record WHERE organization_id = '"
+                + m.value() + "' AND action = 'email.settings_changed';")).contains("changed")
+                .doesNotContain("Pa55-word");
+
+        // The owner and one viewer want e-mail; the viewer mutes full disks; the third user wants none.
+        alerts.changePreferences(admin, List.of(), true);
+        alerts.changePreferences(user(m, viewer, "device.read"), List.of("disk_low"), true);
+        assertThat(alerts.preferences(user(m, quiet, "device.read")))
+                .isEqualTo(new DeviceAlerts.Preferences(List.of(), false, true));
+
+        UUID full = device(m, "Mail-PC-01", "now()", false);
+        sample(full, m, 97);
+        assertThat(mailing.check(m)).isEqualTo(new DeviceAlerts.Checked(1, 0, 0));
+        assertThat(org(m, "SELECT string_agg(recipient || ' ' || reason || ' ' || state, ',') FROM"
+                + " app.email_message;")).isEqualTo("u-" + boss + "@example.org alert_opened queued");
+        assertThat(mail.deliver(m)).isEqualTo(1);
+        assertThat(smtp.received()).singleElement().satisfies(r -> {
+            assertThat(r.auth()).isEqualTo("\0mailer\0Pa55-word");
+            assertThat(r.to()).isEqualTo("<u-" + boss + "@example.org>");
+            assertThat(r.data()).contains("Subject: ClassGuard alert: Mail-PC-01: the system disk is almost full"
+                    + " (critical)");
+        });
+        assertThat(org(m, "SELECT state || attempts FROM app.email_message;")).isEqualTo("sent1");
+
+        // Nobody acknowledges for more than 30 minutes: escalated once, a notice and an e-mail for the owner.
+        sql("UPDATE app.device_alert SET opened_at = now() - interval '31 minutes' WHERE device_id = '" + full + "';");
+        assertThat(mailing.check(m)).isEqualTo(new DeviceAlerts.Checked(0, 0, 1));
+        assertThat(mailing.check(m)).isEqualTo(new DeviceAlerts.Checked(0, 0, 0));
+        assertThat(org(m, "SELECT string_agg(user_id || ' ' || kind || ' ' || (details ->> 'count'), ',') FROM"
+                + " app.user_notice WHERE kind = 'alert_escalated';")).isEqualTo(boss + " alert_escalated 1");
+        assertThat(org(m, "SELECT count(*) FROM app.email_message WHERE reason = 'alert_escalated' AND recipient = 'u-"
+                + boss + "@example.org';")).isEqualTo("1");
+        assertThat(mailing.list(admin, "open").items()).singleElement()
+                .satisfies(x -> assertThat(x.escalatedAt()).isNotNull());
+        assertThat(mail.deliver(m)).isEqualTo(1);
+
+        // A refused login is tried again later; turned-off e-mail fails at once.
+        assertThat(mail.test(admin, "r", "192.0.2.1")).isEqualTo(new AlertMail.Result.Sent("u-" + boss
+                + "@example.org"));
+        smtp.refuseAuth(true);
+        org(m, "INSERT INTO app.email_message (organization_id, id, reason, recipient, subject, body, created_at,"
+                + " state, next_attempt_at) VALUES ('" + m.value() + "', gen_random_uuid(), 'alert_opened',"
+                + " 'x@example.org', 'S', 'B', now(), 'queued', now() - interval '1 second');");
+        assertThat(mail.deliver(m)).isZero();
+        assertThat(org(m, "SELECT state || ' ' || attempts || ' ' || failure || ' ' || (next_attempt_at > now()) FROM"
+                + " app.email_message WHERE recipient = 'x@example.org';"))
+                .isEqualTo("queued 1 authentication_refused true");
+        assertThat(mail.test(admin, "r", "192.0.2.1")).isEqualTo(new AlertMail.Result.Failed("authentication_refused"));
+        assertThat(mail.change(admin, new AlertMail.Change(false, "localhost", 587, "starttls", "mailer", null,
+                "alerts@school.example", 1L), "r", "192.0.2.1")).isInstanceOf(AlertMail.Result.Saved.class);
+        org(m, "UPDATE app.email_message SET next_attempt_at = now() - interval '1 second' WHERE state = 'queued';");
+        mail.deliver(m);
+        assertThat(org(m, "SELECT state || ' ' || failure FROM app.email_message WHERE recipient = 'x@example.org';"))
+                .isEqualTo("failed email_off");
+        assertThat(mail.messages(admin)).extracting(AlertMail.Message::reason)
+                .contains("alert_opened", "alert_escalated", "test");
+        assertThat(mail.settings(admin).passwordSet()).isTrue();
+        // Another organization sees neither the server nor the e-mails.
+        ConsolePrincipal other = user(b, UUID.fromString(owner(b)), "device.read", "policy.manage");
+        assertThat(mail.settings(other).configured()).isFalse();
+        assertThat(mail.messages(other)).isEmpty();
     }
 
     @Test
@@ -104,7 +210,7 @@ class DeviceAlertsDatabaseTest {
         device(a, "Lab-PC-04", "now()", false);
         sample(UUID.fromString(sql("SELECT id FROM app.device WHERE name = 'Lab-PC-04';")), a, 10);
 
-        assertThat(alerts.check(a)).isEqualTo(new DeviceAlerts.Checked(4, 0));
+        assertThat(alerts.check(a)).isEqualTo(new DeviceAlerts.Checked(4, 0, 0));
         UUID me = UUID.fromString(owner(a));
         ConsolePrincipal admin = user(a, me, "device.read", "device.manage", "policy.manage");
         DeviceAlerts.Listing open = alerts.list(admin, "open");
@@ -115,10 +221,10 @@ class DeviceAlertsDatabaseTest {
         assertThat(sql("SELECT summary FROM app.device_event WHERE device_id = '" + full
                 + "' AND type = 'alert_opened';")).isEqualTo("Alert: the system disk is almost full.");
         // A second check changes nothing.
-        assertThat(alerts.check(a)).isEqualTo(new DeviceAlerts.Checked(0, 0));
+        assertThat(alerts.check(a)).isEqualTo(new DeviceAlerts.Checked(0, 0, 0));
 
         // Muted kinds leave the count; acknowledged alerts too.
-        assertThat(alerts.changePreferences(admin, List.of("offline_long"))).isInstanceOf(DeviceAlerts.Result.Done.class);
+        assertThat(alerts.changePreferences(admin, List.of("offline_long"), null)).isInstanceOf(DeviceAlerts.Result.Done.class);
         assertThat(alerts.list(admin, "open").fresh()).isEqualTo(2);
         UUID disk = open.items().stream().filter(x -> x.kind().equals("disk_low")).findFirst().orElseThrow().id();
         assertThat(alerts.acknowledge(admin, disk, "r", "192.0.2.1")).isInstanceOf(DeviceAlerts.Result.Done.class);
@@ -127,13 +233,13 @@ class DeviceAlertsDatabaseTest {
                 + "' AND action = 'alert.acknowledged' AND target_id = '" + disk + "';")).isEqualTo("1");
 
         // The organization turns off copies: that alert closes. The disk gets space: closed too.
-        assertThat(alerts.changeSettings(admin, List.of("suspected_copy"), 0L, "r", "192.0.2.1"))
+        assertThat(alerts.changeSettings(admin, List.of("suspected_copy"), null, 0L, "r", "192.0.2.1"))
                 .isEqualTo(new DeviceAlerts.Result.SettingsDone(new DeviceAlerts.Settings(List.of("suspected_copy"),
-                        1)));
-        assertThat(alerts.changeSettings(admin, List.of(), 0L, "r", "192.0.2.1"))
+                        30, 1)));
+        assertThat(alerts.changeSettings(admin, List.of(), null, 0L, "r", "192.0.2.1"))
                 .isInstanceOf(DeviceAlerts.Result.OldRevision.class);
         sample(full, a, 50);
-        assertThat(alerts.check(a)).isEqualTo(new DeviceAlerts.Checked(0, 2));
+        assertThat(alerts.check(a)).isEqualTo(new DeviceAlerts.Checked(0, 2, 0));
         assertThat(alerts.list(admin, "closed").items()).extracting(DeviceAlerts.Alert::kind)
                 .containsExactlyInAnyOrder("disk_low", "suspected_copy");
         assertThat(alerts.acknowledge(admin, disk, "r", "192.0.2.1"))
@@ -141,7 +247,7 @@ class DeviceAlertsDatabaseTest {
         // A device that is retired loses its alerts.
         sql("UPDATE app.device SET state = 'retired', retired_at = now(), removal_confirmed = false WHERE id = '"
                 + gone + "';");
-        assertThat(alerts.check(a)).isEqualTo(new DeviceAlerts.Checked(0, 1));
+        assertThat(alerts.check(a)).isEqualTo(new DeviceAlerts.Checked(0, 1, 0));
         assertThat(alerts.list(admin, "open").items()).extracting(DeviceAlerts.Alert::deviceId)
                 .containsExactly(copy);
 

@@ -83,6 +83,33 @@ class PasswordResetController {
                     .build();
             case PasswordChange.Result.WrongCurrentPassword w -> error(HttpStatus.UNPROCESSABLE_CONTENT,
                     "invalid_value", "Invalid value.", "currentPassword");
+            case PasswordChange.Result.NotRequired n -> throw new IllegalStateException("not a first change");
+            case PasswordChange.Result.Busy b -> ResponseEntity.status(HttpStatus.SERVICE_UNAVAILABLE)
+                    .header("Retry-After", "5").body(ApiError.of("overloaded", "Service unavailable."));
+        };
+    }
+
+    /**
+     * {@code PUT /api/v1/me/initial-password}: 204, this session stays; 422 {@code currentPassword} for a wrong
+     * one-time password, 422 {@code newPassword} for a refused new one (also when it equals the one-time password),
+     * 409 {@code state_conflict} when the account has an own password already.
+     */
+    @PutMapping(path = "/api/v1/me/initial-password", consumes = MediaType.APPLICATION_JSON_VALUE)
+    ResponseEntity<?> setInitial(@RequestBody ChangeBody body, @AuthenticationPrincipal ConsolePrincipal principal,
+            HttpServletRequest request) {
+        if (body == null) {
+            return malformed();
+        }
+        if (principal.organization() == null) {
+            return error(HttpStatus.CONFLICT, "state_conflict", "No one-time password to replace.", null);
+        }
+        return switch (change.initial(principal, body.currentPassword(), body.newPassword(), RequestNumber.current(),
+                request.getRemoteAddr())) {
+            case PasswordChange.Result.Changed c -> ResponseEntity.noContent().build();
+            case PasswordChange.Result.WrongCurrentPassword w -> error(HttpStatus.UNPROCESSABLE_CONTENT,
+                    "invalid_value", "Invalid value.", "currentPassword");
+            case PasswordChange.Result.NotRequired n -> error(HttpStatus.CONFLICT, "state_conflict",
+                    "No one-time password to replace.", null);
             case PasswordChange.Result.Busy b -> ResponseEntity.status(HttpStatus.SERVICE_UNAVAILABLE)
                     .header("Retry-After", "5").body(ApiError.of("overloaded", "Service unavailable."));
         };

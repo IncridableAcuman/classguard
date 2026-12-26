@@ -88,7 +88,7 @@ public class AuditReading {
     public static final List<String> SECURITY_ACTIONS = List.of("signin.failed", "signin.factor_failed",
             "signin.wait_started", "signin.verification_failed", "access.unusual_sign_in", "access.known_browser_ended",
             "access.refused", "enrollment.refused", "device.suspected_copy", "device.revoked", "user.factor_reset",
-            "user.password_reset_started", "user.password_reset_completed", "user.sessions_ended", "user.disabled");
+            "user.password_reset", "user.password_reset_started", "user.password_reset_completed", "user.sessions_ended", "user.disabled");
 
     /** A value of a filter has the wrong form (422 with the field). */
     public static final class InvalidFilter extends IllegalArgumentException {

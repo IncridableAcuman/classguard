@@ -157,6 +157,11 @@ class RouteRulesTest {
             Map.entry("PUT /api/v1/alert-settings", "policy.manage+W"),
             Map.entry("GET /api/v1/me/alert-preferences", "device.read"),
             Map.entry("PUT /api/v1/me/alert-preferences", "device.read"),
+            // Map 12.7 (D-218): the organization's SMTP server, a test e-mail, the e-mail history.
+            Map.entry("GET /api/v1/email-settings", "policy.manage+W"),
+            Map.entry("PUT /api/v1/email-settings", "policy.manage+W"),
+            Map.entry("POST /api/v1/email-settings/test", "policy.manage+W"),
+            Map.entry("GET /api/v1/email-messages", "policy.manage+W"),
             // Map section 15: reports; each report's permission is checked by the service.
             Map.entry("GET /api/v1/reports", "SESSION"),
             Map.entry("GET /api/v1/reports/{id}", "SESSION"),

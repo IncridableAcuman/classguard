@@ -15,6 +15,7 @@ import uz.classguard.audit.api.AuditResult;
 import uz.classguard.identity.internal.password.PasswordGate;
 import uz.classguard.identity.internal.password.PasswordHashing;
 import uz.classguard.identity.internal.password.PasswordRule;
+import uz.classguard.identity.internal.password.TemporaryPassword;
 import uz.classguard.organization.api.InvalidInput;
 import uz.classguard.platform.api.Access;
 import uz.classguard.platform.api.AuditStorageState;
@@ -46,7 +47,16 @@ public class PasswordResets {
     static final Duration VALIDITY = Duration.ofHours(1);
 
     public sealed interface Start {
-        record Started(UUID id, ResetToken token, Instant expiresAt) implements Start {
+        /** The new one-time password, for the answer only (shown once). */
+        record Started(UUID user, String temporaryPassword) implements Start {
+
+            @Override
+            public String toString() {
+                return "Started[" + user + "]";
+            }
+        }
+
+        record Busy() implements Start {
         }
 
         record NotFound() implements Start {
@@ -95,6 +105,12 @@ public class PasswordResets {
         this.clock = clock;
     }
 
+    /**
+     * PO decision 2026-12-26: the administrator gives the user a new one-time password instead of a link. In one
+     * transaction with its record ({@code user.password_reset}, with the reason, never the password): the new hash,
+     * {@code password_change_required}, an open reset link of the user ends, and every session and known browser of the
+     * user ends. State and second factor stay: a disabled user stays disabled.
+     */
     public Start start(ConsolePrincipal owner, UUID userId, String reason, String requestId, String networkAddress) {
         if (owner == null || owner.organization() == null || !owner.permissions().contains("user.manage")) {
             throw new IllegalStateException("password reset: not an owner of an organization");
@@ -104,30 +120,38 @@ public class PasswordResets {
             return new Start.OwnAccount();
         }
         storageState.refuseOrdinaryChange();
+        String temporary = TemporaryPassword.generate();
+        String hash;
+        try {
+            hash = gate.run(() -> hashing.hash(temporary));
+        } catch (PasswordGate.Overloaded e) {
+            return new Start.Busy();
+        }
         Instant now = now();
-        Instant expiresAt = now.plus(VALIDITY);
-        ResetToken token = ResetToken.random();
-        UUID id = UUID.randomUUID();
         return storage.inOrganization(owner.organization(), Access.READ_WRITE, s -> {
             Optional<Row> user = s.queryOne("SELECT id, email FROM app.user_account WHERE id = ? FOR UPDATE",
                     userId);
             if (user.isEmpty()) {
                 return new Start.NotFound();
             }
-            int replaced = s.update("UPDATE app.password_reset SET state = 'replaced', ended_at = ?"
+            s.update("UPDATE app.user_account SET password_hash = ?, password_change_required = true,"
+                    + " revision = revision + 1 WHERE id = ?", hash, userId);
+            int links = s.update("UPDATE app.password_reset SET state = 'replaced', ended_at = ?"
                     + " WHERE user_id = ? AND state = 'open'", now, userId);
-            s.update("INSERT INTO app.password_reset (organization_id, id, user_id, started_by, token_hash, reason,"
-                    + " started_at, expires_at, state) VALUES (?, ?, ?, ?, ?, ?, ?, ?, 'open')",
-                    owner.organization(), id, userId, owner.actor(), token.hash(), checkedReason, now, expiresAt);
+            int sessions = s.update("UPDATE app.user_session SET ended_at = greatest(?, started_at),"
+                    + " end_reason = 'password_reset' WHERE user_id = ? AND ended_at IS NULL", now, userId);
+            int browsers = s.update("UPDATE app.user_known_browser SET ended_at = greatest(?, started_at),"
+                    + " end_reason = 'password_reset' WHERE user_id = ? AND ended_at IS NULL", now, userId);
             TreeMap<String, String> details = new TreeMap<>();
-            details.put("reset_id", id.toString());
             details.put("reason", checkedReason);
-            details.put("expires_at", expiresAt.toString());
-            details.put("replaced", Integer.toString(replaced));
+            details.put("one_time_password", "issued");
+            details.put("links_ended", Integer.toString(links));
+            details.put("sessions_ended", Integer.toString(sessions));
+            details.put("known_browsers_ended", Integer.toString(browsers));
             audit.recordInOrganization(s, new AuditRecord(requestId, ActorKind.USER, owner.actor(),
-                    owner.actorName(), networkAddress, "user.password_reset_started", AuditResult.SUCCESS, "user",
+                    owner.actorName(), networkAddress, "user.password_reset", AuditResult.SUCCESS, "user",
                     userId, user.get().getString("email"), details));
-            return new Start.Started(id, token, expiresAt);
+            return new Start.Started(userId, temporary);
         });
     }
 

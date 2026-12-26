@@ -16,15 +16,24 @@ import uz.classguard.platform.api.RouteRules;
  * which records every refusal, also a missing key (D-160), and counts it for the address limit (D-159). A console route
  * never accepts a request on the agent name or with a device key (401 {@code session_ended}), even if a resumed TLS
  * session got past the name check. Then for console routes: no session gives 401 {@code session_ended}; a missing permission 403 {@code permission_missing}; a route for the whole organization with a scope limited to branches or rooms 403 {@code scope_insufficient} (D-186); a missing recent
- * verification on a "V" route 403 {@code verification_required}. The organization of a record is checked later by the
+ * verification on a "V" route 403 {@code verification_required}. A session that still has the administrator's
+ * one-time password reaches only {@link #BEFORE_PASSWORD_CHANGE} (else 403 {@code password_change_required}). The organization of a record is checked later by the
  * module, with 404 for a foreign identifier (FR-ORG-004/2).
  */
 final class RouteAccess {
 
     /** Result of the check. */
     enum Decision {
-        ALLOW, SESSION_ENDED, CREDENTIAL_REFUSED, PERMISSION_MISSING, SCOPE_INSUFFICIENT, VERIFICATION_REQUIRED
+        ALLOW, SESSION_ENDED, CREDENTIAL_REFUSED, PERMISSION_MISSING, SCOPE_INSUFFICIENT, VERIFICATION_REQUIRED,
+        PASSWORD_CHANGE_REQUIRED
     }
+
+    /**
+     * The routes a session with a one-time password reaches (PO decision 2026-12-26): the own account, the first
+     * password change and the sign-out. Every other console route answers 403 {@code password_change_required}.
+     */
+    static final Set<String> BEFORE_PASSWORD_CHANGE = Set.of("GET /api/v1/me", "PUT /api/v1/me/initial-password",
+            "DELETE /api/v1/session");
 
     private RouteAccess() {
     }
@@ -50,6 +59,10 @@ final class RouteAccess {
         }
         if (principal == null) {
             return Decision.SESSION_ENDED;
+        }
+        if (principal.passwordChangeRequired()
+                && !BEFORE_PASSWORD_CHANGE.contains(rule.method() + " " + rule.pattern())) {
+            return Decision.PASSWORD_CHANGE_REQUIRED;
         }
         if (rule.access() == RouteRule.Access.PERMISSION && !principal.permissions().contains(rule.permission())) {
             return Decision.PERMISSION_MISSING;

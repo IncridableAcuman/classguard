@@ -14,6 +14,9 @@ class PasswordResetRoutes implements RouteRules {
         return List.of(
                 RouteRule.verified("POST", "/api/v1/users/{id}/password-reset", "user.manage"),
                 RouteRule.open("POST", "/api/v1/password-resets/complete"),
-                RouteRule.sessionVerified("PUT", "/api/v1/me/password"));
+                RouteRule.sessionVerified("PUT", "/api/v1/me/password"),
+                // PO 2026-12-26: the first own password after the administrator's one-time password; the session
+                // was opened with the second factor, the one-time password is asked again.
+                RouteRule.session("PUT", "/api/v1/me/initial-password"));
     }
 }

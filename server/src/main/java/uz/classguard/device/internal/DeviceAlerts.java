@@ -30,6 +30,7 @@ import uz.classguard.platform.api.OrganizationId;
 import uz.classguard.platform.api.Row;
 import uz.classguard.platform.api.Storage;
 import uz.classguard.platform.api.StorageSession;
+import uz.classguard.platform.api.UserNotices;
 
 /**
  * Alerts on devices (map section 12: MON-03, NOT-01 inside the console).
@@ -46,7 +47,12 @@ import uz.classguard.platform.api.StorageSession;
  * {@code device.manage} and is audited; it marks the alert as handled for everybody, it does not close it. The
  * organization's kinds need {@code policy.manage}. A user's muted kinds only leave those alerts out of the user's
  * count of new alerts.</li>
- * <li>No e-mail is sent (D-182); escalation is not built (NOT-03, R2).</li>
+ * <li>E-mail (map 12.7, D-218): when the organization's e-mail is on, each check sends one e-mail per user who
+ * turned e-mail on, listing the alerts opened in that check on devices the user reaches, of kinds the user did not
+ * mute ({@link AlertMail}).</li>
+ * <li>Escalation (map 12.10, D-219): an open alert nobody acknowledged for the organization's delay (30 minutes by
+ * default, 5 to 1440, 0 = off) is marked escalated once; every active owner gets one notice in the console per check
+ * and, when e-mail is on, one e-mail listing the escalated alerts.</li>
  * </ul>
  */
 public class DeviceAlerts implements AutoCloseable {
@@ -63,18 +69,25 @@ public class DeviceAlerts implements AutoCloseable {
     private static final Logger LOG = LoggerFactory.getLogger(DeviceAlerts.class);
 
     public record Alert(UUID id, UUID deviceId, String deviceName, String kind, String level, Instant openedAt,
-            Instant seenAt, Instant closedAt, Instant acknowledgedAt, String acknowledgedByName) {
+            Instant seenAt, Instant closedAt, Instant acknowledgedAt, String acknowledgedByName, Instant escalatedAt) {
     }
 
     /** Alerts of one view and the number of open, unacknowledged, not muted alerts of the reader. */
     public record Listing(List<Alert> items, int fresh) {
     }
 
-    public record Settings(List<String> disabledKinds, long revision) {
+    public record Settings(List<String> disabledKinds, int escalateAfterMinutes, long revision) {
     }
 
+    /** A user's choices: muted kinds, e-mail on, and whether the organization sends e-mail at all. */
+    public record Preferences(List<String> mutedKinds, boolean email, boolean emailAvailable) {
+    }
+
+    static final int DEFAULT_ESCALATION = 30;
+    static final int MAX_LISTED_IN_MAIL = 20;
+
     /** What one check of an organization changed. */
-    public record Checked(int opened, int closed) {
+    public record Checked(int opened, int closed, int escalated) {
     }
 
     public sealed interface Result {
@@ -104,22 +117,33 @@ public class DeviceAlerts implements AutoCloseable {
     private final Instant started;
     private final String instance = "server-" + UUID.randomUUID();
     private final ScheduledExecutorService runner;
+    private final UserNotices notices;
+    private final AlertMail mail;
 
     /** Alerts with the job running on its own thread every minute. */
-    public static DeviceAlerts started(Storage storage, AuditLog audit, AuditStorageState storageState, Clock clock) {
-        DeviceAlerts alerts = new DeviceAlerts(storage, audit, storageState, clock, true);
+    public static DeviceAlerts started(Storage storage, AuditLog audit, AuditStorageState storageState,
+            UserNotices notices, AlertMail mail, Clock clock) {
+        DeviceAlerts alerts = new DeviceAlerts(storage, audit, storageState, notices, mail, clock, true);
         alerts.runner.scheduleWithFixedDelay(alerts::runSafely, EVERY.toSeconds(), EVERY.toSeconds(),
                 TimeUnit.SECONDS);
         return alerts;
     }
 
-    /** Alerts whose job runs only when {@link #runJob()} is called (tests). */
+    /** Alerts whose job runs only when {@link #runJob()} is called (tests); no notices, no delivery. */
     public DeviceAlerts(Storage storage, AuditLog audit, AuditStorageState storageState, Clock clock) {
-        this(storage, audit, storageState, clock, false);
+        this(storage, audit, storageState, (s, o, u, k, d, n) -> { }, null, clock, false);
     }
 
-    private DeviceAlerts(Storage storage, AuditLog audit, AuditStorageState storageState, Clock clock,
-            boolean ownThread) {
+    /** Alerts whose job runs only when {@link #runJob()} is called (tests). */
+    DeviceAlerts(Storage storage, AuditLog audit, AuditStorageState storageState, UserNotices notices,
+            AlertMail mail, Clock clock) {
+        this(storage, audit, storageState, notices, mail, clock, false);
+    }
+
+    private DeviceAlerts(Storage storage, AuditLog audit, AuditStorageState storageState, UserNotices notices,
+            AlertMail mail, Clock clock, boolean ownThread) {
+        this.notices = notices;
+        this.mail = mail;
         this.storage = storage;
         this.audit = audit;
         this.storageState = storageState;
@@ -168,11 +192,20 @@ public class DeviceAlerts implements AutoCloseable {
                 if (!"active".equals(r.getString("state"))) {
                     continue;
                 }
+                OrganizationId organization = new OrganizationId(r.getUuid("organization_id"));
                 try {
-                    check(new OrganizationId(r.getUuid("organization_id")));
+                    check(organization);
                 } catch (RuntimeException e) {
                     failed = true;
                     LOG.warn("alert check of an organization failed: {}", e.getClass().getSimpleName());
+                }
+                if (mail != null) {
+                    try {
+                        mail.deliver(organization);
+                    } catch (RuntimeException e) {
+                        failed = true;
+                        LOG.warn("alert e-mail of an organization failed: {}", e.getClass().getSimpleName());
+                    }
                 }
             }
             if (page.size() < 200) {
@@ -192,7 +225,8 @@ public class DeviceAlerts implements AutoCloseable {
         return storage.inOrganization(organization, Access.READ_WRITE, s -> {
             Instant now = s.queryOne("SELECT now() AS now").map(r -> r.getInstant("now"))
                     .orElseThrow(() -> new IllegalStateException("alerts: no database time"));
-            Set<String> disabled = new LinkedHashSet<>(settings(s).disabledKinds());
+            Settings settings = settings(s);
+            Set<String> disabled = new LinkedHashSet<>(settings.disabledKinds());
             boolean grace = now.isBefore(started.plus(START_GRACE));
             Map<String, String> wanted = new HashMap<>(); // device|kind -> level
             for (Map.Entry<UUID, List<DeviceMetrics.Issue>> e : DeviceMetrics.healthOfAll(s, now).entrySet()) {
@@ -206,6 +240,7 @@ public class DeviceAlerts implements AutoCloseable {
             wanted.keySet().removeIf(k -> disabled.contains(k.substring(k.indexOf('|') + 1)));
             int opened = 0;
             int closed = 0;
+            List<Opened> fresh = new ArrayList<>();
             Map<String, Row> open = new HashMap<>();
             for (Row r : s.query("SELECT id, device_id, kind, level FROM app.device_alert WHERE closed_at IS NULL")) {
                 open.put(r.getUuid("device_id") + "|" + r.getString("kind"), r);
@@ -236,11 +271,123 @@ public class DeviceAlerts implements AutoCloseable {
                 s.update("INSERT INTO app.device_event (organization_id, id, device_id, occurred_at, type, summary)"
                         + " VALUES (?, ?, ?, ?, ?, ?)", organization, UUID.randomUUID(), device, now, "alert_opened",
                         "Alert: " + label(kind) + ".");
+                fresh.add(new Opened(device, kind, e.getValue()));
                 opened++;
             }
+            boolean email = AlertMail.enabled(s);
+            if (email && !fresh.isEmpty()) {
+                mailOpened(s, organization, fresh, now);
+            }
+            int escalated = settings.escalateAfterMinutes() > 0
+                    ? escalate(s, organization, settings.escalateAfterMinutes(), email, now) : 0;
             s.update("DELETE FROM app.device_alert WHERE closed_at < ?", now.minus(KEEP_CLOSED));
-            return new Checked(opened, closed);
+            return new Checked(opened, closed, escalated);
         });
+    }
+
+    private record Opened(UUID device, String kind, String level) {
+    }
+
+    /** One e-mail per user with e-mail on, listing the opened alerts the user reaches and did not mute (D-218). */
+    private static void mailOpened(StorageSession s, OrganizationId organization, List<Opened> fresh, Instant now) {
+        Map<UUID, String> names = names(s, fresh.stream().map(Opened::device).distinct().toList());
+        for (Row u : s.query("SELECT u.id, u.email, u.scope, array_to_string(p.muted_kinds, ',') AS muted"
+                + " FROM app.user_account u JOIN app.user_alert_preference p ON p.organization_id = u.organization_id"
+                + " AND p.user_id = u.id LEFT JOIN app.custom_role c ON c.organization_id = u.organization_id"
+                + " AND c.id = u.custom_role_id WHERE u.state = 'active' AND p.email AND (u.role <> 'custom'"
+                + " OR c.permissions && ARRAY['device.read', 'device.enroll', 'device.manage', 'group.manage'])"
+                + " ORDER BY u.id")) {
+            Set<String> muted = new LinkedHashSet<>(split(u.getString("muted")));
+            Set<UUID> reach = null;
+            if ("limited".equals(u.getString("scope"))) {
+                reach = new LinkedHashSet<>();
+                for (Row r : s.query("SELECT rd.device_id FROM app.room_device rd JOIN app.user_room_scope us"
+                        + " ON us.organization_id = rd.organization_id AND us.room_id = rd.room_id"
+                        + " WHERE us.user_id = ?", u.getUuid("id"))) {
+                    reach.add(r.getUuid("device_id"));
+                }
+            }
+            List<String> lines = new ArrayList<>();
+            for (Opened o : fresh) {
+                if (!muted.contains(o.kind()) && (reach == null || reach.contains(o.device()))) {
+                    lines.add(line(names.get(o.device()), o.kind(), o.level()));
+                }
+            }
+            if (lines.isEmpty()) {
+                continue;
+            }
+            String subject = lines.size() == 1 ? "ClassGuard alert: " + lines.get(0)
+                    : "ClassGuard: " + lines.size() + " new alerts";
+            AlertMail.queue(s, organization, "alert_opened", u.getString("email"), subject,
+                    body("New alerts on computers you look after:", lines,
+                            "You get this e-mail because you turned on alert e-mails in the ClassGuard console"
+                                    + " (Alerts page, My notifications)."), now);
+        }
+    }
+
+    /** Marks long unacknowledged open alerts escalated and tells the active owners once (D-219). */
+    private int escalate(StorageSession s, OrganizationId organization, int minutes, boolean email, Instant now) {
+        List<Row> due = s.query("SELECT a.id, a.device_id, a.kind, a.level FROM app.device_alert a"
+                + " WHERE a.closed_at IS NULL AND a.acknowledged_at IS NULL AND a.escalated_at IS NULL"
+                + " AND a.opened_at <= ? ORDER BY a.opened_at, a.id", now.minus(Duration.ofMinutes(minutes)));
+        if (due.isEmpty()) {
+            return 0;
+        }
+        Map<UUID, String> names = names(s, due.stream().map(r -> r.getUuid("device_id")).distinct().toList());
+        List<String> lines = new ArrayList<>();
+        for (Row r : due) {
+            s.update("UPDATE app.device_alert SET escalated_at = ? WHERE id = ?", now, r.getUuid("id"));
+            lines.add(line(names.get(r.getUuid("device_id")), r.getString("kind"), r.getString("level")));
+        }
+        List<Row> owners = s.query("SELECT id, email FROM app.user_account WHERE role = 'owner' AND state = 'active'"
+                + " ORDER BY id");
+        Map<String, String> details = new TreeMap<>();
+        details.put("count", Integer.toString(due.size()));
+        details.put("minutes", Integer.toString(minutes));
+        details.put("device", cut(names.get(due.get(0).getUuid("device_id")), 100));
+        details.put("problem", label(due.get(0).getString("kind")));
+        notices.add(s, organization, owners.stream().map(r -> r.getUuid("id")).toList(), "alert_escalated", details,
+                now);
+        if (email) {
+            String subject = due.size() == 1 ? "ClassGuard: alert not handled for " + minutes + " minutes"
+                    : "ClassGuard: " + due.size() + " alerts not handled for " + minutes + " minutes";
+            String body = body("Nobody acknowledged these alerts for " + minutes + " minutes:", lines,
+                    "You get this e-mail as an owner of the organization. Acknowledge the alerts on the Alerts page"
+                            + " of the ClassGuard console.");
+            for (Row o : owners) {
+                AlertMail.queue(s, organization, "alert_escalated", o.getString("email"), subject, body, now);
+            }
+        }
+        return due.size();
+    }
+
+    private static Map<UUID, String> names(StorageSession s, List<UUID> devices) {
+        Map<UUID, String> names = new HashMap<>();
+        for (UUID d : devices) {
+            s.queryOne("SELECT name FROM app.device WHERE id = ?", d).ifPresent(r -> names.put(d, r.getString("name")));
+        }
+        return names;
+    }
+
+    private static String line(String device, String kind, String level) {
+        return cut(device == null ? "unknown computer" : device, 100) + ": " + label(kind)
+                + ("critical".equals(level) ? " (critical)" : "");
+    }
+
+    private static String body(String head, List<String> lines, String foot) {
+        StringBuilder out = new StringBuilder(head).append("\n\n");
+        for (int i = 0; i < lines.size() && i < MAX_LISTED_IN_MAIL; i++) {
+            out.append("- ").append(lines.get(i)).append('\n');
+        }
+        if (lines.size() > MAX_LISTED_IN_MAIL) {
+            out.append("- and ").append(lines.size() - MAX_LISTED_IN_MAIL).append(" more\n");
+        }
+        return out.append('\n').append(foot).append('\n').toString();
+    }
+
+    private static String cut(String text, int max) {
+        String flat = text == null ? "" : text.replaceAll("\\p{Cntrl}", " ");
+        return flat.length() > max ? flat.substring(0, max) : flat;
     }
 
     /** Text of a kind in the device history. */
@@ -271,7 +418,7 @@ public class DeviceAlerts implements AutoCloseable {
                 parameters.add(reader.actor());
             }
             List<Alert> items = s.query("SELECT a.id, a.device_id, d.name, a.kind, a.level, a.opened_at, a.seen_at,"
-                    + " a.closed_at, a.acknowledged_at, a.acknowledged_by_name FROM app.device_alert a"
+                    + " a.closed_at, a.acknowledged_at, a.acknowledged_by_name, a.escalated_at FROM app.device_alert a"
                     + " JOIN app.device d ON d.organization_id = a.organization_id AND d.id = a.device_id"
                     + " WHERE a.closed_at IS " + (closed ? "NOT NULL" : "NULL") + reach
                     + " ORDER BY " + (closed ? "a.closed_at" : "a.opened_at") + " DESC, a.id LIMIT " + MAX_LISTED,
@@ -323,14 +470,18 @@ public class DeviceAlerts implements AutoCloseable {
     }
 
     private static Settings settings(StorageSession s) {
-        return s.queryOne("SELECT array_to_string(disabled_kinds, ',') AS kinds, revision FROM app.alert_setting")
-                .map(r -> new Settings(split(r.getString("kinds")), r.getLong("revision")))
-                .orElse(new Settings(List.of(), 0));
+        return s.queryOne("SELECT array_to_string(disabled_kinds, ',') AS kinds, escalate_after_minutes, revision"
+                + " FROM app.alert_setting").map(r -> new Settings(split(r.getString("kinds")),
+                        r.getInteger("escalate_after_minutes"), r.getLong("revision")))
+                .orElse(new Settings(List.of(), DEFAULT_ESCALATION, 0));
     }
 
-    /** Replaces the kinds the organization does not want raised; {@code revision} 0 while none were set. */
-    public Result changeSettings(ConsolePrincipal admin, List<String> disabledKinds, Long revision, String requestId,
-            String address) {
+    /**
+     * Replaces the kinds the organization does not want raised and the escalation delay ({@code null} keeps it);
+     * {@code revision} 0 while none were set.
+     */
+    public Result changeSettings(ConsolePrincipal admin, List<String> disabledKinds, Integer escalateAfterMinutes,
+            Long revision, String requestId, String address) {
         OrganizationId organization = organization(admin, "policy.manage");
         List<String> kinds = kinds(disabledKinds);
         if (kinds == null) {
@@ -338,6 +489,10 @@ public class DeviceAlerts implements AutoCloseable {
         }
         if (revision == null || revision < 0) {
             return new Result.Invalid("revision");
+        }
+        if (escalateAfterMinutes != null && escalateAfterMinutes != 0
+                && (escalateAfterMinutes < 5 || escalateAfterMinutes > 1440)) {
+            return new Result.Invalid("escalateAfterMinutes");
         }
         storageState.refuseOrdinaryChange();
         Instant now = clock.instant().truncatedTo(ChronoUnit.MICROS);
@@ -347,29 +502,35 @@ public class DeviceAlerts implements AutoCloseable {
                 return new Result.OldRevision();
             }
             String list = String.join(",", kinds);
+            int minutes = escalateAfterMinutes == null ? current.escalateAfterMinutes() : escalateAfterMinutes;
             if (current.revision() == 0) {
-                s.update("INSERT INTO app.alert_setting (organization_id, disabled_kinds, changed_at, revision)"
-                        + " VALUES (?, string_to_array(?, ','), ?, 1)", organization, list, now);
+                s.update("INSERT INTO app.alert_setting (organization_id, disabled_kinds, escalate_after_minutes,"
+                        + " changed_at, revision) VALUES (?, string_to_array(?, ','), ?, ?, 1)", organization, list,
+                        minutes, now);
             } else {
-                s.update("UPDATE app.alert_setting SET disabled_kinds = string_to_array(?, ','), changed_at = ?,"
-                        + " revision = revision + 1", list, now);
+                s.update("UPDATE app.alert_setting SET disabled_kinds = string_to_array(?, ','),"
+                        + " escalate_after_minutes = ?, changed_at = ?, revision = revision + 1", list, minutes, now);
             }
             TreeMap<String, String> details = new TreeMap<>();
             details.put("disabled_kinds", kinds.isEmpty() ? "none" : list);
+            details.put("escalate_after_minutes", Integer.toString(minutes));
             audit.recordInOrganization(s, new AuditRecord(requestId, ActorKind.USER, admin.actor(),
                     admin.actorName(), address, "alert.settings_changed", AuditResult.SUCCESS, "organization",
                     organization.value(), null, details));
-            return new Result.SettingsDone(new Settings(kinds, current.revision() + 1));
+            return new Result.SettingsDone(new Settings(kinds, minutes, current.revision() + 1));
         });
     }
 
-    /** The kinds the reader does not want counted as new. */
-    public List<String> preferences(ConsolePrincipal reader) {
+    /** The kinds the reader does not want counted as new (nor e-mailed), and whether e-mail is on. */
+    public Preferences preferences(ConsolePrincipal reader) {
         OrganizationId organization = organization(reader, "device.read");
-        return storage.inOrganization(organization, Access.READ_ONLY, s -> muted(s, reader.actor()));
+        return storage.inOrganization(organization, Access.READ_ONLY, s -> new Preferences(muted(s, reader.actor()),
+                s.queryOne("SELECT email FROM app.user_alert_preference WHERE user_id = ?", reader.actor())
+                        .map(r -> r.getBoolean("email")).orElse(false), AlertMail.enabled(s)));
     }
 
-    public Result changePreferences(ConsolePrincipal reader, List<String> mutedKinds) {
+    /** Replaces the muted kinds; {@code email} null keeps the e-mail choice. */
+    public Result changePreferences(ConsolePrincipal reader, List<String> mutedKinds, Boolean email) {
         OrganizationId organization = organization(reader, "device.read");
         List<String> kinds = kinds(mutedKinds);
         if (kinds == null) {
@@ -377,10 +538,11 @@ public class DeviceAlerts implements AutoCloseable {
         }
         return storage.inOrganization(organization, Access.READ_WRITE, s -> {
             String list = String.join(",", kinds);
-            if (s.update("UPDATE app.user_alert_preference SET muted_kinds = string_to_array(?, ',')"
-                    + " WHERE user_id = ?", list, reader.actor()) == 0) {
-                s.update("INSERT INTO app.user_alert_preference (organization_id, user_id, muted_kinds)"
-                        + " VALUES (?, ?, string_to_array(?, ','))", organization, reader.actor(), list);
+            if (s.update("UPDATE app.user_alert_preference SET muted_kinds = string_to_array(?, ','),"
+                    + " email = coalesce(?::boolean, email) WHERE user_id = ?", list, email, reader.actor()) == 0) {
+                s.update("INSERT INTO app.user_alert_preference (organization_id, user_id, muted_kinds, email)"
+                        + " VALUES (?, ?, string_to_array(?, ','), ?)", organization, reader.actor(), list,
+                        email != null && email);
             }
             return new Result.Done();
         });
@@ -411,7 +573,7 @@ public class DeviceAlerts implements AutoCloseable {
     private static Alert alert(Row r) {
         return new Alert(r.getUuid("id"), r.getUuid("device_id"), r.getString("name"), r.getString("kind"),
                 r.getString("level"), r.getInstant("opened_at"), r.getInstant("seen_at"), r.getInstant("closed_at"),
-                r.getInstant("acknowledged_at"), r.getString("acknowledged_by_name"));
+                r.getInstant("acknowledged_at"), r.getString("acknowledged_by_name"), r.getInstant("escalated_at"));
     }
 
     private static OrganizationId organization(ConsolePrincipal p, String permission) {

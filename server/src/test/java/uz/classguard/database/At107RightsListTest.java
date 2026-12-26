@@ -342,7 +342,7 @@ class At107RightsListTest {
                         "app.sign_in_failure classguard_app UPDATE state",
                         "app.sign_in_serial classguard_app UPDATE singleton",
                         "app.telemetry_hour classguard_app UPDATE count",
-                        "app.user_account classguard_app UPDATE custom_role_id,disabled_at,factor_reset_at,job_title,name,password_hash,revision,role,scope,state,work_phone",
+                        "app.user_account classguard_app UPDATE custom_role_id,disabled_at,factor_reset_at,job_title,name,password_change_required,password_hash,revision,role,scope,state,work_phone",
                         "app.custom_role classguard_app UPDATE name,permissions,revision",
                         "app.user_known_browser classguard_app UPDATE end_reason,ended_at",
                         "app.user_session classguard_app UPDATE end_reason,ended_at,last_activity_at,"

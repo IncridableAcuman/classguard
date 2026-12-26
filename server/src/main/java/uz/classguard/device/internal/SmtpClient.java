@@ -39,6 +39,7 @@ final class SmtpClient {
 
     /** Why sending failed; {@code code} is stored and shown. */
     static final class Failure extends Exception {
+        private static final long serialVersionUID = 1L;
         private final String code;
 
         Failure(String code) {
@@ -61,16 +62,21 @@ final class SmtpClient {
 
     private final SSLSocketFactory tls;
     private final boolean localAllowed;
+    private final java.util.function.IntUnaryOperator ports;
 
     /** A client with the JDK's trusted authorities that refuses local addresses. */
     SmtpClient() {
-        this((SSLSocketFactory) SSLSocketFactory.getDefault(), false);
+        this((SSLSocketFactory) SSLSocketFactory.getDefault(), false, port -> port);
     }
 
-    /** A client with other trusted authorities; {@code localAllowed} only in tests. */
-    SmtpClient(SSLSocketFactory tls, boolean localAllowed) {
+    /**
+     * A client with other trusted authorities. Only tests allow local addresses and move an allowed port to the port
+     * a test server listens on.
+     */
+    SmtpClient(SSLSocketFactory tls, boolean localAllowed, java.util.function.IntUnaryOperator ports) {
         this.tls = tls;
         this.localAllowed = localAllowed;
+        this.ports = ports;
     }
 
     /** Sends one plain-text message to one recipient. */
@@ -82,7 +88,7 @@ final class SmtpClient {
         Socket plain = null;
         try {
             plain = new Socket();
-            plain.connect(new InetSocketAddress(address, server.port()), TIMEOUT_MS);
+            plain.connect(new InetSocketAddress(address, ports.applyAsInt(server.port())), TIMEOUT_MS);
             plain.setSoTimeout(TIMEOUT_MS);
             Socket socket = plain;
             if ("tls".equals(server.security())) {

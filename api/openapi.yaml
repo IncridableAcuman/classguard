@@ -2038,7 +2038,7 @@ paths:
                     items:
                       type: object
                       additionalProperties: false
-                      required: [id, deviceId, deviceName, kind, level, openedAt, seenAt, closedAt, acknowledgedAt, acknowledgedByName]
+                      required: [id, deviceId, deviceName, kind, level, openedAt, seenAt, closedAt, acknowledgedAt, acknowledgedByName, escalatedAt]
                       properties:
                         id: {type: string, format: uuid}
                         deviceId: {type: string, format: uuid}
@@ -2050,6 +2050,7 @@ paths:
                         closedAt: {type: [string, 'null'], format: date-time}
                         acknowledgedAt: {type: [string, 'null'], format: date-time}
                         acknowledgedByName: {type: [string, 'null']}
+                        escalatedAt: {type: [string, 'null'], format: date-time, description: 'When nobody had acknowledged it for the escalation delay (D-219).'}
         '401': {$ref: '#/components/responses/Error'}
         '403': {$ref: '#/components/responses/Error'}
         '422': {$ref: '#/components/responses/Error'}
@@ -2091,8 +2092,12 @@ paths:
     put:
       tags: [devices]
       operationId: changeAlertSettings
-      summary: Replace the alert kinds the organization does not raise
-      description: policy.manage with the whole organization; audited (alert.settings_changed). Open alerts of a turned-off kind close at the next check.
+      summary: Replace the alert kinds the organization does not raise and the escalation delay
+      description: >-
+        policy.manage with the whole organization; audited (alert.settings_changed). Open alerts of a turned-off kind
+        close at the next check. escalateAfterMinutes (D-219, map 12.10): an open alert nobody acknowledged for that
+        long is marked escalated once and the active owners get a notice (and an e-mail when e-mail is on); 0 turns
+        escalation off; omitted keeps the current value.
       security:
         - userSession: []
       requestBody:
@@ -2105,6 +2110,7 @@ paths:
               required: [disabledKinds, revision]
               properties:
                 disabledKinds: {type: array, items: {type: string, enum: [offline_long, metrics_missing, agent_restarts, rules_failing, disk_low, cpu_high, memory_high, suspected_copy]}}
+                escalateAfterMinutes: {type: integer, minimum: 0, maximum: 1440, description: '0, or 5 to 1440.'}
                 revision: {type: integer, minimum: 0}
       responses:
         '200':
@@ -2137,14 +2143,21 @@ paths:
     put:
       tags: [devices]
       operationId: changeAlertPreferences
-      summary: Replace the alert kinds the user does not count as new
+      summary: Replace the alert kinds the user does not count as new, and the user's e-mail choice
+      description: Muted kinds are neither counted nor e-mailed. email omitted keeps the current choice (D-218).
       security:
         - userSession: []
       requestBody:
         required: true
         content:
           application/json:
-            schema: {$ref: '#/components/schemas/AlertPreferences'}
+            schema:
+              type: object
+              additionalProperties: false
+              required: [mutedKinds]
+              properties:
+                mutedKinds: {type: array, items: {type: string, enum: [offline_long, metrics_missing, agent_restarts, rules_failing, disk_low, cpu_high, memory_high, suspected_copy]}}
+                email: {type: boolean}
       responses:
         '200':
           description: Saved.
@@ -2155,6 +2168,128 @@ paths:
         '401': {$ref: '#/components/responses/Error'}
         '403': {$ref: '#/components/responses/Error'}
         '422': {$ref: '#/components/responses/Error'}
+        '429': {$ref: '#/components/responses/Error'}
+  /api/v1/email-settings:
+    get:
+      tags: [devices]
+      operationId: getEmailSettings
+      summary: The organization's SMTP server for alert e-mails (map 12.7, D-218)
+      description: policy.manage with the whole organization. The password is never answered; passwordSet tells whether one is stored.
+      security:
+        - userSession: []
+      responses:
+        '200':
+          description: The settings (configured false while none were saved).
+          content:
+            application/json:
+              schema: {$ref: '#/components/schemas/EmailSettings'}
+        '401': {$ref: '#/components/responses/Error'}
+        '403': {$ref: '#/components/responses/Error'}
+        '429': {$ref: '#/components/responses/Error'}
+    put:
+      tags: [devices]
+      operationId: changeEmailSettings
+      summary: Save the organization's SMTP server
+      description: >-
+        policy.manage with the whole organization; audited (email.settings_changed, without the password). Always
+        encrypted: starttls or tls; ports 25, 465, 587 or 2525. password omitted or null keeps the stored one, an
+        empty text removes it; it is stored encrypted. The server refuses to connect to loopback, link-local and
+        multicast addresses.
+      security:
+        - userSession: []
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              type: object
+              additionalProperties: false
+              required: [enabled, host, port, security, fromAddress, revision]
+              properties:
+                enabled: {type: boolean}
+                host: {type: string, maxLength: 253}
+                port: {type: integer, enum: [25, 465, 587, 2525]}
+                security: {type: string, enum: [starttls, tls]}
+                username: {type: [string, 'null'], maxLength: 200}
+                password: {type: [string, 'null'], maxLength: 200}
+                fromAddress: {type: string, maxLength: 254}
+                revision: {type: integer, minimum: 0}
+      responses:
+        '200':
+          description: Saved.
+          content:
+            application/json:
+              schema: {$ref: '#/components/schemas/EmailSettings'}
+        '400': {$ref: '#/components/responses/Error'}
+        '401': {$ref: '#/components/responses/Error'}
+        '403': {$ref: '#/components/responses/Error'}
+        '409': {$ref: '#/components/responses/Error'}
+        '422': {$ref: '#/components/responses/Error'}
+        '429': {$ref: '#/components/responses/Error'}
+  /api/v1/email-settings/test:
+    post:
+      tags: [devices]
+      operationId: sendTestEmail
+      summary: Send a test e-mail to the asking user now
+      description: >-
+        policy.manage with the whole organization; audited (email.test_sent) and kept in the e-mail history. failure
+        is a fixed reason (for example connection_failed, tls_failed, authentication_refused, address_refused), never
+        the SMTP server's text. 409 email_not_configured while no server is saved.
+      security:
+        - userSession: []
+      responses:
+        '200':
+          description: Tried.
+          content:
+            application/json:
+              schema:
+                type: object
+                additionalProperties: false
+                required: [result, recipient, failure]
+                properties:
+                  result: {type: string, enum: [sent, failed]}
+                  recipient: {type: [string, 'null']}
+                  failure: {type: [string, 'null']}
+        '401': {$ref: '#/components/responses/Error'}
+        '403': {$ref: '#/components/responses/Error'}
+        '409': {$ref: '#/components/responses/Error'}
+        '429': {$ref: '#/components/responses/Error'}
+  /api/v1/email-messages:
+    get:
+      tags: [devices]
+      operationId: listEmailMessages
+      summary: The last 100 alert e-mails of the organization (map 12.7, 12.9)
+      description: policy.manage with the whole organization. Sent and failed e-mails stay 30 days; a queued one is tried up to five times.
+      security:
+        - userSession: []
+      responses:
+        '200':
+          description: Newest first.
+          content:
+            application/json:
+              schema:
+                type: object
+                additionalProperties: false
+                required: [items]
+                properties:
+                  items:
+                    type: array
+                    items:
+                      type: object
+                      additionalProperties: false
+                      required: [id, reason, recipient, subject, createdAt, state, attempts, finishedAt, failure]
+                      properties:
+                        id: {type: string, format: uuid}
+                        reason: {type: string, enum: [alert_opened, alert_escalated, test]}
+                        recipient: {type: string}
+                        subject: {type: string}
+                        createdAt: {type: string, format: date-time}
+                        state: {type: string, enum: [queued, sent, failed]}
+                        attempts: {type: integer, minimum: 0, maximum: 5}
+                        finishedAt: {type: [string, 'null'], format: date-time}
+                        failure: {type: [string, 'null']}
+        '401': {$ref: '#/components/responses/Error'}
+        '403': {$ref: '#/components/responses/Error'}
         '429': {$ref: '#/components/responses/Error'}
   /api/v1/unwanted-software:
     get:
@@ -5640,17 +5775,34 @@ components:
     AlertSettings:
       type: object
       additionalProperties: false
-      required: [disabledKinds, revision, kinds]
+      required: [disabledKinds, escalateAfterMinutes, revision, kinds]
       properties:
         disabledKinds: {type: array, items: {type: string, enum: [offline_long, metrics_missing, agent_restarts, rules_failing, disk_low, cpu_high, memory_high, suspected_copy]}}
+        escalateAfterMinutes: {type: integer, minimum: 0, maximum: 1440, description: 'Escalation delay (D-219); 0 = off; 30 while never set.'}
         revision: {type: integer, minimum: 0}
         kinds: {type: array, items: {type: string}, description: 'Every kind, in display order.'}
     AlertPreferences:
       type: object
       additionalProperties: false
-      required: [mutedKinds]
+      required: [mutedKinds, email, emailAvailable]
       properties:
         mutedKinds: {type: array, items: {type: string, enum: [offline_long, metrics_missing, agent_restarts, rules_failing, disk_low, cpu_high, memory_high, suspected_copy]}}
+        email: {type: boolean, description: 'Whether the user gets alert e-mails (D-218).'}
+        emailAvailable: {type: boolean, description: 'Whether the organization sends e-mail now.'}
+    EmailSettings:
+      type: object
+      additionalProperties: false
+      required: [configured, enabled, host, port, security, username, passwordSet, fromAddress, revision]
+      properties:
+        configured: {type: boolean}
+        enabled: {type: boolean}
+        host: {type: [string, 'null']}
+        port: {type: integer}
+        security: {type: string, enum: [starttls, tls]}
+        username: {type: [string, 'null']}
+        passwordSet: {type: boolean}
+        fromAddress: {type: [string, 'null']}
+        revision: {type: integer, minimum: 0}
     UnwantedPattern:
       type: object
       additionalProperties: false

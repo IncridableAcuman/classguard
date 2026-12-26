@@ -45,9 +45,13 @@ public interface ConsoleAuthentication {
      * @param endsAt the end of the session if no further activity follows
      * @param verifiedAt the last verification of this session (FR-IAM-005), or {@code null}
      * @param scope the part of the organization the user reaches (D-185, D-186); whole for an operator
+     * @param passwordChangeRequired the user still signs in with a one-time password from the administrator (PO
+     *        decision 2026-12-26); the session then reaches only the own account, the first password change and the
+     *        sign-out
      */
     record ConsolePrincipal(OrganizationId organization, UUID actor, String actorName, UUID session,
-            Set<String> permissions, Instant endsAt, Instant verifiedAt, AccessScope scope) {
+            Set<String> permissions, Instant endsAt, Instant verifiedAt, AccessScope scope,
+            boolean passwordChangeRequired) {
 
         public ConsolePrincipal {
             Objects.requireNonNull(actor, "actor");
@@ -56,6 +60,12 @@ public interface ConsoleAuthentication {
             Objects.requireNonNull(endsAt, "endsAt");
             Objects.requireNonNull(scope, "scope");
             permissions = Set.copyOf(permissions);
+        }
+
+        /** A principal with an own password. */
+        public ConsolePrincipal(OrganizationId organization, UUID actor, String actorName, UUID session,
+                Set<String> permissions, Instant endsAt, Instant verifiedAt, AccessScope scope) {
+            this(organization, actor, actorName, session, permissions, endsAt, verifiedAt, scope, false);
         }
 
         /** A principal that reaches the whole organization. */
