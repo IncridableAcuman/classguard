@@ -154,13 +154,6 @@ class At107RightsListTest {
                         "app.user_recovery_code classguard_app DELETE,INSERT,SELECT",
                         "app.user_second_factor classguard_app DELETE,INSERT,SELECT",
                         "app.user_sign_in_network classguard_app DELETE,INSERT,SELECT",
-                        "app.operator_recovery_code classguard_app UPDATE used_at",
-                        "app.operator_second_factor classguard_app UPDATE confirmed_at,created_at,key_id,last_used_step,secret_ciphertext",
-                        "app.sign_in_challenge classguard_app UPDATE ended_at,failures",
-                        "app.user_notice classguard_app UPDATE read_at",
-                        "app.user_recovery_code classguard_app UPDATE used_at",
-                        "app.user_second_factor classguard_app UPDATE confirmed_at,created_at,key_id,last_used_step,secret_ciphertext",
-                        "app.user_sign_in_network classguard_app UPDATE last_seen_at",
                         "app.enrollment_token classguard_app INSERT,SELECT",
                         "app.enrollment_token classguard_retention DELETE",
                         "app.policy classguard_app INSERT,SELECT",
@@ -213,6 +206,16 @@ class At107RightsListTest {
                                 + "ownership,removal_confirmed,retired_at,retirement_requested_at,revision,revoked_at,"
                                 + "session_account,session_account_admin,state",
                         "app.device_credential classguard_app UPDATE end_reason,ended_at,first_used_at",
+                        // Identity completion (0027): second factor, step, notices, networks.
+                        "app.operator_recovery_code classguard_app UPDATE used_at",
+                        "app.operator_second_factor classguard_app UPDATE confirmed_at,created_at,key_id,"
+                                + "last_used_step,secret_ciphertext",
+                        "app.sign_in_challenge classguard_app UPDATE ended_at,failures",
+                        "app.user_notice classguard_app UPDATE read_at",
+                        "app.user_recovery_code classguard_app UPDATE used_at",
+                        "app.user_second_factor classguard_app UPDATE confirmed_at,created_at,key_id,"
+                                + "last_used_step,secret_ciphertext",
+                        "app.user_sign_in_network classguard_app UPDATE last_seen_at",
                         "app.device_group classguard_app UPDATE name,revision",
                         "app.branch classguard_app UPDATE name,revision",
                         "app.building classguard_app UPDATE name,revision",

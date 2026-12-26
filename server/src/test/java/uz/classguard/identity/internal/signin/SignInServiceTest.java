@@ -238,7 +238,7 @@ class SignInServiceTest {
                 .isEqualTo("0");
         assertThat(sql("SELECT count(*) FROM audit.organization_record WHERE organization_id = '" + org.id().value()
                 + "' AND action = 'signin.failed' AND details->>'reason' = 'suspended_organization';"))
-                .isEqualTo("1");
+                .isEqualTo("2"); // both attempts keep the true reason in the record, only the answers differ
     }
 
     /** FR-IAM-003/1 (a), /2, /5: the 5th failure starts a waiting time; then even the correct password is refused. */
