@@ -517,3 +517,14 @@ route list, rights list, architecture boundary (second agent route). Not built: 
 policy checksum (C-4, C-5b), a request limit on the heartbeat. Checks: full server suite 766 tests on native
 PostgreSQL 18, one failure was the boundary test naming enrollment as the only agent route (updated, green); console
 typecheck and device page tests 17/17. Not accepted.
+
+### Website rules: two LOW points of the C-2 audit fixed (2026-12-26)
+
+Code committed as `becc209` (by the owner, from this session's working tree). `DeviceRoomReach.lockExisting` locks the
+rooms FOR UPDATE (was FOR SHARE): parallel first assignments of one room to different rule sets wait for each other and
+the room ends in one set, instead of a 23505 answered as the generic 409 (`SiteRulesParallelDatabaseTest`, fails with
+23505 on the old lock). `SiteEntries` refuses names with characters that IDNA2003 (`java.net.IDN`) and the browsers'
+UTS-46 map differently (ß, ς, zero width joiner and non-joiner), so `faß.de` is no longer turned into `fass.de`.
+The other C-2 points are taken by the session that built C-2: the moved-out set (`405aad9`), the draft audit details,
+the record of a room deletion and the database bounds (change file 0024). Checks without Docker on a clean export of
+`becc209`: server 767 tests, 0 failed, 3 skipped (need the container). Not accepted.
