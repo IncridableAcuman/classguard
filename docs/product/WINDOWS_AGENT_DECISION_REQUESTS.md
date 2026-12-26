@@ -3,7 +3,7 @@
 | Field | Value |
 |---|---|
 | Date | 2026-12-26 |
-| Status | **W1 to W8 and W11 answered** on 2026-12-26 (register §1.27, §1.28): W1 A (D-169), W2 B (D-157), W3 A (D-28), W4 A (D-170), W5 B (D-171), W6 A (D-172), W7 A (D-173), W8 A (D-174), W11 A (D-161). **W9, W10, W12, W13 open.** Nothing of the agent is built. |
+| Status | **W1 to W8, W11 and W12 answered** on 2026-12-26 (register §1.27 to §1.29): W1 A (D-169), W2 B (D-157), W3 A (D-28), W4 A (D-170), W5 B (D-171), W6 A (D-172), W7 A (D-173), W8 A (D-174), W11 A (D-161), W12 A (D-175: the Product Owner's own Windows computer). **W9, W10, W13 open.** Nothing of the agent is built. |
 | Why | ClassGuard is an alternative to Guardo PC (`guardo.uz`). Register §1.26: education first (D-165), Windows agent first (D-167), only the signed-in account (D-166), lesson schedules (D-168). Without an agent no rule is applied on a computer: this is the critical path. |
 | Replaces | `docs/implementation/M4_2_DECISION_REQUESTS.md` (written for Linux) as the next agent sheet; its Linux answers stay valid for the later Linux agent. Takes in CT-1 to CT-5 of `CLASSROOM_TRACK.md` §4 |
 | Server today | `POST /agent/v1/enroll` with a device key in TLS (M4-1, accepted server side, D-164); branches and rooms (C-1); website rule sets (C-2, in progress) |

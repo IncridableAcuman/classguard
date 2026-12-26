@@ -40,7 +40,7 @@ content). Earlier reading: `COMPETITOR_ANALYSIS.md` §3.
 | C-2 | **Website rules**: rule sets with mode `block` or `allow_only`, entries as domain or exact page, drafts and published versions, assignment to rooms | C-1 |
 | C-3 | **Lesson schedules**: weekly timetable per room (day, start, end, rule set), the organization's time zone, the rule set outside lessons | C-2 |
 | C-4 | **Effective rules of a device**, computed and signed by the server (Ed25519), with a checksum | C-3; signing key storage (D-35 kind) |
-| C-5a | **Windows agent, first step** (Go, D-170): service, device key in a DPAPI file (D-171), enroll (M4-1 endpoint), heartbeat every 30 s (D-157) so the device becomes `active`, signed-in account (D-166), status | C-1; decided (D-157, D-161, D-169 to D-174); a Windows test computer (W12) for the end-to-end check |
+| C-5a | **Windows agent, first step** (Go, D-170): service, device key in a DPAPI file (D-171), enroll (M4-1 endpoint), heartbeat every 30 s (D-157) so the device becomes `active`, signed-in account (D-166), status | C-1; decided (D-157, D-161, D-169 to D-175); end-to-end on the Product Owner's Windows computer after DK-A (D-175) |
 | C-5b | **Windows agent, rules**: fetch and verify the signed rules, apply them in Chrome, Edge and Firefox, stop other browsers (D-172), evaluate the timetable offline | C-4, C-5a; W13 |
 | C-6 | **Live status** in the console: online, signed-in account, rules version applied, events | C-5 |
 | C-7 | **Installer** with a room code, silent mode for many computers | C-5; signing certificate |
@@ -52,7 +52,7 @@ console Vitest 99/99; Playwright 37/37 (5 new in `e2e/rooms.spec.ts`). Known LOW
 to two rooms or a parallel create of one name gives the generic 409; a move counts in the target room's revision and
 record only; revoked and retired devices stay counted in their room.
 
-C-1 to C-4 need no open decision and can be built now. Windows agent answers: register §1.27 and §1.28; C-5a is decided and can be built; C-7 needs W9, W10; the test computer is W12; agent updates W13.
+C-1 to C-4 need no open decision and can be built now. Windows agent answers: register §1.27 and §1.28; C-5a is decided and can be built; its end-to-end check runs on the Product Owner's own Windows computer after DK-A (D-175); C-7 needs W9, W10; agent updates W13.
 
 ## 4. Open points (not decided by §1.26)
 

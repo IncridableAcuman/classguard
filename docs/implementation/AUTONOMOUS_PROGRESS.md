@@ -478,3 +478,10 @@ D-161 `APPROVED` A (`agentAddress` = the agent TLS name in the token answer; tes
 installer until D-35). SRS §7.3 now lists the account name and the administrator flag as collected data; §6.3 names
 `agentAddress`. C-5a (Windows agent first step) has every decision it needs; the end-to-end check needs a Windows
 computer (W12). Open: W9 (room code), W10 (installer, signing), W12 (test computer), W13 (agent updates).
+
+### Windows test computer W12 (2026-12-26)
+
+Register §1.29, D-175: the C-5a end-to-end check runs on the Product Owner's own Windows computer on the local network;
+development and unit tests stay on the Linux machine. Before that run the server needs DK-A (own user
+`classguard-server`, systemd, no Docker or sudo rights) and a test certificate for its LAN name; the Product Owner runs
+the `sudo` and Windows administrator steps. No VM. Open: W9, W10, W13.
