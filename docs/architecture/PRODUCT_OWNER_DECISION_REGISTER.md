@@ -384,6 +384,22 @@ record of PA-11.
 | D-163 | Audit of a repeated enrollment | A repeat (PA-11) creates **no** own audit record (the enrollment and the token use were recorded once); it is observed through the operational log or telemetry | (1) no secret in the log: never the token, its hash, the key or its private part; (2) the rate limit stays in force for repeats (D-159) | FR-DEV-002/4, D-160 | same | `APPROVED WITH CONDITIONS` |
 | D-164 | Acceptance of M4-1 | The **server-side** enrollment (endpoint, device and credential, limits, records, console slice) is accepted | Not accepted: end-to-end work with a real Linux device and the change of a device from `pending` to `active`; both are checked after M4-2 (D-157). M4-1 does not mean that a Linux agent exists or is ready | M4-1 | `M4_1_DEVICE_ENROLLMENT.md` | `ACCEPTED` (server side only) |
 
+### 1.26 Twenty-fifth answer: education first, after the comparison with Guardo PC
+
+Answer of 2026-12-26. (First entered on the `feat/classroom` branch as D-162 to D-165; renumbered to D-165 to D-168 when merged into `main`, because §1.25 already uses D-162 to D-164.) The Product Owner asked that ClassGuard offer the capabilities of Guardo PC (`guardo.uz`,
+`app.guardo.uz`; inventory in `docs/product/CLASSROOM_TRACK.md` §1) and better ones, then chose in four questions.
+
+| ID | Question | Decision | Changes | Status |
+|---|---|---|---|---|
+| D-165 | Where do the classroom capabilities go (website block and allow lists, rules per room and branch, fast signed rule delivery)? | **Education first**: the classroom capabilities come before the other UEM work. | D-01 (MVP_DEFINITION.md §4: web filtering, the classroom offer) and OQ-008 for these capabilities; the order of milestones after M4 | `APPROVED` |
+| D-166 | Guardo shows who sits at a computer and offers screen viewing; SRS §7.3 forbids user names and screen content. | **Only the signed-in user**: the name of the account signed in now is shown; no history of it is kept; no screen viewing, no screen content. | SRS §7.3 for this one value; everything else of §7.3 stays | `APPROVED` |
+| D-167 | Which operating system does the first agent support? | **Windows first**, Linux after it. | SRS §4.1 order (Linux VS-1 first); which Windows versions stays open (D-28) | `APPROVED` |
+| D-168 | Which capabilities beyond Guardo? | **Lesson schedules**: rules by timetable (other sites allowed by lesson and time, free in breaks). Not chosen: class mode and screen lock by the teacher, application and game blocking, reports and Telegram alerts. | New capability | `APPROVED` |
+
+These answers do not approve: an agent route other than `POST /agent/v1/enroll` (D-157 stays open), the Windows
+versions (D-28), production certificates (D-35), the delivery time of rule changes, the enforcement method in
+browsers, an Android app, billing. They are listed as open points in `docs/product/CLASSROOM_TRACK.md` §4.
+
 ## 2. Not decided
 
 | ID | Question | Recommendation or answer | Latest point | Status |
@@ -453,4 +469,4 @@ record of PA-11.
 
 The first version of this list contained D-01 to D-19 with older recommendations. D-20 to D-34 came from `docs/requirements/PHASE_02_PRODUCT_OWNER_DECISIONS.md`. D-35 to D-60 were added on 2026-12-24. The sentence about the 90 days stood in the row of D-42 before the Product Owner had confirmed it; it was moved to D-51. D-60 was `OPEN` in §2 until the Product Owner answered it; D-61 to D-66 were added with the same answer. The answers to K-1 to K-5 and the open questions D-67 and D-68 followed later on the same day, then the answers to K-12 to K-17 and the open question D-69. Version 1 of D-52 stays unchanged in §1.2. Still on 2026-12-24, the answers to F-1 to F-7 of the final gate report followed as D-70 to D-76 (§1.4), and the open points K-6 to K-11 and K-18 to K-21 were added to §2 (E-5). Then the second answer followed (§1.5): D-75 version 2, D-77 for K-21, and the conditions of D-70, D-72, D-73, D-76; K-22 and K-23 were added to §2. On 2026-12-25, the eleventh answer (§1.13) added D-117 to D-124 for the closure of M1 part 3; D-33, D-72, D-80, D-98 and D-116 were not rewritten, the new rows state what changes.
 
-On 2026-12-26 the M4-1 answer, which two sessions had entered twice (§1.24 and §1.25, differing only on PA-11), was joined into one canonical §1.24; §1.25 now holds the Product Owner's answer on PA-11, D-162 (suspended organization), D-163 (no audit record for a repeat) and D-164 (server-side acceptance of M4-1).
+On 2026-12-26 the M4-1 answer, which two sessions had entered twice (§1.24 and §1.25, differing only on PA-11), was joined into one canonical §1.24; §1.25 now holds the Product Owner's answer on PA-11, D-162 (suspended organization), D-163 (no audit record for a repeat) and D-164 (server-side acceptance of M4-1). The classroom answer (education first) was entered on another branch as D-162 to D-165 and renumbered to D-165 to D-168 (§1.26) when it was merged into `main`.

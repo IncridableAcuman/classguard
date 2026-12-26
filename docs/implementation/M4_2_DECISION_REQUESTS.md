@@ -4,6 +4,7 @@
 |---|---|
 | Date | 2026-12-26 |
 | Status | **Questions only.** Nothing of M4-2 is built. No recommendation below is a decision; the Product Owner answers. |
+| **Changed by D-167** | The classroom answer (register §1.26, D-167) puts the **Windows** agent first, Linux after it (`docs/product/CLASSROOM_TRACK.md`, milestone C-5). The questions below were written for a Linux agent. Q1 to Q8 and Q10 apply to the first agent whatever its system, but Q4 (key storage: Windows key store or TPM instead of a file), Q8 (service form) and Q9 (where a real device is tested: this machine is Ubuntu, so a Windows device is needed) must be answered for Windows. First question: does M4-2 become the Windows agent (C-5), or does the Linux agent stay as a smaller first step? |
 | Starting point | M4-1 server side accepted (register §1.25, D-164). PA-11, D-162, D-163 approved. Open for the agent: D-157, D-161, the agent part of ADR-002, ADR-016 to ADR-021 |
 | Roadmap | `ENROLLMENT_AND_AGENT_READINESS.md` §5.3: M4-2 Go agent (key, enrollment, identity files, status file); M4-3 heartbeat, pending → active; M4-4 renewal and 401; M4-5 systemd unit and `.deb`; M4-6 policy delivery |
 
