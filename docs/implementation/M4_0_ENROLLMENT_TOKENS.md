@@ -41,8 +41,8 @@
 
 ## 4. Open and follow-up
 
-- D-157, D-158, D-159, D-160, D-161, PA-11, PA-16, ADR-016 to ADR-021, the agent part of ADR-002: `OPEN`.
-- Retention of tokens 30 days after their end (SRS §7.1): not built; the application account has no DELETE right. It belongs to the retention run.
+- D-157, D-158, D-159, D-160, D-161, PA-11, PA-16, ADR-016 to ADR-021, the agent part of ADR-002: `OPEN`. Decision requests for D-110 (rest), D-159, D-160, D-161: `M4_1_DECISION_REQUESTS.md`.
+- Retention of tokens 30 days after their end (SRS §7.1): **built 2026-12-26** (§6). The value stays `PROPOSED` with all retention times (SRS §7.2, D-15).
 - Membership of devices, redemption and everything in the agent: blocked by D-110.
 
 ## 5. Verification (2026-12-25)
@@ -55,3 +55,37 @@
 | Browser, real server and PostgreSQL | 22 Playwright tests PASS (6 new) |
 | OpenAPI against the route table | Identical |
 | Docker, Testcontainers, VM | `DEFERRED` |
+
+## 6. Retention and closeout audit (2026-12-26)
+
+| Topic | Content |
+|---|---|
+| Rule | SRS §7.1 EnrollmentToken "30 days after end"; FR-ORG-005 (daily run, number recorded, twice = no effect; no record, no deletion) |
+| End of a token | `least(expires_at, coalesce(cancelled_at, used_at, expires_at))`: used → `used_at`; cancelled before expiry → `cancelled_at`; cancelled after expiry or never touched → `expires_at`. An open token before expiry is never deleted |
+| Cut-off | Deleted when the end is **strictly** more than 30 days before the start of the run (like `SignInFailureRetention`); exactly 30 days: kept until the next run |
+| Where | `uz.classguard.enrollment.internal.retention.EnrollmentTokenRetention`, called by `RetentionProgram` after the sign-in failures; the server never runs it |
+| Isolation | Organization ids from `lookup.organization_ids` (ids only, retention account only); each organization in its own context: the row rules of the table decide, plus `organization_id = ?` in the statement |
+| Audit | One `retention.enrollment_tokens_deleted` (actor system, `deleted`, `before`) in the organization log per deleting batch of at most 1,000, in the same transaction; one platform record per run with totals; organizations without deletions get no record. Audit records are never deleted (the account has no right) |
+| Rights (0017) | Retention: SELECT only on `organization_id, id, state, expires_at, cancelled_at, used_at`, DELETE; organization audit records SELECT, INSERT; organization chain SELECT, UPDATE of the position columns. No right on hash, label or creator |
+| Failures | Any database failure ends the program with exit code 3 and the message names the SQLSTATE or class, never a value; the batch whose record failed is not deleted |
+| Output | `retention: done; N failed sign-in(s) deleted; M enrollment token(s) deleted in X of Y organization(s)` (the first part is unchanged for the VM script) |
+
+**Verification on native PostgreSQL 18.1** (all change files applied as `classguard_migration`; the program run as
+`classguard_retention` over TLS `verify-full`):
+
+| Check | Result |
+|---|---|
+| End per state; just before / exactly at / beyond the cut-off; open unexpired; cancelled after expiry | Exactly the tokens beyond the cut-off deleted; just-before and exactly-at kept |
+| Second run | 0 deleted, only the platform record |
+| Isolation | Platform context deletes nothing; the context of A cannot delete B's rows; B untouched by A's batch |
+| Rights | Hash, label, creator unreadable; UPDATE, INSERT, TRUNCATE of tokens refused; DELETE/UPDATE of audit records refused; user, invitation, device tables and `organization_list` refused; insert into B's audit log from A's context refused by the row rule |
+| Race: cancel first | Retention waits for the row lock, then deletes the (now cancelled, still ended) token; the cancellation record stays |
+| Race: retention first | The cancel waits, then finds no row (404) |
+| Record cannot be stored (chain missing) | Exit code 3; the token stays |
+| Fixture of the deferred `RetentionProgramTest` replayed | All its expected values met |
+| Regression | Backend 435 non-Docker tests PASS; console 86 unit PASS, type check, build; Playwright 22 of 22 PASS against the insecure-test server on structure version 17 (native PostgreSQL); after the run neither token value was in the server log or a full `pg_dump`, each hash once |
+
+**Closeout audit:** no discrepancy found against D-155, D-156 (nothing of it built, as stated), SRS §6.3 and §7.1. Added
+test: a client-sent `organizationId` is refused with 400 (`EnrollmentTokenControllerTest`, strict reader as in the
+server). Recorded deviations stay: `agentAddress` (D-161), foreign-access records (B-10), console request limit (D-159,
+NFR-SEC-005). **Acceptance recommendation:** M4-0 is ready for the Product Owner's acceptance; it is not accepted.

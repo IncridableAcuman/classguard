@@ -18,6 +18,9 @@ import java.util.List;
 import java.util.Set;
 import java.util.UUID;
 import org.junit.jupiter.api.AfterEach;
+import org.springframework.http.converter.json.JacksonJsonHttpMessageConverter;
+import tools.jackson.databind.DeserializationFeature;
+import tools.jackson.databind.json.JsonMapper;
 import org.junit.jupiter.api.BeforeEach;
 import org.junit.jupiter.api.Test;
 import org.springframework.http.MediaType;
@@ -43,7 +46,10 @@ class EnrollmentTokenControllerTest {
 
     @BeforeEach
     void setUp() {
+        // Same reading rule as the server (application.properties: fail-on-unknown-properties, AT-084).
         mvc = MockMvcBuilders.standaloneSetup(new EnrollmentTokenController(tokens))
+                .setMessageConverters(new JacksonJsonHttpMessageConverter(JsonMapper.builder()
+                        .enable(DeserializationFeature.FAIL_ON_UNKNOWN_PROPERTIES).build()))
                 .setCustomArgumentResolvers(new AuthenticationPrincipalArgumentResolver()).build();
         admin = new ConsolePrincipal(new OrganizationId(UUID.randomUUID()), UUID.randomUUID(), "Admin",
                 UUID.randomUUID(), Set.of("device.read", "device.enroll"), NOW.plusSeconds(600), NOW);
@@ -123,6 +129,10 @@ class EnrollmentTokenControllerTest {
         mvc.perform(post("/api/v1/enrollment-tokens").contentType(MediaType.APPLICATION_JSON).content("{\"count\":51}"))
                 .andExpect(status().isUnprocessableContent()).andExpect(jsonPath("$.field").value("count"));
         mvc.perform(post("/api/v1/enrollment-tokens").contentType(MediaType.APPLICATION_JSON).content("{\"count\":"))
+                .andExpect(status().isBadRequest()).andExpect(jsonPath("$.code").value("malformed"));
+        // The organization comes only from the session (SRS §6.1): a client-sent organization is an unknown field.
+        mvc.perform(post("/api/v1/enrollment-tokens").contentType(MediaType.APPLICATION_JSON)
+                .content("{\"count\":1,\"organizationId\":\"22222222-2222-2222-2222-222222222222\"}"))
                 .andExpect(status().isBadRequest()).andExpect(jsonPath("$.code").value("malformed"));
         mvc.perform(get("/api/v1/enrollment-tokens").param("limit", "many"))
                 .andExpect(status().isUnprocessableContent()).andExpect(jsonPath("$.field").value("limit"));

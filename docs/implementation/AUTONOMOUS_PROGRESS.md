@@ -80,6 +80,7 @@ this file does not replace them. Newest entry last.
 | 2026-12-25 | Console, member removal preview | Removing devices from a group previews the affected policies and device count before saving (AC-09.2; adding already did) | Frontend 73 unit PASS; Playwright 16 PASS (regression; removal itself needs devices, D-110) | in owner commit `6b66363` | see Next | — |
 | 2026-12-25 | M4-0 enrollment tokens, server (D-155) | `POST/GET/DELETE /api/v1/enrollment-tokens` (`device.enroll`); 256-bit values shown once, SHA-256 only, 24 h checked by the table, 200 open under an organization lock, idempotent cancel under a row lock, audit per token; change file 0016; no redemption, device or credential (D-110) | 426 non-Docker PASS (22 new); 0016 on native PostgreSQL PASS (12 checks, races); Docker DEFERRED | see git | see Next | D-159, D-160, D-161 |
 | 2026-12-25 | M4-0 enrollment tokens, console | Page Enrollment tokens: create with one-time display and copy, state filter, cancel with confirmation, permission and session states | 86 unit PASS (13 new); Playwright 22 PASS (6 new); values absent from server log and database dump | see git | see Next | — |
+| 2026-12-26 | M4-0 closeout, retention (SRS §7.1, FR-ORG-005) | Retention program deletes enrollment tokens 30 days after their end, per organization under row rules, one organization audit record per deleting batch in the same transaction, platform summary; change file 0017 (ids-only organization lookup, column-only rights, no hash); client-sent `organizationId` test | 435 non-Docker PASS (9 new + 1 assertion); 0017 and the program run on native PostgreSQL 18.1 over TLS; races with cancel checked; Testcontainers DEFERRED | `caed724` | not pushed (B-2) | D-15 (30 days `PROPOSED`) |
 
 ## M2 session of 2026-12-25 (Product Owner mission "2-hour autonomous backend")
 
@@ -273,3 +274,20 @@ recorded (§1.23) but nothing of it is built: there is no agent endpoint. **Not 
 pending). **Open:** D-157, D-158, D-159, D-160, D-161, PA-11, PA-16, ADR-016 to ADR-021, the agent part of ADR-002;
 token retention after 30 days. **Blocked by D-110:** redemption, device registration, credentials, agent.
 **Deferred:** Docker tests, VM.
+
+### M4-0 closeout and M4-1 readiness (2026-12-26)
+
+**Audit of M4-0** against D-155, D-156, SRS §6.3, §7.1 and the code: no discrepancy in token generation (256 bits,
+`SecureRandom`), storage (SHA-256 only, table check), lifetime (24 h, table check), single use (no application right on
+`used_at`/`device_id`), organization (session only; a client-sent `organizationId` is 400, now tested), the 200 limit
+(organization row lock), audit (created/cancelled, never the value), 404 for foreign and unknown alike, console (memory
+only), OpenAPI and route table. Known and recorded deviations: `agentAddress` not returned (D-161); foreign-access
+attempts not recorded (B-10, FR-ORG-004/3); the general console limit of NFR-SEC-005 is not built for any route (D-159).
+
+**Retention built:** `EnrollmentTokenRetention` in the retention program (end = `least(expires_at,
+coalesce(cancelled_at, used_at, expires_at))`, strictly older than 30 days). The 30 days stay `PROPOSED` (SRS §7.2,
+D-15); they are one constant.
+
+**Decision requests:** D-110 (rest), D-159, D-160, D-161 with a dependency map: `M4_1_DECISION_REQUESTS.md`. Hard
+blockers of M4-1: D-110, D-158, D-159, D-160, PA-11. **Deferred:** Docker tests (34 classes, including the new
+`RetentionProgramTest` cases and `At107RightsListTest`), VM.

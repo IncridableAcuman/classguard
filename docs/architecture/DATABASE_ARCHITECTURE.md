@@ -92,6 +92,7 @@ Three layers (ADR-005). **They protect against errors in the program. They do no
 | State of the platform chain | Platform | R C | R C | R C |
 | Jobs | Platform | R C | R C | — |
 | Structure version, test mark | Both | R | R | R |
+| Enrollment token (0016, 0017) | Organization | R A C (state and cancellation only) | R (only organization, id, state and end columns) D | — |
 
 The tables of the slice are added to this list when they are built. **Not in this table yet:** the operator command needs additional rights for an account that is not completed (D-64). They are a proposal in ADR-005. The audit tables are divided by month (§5.1); the rights hold for all their parts, and only the partition account below creates or removes a part.
 

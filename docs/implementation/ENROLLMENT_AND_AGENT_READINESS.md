@@ -2,7 +2,8 @@
 
 **Update 2026-12-25:** the Product Owner decided D-155 (conditionally, M4-0 only) and D-156 (conditionally, nine
 conditions); see register §1.23. M4-0 is built: `docs/implementation/M4_0_ENROLLMENT_TOKENS.md`. The rest of this
-document is the analysis as written before those decisions.
+document is the analysis as written before those decisions. **Update 2026-12-26:** token retention built; decision
+requests D-110 (rest), D-159, D-160, D-161 and the M4-1 dependency map: `docs/implementation/M4_1_DECISION_REQUESTS.md`.
 
 This is analysis only. **Nothing here is approved.** No enrollment, token, credential, agent route or agent code
 was built: D-110 (enrollment → audit) and B-11 (agent ADRs) still block them. Each decision below can be approved or

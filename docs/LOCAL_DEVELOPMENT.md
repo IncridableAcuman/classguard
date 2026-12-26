@@ -85,7 +85,7 @@ systemctl list-timers 'classguard-*'
 
 **Expected:**
 - `partition: done; 0 audit part(s) created` (the migration made the first parts);
-- `retention: done; 0 failed sign-in(s) deleted`;
+- `retention: done; 0 failed sign-in(s) deleted; 0 enrollment token(s) deleted in 0 of 0 organization(s)`;
 - two timers with their next start.
 
 ## 6. Start the server
