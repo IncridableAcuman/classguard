@@ -141,7 +141,11 @@ class TenantIsolationTest {
                     + " 'a@example.org', now(), 1);"
                     + " INSERT INTO app.email_message (organization_id, id, reason, recipient, subject, body,"
                     + " created_at, state, next_attempt_at) VALUES (" + id + ", gen_random_uuid(), 'test',"
-                    + " 'u@example.org', 'S', 'B', now(), 'queued', now());");
+                    + " 'u@example.org', 'S', 'B', now(), 'queued', now());"
+                    // E-mail verification (0058, D-241): a code of a user of the organization.
+                    + " INSERT INTO app.email_verification (organization_id, user_id, code_hash, sent_at, expires_at)"
+                    + " SELECT organization_id, id, repeat('a', 64), now(), now() + interval '15 minutes'"
+                    + " FROM app.user_account WHERE organization_id = " + id + " LIMIT 1;");
             // Report schedules (0041, map section 15): a schedule and a stored run.
             sql("INSERT INTO app.report_schedule (organization_id, id, report_id, frequency, period_days, next_run_at,"
                     + " created_at, created_by, created_by_name) VALUES (" + id + ", gen_random_uuid(), 'devices',"

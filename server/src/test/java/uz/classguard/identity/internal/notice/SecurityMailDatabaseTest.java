@@ -97,8 +97,9 @@ class SecurityMailDatabaseTest {
     private static UUID account(OrganizationId org, String role, String state) {
         UUID id = UUID.randomUUID();
         sql("INSERT INTO app.user_account (organization_id, id, email, name, role, state, password_hash, created_at,"
-                + " revision) VALUES ('" + org.value() + "', '" + id + "', 'u-" + id + "@example.org', 'U', '" + role
-                + "', '" + state + "', chr(36) || 'argon2id' || chr(36) || 'v=19', now(), 1);");
+                + " revision, disabled_at) VALUES ('" + org.value() + "', '" + id + "', 'u-" + id + "@example.org', 'U', '" + role
+                + "', '" + state + "', chr(36) || 'argon2id' || chr(36) || 'v=19', now(), 1, "
+                + ("disabled".equals(state) ? "now()" : "NULL") + ");");
         return id;
     }
 
