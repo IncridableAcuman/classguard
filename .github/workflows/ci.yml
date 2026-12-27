@@ -95,6 +95,8 @@ jobs:
           GOARCH: amd64
           CGO_ENABLED: "0"
         run: go vet ./... && go build -trimpath -o /dev/null ./...
+      - name: known vulnerabilities the code reaches, standard library included (govulncheck, map 21.9)
+        run: ../scripts/govulncheck.sh ${{ matrix.module }}
 
   qa:
     name: QA stack (E2E, load, penetration, disaster recovery)
@@ -149,12 +151,12 @@ jobs:
           retention-days: 14
 
   scans:
-    name: secret and dependency scans
+    name: secret, dependency and container image scans
     runs-on: ubuntu-24.04
     timeout-minutes: 15
     steps:
       - uses: actions/checkout@v4
         with:
           fetch-depth: 0 # the secret scan reads the whole history
-      - name: scanners' self-test, gitleaks (history), osv-scanner (Gradle lock files)
+      - name: scanners' self-test, gitleaks (history), osv-scanner (Gradle lock files), Trivy (images, map 21.10)
         run: scripts/check.sh --scans

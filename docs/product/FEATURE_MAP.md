@@ -467,8 +467,8 @@ from the development sessions (no `gh`), so no CI run is known to have passed.
 | 21.6 | Native PostgreSQL testing | 🟢 | `-Pclassguard.test.native-postgres`: tests start their own PostgreSQL 18 cluster without Docker |
 | 21.7 | Docker-based tests | 🟡 | Testcontainers tests run in CI on GitHub's Docker. Missing: no CI run seen; locally they are skipped without Docker |
 | 21.8 | Security scanning | 🟡 | Secret scan of the whole history (gitleaks) in CI; automated attacks (21.12). Missing: no static code analysis tool |
-| 21.9 | Dependency vulnerability scanning | 🟡 | osv-scanner on the Gradle lock files, `npm audit` for the console in CI. Missing: the Go modules (agent, backup) are not scanned |
-| 21.10 | Container security | 🟡 | Database container pinned by digest, read-only, capabilities dropped, no new privileges, port on localhost only. Missing: no image vulnerability scan |
+| 21.9 | Dependency vulnerability scanning | 🟢 | osv-scanner on the Gradle lock files, `npm audit` for the console, `govulncheck` for the Go modules (agent, also as built for Windows, backup, qa) with the standard library in CI; Go pinned to 1.26.12 (`toolchain` in go.mod), which removed 30 reachable standard-library findings of 1.26.0; each scanner has a self-test (D-265, not accepted; no CI run seen) |
+| 21.10 | Container security | 🟢 | Database container pinned by digest, read-only, capabilities dropped, no new privileges, port on localhost only; Trivy scans the product's images (HIGH and CRITICAL with a fix fail) with a self-test. The postgres image's own packages: 0 findings; 30 in its `gosu` helper's Go library, checked unreachable and listed one by one in `.trivyignore.yaml` (D-265, not accepted; no CI run seen) |
 | 21.11 | Load testing | 🟢 | 2,000 simulated agents: 12,005 heartbeats, 0 errors, p95 13.9 ms; 2,000 enrollments; three defects found and fixed |
 | 21.12 | Penetration testing | 🟡 | `qa/pentest`: 60 automated attacks, none got through. Missing: a penetration test by an outside person |
 | 21.13 | Disaster recovery testing | 🟢 | `dr-drill.sh`: data folder lost, restored with the offline key, nothing lost (106 of 106 writes), 12 s |

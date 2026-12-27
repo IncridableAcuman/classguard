@@ -1,0 +1,100 @@
+# Known findings of the image scan (scripts/check.sh, map 21.10, D-265) that cannot be reached, checked by hand on
+# 2026-12-27. Each entry names one vulnerability and only the file it was found in: the same vulnerability anywhere
+# else, or any new finding, still fails the scan. Add an entry only after checking it is not reachable.
+#
+# usr/local/bin/gosu of the official postgres image is built with Go 1.24.6; the findings are in that Go standard
+# library (crypto/tls, crypto/x509, net/http, net/url, archive/tar and others). gosu runs once at container start as
+# root, only to switch to the postgres user and start the database; it opens no connection and parses no
+# certificate, URL, archive or request. The newest postgres:18.7 build (2026-12-26) has the same gosu, so a new pin
+# does not help; the Debian packages of the image have no finding.
+vulnerabilities:
+  - id: CVE-2025-61726
+    paths: ["usr/local/bin/gosu"]
+    statement: gosu's Go standard library; gosu only switches the user at container start (D-265)
+  - id: CVE-2025-61729
+    paths: ["usr/local/bin/gosu"]
+    statement: gosu's Go standard library; gosu only switches the user at container start (D-265)
+  - id: CVE-2025-68121
+    paths: ["usr/local/bin/gosu"]
+    statement: gosu's Go standard library; gosu only switches the user at container start (D-265)
+  - id: CVE-2026-111943
+    paths: ["usr/local/bin/gosu"]
+    statement: gosu's Go standard library; gosu only switches the user at container start (D-265)
+  - id: CVE-2026-25679
+    paths: ["usr/local/bin/gosu"]
+    statement: gosu's Go standard library; gosu only switches the user at container start (D-265)
+  - id: CVE-2026-27145
+    paths: ["usr/local/bin/gosu"]
+    statement: gosu's Go standard library; gosu only switches the user at container start (D-265)
+  - id: CVE-2026-32280
+    paths: ["usr/local/bin/gosu"]
+    statement: gosu's Go standard library; gosu only switches the user at container start (D-265)
+  - id: CVE-2026-32281
+    paths: ["usr/local/bin/gosu"]
+    statement: gosu's Go standard library; gosu only switches the user at container start (D-265)
+  - id: CVE-2026-32283
+    paths: ["usr/local/bin/gosu"]
+    statement: gosu's Go standard library; gosu only switches the user at container start (D-265)
+  - id: CVE-2026-33811
+    paths: ["usr/local/bin/gosu"]
+    statement: gosu's Go standard library; gosu only switches the user at container start (D-265)
+  - id: CVE-2026-33814
+    paths: ["usr/local/bin/gosu"]
+    statement: gosu's Go standard library; gosu only switches the user at container start (D-265)
+  - id: CVE-2026-33818
+    paths: ["usr/local/bin/gosu"]
+    statement: gosu's Go standard library; gosu only switches the user at container start (D-265)
+  - id: CVE-2026-39820
+    paths: ["usr/local/bin/gosu"]
+    statement: gosu's Go standard library; gosu only switches the user at container start (D-265)
+  - id: CVE-2026-39821
+    paths: ["usr/local/bin/gosu"]
+    statement: gosu's Go standard library; gosu only switches the user at container start (D-265)
+  - id: CVE-2026-39822
+    paths: ["usr/local/bin/gosu"]
+    statement: gosu's Go standard library; gosu only switches the user at container start (D-265)
+  - id: CVE-2026-39836
+    paths: ["usr/local/bin/gosu"]
+    statement: gosu's Go standard library; gosu only switches the user at container start (D-265)
+  - id: CVE-2026-42499
+    paths: ["usr/local/bin/gosu"]
+    statement: gosu's Go standard library; gosu only switches the user at container start (D-265)
+  - id: CVE-2026-42504
+    paths: ["usr/local/bin/gosu"]
+    statement: gosu's Go standard library; gosu only switches the user at container start (D-265)
+  - id: CVE-2026-56853
+    paths: ["usr/local/bin/gosu"]
+    statement: gosu's Go standard library; gosu only switches the user at container start (D-265)
+  - id: CVE-2026-56858
+    paths: ["usr/local/bin/gosu"]
+    statement: gosu's Go standard library; gosu only switches the user at container start (D-265)
+  - id: CVE-2026-56859
+    paths: ["usr/local/bin/gosu"]
+    statement: gosu's Go standard library; gosu only switches the user at container start (D-265)
+  - id: CVE-2026-56860
+    paths: ["usr/local/bin/gosu"]
+    statement: gosu's Go standard library; gosu only switches the user at container start (D-265)
+  - id: CVE-2026-56862
+    paths: ["usr/local/bin/gosu"]
+    statement: gosu's Go standard library; gosu only switches the user at container start (D-265)
+  - id: CVE-2026-78667
+    paths: ["usr/local/bin/gosu"]
+    statement: gosu's Go standard library; gosu only switches the user at container start (D-265)
+  - id: CVE-2026-78669
+    paths: ["usr/local/bin/gosu"]
+    statement: gosu's Go standard library; gosu only switches the user at container start (D-265)
+  - id: CVE-2026-97031
+    paths: ["usr/local/bin/gosu"]
+    statement: gosu's Go standard library; gosu only switches the user at container start (D-265)
+  - id: CVE-2026-97044
+    paths: ["usr/local/bin/gosu"]
+    statement: gosu's Go standard library; gosu only switches the user at container start (D-265)
+  - id: CVE-2026-97048
+    paths: ["usr/local/bin/gosu"]
+    statement: gosu's Go standard library; gosu only switches the user at container start (D-265)
+  - id: CVE-2026-97049
+    paths: ["usr/local/bin/gosu"]
+    statement: gosu's Go standard library; gosu only switches the user at container start (D-265)
+  - id: CVE-2026-97053
+    paths: ["usr/local/bin/gosu"]
+    statement: gosu's Go standard library; gosu only switches the user at container start (D-265)

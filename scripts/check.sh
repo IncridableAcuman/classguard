@@ -3,13 +3,17 @@
 # A second run at the same time is refused (lock file). Exit code 0 only when every step passed.
 #
 #   scripts/check.sh            everything
-#   scripts/check.sh --scans    only the two scans and their self-test (no Gradle build)
+#   scripts/check.sh --scans    only the scans and their self-test (no Gradle build)
 #
-# Needs Docker (test databases and the two scanners) and network for the dependency scan (osv.dev).
+# Needs Docker (test databases and the scanners) and network for the dependency and image scans (osv.dev, the
+# registries and Trivy's vulnerability database). The Go programs are scanned by scripts/govulncheck.sh.
 set -euo pipefail
 
 GITLEAKS_IMAGE="ghcr.io/gitleaks/gitleaks:v8.30.1@sha256:c00b6bd0aeb3071cbcb79009cb16a60dd9e0a7c60e2be9ab65d25e6bc8abbb7f"
 OSV_IMAGE="ghcr.io/google/osv-scanner:v2.8.1@sha256:d643fe87a1690564aad3675d994a2b602b03ac8284f54ee832b2222d0c0c2612"
+# Map 21.10 (D-265): image scanner, and an old image with known fixed vulnerabilities for its self-test.
+TRIVY_IMAGE="ghcr.io/aquasecurity/trivy:0.76.2@sha256:8f6bb947dbc528902e11f2f5be52f7b519f6a39d5d148f41166f2040499768fb"
+WEAK_IMAGE="docker.io/library/alpine:3.12.0@sha256:185518070891758909c9f839cf4ca393ee977ac378609f700f60a771a2dfe321"
 
 ROOT="$(cd "$(dirname "${BASH_SOURCE[0]}")/.." && pwd)"
 LOCK="${XDG_RUNTIME_DIR:-/tmp}/classguard-check.lock"
@@ -70,6 +74,18 @@ osv() { # $1: folder with lock files; rest: --lockfile names
     docker run --rm -v "$folder:/src:ro" "$OSV_IMAGE" scan source "${args[@]}"
 }
 
+images() { # the container images the product runs, as pinned in its compose files
+    grep -hE '^[[:space:]]*image:' "$ROOT"/database/compose.yaml | awk '{print $2}'
+}
+trivy_image() { # $1: image. Fails on a HIGH or CRITICAL vulnerability that has a fixed version and is not
+    # listed as checked in .trivyignore.yaml.
+    mkdir -p "$SCRATCH/trivy-cache"
+    docker run --rm --user "$(id -u):$(id -g)" -v "$SCRATCH/trivy-cache:/cache" \
+        -v "$ROOT/.trivyignore.yaml:/ignore.yaml:ro" "$TRIVY_IMAGE" image --ignorefile /ignore.yaml \
+        --cache-dir /cache --quiet --no-progress --image-src remote --scanners vuln --severity HIGH,CRITICAL \
+        --ignore-unfixed --exit-code 1 "$1"
+}
+
 # AT-086: the scanners must really block. A secret made at run time (never stored in the repository) and a known
 # weak library must both be found; otherwise the scan is broken and the check fails.
 step "self-test of the scanners"
@@ -89,8 +105,11 @@ printf 'com.google.guava:guava:32.1.3-android=testRuntimeClasspath\nempty=\n' >"
 if osv "$SCRATCH" gradle.lockfile >/dev/null 2>&1; then
     FAILED+=("self-test: the dependency scan did not find a known weak library")
 fi
+if trivy_image "$WEAK_IMAGE" >/dev/null 2>&1; then
+    FAILED+=("self-test: the image scan did not find the known fixed vulnerabilities of an old image")
+fi
 if [ ${#FAILED[@]} -eq 0 ]; then
-    echo "both scanners block as expected"
+    echo "the scanners block as expected"
 fi
 
 if [ "$ONLY_SCANS" = false ]; then
@@ -123,6 +142,18 @@ step "dependency scan: Gradle lock files"
 if ! osv "$ROOT/server" gradle.lockfile settings-gradle.lockfile; then
     FAILED+=("dependency scan: known vulnerability, or the scan failed")
 fi
+
+step "image scan: container images of the product"
+IMAGES="$(images)"
+if [ -z "$IMAGES" ]; then
+    FAILED+=("image scan: no image found in the compose files")
+fi
+for image in $IMAGES; do
+    echo "-- $image"
+    if ! trivy_image "$image"; then
+        FAILED+=("image scan: $image has a HIGH or CRITICAL vulnerability with a fix, or the scan failed")
+    fi
+done
 
 echo
 if [ ${#FAILED[@]} -gt 0 ]; then

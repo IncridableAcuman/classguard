@@ -17,3 +17,4 @@ af86d214f6fc0d77cd2412c7e00f9f522b295979:server/src/test/java/uz/classguard/plat
 0220737cf171cc4765930049b990b8f485fb011d:server/src/test/java/uz/classguard/enrollment/internal/EnrollmentRedemptionTest.java:generic-api-key:60
 db0b6079d7e3932e5d3ec4b955888bcf62a15d85:console/src/auth/auth.test.tsx:generic-api-key:31
 d3daae7d8d105959fa93fd678a81f3f74dc8e1da:server/src/test/java/uz/classguard/identity/internal/reset/PasswordResetsTest.java:generic-api-key:50
+b1db5ec4844bbc43139127691343ce5da4269a4a:console/src/pages/accessRecovery.test.tsx:generic-api-key:121
