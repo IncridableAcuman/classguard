@@ -63,6 +63,7 @@ export function OperationsPage() {
           <p className="text-muted-foreground">{t('Whether ClassGuard works: database, background jobs, backup and use.')}</p>
         </div>
         <PageActions>
+          <Button variant="outline" asChild><Link to="/operations/log">{t('Server log')}</Link></Button>
           <Button variant="outline" onClick={load.reload} disabled={load.loading}>{t('Refresh')}</Button>
         </PageActions>
       </PageHeader>

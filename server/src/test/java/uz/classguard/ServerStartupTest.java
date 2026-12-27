@@ -70,6 +70,11 @@ class ServerStartupTest {
                 // was applied); the answer proves a working TLS connection with a checked name.
                 assertThat(response.statusCode()).as(protocol).isEqualTo(401);
                 assertThat(response.sslSession()).get().satisfies(s -> assertThat(s.getProtocol()).isEqualTo(protocol));
+                // Map 18.9 (D-266): the console log of the running server has this request's line.
+                String number = response.headers().firstValue("X-Request-Id").orElseThrow();
+                assertThat(context.getBean(uz.classguard.platform.api.ServerLog.class)
+                        .read(new uz.classguard.platform.api.ServerLog.Query(null, null, number, null, 10)).lines())
+                        .as("request line in the console log").isNotEmpty();
             }
 
             assertThatThrownBy(() -> client("TLSv1.3", false).send(

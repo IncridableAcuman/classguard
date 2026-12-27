@@ -59,6 +59,36 @@ export interface TlsCertificateStatus {
   refusedAt: string | null;
 }
 
+/** Map 18.9 (D-266): one line of this server's log, as the host log has it. */
+export interface ServerLogLine {
+  number: number;
+  time: string;
+  level: string;
+  logger: string;
+  message: string | null;
+  request: string | null;
+  organization: string | null;
+  failure: boolean;
+  json: string;
+}
+
+export interface ServerLogPage {
+  lines: ServerLogLine[];
+  more: boolean;
+  kept: number;
+  capacity: number;
+  keptSince: string | null;
+  startedAt: string | null;
+}
+
+export interface ServerLogFilter {
+  level?: string;
+  text?: string;
+  request?: string;
+  before?: number;
+  limit?: number;
+}
+
 export interface ServiceStateAnswer {
   maintenance: Maintenance | null;
   disabledFeatures: Feature[];
@@ -87,4 +117,12 @@ export const operationsApi = {
       body: { enabled },
     }),
   serviceState: (signal?: AbortSignal) => request<ServiceStateAnswer>('/api/v1/service-state', { signal }),
+  log: (filter: ServerLogFilter, signal?: AbortSignal) => {
+    const query = new URLSearchParams();
+    for (const [key, value] of Object.entries(filter)) {
+      if (value !== undefined && value !== '') query.set(key, String(value));
+    }
+    const suffix = query.toString();
+    return request<ServerLogPage>(`/api/v1/operations/log${suffix ? `?${suffix}` : ''}`, { signal });
+  },
 };

@@ -913,3 +913,11 @@ builder's default.
 | ID | Question | Decision | Conditions | Status |
 |---|---|---|---|---|
 | D-265 | How are the Go programs and the container images checked for known vulnerabilities (map 21.9, 21.10)? | **`govulncheck` v1.1.4 for every Go module in the CI Go job (`scripts/govulncheck.sh`), the agent also as built for Windows; Trivy 0.76.2 (pinned by digest) in `scripts/check.sh --scans` for the images in the compose files.** A reachable Go finding, or a HIGH or CRITICAL image finding that has a fix, fails CI. Go is pinned to 1.26.12 with a `toolchain` line in each go.mod: with 1.26.0 the agent and qa reached 30 standard-library vulnerabilities and backup 1 | Each scanner has a self-test that must find a planted weakness (x/text v0.3.5, alpine 3.12.0). Accepted image findings are listed one by one with the file they are in (`.trivyignore.yaml`), never by package or severity: today the 30 Go standard-library findings of `usr/local/bin/gosu` in the postgres image, which only switches the user at container start and parses no input; the image's Debian packages have none. Also added: the checked TOTP test value of `accessRecovery.test.tsx` to `.gitleaksignore` (the secret scan failed on it) | `PROPOSED` (built, PO acceptance open; the gosu exception needs the PO's eye) |
+
+### Server log in the console (map 18.9)
+
+The PO asked on 2026-12-27 for a console log viewer; the way below is the builder's default.
+
+| ID | Question | Decision | Conditions | Status |
+|---|---|---|---|---|
+| D-266 | How does the Platform Operator read the server log in the console (map 18.9)? | **The server keeps its newest 5 000 log lines in memory and `GET /api/v1/operations/log` (service.view) returns them newest first; the Server log page (from Operations) filters by lowest level, text and request number, pages back, follows every 5 seconds and downloads the shown lines as JSON lines** | Each kept line is formatted by the same filter of permitted fields as the host log (NFR-OBS-001): nothing appears that the host log would not have; a line is cut at 16 000 characters. Memory only: empty after a restart, each server of several shows its own; older lines stay in the host log (journal). Reading is not recorded in the audit log, like the other operations views | `PROPOSED` (built, PO acceptance open) |

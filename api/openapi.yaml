@@ -7897,6 +7897,57 @@ paths:
         '401': {$ref: '#/components/responses/Error'}
         '403': {$ref: '#/components/responses/Error'}
         '503': {$ref: '#/components/responses/Error'}
+  /api/v1/operations/log:
+    get:
+      tags: [operations]
+      operationId: getServerLog
+      summary: Newest log lines of this server (map 18.9, D-266)
+      description: >-
+        service.view. The newest lines this server process wrote to its log, newest first, after the same filter of
+        permitted fields as the host log (NFR-OBS-001). Kept in memory only (at most capacity lines), empty after a
+        restart; with several servers each answers for itself. Older lines stay in the host log.
+      security:
+        - operatorSession: []
+      parameters:
+        - {name: level, in: query, required: false, schema: {type: string, enum: [ERROR, WARN, INFO, DEBUG, TRACE]}, description: 'This level and higher.'}
+        - {name: text, in: query, required: false, schema: {type: string, maxLength: 200}, description: 'Text in the message or logger name, case ignored.'}
+        - {name: request, in: query, required: false, schema: {type: string, maxLength: 100, pattern: '^[A-Za-z0-9_.:-]*$'}, description: 'One request number.'}
+        - {name: before, in: query, required: false, schema: {type: integer, format: int64, minimum: 1}, description: 'Only lines with a smaller number (older pages).'}
+        - {name: limit, in: query, required: false, schema: {type: integer, minimum: 1, maximum: 500, default: 200}}
+      responses:
+        '200':
+          description: The lines.
+          content:
+            application/json:
+              schema:
+                type: object
+                additionalProperties: false
+                required: [lines, more, kept, capacity, keptSince, startedAt]
+                properties:
+                  lines:
+                    type: array
+                    items:
+                      type: object
+                      additionalProperties: false
+                      required: [number, time, level, logger, message, request, organization, failure, json]
+                      properties:
+                        number: {type: integer, format: int64}
+                        time: {type: string, format: date-time}
+                        level: {type: string}
+                        logger: {type: string}
+                        message: {type: [string, 'null']}
+                        request: {type: [string, 'null']}
+                        organization: {type: [string, 'null']}
+                        failure: {type: boolean}
+                        json: {type: string, description: The whole log line as written to the host log.}
+                  more: {type: boolean}
+                  kept: {type: integer, format: int64}
+                  capacity: {type: integer}
+                  keptSince: {type: [string, 'null'], format: date-time}
+                  startedAt: {type: [string, 'null'], format: date-time}
+        '401': {$ref: '#/components/responses/Error'}
+        '403': {$ref: '#/components/responses/Error'}
+        '422': {$ref: '#/components/responses/Error'}
   /api/v1/operations/jobs/{name}/run:
     parameters:
       - {name: name, in: path, required: true, schema: {type: string}}
