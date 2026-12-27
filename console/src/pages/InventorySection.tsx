@@ -5,6 +5,7 @@ import { useLoad } from '../components/useLoad';
 import { ErrorState, Loading } from '../components/States';
 import { dateTime } from '../format';
 import { Card } from '../components/ui/card';
+import { t } from '../i18n';
 
 /**
  * Hardware and system inventory of a device (FR-INV-001, device map 5.12 to 5.14) as the agent reported it. All
@@ -17,59 +18,58 @@ export function InventorySection({ deviceId }: { deviceId: string }) {
 
   return (
     <Card as="section" aria-labelledby="inventory-title">
-      <h2 id="inventory-title">Hardware and system</h2>
+      <h2 id="inventory-title">{t('Hardware and system')}</h2>
       {load.loading && !load.data ? (
-        <Loading label="Loading inventory" />
+        <Loading label={t('Loading inventory')} />
       ) : load.error ? (
         <ErrorState message={describeError(load.error)} onRetry={load.reload} />
       ) : !inv ? (
         <p className="text-muted-foreground" data-testid="inventory-none">
-          Not reported yet. The ClassGuard agent reports hardware and system after it starts and every 24 hours,
-          once the computer is active.
+          {t('Not reported yet. The ClassGuard agent reports hardware and system after it starts and every 24 hours, once the computer is active.')}
         </p>
       ) : (
         <>
           <dl className="details" data-testid="inventory">
-            <dt>Device name</dt>
+            <dt>{t('Device name')}</dt>
             <dd>{value(inv, 'hostName')}</dd>
-            <dt>Manufacturer</dt>
+            <dt>{t('Manufacturer')}</dt>
             <dd>{value(inv, 'manufacturer')}</dd>
-            <dt>Model</dt>
+            <dt>{t('Model')}</dt>
             <dd>{value(inv, 'model')}</dd>
-            <dt>Serial number</dt>
+            <dt>{t('Serial number')}</dt>
             <dd>{value(inv, 'serialNumber')}</dd>
-            <dt>Processor</dt>
+            <dt>{t('Processor')}</dt>
             <dd>
               {value(inv, 'processor')}
-              {inv.processorCores !== null && <> · {inv.processorCores} logical cores</>}
+              {inv.processorCores !== null && <> · {t('{count} logical cores', { count: inv.processorCores })}</>}
             </dd>
-            <dt>Memory</dt>
+            <dt>{t('Memory')}</dt>
             <dd>{inv.memoryBytes !== null ? bytes(inv.memoryBytes) : unknown(inv, 'memoryBytes')}</dd>
-            <dt>System disk</dt>
+            <dt>{t('System disk')}</dt>
             <dd>
               {inv.diskBytes !== null ? (
                 <>
                   {bytes(inv.diskBytes)}
-                  {inv.diskFreeBytes !== null && <> · {bytes(inv.diskFreeBytes)} free</>}
+                  {inv.diskFreeBytes !== null && <> · {t('{size} free', { size: bytes(inv.diskFreeBytes) })}</>}
                 </>
               ) : unknown(inv, 'diskBytes')}
             </dd>
-            <dt>System</dt>
+            <dt>{t('System')}</dt>
             <dd>
               {inv.systemName ?? unknown(inv, 'systemName')}
               {inv.systemVersion && <> {inv.systemVersion}</>}
-              {inv.systemBuild && <> (build {inv.systemBuild})</>}
+              {inv.systemBuild && <> {t('(build {build})', { build: inv.systemBuild })}</>}
             </dd>
-            <dt>Architecture</dt>
+            <dt>{t('Architecture')}</dt>
             <dd>{value(inv, 'architecture')}</dd>
           </dl>
           <p className="text-muted-foreground" data-testid="inventory-times">
-            Collected {dateTime(inv.collectedAt)} (computer clock) · last confirmed {dateTime(inv.confirmedAt)}
+            {t('Collected {collected} (computer clock) · last confirmed {confirmed}', { collected: dateTime(inv.collectedAt), confirmed: dateTime(inv.confirmedAt) })}
           </p>
         </>
       )}
       <p className="text-muted-foreground">
-        Health (disk encryption, firewall, screen lock) and policy results are not collected yet.
+        {t('Health (disk encryption, firewall, screen lock) and policy results are not collected yet.')}
       </p>
     </Card>
   );
@@ -83,7 +83,7 @@ function value(inv: DeviceInventory, field: TextField) {
 
 function unknown(inv: DeviceInventory, field: string) {
   const reason = inv.unknown[field];
-  return <span className="text-muted-foreground">Unknown{reason ? ` (${reason})` : ''}</span>;
+  return <span className="text-muted-foreground">{reason ? t('Unknown ({reason})', { reason }) : t('Unknown')}</span>;
 }
 
 /** Binary units, as systems show memory and disks. */

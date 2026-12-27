@@ -12,6 +12,7 @@ import { PageHeader } from '../components/ui/page-header';
 import { Table, TableBody, TableCell, TableHead, TableHeader, TableRow } from '../components/ui/table';
 import { ago, connectionLabel } from '../format';
 import { IssueList, share } from './MetricsSection';
+import { t } from '../i18n';
 
 const CONNECTIONS: WatchedConnection[] = ['online', 'offline', 'never_connected'];
 
@@ -39,37 +40,37 @@ export function MonitoringPage() {
     <section aria-labelledby="monitoring-title">
       <PageHeader>
         <div>
-          <h1 id="monitoring-title">Monitoring</h1>
-          <p className="text-muted-foreground">Which computers are online and which need attention.</p>
+          <h1 id="monitoring-title">{t('Monitoring')}</h1>
+          <p className="text-muted-foreground">{t('Which computers are online and which need attention.')}</p>
         </div>
       </PageHeader>
       <Card className="mt-5 flex flex-wrap items-end gap-3">
         <label className="flex flex-col gap-1.5 text-sm font-medium">
-          Branch
+          {t('Branch')}
           <NativeSelect wrapClassName="min-w-56" value={branchId} onChange={(e) => { setBranchId(e.target.value); setRoomId(''); }}>
-            <option value="">All branches</option>
+            <option value="">{t('All branches')}</option>
             {branches.map((b) => <option key={b.id} value={b.id}>{b.name}</option>)}
           </NativeSelect>
         </label>
         <label className="flex flex-col gap-1.5 text-sm font-medium">
-          Room
+          {t('Room')}
           <NativeSelect wrapClassName="min-w-56" value={roomId} onChange={(e) => setRoomId(e.target.value)}>
-            <option value="">All rooms</option>
+            <option value="">{t('All rooms')}</option>
             {rooms.map((r) => <option key={r.id} value={r.id}>{r.name}</option>)}
           </NativeSelect>
         </label>
         <label className="flex items-center gap-2 text-sm">
           <input type="checkbox" checked={onlyProblems} onChange={(e) => setOnlyProblems(e.target.checked)} />
-          Only computers with problems
+          {t('Only computers with problems')}
         </label>
       </Card>
       {list.loading && !m ? (
-        <Loading label="Loading monitoring" />
+        <Loading label={t('Loading monitoring')} />
       ) : list.error ? (
         <ErrorState message={describeError(list.error)} onRetry={list.reload} />
       ) : m ? (
         <>
-          <ul className="mt-5 grid grid-cols-2 gap-3 md:grid-cols-5" aria-label="Summary">
+          <ul className="mt-5 grid grid-cols-2 gap-3 md:grid-cols-5" aria-label={t('Summary')}>
             {CONNECTIONS.map((c) => (
               <li key={c}>
                 <Card data-testid={`summary-${c}`}>
@@ -81,36 +82,36 @@ export function MonitoringPage() {
             <li>
               <Card data-testid="summary-problems">
                 <div className="text-2xl font-semibold">{m.summary.withIssues}</div>
-                <div className="text-muted-foreground text-sm">With problems</div>
+                <div className="text-muted-foreground text-sm">{t('With problems')}</div>
               </Card>
             </li>
             <li>
               <Card data-testid="summary-critical">
                 <div className="text-2xl font-semibold">{m.summary.critical}</div>
-                <div className="text-muted-foreground text-sm">Critical</div>
+                <div className="text-muted-foreground text-sm">{t('Critical')}</div>
               </Card>
             </li>
           </ul>
           {shown.length === 0 ? (
-            <EmptyState title={onlyProblems ? 'No computers with problems' : 'No computers here'} />
+            <EmptyState title={onlyProblems ? t('No computers with problems') : t('No computers here')} />
           ) : (
             <Table wrapClassName="mt-5">
               <TableHeader>
                 <TableRow>
-                  <TableHead scope="col">Computer</TableHead>
-                  <TableHead scope="col">Place</TableHead>
-                  <TableHead scope="col">Connection</TableHead>
-                  <TableHead scope="col">Processor</TableHead>
-                  <TableHead scope="col">Memory</TableHead>
-                  <TableHead scope="col">Disk used</TableHead>
-                  <TableHead scope="col">Problems</TableHead>
+                  <TableHead scope="col">{t('Computer')}</TableHead>
+                  <TableHead scope="col">{t('Place')}</TableHead>
+                  <TableHead scope="col">{t('Connection')}</TableHead>
+                  <TableHead scope="col">{t('Processor')}</TableHead>
+                  <TableHead scope="col">{t('Memory')}</TableHead>
+                  <TableHead scope="col">{t('Disk used')}</TableHead>
+                  <TableHead scope="col">{t('Problems')}</TableHead>
                 </TableRow>
               </TableHeader>
               <TableBody>
                 {shown.map((d) => (
                   <TableRow key={d.id} data-testid={`watched-${d.id}`}>
                     <TableCell><Link to={`/devices/${d.id}`}>{d.name}</Link></TableCell>
-                    <TableCell>{d.room ? `${d.branch?.name ?? ''} · ${d.room.name ?? ''}` : 'No room'}</TableCell>
+                    <TableCell>{d.room ? `${d.branch?.name ?? ''} · ${d.room.name ?? ''}` : t('No room')}</TableCell>
                     <TableCell>
                       {connectionLabel(d.connection)}
                       {d.connection === 'offline' && d.lastSeen && <span className="text-muted-foreground"> · {ago(d.lastSeen, m.serverTime)}</span>}

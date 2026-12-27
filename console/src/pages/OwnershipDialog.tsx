@@ -8,6 +8,7 @@ import { ownershipLabel } from '../format';
 import { Alert, FormError } from '../components/ui/alert';
 import { Button } from '../components/ui/button';
 import { Checkbox } from '../components/ui/checkbox';
+import { t } from '../i18n';
 
 const TYPES: Ownership[] = ['corporate', 'byod', 'shared', 'kiosk'];
 
@@ -37,7 +38,7 @@ export function OwnershipDialog({
     event.preventDefault();
     setError(null);
     if (value !== 'corporate') {
-      setError('Only corporate can be selected in this version.');
+      setError(t('Only corporate can be selected in this version.'));
       return;
     }
     if (!confirming) {
@@ -47,7 +48,7 @@ export function OwnershipDialog({
     setBusy(true);
     try {
       await api.changeOwnership(device.id, value, device.revision);
-      toast('success', `Ownership of ${device.name} saved.`);
+      toast('success', t('Ownership of {name} saved.', { name: device.name }));
       onDone();
       onClose();
     } catch (failure) {
@@ -60,32 +61,33 @@ export function OwnershipDialog({
   }
 
   return (
-    <Dialog title="Ownership type" onClose={onClose} busy={busy}>
+    <Dialog title={t('Ownership type')} onClose={onClose} busy={busy}>
       <form onSubmit={onSubmit} noValidate>
         <fieldset className="m-0 mb-3 flex flex-col gap-2 border-0 p-0 [&_legend]:mb-2 [&_legend]:text-sm [&_legend]:font-medium [&>label]:inline-flex [&>label]:items-center [&>label]:gap-2 [&>label]:text-sm">
-          <legend>Ownership type of {device.name}</legend>
-          {TYPES.map((t) => (
-            <label key={t} className={t !== 'corporate' ? 'text-muted-foreground' : undefined}>
+          <legend>{t('Ownership type of {name}', { name: device.name })}</legend>
+          {TYPES.map((type) => (
+            <label key={type} className={type !== 'corporate' ? 'text-muted-foreground' : undefined}>
               <Checkbox
                 type="radio"
                 name="ownership"
-                value={t}
-                checked={value === t}
-                disabled={t !== 'corporate'}
+                value={type}
+                checked={value === type}
+                disabled={type !== 'corporate'}
                 onChange={() => {
-                  setValue(t);
+                  setValue(type);
                   setConfirming(false);
                 }}
               />
-              {ownershipLabel(t)}
-              {t !== 'corporate' && <span className="text-muted-foreground text-xs"> — not supported in this version</span>}
+              {ownershipLabel(type)}
+              {type !== 'corporate' && <span className="text-muted-foreground text-xs"> — {t('not supported in this version')}</span>}
             </label>
           ))}
         </fieldset>
-        {unchanged && <p className="text-muted-foreground text-xs">The device already has this ownership type.</p>}
+        {unchanged && <p className="text-muted-foreground text-xs">{t('The device already has this ownership type.')}</p>}
         {confirming && (
           <Alert as="p" role="status">
-            Save ownership type <strong>{ownershipLabel(value)}</strong> for {device.name}? Press Save again to confirm.
+            {t('Save ownership type')} <strong>{ownershipLabel(value)}</strong>{' '}
+            {t('for {name}? Press Save again to confirm.', { name: device.name })}
           </Alert>
         )}
         {error && (
@@ -95,10 +97,10 @@ export function OwnershipDialog({
         )}
         <div className="mt-6 flex flex-wrap justify-end gap-2">
           <Button variant="outline" onClick={onClose} disabled={busy}>
-            Cancel
+            {t('Cancel')}
           </Button>
           <Button type="submit" disabled={busy}>
-            {busy ? 'Saving…' : confirming ? 'Save' : 'Continue'}
+            {busy ? t('Saving…') : confirming ? t('Save') : t('Continue')}
           </Button>
         </div>
       </form>

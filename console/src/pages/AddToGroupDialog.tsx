@@ -10,6 +10,7 @@ import { FormError } from '../components/ui/alert';
 import { Button } from '../components/ui/button';
 import { Field } from '../components/ui/field';
 import { NativeSelect } from '../components/ui/native-select';
+import { t } from '../i18n';
 
 /** Adds one device to a static group (POST /api/v1/groups/{id}/members). */
 export function AddToGroupDialog({
@@ -33,13 +34,13 @@ export function AddToGroupDialog({
     event.preventDefault();
     setError(null);
     if (!groupId) {
-      setError('Choose a group.');
+      setError(t('Choose a group.'));
       return;
     }
     setBusy(true);
     try {
       await api.changeMembers(groupId, { add: [device.id] });
-      toast('success', `${device.name} added to the group.`);
+      toast('success', t('{name} added to the group.', { name: device.name }));
       onDone();
       onClose();
     } catch (failure) {
@@ -50,19 +51,19 @@ export function AddToGroupDialog({
   }
 
   return (
-    <Dialog title="Add to group" onClose={onClose} busy={busy}>
+    <Dialog title={t('Add to group')} onClose={onClose} busy={busy}>
       <form onSubmit={onSubmit} noValidate>
         {groups.loading ? (
-          <Loading label="Loading groups" />
+          <Loading label={t('Loading groups')} />
         ) : groups.error ? (
           <FormError>{describeError(groups.error)}</FormError>
         ) : available.length === 0 ? (
-          <p className="text-muted-foreground">No other group exists. Create one on the Groups page.</p>
+          <p className="text-muted-foreground">{t('No other group exists. Create one on the Groups page.')}</p>
         ) : (
           <Field>
-            <span>Group</span>
+            <span>{t('Group')}</span>
             <NativeSelect value={groupId} onChange={(e) => setGroupId(e.target.value)}>
-              <option value="">Choose a group</option>
+              <option value="">{t('Choose a group')}</option>
               {available.map((g) => (
                 <option key={g.id} value={g.id}>{g.name}</option>
               ))}
@@ -71,9 +72,9 @@ export function AddToGroupDialog({
         )}
         {error && <FormError>{error}</FormError>}
         <div className="mt-6 flex flex-wrap justify-end gap-2">
-          <Button variant="outline" onClick={onClose} disabled={busy}>Cancel</Button>
+          <Button variant="outline" onClick={onClose} disabled={busy}>{t('Cancel')}</Button>
           <Button type="submit" disabled={busy || available.length === 0}>
-            {busy ? 'Adding…' : 'Add'}
+            {busy ? t('Adding…') : t('Add')}
           </Button>
         </div>
       </form>

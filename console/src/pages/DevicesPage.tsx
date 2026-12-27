@@ -14,6 +14,7 @@ import { Input } from '../components/ui/input';
 import { NativeSelect } from '../components/ui/native-select';
 import { PageHeader } from '../components/ui/page-header';
 import { Table, TableBody, TableCell, TableHead, TableHeader, TableRow } from '../components/ui/table';
+import { t } from '../i18n';
 
 const PAGE_SIZE = 50;
 
@@ -61,42 +62,42 @@ export function DevicesPage() {
     <section aria-labelledby="devices-title">
       <PageHeader>
         <div>
-          <h1 id="devices-title">Devices</h1>
-          <p className="text-muted-foreground">Devices of your organization. Connection state is computed by the server.</p>
+          <h1 id="devices-title">{t('Devices')}</h1>
+          <p className="text-muted-foreground">{t('Devices of your organization. Connection state is computed by the server.')}</p>
         </div>
       </PageHeader>
 
       <div className="mb-4 flex flex-wrap items-center gap-2 rounded-xl border bg-card/60 p-2 shadow-xs [&>label]:mb-0" role="search">
         <form onSubmit={onSearch} className="flex gap-1.5">
           <label className="sr-only" htmlFor="device-search">
-            Search devices by name
+            {t('Search devices by name')}
           </label>
           <Input
             className="w-60"
             id="device-search"
             type="search"
-            placeholder="Search by name"
+            placeholder={t('Search by name')}
             maxLength={100}
             value={search}
             onChange={(e) => setSearch(e.target.value)}
           />
           <Button variant="outline" type="submit">
-            Search
+            {t('Search')}
           </Button>
         </form>
-        <Select label="State" value={filter.state ?? ''} onChange={(v) => update('state', v)}
-          options={[['', 'All states'], ['pending', 'Pending'], ['active', 'Active'], ['revoked', 'Revoked'], ['retired', 'Retired']]} />
-        <Select label="Connection" value={filter.connection ?? ''} onChange={(v) => update('connection', v)}
-          options={[['', 'Any connection'], ['online', 'Online'], ['offline', 'Offline'], ['never_connected', 'Never connected']]} />
-        <Select label="Operating system" value={filter.os ?? ''} onChange={(v) => update('os', v)}
-          options={[['', 'Any system'], ['linux', 'Linux'], ['windows', 'Windows'], ['macos', 'macOS']]} />
-        <Select label="Group" value={filter.groupId ?? ''} onChange={(v) => update('groupId', v)}
-          options={[['', 'Any group'], ...(groups.data?.items ?? []).map((g) => [g.id, g.name] as [string, string])]} />
-        <Select label="Sort" value={filter.sort ?? 'name'} onChange={(v) => update('sort', v === 'name' ? '' : v)}
-          options={[['name', 'Name (A–Z)'], ['lastSeen', 'Last seen (newest)']]} />
+        <Select label={t('State')} value={filter.state ?? ''} onChange={(v) => update('state', v)}
+          options={[['', t('All states')], ['pending', t('Pending')], ['active', t('Active')], ['revoked', t('Revoked')], ['retired', t('Retired')]]} />
+        <Select label={t('Connection')} value={filter.connection ?? ''} onChange={(v) => update('connection', v)}
+          options={[['', t('Any connection')], ['online', t('Online')], ['offline', t('Offline')], ['never_connected', t('Never connected')]]} />
+        <Select label={t('Operating system')} value={filter.os ?? ''} onChange={(v) => update('os', v)}
+          options={[['', t('Any system')], ['linux', 'Linux'], ['windows', 'Windows'], ['macos', 'macOS']]} />
+        <Select label={t('Group')} value={filter.groupId ?? ''} onChange={(v) => update('groupId', v)}
+          options={[['', t('Any group')], ...(groups.data?.items ?? []).map((g) => [g.id, g.name] as [string, string])]} />
+        <Select label={t('Sort')} value={filter.sort ?? 'name'} onChange={(v) => update('sort', v === 'name' ? '' : v)}
+          options={[['name', t('Name (A–Z)')], ['lastSeen', t('Last seen (newest)')]]} />
         <Button variant="ghost" aria-pressed={filter.state === 'pending'}
           onClick={() => update('state', filter.state === 'pending' ? '' : 'pending')}>
-          Pending enrollment
+          {t('Pending enrollment')}
         </Button>
         {filtered && (
           <Button variant="ghost"
@@ -106,36 +107,33 @@ export function DevicesPage() {
               setSearch('');
               setParams(filter.sort === 'lastSeen' ? { sort: 'lastSeen' } : {});
             }}>
-            Clear filters
+            {t('Clear filters')}
           </Button>
         )}
       </div>
       {filter.state === 'pending' && (
         <Alert as="p" role="note">
-          Pending devices have enrolled with a token and wait for their first contact. A device becomes active with
-          its first heartbeat, which the server does not accept yet (D-157): until then every enrolled device stays
-          pending.
+          {t('Pending devices have enrolled with a token and wait for their first contact. A device becomes active with its first heartbeat, which the server does not accept yet (D-157): until then every enrolled device stays pending.')}
         </Alert>
       )}
       {filter.groupId && (
-        <p className="text-muted-foreground">Showing members of group <strong>{groupName ?? filter.groupId}</strong>.</p>
+        <p className="text-muted-foreground">{t('Showing members of group')} <strong>{groupName ?? filter.groupId}</strong>.</p>
       )}
 
       {page.loading && !page.data ? (
-        <Loading label="Loading devices" />
+        <Loading label={t('Loading devices')} />
       ) : page.error ? (
         <ErrorState message={describeError(page.error)} onRetry={page.reload} />
       ) : page.data && page.data.items.length === 0 ? (
         filter.state === 'pending' && !filter.search && !filter.connection && !filter.os && !filter.groupId ? (
-          <EmptyState title="No pending devices">
-            A device appears here as pending when an agent enrolls it with one of your enrollment tokens.
+          <EmptyState title={t('No pending devices')}>
+            {t('A device appears here as pending when an agent enrolls it with one of your enrollment tokens.')}
           </EmptyState>
         ) : filtered ? (
-          <EmptyState title="No device matches these filters">Change or clear the filters.</EmptyState>
+          <EmptyState title={t('No device matches these filters')}>{t('Change or clear the filters.')}</EmptyState>
         ) : (
-          <EmptyState title="No devices yet">
-            Devices appear here after an agent enrolls them with an enrollment token. Create tokens on the
-            Enrollment tokens page.
+          <EmptyState title={t('No devices yet')}>
+            {t('Devices appear here after an agent enrolls them with an enrollment token. Create tokens on the Enrollment tokens page.')}
           </EmptyState>
         )
       ) : page.data ? (
@@ -143,12 +141,12 @@ export function DevicesPage() {
           <Table aria-busy={page.loading}>
             <TableHeader>
               <TableRow>
-                <TableHead scope="col">Name</TableHead>
-                <TableHead scope="col">State</TableHead>
-                <TableHead scope="col">Connection</TableHead>
-                <TableHead scope="col">Operating system</TableHead>
-                <TableHead scope="col">Last seen</TableHead>
-                <TableHead scope="col">Agent</TableHead>
+                <TableHead scope="col">{t('Name')}</TableHead>
+                <TableHead scope="col">{t('State')}</TableHead>
+                <TableHead scope="col">{t('Connection')}</TableHead>
+                <TableHead scope="col">{t('Operating system')}</TableHead>
+                <TableHead scope="col">{t('Last seen')}</TableHead>
+                <TableHead scope="col">{t('Agent')}</TableHead>
               </TableRow>
             </TableHeader>
             <TableBody>
@@ -161,7 +159,7 @@ export function DevicesPage() {
                   <TableCell><ConnectionBadge connection={d.connection} stale={d.stale} /></TableCell>
                   <TableCell>{osLabel(d.os)}</TableCell>
                   <TableCell title={dateTime(d.lastSeen)}>{ago(d.lastSeen, page.data?.serverTime)}</TableCell>
-                  <TableCell>{d.agentVersion ?? <span className="text-muted-foreground">Not reported</span>}</TableCell>
+                  <TableCell>{d.agentVersion ?? <span className="text-muted-foreground">{t('Not reported')}</span>}</TableCell>
                 </TableRow>
               ))}
             </TableBody>

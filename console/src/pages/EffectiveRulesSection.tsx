@@ -8,10 +8,11 @@ import { WEEKDAYS } from './TimetableSection';
 import { Card } from '../components/ui/card';
 import { useAuth } from '../auth/AuthContext';
 import { LEVEL_LABEL, LevelPicker, setLabel } from './RuleLevelsPage';
+import { L, locale, t } from '../i18n';
 
 const REASON: Record<string, string> = {
-  nearest: 'applies',
-  lower_priority: 'lower group priority',
+  nearest: L('applies'),
+  lower_priority: L('lower group priority'),
 };
 
 /**
@@ -29,51 +30,51 @@ export function EffectiveRulesSection({ deviceId }: { deviceId: string }) {
 
   return (
     <Card as="section" className="mt-5" aria-labelledby="effective-rules-title">
-      <h2 id="effective-rules-title">Website rules on this computer</h2>
+      <h2 id="effective-rules-title">{t('Website rules on this computer')}</h2>
       {rules.loading && !r ? (
-        <Loading label="Loading website rules" />
+        <Loading label={t('Loading website rules')} />
       ) : rules.error ? (
         <ErrorState message={describeError(rules.error)} onRetry={rules.reload} />
       ) : r ? (
         <>
           {r.content.room === null && !r.content.outsideLessons ? (
-            <p className="text-muted-foreground">This computer is in no room and no other level gives it rules.</p>
+            <p className="text-muted-foreground">{t('This computer is in no room and no other level gives it rules.')}</p>
           ) : (
             <dl className="details">
-              <dt>Room</dt>
+              <dt>{t('Room')}</dt>
               {/* Plain text: the device details above already link to the room. */}
-              <dd data-testid="rules-room">{r.content.room?.name ?? 'No room'}</dd>
-              <dt>Rules come from</dt>
+              <dd data-testid="rules-room">{r.content.room?.name ?? t('No room')}</dd>
+              <dt>{t('Rules come from')}</dt>
               <dd data-testid="rules-source">
                 {r.content.source
-                  ? `${LEVEL_LABEL[r.content.source.level]}${r.content.source.level === 'organization' ? '' : ` ${r.content.source.name}`}`
-                  : 'No level'}
+                  ? `${t(LEVEL_LABEL[r.content.source.level])}${r.content.source.level === 'organization' ? '' : ` ${r.content.source.name}`}`
+                  : t('No level')}
               </dd>
-              <dt>Outside lessons</dt>
-              <dd>{r.content.outsideLessons ? describe(r, r.content.outsideLessons) : 'No website rules'}</dd>
-              <dt>Lessons</dt>
+              <dt>{t('Outside lessons')}</dt>
+              <dd>{r.content.outsideLessons ? describe(r, r.content.outsideLessons) : t('No website rules')}</dd>
+              <dt>{t('Lessons')}</dt>
               <dd>
-                {r.content.lessons.length === 0 ? 'None' : (
+                {r.content.lessons.length === 0 ? t('None') : (
                   <ul>
                     {r.content.lessons.map((l, i) => (
-                      <li key={i}>{WEEKDAYS[l.weekday]} {l.start}–{l.end}: {describe(r, l.ruleSet)}</li>
+                      <li key={i}>{t(WEEKDAYS[l.weekday] ?? '')} {l.start}–{l.end}: {describe(r, l.ruleSet)}</li>
                     ))}
                   </ul>
                 )}
               </dd>
-              <dt>Time zone</dt>
+              <dt>{t('Time zone')}</dt>
               <dd>{r.content.timeZone}</dd>
             </dl>
           )}
           {(r.resolution?.length ?? 0) > 1 && (
             <div data-testid="rules-resolution">
-              <p className="font-medium">Why these rules (nearest level wins)</p>
+              <p className="font-medium">{t('Why these rules (nearest level wins)')}</p>
               <ol className="list-decimal pl-5">
                 {r.resolution!.map((step, i) => (
                   <li key={i} className={step.wins ? 'font-medium' : 'text-muted-foreground'}>
-                    {LEVEL_LABEL[step.level]}{step.level === 'organization' ? '' : ` ${step.name}`}
-                    {step.priority !== null ? ` (priority ${step.priority})` : ''}: {setLabel(step.ruleSet)} —{' '}
-                    {REASON[step.reason] ?? `overridden by ${LEVEL_LABEL[step.reason.replace('overridden_by_', '') as keyof typeof LEVEL_LABEL]?.toLowerCase() ?? 'a nearer level'}`}
+                    {t(LEVEL_LABEL[step.level])}{step.level === 'organization' ? '' : ` ${step.name}`}
+                    {step.priority !== null ? ` ${t('(priority {priority})', { priority: step.priority })}` : ''}: {setLabel(step.ruleSet)} —{' '}
+                    {REASON[step.reason] ? t(REASON[step.reason]!) : overriddenBy(step.reason)}
                   </li>
                 ))}
               </ol>
@@ -81,24 +82,24 @@ export function EffectiveRulesSection({ deviceId }: { deviceId: string }) {
           )}
           {sets.data && (
             <div className="mt-3">
-              <p className="font-medium">Exception for this computer</p>
-              <p className="text-muted-foreground">Wins over groups, room, branch and organization, also during lessons.</p>
+              <p className="font-medium">{t('Exception for this computer')}</p>
+              <p className="text-muted-foreground">{t('Wins over groups, room, branch and organization, also during lessons.')}</p>
               <LevelPicker level="device" target={deviceId} choices={sets.data.items.filter((x) => x.currentVersion !== null)}
                 current={r.resolution?.find((x) => x.level === 'device')?.ruleSet ?? null}
-                disabled={false} onDone={rules.reload} label="Exception rule set of this computer" />
+                disabled={false} onDone={rules.reload} label={t('Exception rule set of this computer')} />
             </div>
           )}
           <p data-testid="rules-applied">
             {!r.signed ? null : !r.applied
-              ? 'On the computer: not applied yet (the computer has not reported its rules).'
+              ? t('On the computer: not applied yet (the computer has not reported its rules).')
               : r.applied.current
-                ? `On the computer: applied since ${new Date(r.applied.at).toLocaleString()}.`
-                : `On the computer: older rules (checksum ${r.applied.checksum.slice(0, 12)}); the new ones arrive with its next heartbeat.`}
+                ? t('On the computer: applied since {time}.', { time: new Date(r.applied.at).toLocaleString(locale()) })
+                : t('On the computer: older rules (checksum {checksum}); the new ones arrive with its next heartbeat.', { checksum: r.applied.checksum.slice(0, 12) })}
           </p>
           <p className="text-muted-foreground" data-testid="rules-signature">
             {r.signed
-              ? `Signed with key ${r.keyId} · checksum ${r.checksum.slice(0, 12)}`
-              : `Not signed: this server has no signing key yet, so computers do not receive rules · checksum ${r.checksum.slice(0, 12)}`}
+              ? t('Signed with key {key} · checksum {checksum}', { key: r.keyId ?? '', checksum: r.checksum.slice(0, 12) })
+              : t('Not signed: this server has no signing key yet, so computers do not receive rules · checksum {checksum}', { checksum: r.checksum.slice(0, 12) })}
           </p>
         </>
       ) : null}
@@ -110,5 +111,16 @@ function describe(r: { content: { ruleSets: Record<string, { name: string; mode:
   const set = r.content.ruleSets[key];
   if (!set) return key;
   const version = key.split('/')[1];
-  return `${set.name} (version ${version}, ${MODE_LABEL[set.mode].toLowerCase()}, ${set.domains.length} domain(s), ${set.pages.length} page(s))`;
+  return t('{name} (version {version}, {mode}, {domains} domain(s), {pages} page(s))', {
+    name: set.name,
+    version: version ?? '',
+    mode: t(MODE_LABEL[set.mode]).toLowerCase(),
+    domains: set.domains.length,
+    pages: set.pages.length,
+  });
+}
+
+function overriddenBy(reason: string) {
+  const label = LEVEL_LABEL[reason.replace('overridden_by_', '') as keyof typeof LEVEL_LABEL];
+  return label ? t('overridden by {level}', { level: t(label).toLowerCase() }) : t('overridden by a nearer level');
 }

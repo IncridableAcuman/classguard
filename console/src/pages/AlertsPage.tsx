@@ -17,13 +17,14 @@ import { Table, TableBody, TableCell, TableHead, TableHeader, TableRow } from '.
 import { ALERT_KINDS, alertText } from './alertKinds';
 import { EmailSettingsCard } from './EmailSettings';
 import { NativeSelect } from '../components/ui/native-select';
+import { t } from '../i18n';
 
 const ESCALATION_CHOICES = [0, 15, 30, 60, 120, 240, 480, 1440];
 
 function minutesText(m: number): string {
-  if (m === 0) return 'Never';
-  if (m % 60 === 0) return m === 60 ? '1 hour' : `${m / 60} hours`;
-  return `${m} minutes`;
+  if (m === 0) return t('Never');
+  if (m % 60 === 0) return m === 60 ? t('1 hour') : t('{count} hours', { count: m / 60 });
+  return t('{count} minutes', { count: m });
 }
 
 /**
@@ -40,26 +41,25 @@ export function AlertsPage() {
     <section aria-labelledby="alerts-title">
       <PageHeader>
         <div>
-          <h1 id="alerts-title">Alerts</h1>
+          <h1 id="alerts-title">{t('Alerts')}</h1>
           <p className="text-muted-foreground">
-            Computers that need attention: offline for long, agent problems, rules that cannot be applied, a full disk,
-            or a suspected copy. Checked every minute.
+            {t('Computers that need attention: offline for long, agent problems, rules that cannot be applied, a full disk, or a suspected copy. Checked every minute.')}
           </p>
         </div>
       </PageHeader>
-      <div className="mt-5 flex gap-2" role="group" aria-label="Which alerts">
+      <div className="mt-5 flex gap-2" role="group" aria-label={t('Which alerts')}>
         <Button variant={state === 'open' ? 'default' : 'outline'} aria-pressed={state === 'open'}
-          onClick={() => setState('open')}>Open</Button>
+          onClick={() => setState('open')}>{t('Open')}</Button>
         <Button variant={state === 'closed' ? 'default' : 'outline'} aria-pressed={state === 'closed'}
-          onClick={() => setState('closed')}>History</Button>
+          onClick={() => setState('closed')}>{t('History')}</Button>
       </div>
       {list.loading && !list.data ? (
-        <Loading label="Loading alerts" />
+        <Loading label={t('Loading alerts')} />
       ) : list.error ? (
         <ErrorState message={describeError(list.error)} onRetry={list.reload} />
       ) : (list.data?.items.length ?? 0) === 0 ? (
-        <EmptyState title={state === 'open' ? 'No open alerts' : 'No closed alerts in the last 90 days'}>
-          {state === 'open' ? 'Every computer you can see is fine.' : null}
+        <EmptyState title={state === 'open' ? t('No open alerts') : t('No closed alerts in the last 90 days')}>
+          {state === 'open' ? t('Every computer you can see is fine.') : null}
         </EmptyState>
       ) : (
         <AlertTable items={list.data!.items} closed={state === 'closed'} manage={can('device.manage')}
@@ -83,11 +83,11 @@ function AlertTable({ items, closed, manage, onChanged }: { items: DeviceAlert[]
     setBusy(a.id);
     try {
       await api.acknowledgeAlert(a.id);
-      toast('success', `Alert of ${a.deviceName} acknowledged.`);
+      toast('success', t('Alert of {device} acknowledged.', { device: a.deviceName }));
       onChanged();
     } catch (failure) {
       toast('error', failure instanceof ApiError && failure.code === 'state_conflict'
-        ? 'The alert has closed in the meantime.' : describeError(failure));
+        ? t('The alert has closed in the meantime.') : describeError(failure));
       onChanged();
     } finally {
       setBusy(null);
@@ -98,12 +98,12 @@ function AlertTable({ items, closed, manage, onChanged }: { items: DeviceAlert[]
     <Table wrapClassName="mt-3">
       <TableHeader>
         <TableRow>
-          <TableHead scope="col">Computer</TableHead>
-          <TableHead scope="col">Problem</TableHead>
-          <TableHead scope="col">Level</TableHead>
-          <TableHead scope="col">Since</TableHead>
-          {closed && <TableHead scope="col">Ended</TableHead>}
-          <TableHead scope="col">Acknowledged</TableHead>
+          <TableHead scope="col">{t('Computer')}</TableHead>
+          <TableHead scope="col">{t('Problem')}</TableHead>
+          <TableHead scope="col">{t('Level')}</TableHead>
+          <TableHead scope="col">{t('Since')}</TableHead>
+          {closed && <TableHead scope="col">{t('Ended')}</TableHead>}
+          <TableHead scope="col">{t('Acknowledged')}</TableHead>
         </TableRow>
       </TableHeader>
       <TableBody>
@@ -114,10 +114,10 @@ function AlertTable({ items, closed, manage, onChanged }: { items: DeviceAlert[]
             <TableCell>
               <span className="inline-flex flex-wrap gap-1">
                 <Badge variant={a.level === 'critical' ? 'danger' : 'warning'}>
-                  {a.level === 'critical' ? 'Critical' : 'Warning'}
+                  {a.level === 'critical' ? t('Critical') : t('Warning')}
                 </Badge>
                 {a.escalatedAt && !a.acknowledgedAt && !closed && (
-                  <Badge variant="danger" title={`Escalated to the owners ${dateTime(a.escalatedAt)}`}>Escalated</Badge>
+                  <Badge variant="danger" title={t('Escalated to the owners {time}', { time: dateTime(a.escalatedAt) })}>{t('Escalated')}</Badge>
                 )}
               </span>
             </TableCell>
@@ -128,8 +128,8 @@ function AlertTable({ items, closed, manage, onChanged }: { items: DeviceAlert[]
                 `${a.acknowledgedByName ?? ''}, ${dateTime(a.acknowledgedAt)}`
               ) : manage && !closed ? (
                 <Button variant="outline" size="sm" disabled={busy === a.id} onClick={() => acknowledge(a)}
-                  aria-label={`Acknowledge ${alertText(a.kind)} on ${a.deviceName}`}>
-                  Acknowledge
+                  aria-label={t('Acknowledge {problem} on {device}', { problem: alertText(a.kind), device: a.deviceName })}>
+                  {t('Acknowledge')}
                 </Button>
               ) : '—'}
             </TableCell>
@@ -162,10 +162,10 @@ function OrganizationKinds({ manage }: { manage: boolean }) {
       settings.replace(await api.changeAlertSettings(shown, minutes, s!.revision));
       setDisabled(null);
       setEscalation(null);
-      toast('success', 'Alert settings saved.');
+      toast('success', t('Alert settings saved.'));
     } catch (failure) {
       setError(failure instanceof ApiError && failure.code === 'old_revision'
-        ? 'Someone else changed the alert kinds. Reload the page.' : describeError(failure));
+        ? t('Someone else changed the alert kinds. Reload the page.') : describeError(failure));
     } finally {
       setBusy(false);
     }
@@ -173,32 +173,32 @@ function OrganizationKinds({ manage }: { manage: boolean }) {
 
   return (
     <Card as="section" aria-labelledby="org-kinds-title">
-      <h2 id="org-kinds-title">Alerts the organization raises</h2>
+      <h2 id="org-kinds-title">{t('Alerts the organization raises')}</h2>
       <ul className="m-0 mt-2 flex list-none flex-col gap-1.5 p-0">
         {ALERT_KINDS.map((k) => (
           <li key={k.kind}>
             <label className="flex items-center gap-2 text-sm">
               <Checkbox checked={!shown.includes(k.kind)} disabled={!manage || busy}
                 onChange={(e) => setDisabled(e.target.checked ? shown.filter((x) => x !== k.kind) : [...shown, k.kind])} />
-              <span className="text-muted-foreground">{k.group}:</span> {k.text}
+              <span className="text-muted-foreground">{t(k.group)}:</span> {t(k.text)}
             </label>
           </li>
         ))}
       </ul>
       <label className="mt-4 flex flex-col gap-1.5 text-sm">
-        <span className="font-medium">Escalate to the owners when nobody acknowledges an alert within</span>
+        <span className="font-medium">{t('Escalate to the owners when nobody acknowledges an alert within')}</span>
         <NativeSelect value={String(minutes)} disabled={!manage || busy}
           onChange={(e) => setEscalation(Number(e.target.value))}>
           {choices.map((m) => <option key={m} value={m}>{minutesText(m)}</option>)}
         </NativeSelect>
         <span className="text-muted-foreground">
-          The owners get a notice in the console, and an e-mail when e-mail is on.
+          {t('The owners get a notice in the console, and an e-mail when e-mail is on.')}
         </span>
       </label>
       {manage && (
         <Button className="mt-3" variant="outline" disabled={busy || (disabled === null && escalation === null)}
           onClick={save}>
-          Save alert kinds
+          {t('Save alert kinds')}
         </Button>
       )}
       {error && <FormError className="mt-2">{error}</FormError>}
@@ -224,7 +224,7 @@ function OwnKinds() {
       prefs.replace(await api.changeAlertPreferences(shown, mailed));
       setMuted(null);
       setEmail(null);
-      toast('success', 'Your notification choices are saved.');
+      toast('success', t('Your notification choices are saved.'));
     } catch (failure) {
       toast('error', describeError(failure));
     } finally {
@@ -234,31 +234,31 @@ function OwnKinds() {
 
   return (
     <Card as="section" aria-labelledby="own-kinds-title">
-      <h2 id="own-kinds-title">My notifications</h2>
+      <h2 id="own-kinds-title">{t('My notifications')}</h2>
       <p className="text-muted-foreground text-sm">
-        Unticked kinds stay in the list but are not counted in the header or e-mailed to you.
+        {t('Unticked kinds stay in the list but are not counted in the header or e-mailed to you.')}
       </p>
       <label className="mt-2 flex items-center gap-2 text-sm">
         <Checkbox checked={mailed} disabled={busy || (!p.emailAvailable && !mailed)}
           onChange={(e) => setEmail(e.target.checked)} />
-        E-mail me new alerts of computers I can see
+        {t('E-mail me new alerts of computers I can see')}
       </label>
       {!p.emailAvailable && (
-        <p className="text-muted-foreground m-0 mt-1 text-xs">The organization does not send e-mail yet.</p>
+        <p className="text-muted-foreground m-0 mt-1 text-xs">{t('The organization does not send e-mail yet.')}</p>
       )}
       <ul className="m-0 mt-2 flex list-none flex-col gap-1.5 p-0">
         {ALERT_KINDS.map((k) => (
           <li key={k.kind}>
             <label className="flex items-center gap-2 text-sm">
-              <Checkbox checked={!shown.includes(k.kind)} disabled={busy} aria-label={`Notify me: ${k.text}`}
+              <Checkbox checked={!shown.includes(k.kind)} disabled={busy} aria-label={t('Notify me: {problem}', { problem: t(k.text) })}
                 onChange={(e) => setMuted(e.target.checked ? shown.filter((x) => x !== k.kind) : [...shown, k.kind])} />
-              {k.text}
+              {t(k.text)}
             </label>
           </li>
         ))}
       </ul>
       <Button className="mt-3" variant="outline" disabled={busy || (muted === null && email === null)} onClick={save}>
-        Save my choices
+        {t('Save my choices')}
       </Button>
     </Card>
   );

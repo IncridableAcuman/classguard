@@ -8,20 +8,21 @@ import { Alert, FormError } from '../components/ui/alert';
 import { Button } from '../components/ui/button';
 import { Field } from '../components/ui/field';
 import { Textarea } from '../components/ui/textarea';
+import { L, t } from '../i18n';
 
 const TEXT = {
   revoke: {
-    title: 'Revoke device',
-    action: 'Revoke device',
+    title: L('Revoke device'),
+    action: L('Revoke device'),
     consequences: [
-      'The server ends the trust in this device at once: every credential of the device ends.',
-      'The device can never become active again. To manage it again, it must be enrolled as a new device.',
-      'The revocation is recorded in the device history and the audit log.',
+      L('The server ends the trust in this device at once: every credential of the device ends.'),
+      L('The device can never become active again. To manage it again, it must be enrolled as a new device.'),
+      L('The revocation is recorded in the device history and the audit log.'),
     ],
   },
   retire: {
-    title: 'Retire device',
-    action: 'Retire device',
+    title: L('Retire device'),
+    action: L('Retire device'),
     consequences: [],
   },
 } as const;
@@ -50,12 +51,12 @@ export function LifecycleDialog({
   const retireConsequences =
     device.state === 'revoked'
       ? [
-          'The device is revoked, so it is retired at once without contact.',
-          'Removal from the computer is recorded as not confirmed.',
+          L('The device is revoked, so it is retired at once without contact.'),
+          L('Removal from the computer is recorded as not confirmed.'),
         ]
       : [
-          'Retirement is requested. The agent removes ClassGuard at its next contact and confirms it.',
-          'Until then the device stays active and keeps its settings.',
+          L('Retirement is requested. The agent removes ClassGuard at its next contact and confirms it.'),
+          L('Until then the device stays active and keeps its settings.'),
         ];
 
   async function onSubmit(event: FormEvent) {
@@ -64,11 +65,11 @@ export function LifecycleDialog({
     setVerification(false);
     const value = reason.trim();
     if (!value) {
-      setError('Enter a reason.');
+      setError(t('Enter a reason.'));
       return;
     }
     if (value.length > 500) {
-      setError('The reason can have at most 500 characters.');
+      setError(t('The reason can have at most 500 characters.'));
       return;
     }
     setBusy(true);
@@ -77,10 +78,10 @@ export function LifecycleDialog({
       toast(
         'success',
         kind === 'revoke'
-          ? `${device.name} is revoked.`
+          ? t('{name} is revoked.', { name: device.name })
           : answer.state === 'retired'
-            ? `${device.name} is retired.`
-            : `Retirement of ${device.name} is requested.`,
+            ? t('{name} is retired.', { name: device.name })
+            : t('Retirement of {name} is requested.', { name: device.name }),
       );
       onDone();
       onClose();
@@ -88,7 +89,7 @@ export function LifecycleDialog({
       if (failure instanceof ApiError && failure.code === 'verification_required') {
         setVerification(true);
       } else if (failure instanceof ApiError && failure.field === 'reason') {
-        setError('The server refused the reason. It needs 1 to 500 characters.');
+        setError(t('The server refused the reason. It needs 1 to 500 characters.'));
       } else {
         setError(describeError(failure));
         if (failure instanceof ApiError && (failure.code === 'state_conflict' || failure.status === 404)) onDone();
@@ -99,18 +100,18 @@ export function LifecycleDialog({
   }
 
   return (
-    <Dialog title={text.title} onClose={onClose} busy={busy}>
+    <Dialog title={t(text.title)} onClose={onClose} busy={busy}>
       <form onSubmit={onSubmit} noValidate>
         <p>
           <strong>{device.name}</strong>
         </p>
         <ul className="my-3 list-disc space-y-1 pl-5 text-sm">
           {(kind === 'revoke' ? text.consequences : retireConsequences).map((c) => (
-            <li key={c}>{c}</li>
+            <li key={c}>{t(c)}</li>
           ))}
         </ul>
         <Field>
-          <span>Reason (required)</span>
+          <span>{t('Reason (required)')}</span>
           <Textarea
             name="reason"
             rows={3}
@@ -121,14 +122,13 @@ export function LifecycleDialog({
             aria-describedby="reason-help"
           />
           <span id="reason-help" className="text-muted-foreground text-xs">
-            Stored in the history and the audit log. {reason.trim().length}/500
+            {t('Stored in the history and the audit log. {length}/500', { length: reason.trim().length })}
           </span>
         </Field>
         {verification && (
           <Alert variant="warning" role="alert">
-            <strong>Second-factor verification required.</strong> The server refused this action because it needs a
-            second-factor verification within the last 5 minutes. Second-factor verification is not available yet
-            (decision B-8 is open). Nothing was changed.
+            <strong>{t('Second-factor verification required.')}</strong>{' '}
+            {t('The server refused this action because it needs a second-factor verification within the last 5 minutes. Second-factor verification is not available yet (decision B-8 is open). Nothing was changed.')}
           </Alert>
         )}
         {error && (
@@ -138,10 +138,10 @@ export function LifecycleDialog({
         )}
         <div className="mt-6 flex flex-wrap justify-end gap-2">
           <Button variant="outline" onClick={onClose} disabled={busy}>
-            Cancel
+            {t('Cancel')}
           </Button>
           <Button type="submit" variant={kind === 'revoke' ? 'destructive' : 'default'} disabled={busy}>
-            {busy ? 'Working…' : text.action}
+            {busy ? t('Working…') : t(text.action)}
           </Button>
         </div>
       </form>

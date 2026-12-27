@@ -8,6 +8,7 @@ import { Badge } from '../components/ui/badge';
 import { Button } from '../components/ui/button';
 import { Card, CardHeader } from '../components/ui/card';
 import { NativeSelect } from '../components/ui/native-select';
+import { t } from '../i18n';
 
 const TYPES = ['', 'revoked', 'retirement_requested', 'retired', 'ownership_changed'];
 
@@ -57,12 +58,12 @@ export function DeviceHistory({ deviceId, version }: { deviceId: string; version
   return (
     <Card as="section" className="mt-5" aria-labelledby="history-title">
       <CardHeader>
-        <h2 id="history-title">History</h2>
+        <h2 id="history-title">{t('History')}</h2>
         <label className="inline-flex">
-          <span className="sr-only">Event type</span>
-          <NativeSelect aria-label="Event type" value={type} onChange={(e) => setType(e.target.value)}>
-            {TYPES.map((t) => (
-              <option key={t} value={t}>{t ? eventTypeLabel(t) : 'All events'}</option>
+          <span className="sr-only">{t('Event type')}</span>
+          <NativeSelect aria-label={t('Event type')} value={type} onChange={(e) => setType(e.target.value)}>
+            {TYPES.map((type) => (
+              <option key={type} value={type}>{type ? eventTypeLabel(type) : t('All events')}</option>
             ))}
           </NativeSelect>
         </label>
@@ -70,9 +71,9 @@ export function DeviceHistory({ deviceId, version }: { deviceId: string; version
       {error ? (
         <ErrorState message={describeError(error)} onRetry={() => setAttempt((n) => n + 1)} />
       ) : loading && items.length === 0 ? (
-        <Loading label="Loading history" />
+        <Loading label={t('Loading history')} />
       ) : items.length === 0 ? (
-        <EmptyState title="No history entries" />
+        <EmptyState title={t('No history entries')} />
       ) : (
         <>
           <ol className="relative m-0 mb-3 list-none p-0 before:absolute before:top-2 before:bottom-2 before:left-[5px] before:w-px before:bg-border">
@@ -93,7 +94,7 @@ export function DeviceHistory({ deviceId, version }: { deviceId: string; version
           </ol>
           {next && (
             <Button variant="outline" onClick={more} disabled={loading}>
-              {loading ? 'Loading…' : 'Show more'}
+              {loading ? t('Loading…') : t('Show more')}
             </Button>
           )}
         </>

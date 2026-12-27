@@ -8,18 +8,19 @@ import { ErrorState, Loading } from '../components/States';
 import { Card } from '../components/ui/card';
 import { Button } from '../components/ui/button';
 import { dateTime } from '../format';
+import { L, locale, t } from '../i18n';
 
 export const ISSUE_LABEL: Record<HealthKind, string> = {
-  disk_low: 'System disk almost full',
-  memory_high: 'Memory above 90% for 15 minutes',
-  cpu_high: 'Processor above 90% for 15 minutes',
-  rules_failing: 'Website rules cannot be applied',
-  agent_restarts: 'Agent restarted 3 or more times in 24 hours',
-  metrics_missing: 'Online but no metrics for 15 minutes',
-  offline_long: 'Offline for more than 24 hours',
+  disk_low: L('System disk almost full'),
+  memory_high: L('Memory above 90% for 15 minutes'),
+  cpu_high: L('Processor above 90% for 15 minutes'),
+  rules_failing: L('Website rules cannot be applied'),
+  agent_restarts: L('Agent restarted 3 or more times in 24 hours'),
+  metrics_missing: L('Online but no metrics for 15 minutes'),
+  offline_long: L('Offline for more than 24 hours'),
 };
 
-const RANGE_LABEL: Record<MetricRange, string> = { '24h': '24 hours', '7d': '7 days', '90d': '90 days' };
+const RANGE_LABEL: Record<MetricRange, string> = { '24h': L('24 hours'), '7d': L('7 days'), '90d': L('90 days') };
 
 export function bytes(n: number | null | undefined): string {
   if (n === null || n === undefined) return '—';
@@ -42,19 +43,19 @@ export function duration(seconds: number | null | undefined): string {
   const d = Math.floor(seconds / 86400);
   const h = Math.floor((seconds % 86400) / 3600);
   const m = Math.floor((seconds % 3600) / 60);
-  return d > 0 ? `${d} d ${h} h` : h > 0 ? `${h} h ${m} min` : `${m} min`;
+  return d > 0 ? t('{d} d {h} h', { d, h }) : h > 0 ? t('{h} h {m} min', { h, m }) : t('{m} min', { m });
 }
 
 const pct = (v: number | null) => (v === null ? '—' : `${Math.round(v)}%`);
 
 /** Health findings with an icon-free text label and level; never colour alone. */
 export function IssueList({ issues }: { issues: HealthIssue[] }) {
-  if (issues.length === 0) return <span className="text-muted-foreground">No problems</span>;
+  if (issues.length === 0) return <span className="text-muted-foreground">{t('No problems')}</span>;
   return (
     <ul className="flex flex-col gap-1">
       {issues.map((i) => (
         <li key={i.kind} className={i.level === 'critical' ? 'text-destructive' : 'text-warning'}>
-          <span className="font-medium">{i.level === 'critical' ? 'Critical' : 'Warning'}:</span> {ISSUE_LABEL[i.kind]}
+          <span className="font-medium">{i.level === 'critical' ? t('Critical') : t('Warning')}:</span> {t(ISSUE_LABEL[i.kind])}
         </li>
       ))}
     </ul>
@@ -74,18 +75,18 @@ export function MetricsSection({ deviceId }: { deviceId: string }) {
   return (
     <Card as="section" aria-labelledby="metrics-title">
       <div className="flex flex-wrap items-center justify-between gap-2">
-        <h2 id="metrics-title">Health and performance</h2>
-        <div role="group" aria-label="Period" className="flex gap-1">
+        <h2 id="metrics-title">{t('Health and performance')}</h2>
+        <div role="group" aria-label={t('Period')} className="flex gap-1">
           {(Object.keys(RANGE_LABEL) as MetricRange[]).map((r) => (
             <Button key={r} size="sm" variant={r === range ? 'default' : 'outline'} aria-pressed={r === range}
               onClick={() => setRange(r)}>
-              {RANGE_LABEL[r]}
+              {t(RANGE_LABEL[r])}
             </Button>
           ))}
         </div>
       </div>
       {load.loading && !m ? (
-        <Loading label="Loading metrics" />
+        <Loading label={t('Loading metrics')} />
       ) : load.error ? (
         <ErrorState message={describeError(load.error)} onRetry={load.reload} />
       ) : m ? (
@@ -93,24 +94,24 @@ export function MetricsSection({ deviceId }: { deviceId: string }) {
           <div className="mt-3" data-testid="device-issues"><IssueList issues={m.issues} /></div>
           {m.latest ? <LatestFacts latest={m.latest} /> : (
             <p className="mt-3 text-muted-foreground" data-testid="metrics-none">
-              No metrics yet. The ClassGuard agent sends them every 5 minutes once the computer is active.
+              {t('No metrics yet. The ClassGuard agent sends them every 5 minutes once the computer is active.')}
             </p>
           )}
           {m.points.length > 0 && (
             <div className="mt-4 grid gap-4 lg:grid-cols-2">
-              <MetricChart title="Processor" unit="percent" range={range} points={m.points}
-                series={[{ name: 'Average use', color: 'var(--series-1)', value: (p) => p.cpuAvg }]} />
-              <MetricChart title="Memory used" unit="percent" range={range} points={m.points}
-                series={[{ name: 'Memory used', color: 'var(--series-1)',
+              <MetricChart title={t('Processor')} unit="percent" range={range} points={m.points}
+                series={[{ name: t('Average use'), color: 'var(--series-1)', value: (p) => p.cpuAvg }]} />
+              <MetricChart title={t('Memory used')} unit="percent" range={range} points={m.points}
+                series={[{ name: t('Memory used'), color: 'var(--series-1)',
                   value: (p) => share(p.memoryUsedBytes, p.memoryTotalBytes) }]} />
-              <MetricChart title="System disk used" unit="percent" range={range} points={m.points}
-                series={[{ name: 'Disk used', color: 'var(--series-1)',
+              <MetricChart title={t('System disk used')} unit="percent" range={range} points={m.points}
+                series={[{ name: t('Disk used'), color: 'var(--series-1)',
                   value: (p) => share(p.diskUsedBytes, p.diskTotalBytes) }]} />
-              <MetricChart title={range === '24h' ? 'Network per 5 minutes' : 'Network per hour'} unit="bytes"
+              <MetricChart title={range === '24h' ? t('Network per 5 minutes') : t('Network per hour')} unit="bytes"
                 range={range} points={m.points}
                 series={[
-                  { name: 'Received', color: 'var(--series-1)', value: (p) => p.netReceivedBytes },
-                  { name: 'Sent', color: 'var(--series-2)', value: (p) => p.netSentBytes },
+                  { name: t('Received'), color: 'var(--series-1)', value: (p) => p.netReceivedBytes },
+                  { name: t('Sent'), color: 'var(--series-2)', value: (p) => p.netSentBytes },
                 ]} />
             </div>
           )}
@@ -123,25 +124,25 @@ export function MetricsSection({ deviceId }: { deviceId: string }) {
 function LatestFacts({ latest }: { latest: MetricLatest }) {
   return (
     <dl className="details mt-3" data-testid="metrics-latest">
-      <dt>Last sample</dt>
+      <dt>{t('Last sample')}</dt>
       <dd>{dateTime(latest.receivedAt)}</dd>
-      <dt>Processor</dt>
+      <dt>{t('Processor')}</dt>
       <dd>{pct(latest.cpuAvg)}</dd>
-      <dt>Memory</dt>
-      <dd>{bytes(latest.memoryUsedBytes)} of {bytes(latest.memoryTotalBytes)}</dd>
-      <dt>System disk</dt>
+      <dt>{t('Memory')}</dt>
+      <dd>{t('{used} of {total}', { used: bytes(latest.memoryUsedBytes), total: bytes(latest.memoryTotalBytes) })}</dd>
+      <dt>{t('System disk')}</dt>
       <dd>
-        {bytes(latest.diskUsedBytes)} of {bytes(latest.diskTotalBytes)}
+        {t('{used} of {total}', { used: bytes(latest.diskUsedBytes), total: bytes(latest.diskTotalBytes) })}
         {latest.diskUsedBytes !== null && latest.diskTotalBytes !== null && (
-          <> · {bytes(latest.diskTotalBytes - latest.diskUsedBytes)} free</>
+          <> · {t('{size} free', { size: bytes(latest.diskTotalBytes - latest.diskUsedBytes) })}</>
         )}
       </dd>
-      <dt>Running for</dt>
+      <dt>{t('Running for')}</dt>
       <dd>{duration(latest.uptimeSeconds)}</dd>
-      <dt>Agent running for</dt>
+      <dt>{t('Agent running for')}</dt>
       <dd>{duration(latest.agentUptimeSeconds)}</dd>
-      <dt>Website rules</dt>
-      <dd>{latest.rulesFailing === null ? 'Not applied on this computer' : latest.rulesFailing ? 'Cannot be applied' : 'Applied'}</dd>
+      <dt>{t('Website rules')}</dt>
+      <dd>{latest.rulesFailing === null ? t('Not applied on this computer') : latest.rulesFailing ? t('Cannot be applied') : t('Applied')}</dd>
     </dl>
   );
 }
@@ -211,7 +212,7 @@ export function MetricChart({ title, unit, range, points, series }: {
     <figure className="m-0" aria-labelledby={`${id}-t`}>
       <figcaption id={`${id}-t`} className="text-sm font-medium">{title}</figcaption>
       {series.length > 1 && (
-        <ul className="mt-1 flex gap-4 text-xs text-muted-foreground" aria-label="Legend">
+        <ul className="mt-1 flex gap-4 text-xs text-muted-foreground" aria-label={t('Legend')}>
           {series.map((s) => (
             <li key={s.name} className="flex items-center gap-1.5">
               <svg width="14" height="4" aria-hidden="true"><line x1="0" y1="2" x2="14" y2="2" stroke={s.color} strokeWidth="2" strokeLinecap="round" /></svg>
@@ -222,7 +223,7 @@ export function MetricChart({ title, unit, range, points, series }: {
       )}
       <div className="relative">
         <svg viewBox={`0 0 ${W} ${H}`} className="w-full h-auto touch-none" role="img"
-          aria-label={`${title}, ${RANGE_LABEL[range]}`} onPointerMove={onMove} onPointerLeave={() => setHover(null)}>
+          aria-label={`${title}, ${t(RANGE_LABEL[range])}`} onPointerMove={onMove} onPointerLeave={() => setHover(null)}>
           {ticks.map((v) => (
             <g key={v}>
               <line x1={PAD.left} x2={W - PAD.right} y1={y(v)} y2={y(v)} stroke="var(--border)" strokeWidth="1" />
@@ -261,11 +262,11 @@ export function MetricChart({ title, unit, range, points, series }: {
         )}
       </div>
       <details className="mt-1 text-xs">
-        <summary className="cursor-pointer text-muted-foreground">Show as table</summary>
+        <summary className="cursor-pointer text-muted-foreground">{t('Show as table')}</summary>
         <table className="mt-1 w-full">
           <thead>
             <tr>
-              <th scope="col" className="text-left">Time</th>
+              <th scope="col" className="text-left">{t('Time')}</th>
               {series.map((s) => <th key={s.name} scope="col" className="text-right">{s.name}</th>)}
             </tr>
           </thead>
@@ -294,6 +295,6 @@ function niceTop(v: number): number {
 function axisTime(t: number, range: MetricRange): string {
   const d = new Date(t);
   return range === '24h'
-    ? d.toLocaleString(undefined, { weekday: 'short', hour: '2-digit', minute: '2-digit' })
-    : d.toLocaleDateString(undefined, { day: 'numeric', month: 'short' });
+    ? d.toLocaleString(locale(), { weekday: 'short', hour: '2-digit', minute: '2-digit' })
+    : d.toLocaleDateString(locale(), { day: 'numeric', month: 'short' });
 }

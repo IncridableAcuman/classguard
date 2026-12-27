@@ -13,16 +13,17 @@ import { PageHeader } from '../components/ui/page-header';
 import { useToast } from '../components/Toasts';
 import { LineChart } from '../components/LineChart';
 import { alertText } from './alertKinds';
+import { L, locale, t } from '../i18n';
 
 export const WIDGET_LABEL: Record<DashboardWidget, string> = {
-  devices: 'Devices',
-  connections: 'Online and offline',
-  security: 'Security',
-  compliance: 'Rules compliance',
-  applications: 'Applications',
-  web_filtering: 'Web filtering',
-  organization: 'Organization',
-  history: 'History',
+  devices: L('Devices'),
+  connections: L('Online and offline'),
+  security: L('Security'),
+  compliance: L('Rules compliance'),
+  applications: L('Applications'),
+  web_filtering: L('Web filtering'),
+  organization: L('Organization'),
+  history: L('History'),
 };
 
 const REPORT: Partial<Record<DashboardWidget, DashboardReport>> = {
@@ -37,13 +38,13 @@ const REPORT: Partial<Record<DashboardWidget, DashboardReport>> = {
 };
 
 const LABEL: Record<string, string> = {
-  pending: 'Pending', active: 'Active', revoked: 'Revoked', windows: 'Windows', linux: 'Linux', macos: 'macOS',
-  corporate: 'Corporate', byod: 'BYOD', shared: 'Shared', kiosk: 'Kiosk', block: 'Block listed sites',
-  allow_only: 'Allow only listed sites', organization: 'Organization', branch: 'Branches', room: 'Rooms',
-  group: 'Groups', device: 'Computer exceptions', current: 'Current rules', outdated: 'Older rules',
-  waiting: 'Not reported yet', unsigned: 'Not delivered', not_reported: 'Not reported', tpm: 'TPM', file: 'File',
+  pending: L('Pending'), active: L('Active'), revoked: L('Revoked'), windows: 'Windows', linux: 'Linux', macos: 'macOS',
+  corporate: L('Corporate'), byod: 'BYOD', shared: L('Shared'), kiosk: L('Kiosk'), block: L('Block listed sites'),
+  allow_only: L('Allow only listed sites'), organization: L('Organization'), branch: L('Branches'), room: L('Rooms'),
+  group: L('Groups'), device: L('Computer exceptions'), current: L('Current rules'), outdated: L('Older rules'),
+  waiting: L('Not reported yet'), unsigned: L('Not delivered'), not_reported: L('Not reported'), tpm: 'TPM', file: L('File'),
 };
-const label = (k: string) => LABEL[k] ?? k;
+const label = (k: string) => (LABEL[k] ? t(LABEL[k]) : k);
 
 /**
  * The dashboard (map section 14, D-209 to D-212): ready widgets the user switches on and orders (saved per user),
@@ -71,15 +72,15 @@ export function DashboardPage() {
     <section aria-labelledby="dashboard-title">
       <PageHeader>
         <div>
-          <h1 id="dashboard-title">Dashboard</h1>
-          <p className="text-muted-foreground">The state of your computers, rules and applications at a glance.</p>
+          <h1 id="dashboard-title">{t('Dashboard')}</h1>
+          <p className="text-muted-foreground">{t('The state of your computers, rules and applications at a glance.')}</p>
         </div>
         <div className="flex gap-2 print:hidden">
           <Button variant="outline" onClick={() => setEditing((v) => !v)} aria-expanded={editing}>
-            <Settings2 aria-hidden="true" /> Customize
+            <Settings2 aria-hidden="true" /> {t('Customize')}
           </Button>
           <Button variant="outline" onClick={() => window.print()}>
-            <Printer aria-hidden="true" /> Print or save as PDF
+            <Printer aria-hidden="true" /> {t('Print or save as PDF')}
           </Button>
         </div>
       </PageHeader>
@@ -89,26 +90,26 @@ export function DashboardPage() {
           onSaved={() => {
             setEditing(false);
             prefs.reload();
-            toast('success', 'Dashboard saved.');
+            toast('success', t('Dashboard saved.'));
           }} />
       )}
       {(data.loading && !d) || (prefs.loading && !prefs.data) ? (
-        <Loading label="Loading dashboard" />
+        <Loading label={t('Loading dashboard')} />
       ) : data.error ? (
         <ErrorState message={describeError(data.error)} onRetry={data.reload} />
       ) : d ? (
         shown.length === 0 ? (
-          <Card className="mt-5"><p className="text-muted-foreground" data-testid="dashboard-empty">No widgets chosen. Use Customize to add some.</p></Card>
+          <Card className="mt-5"><p className="text-muted-foreground" data-testid="dashboard-empty">{t('No widgets chosen. Use Customize to add some.')}</p></Card>
         ) : (
           <div className="mt-5 grid gap-4 lg:grid-cols-2 print:block">
             {shown.map((w) => (
               <Card as="section" key={w} aria-labelledby={`w-${w}`} data-testid={`widget-${w}`}
                 className={`${w === 'history' ? 'lg:col-span-2' : ''} print:mb-4 print:break-inside-avoid`}>
                 <div className="flex items-center justify-between gap-2">
-                  <h2 id={`w-${w}`}>{WIDGET_LABEL[w]}</h2>
+                  <h2 id={`w-${w}`}>{t(WIDGET_LABEL[w])}</h2>
                   {REPORT[w] && (
                     <Button size="sm" variant="ghost" className="print:hidden" onClick={() => void exportCsv(REPORT[w]!)}
-                      aria-label={`Download ${WIDGET_LABEL[w]} as CSV`}>
+                      aria-label={t('Download {widget} as CSV', { widget: t(WIDGET_LABEL[w]) })}>
                       <Download aria-hidden="true" /> CSV
                     </Button>
                   )}
@@ -142,10 +143,10 @@ function Widget({ kind, d }: { kind: DashboardWidget; d: Dashboard }) {
       const x = d.devices!;
       return (
         <>
-          <Tiles items={[['Computers', x.total], ['Active', x.byState.active ?? 0], ['Pending', x.byState.pending ?? 0], ['Revoked', x.byState.revoked ?? 0]]} />
-          <Bars title="By system" items={entries(x.byOs)} />
-          <Bars title="By ownership" items={entries(x.byOwnership)} />
-          <Bars title="Agent versions" items={x.agentVersions} />
+          <Tiles items={[[L('Computers'), x.total], [L('Active'), x.byState.active ?? 0], [L('Pending'), x.byState.pending ?? 0], [L('Revoked'), x.byState.revoked ?? 0]]} />
+          <Bars title={t('By system')} items={entries(x.byOs)} />
+          <Bars title={t('By ownership')} items={entries(x.byOwnership)} />
+          <Bars title={t('Agent versions')} items={x.agentVersions} />
         </>
       );
     }
@@ -153,10 +154,10 @@ function Widget({ kind, d }: { kind: DashboardWidget; d: Dashboard }) {
       const x = d.connections!;
       return (
         <>
-          <Tiles items={[['Online', x.online], ['Offline', x.offline], ['Never connected', x.neverConnected]]} />
+          <Tiles items={[[L('Online'), x.online], [L('Offline'), x.offline], [L('Never connected'), x.neverConnected]]} />
           <p className="mt-3 text-sm text-muted-foreground">
-            Seen in the last 24 hours: <strong className="text-foreground">{x.seenLast24Hours}</strong> · in the last 7 days:{' '}
-            <strong className="text-foreground">{x.seenLast7Days}</strong>. <Link to="/monitoring" className="print:hidden">Open monitoring</Link>
+            {t('Seen in the last 24 hours:')} <strong className="text-foreground">{x.seenLast24Hours}</strong> · {t('in the last 7 days:')}{' '}
+            <strong className="text-foreground">{x.seenLast7Days}</strong>. <Link to="/monitoring" className="print:hidden">{t('Open monitoring')}</Link>
           </p>
         </>
       );
@@ -165,10 +166,10 @@ function Widget({ kind, d }: { kind: DashboardWidget; d: Dashboard }) {
       const x = d.security!;
       return (
         <>
-          <Tiles items={[['Critical alerts', x.openCritical], ['Warnings', x.openWarning], ['Suspected copies', x.suspectedCopies], ['With unwanted software', x.devicesWithUnwanted]]} />
-          <Bars title="Open alerts by kind" items={Object.entries(x.openAlertsByKind).map(([k, n]) => ({ name: alertText(k as never), devices: n }))} raw />
-          <Bars title="Device key protection (active computers)" items={entries(x.keyProtection)} />
-          <p className="mt-3 text-sm text-muted-foreground">Revoked in the last 30 days: <strong className="text-foreground">{x.revokedLast30Days}</strong></p>
+          <Tiles items={[[L('Critical alerts'), x.openCritical], [L('Warnings'), x.openWarning], [L('Suspected copies'), x.suspectedCopies], [L('With unwanted software'), x.devicesWithUnwanted]]} />
+          <Bars title={t('Open alerts by kind')} items={Object.entries(x.openAlertsByKind).map(([k, n]) => ({ name: alertText(k as never), devices: n }))} raw />
+          <Bars title={t('Device key protection (active computers)')} items={entries(x.keyProtection)} />
+          <p className="mt-3 text-sm text-muted-foreground">{t('Revoked in the last 30 days:')} <strong className="text-foreground">{x.revokedLast30Days}</strong></p>
         </>
       );
     }
@@ -176,24 +177,24 @@ function Widget({ kind, d }: { kind: DashboardWidget; d: Dashboard }) {
       const x = d.applications!;
       return (
         <>
-          <Tiles items={[['Computers with inventory', x.devicesWithInventory], ['Different programs', x.distinctPrograms], ['Unwanted patterns', x.unwantedPatterns], ['With unwanted software', x.devicesWithUnwanted]]} />
-          <Bars title="Most installed programs" items={x.topPrograms} raw />
-          <Bars title="Unwanted software found" items={x.topUnwanted} raw />
+          <Tiles items={[[L('Computers with inventory'), x.devicesWithInventory], [L('Different programs'), x.distinctPrograms], [L('Unwanted patterns'), x.unwantedPatterns], [L('With unwanted software'), x.devicesWithUnwanted]]} />
+          <Bars title={t('Most installed programs')} items={x.topPrograms} raw />
+          <Bars title={t('Unwanted software found')} items={x.topUnwanted} raw />
         </>
       );
     }
     case 'organization': {
       const x = d.organization!;
-      return <Tiles items={[['Branches', x.branches], ['Rooms', x.rooms], ['Departments', x.departments], ['Groups', x.groups], ['Computers without room', x.devicesWithoutRoom]]} />;
+      return <Tiles items={[[L('Branches'), x.branches], [L('Rooms'), x.rooms], [L('Departments'), x.departments], [L('Groups'), x.groups], [L('Computers without room'), x.devicesWithoutRoom]]} />;
     }
     case 'compliance': {
       const x = d.compliance!;
       const rate = x.total === 0 ? null : Math.round((x.states.current * 100) / x.total);
       return (
         <>
-          <Tiles items={[['Apply current rules', rate === null ? '—' : `${rate}%`], ['Computers', x.total], ['Older rules', x.states.outdated], ['Not reported', x.states.waiting]]} />
-          <Bars title="Current rules by branch" items={x.branches.map((b) => ({ name: b.name, devices: b.current, of: b.total }))} raw />
-          <p className="mt-3 text-sm print:hidden"><Link to="/site-rule-compliance">Open compliance</Link></p>
+          <Tiles items={[[L('Apply current rules'), rate === null ? '—' : `${rate}%`], [L('Computers'), x.total], [L('Older rules'), x.states.outdated], [L('Not reported'), x.states.waiting]]} />
+          <Bars title={t('Current rules by branch')} items={x.branches.map((b) => ({ name: b.name, devices: b.current, of: b.total }))} raw />
+          <p className="mt-3 text-sm print:hidden"><Link to="/site-rule-compliance">{t('Open compliance')}</Link></p>
         </>
       );
     }
@@ -201,15 +202,17 @@ function Widget({ kind, d }: { kind: DashboardWidget; d: Dashboard }) {
       const x = d.webFiltering!;
       return (
         <>
-          <Tiles items={[['Rule sets', x.ruleSets], ['Published', x.published], ['Computers with rules', x.devicesWithRules], ['Without rules', x.devicesWithoutRules]]} />
+          <Tiles items={[[L('Rule sets'), x.ruleSets], [L('Published'), x.published], [L('Computers with rules'), x.devicesWithRules], [L('Without rules'), x.devicesWithoutRules]]} />
           <p className="mt-3 text-sm text-muted-foreground">
-            Published lists hold <strong className="text-foreground">{x.domains}</strong> sites and <strong className="text-foreground">{x.pages}</strong> pages;{' '}
-            <strong className="text-foreground">{x.lessons}</strong> lessons in <strong className="text-foreground">{x.roomsWithTimetable}</strong> rooms with a timetable.
-            Counted from the settings: visited sites are not collected.
+            {t('Published lists hold')} <strong className="text-foreground">{x.domains}</strong> {t('sites and')}{' '}
+            <strong className="text-foreground">{x.pages}</strong> {t('pages;')}{' '}
+            <strong className="text-foreground">{x.lessons}</strong> {t('lessons in')}{' '}
+            <strong className="text-foreground">{x.roomsWithTimetable}</strong>{' '}
+            {t('rooms with a timetable. Counted from the settings: visited sites are not collected.')}
           </p>
-          <Bars title="Rule sets by mode" items={entries(x.modes)} />
-          <Bars title="Assigned at level" items={entries(x.assignments)} />
-          <Bars title="Computers following a rule set" items={x.topSets.map((s) => ({ name: s.name, devices: s.devices }))} raw />
+          <Bars title={t('Rule sets by mode')} items={entries(x.modes)} />
+          <Bars title={t('Assigned at level')} items={entries(x.assignments)} />
+          <Bars title={t('Computers following a rule set')} items={x.topSets.map((s) => ({ name: s.name, devices: s.devices }))} raw />
         </>
       );
     }
@@ -223,38 +226,38 @@ function History() {
   const load = useLoad((signal) => api.dashboardHistory(days, signal), [days]);
   const items = load.data?.items ?? [];
   const at = (p: DashboardDay) => Date.parse(`${p.day}T00:00:00Z`);
-  const dayLabel = (p: DashboardDay) => new Date(at(p)).toLocaleDateString(undefined, { day: 'numeric', month: 'short', timeZone: 'UTC' });
+  const dayLabel = (p: DashboardDay) => new Date(at(p)).toLocaleDateString(locale(), { day: 'numeric', month: 'short', timeZone: 'UTC' });
   const whole = (v: number) => String(Math.round(v));
   return (
     <>
-      <div role="group" aria-label="Period" className="mt-2 flex gap-1 print:hidden">
+      <div role="group" aria-label={t('Period')} className="mt-2 flex gap-1 print:hidden">
         {[30, 90, 365].map((n) => (
           <Button key={n} size="sm" variant={n === days ? 'default' : 'outline'} aria-pressed={n === days} onClick={() => setDays(n)}>
-            {n} days
+            {t('{count} days', { count: n })}
           </Button>
         ))}
       </div>
       {load.loading && !load.data ? (
-        <Loading label="Loading history" />
+        <Loading label={t('Loading history')} />
       ) : load.error ? (
         <ErrorState message={describeError(load.error)} onRetry={load.reload} />
       ) : items.length === 0 ? (
-        <p className="mt-3 text-muted-foreground" data-testid="history-none">No history yet. A line is written every hour for the current day.</p>
+        <p className="mt-3 text-muted-foreground" data-testid="history-none">{t('No history yet. A line is written every hour for the current day.')}</p>
       ) : (
         <div className="mt-3 grid gap-6 lg:grid-cols-2">
-          <LineChart title="Computers" points={items} at={at} label={dayLabel} format={whole}
+          <LineChart title={t('Computers')} points={items} at={at} label={dayLabel} format={whole}
             series={[
-              { name: 'Computers', color: 'var(--series-1)', value: (p) => p.devices },
-              { name: 'Seen in 24 hours', color: 'var(--series-2)', value: (p) => p.seenLastDay },
+              { name: t('Computers'), color: 'var(--series-1)', value: (p) => p.devices },
+              { name: t('Seen in 24 hours'), color: 'var(--series-2)', value: (p) => p.seenLastDay },
             ]} />
-          <LineChart title="Open alerts" points={items} at={at} label={dayLabel} format={whole}
+          <LineChart title={t('Open alerts')} points={items} at={at} label={dayLabel} format={whole}
             series={[
-              { name: 'Critical', color: 'var(--series-1)', value: (p) => p.openCritical },
-              { name: 'Warnings', color: 'var(--series-2)', value: (p) => p.openWarning },
+              { name: t('Critical'), color: 'var(--series-1)', value: (p) => p.openCritical },
+              { name: t('Warnings'), color: 'var(--series-2)', value: (p) => p.openWarning },
             ]} />
-          <LineChart title="Apply current rules" points={items} at={at} label={dayLabel} max={100}
+          <LineChart title={t('Apply current rules')} points={items} at={at} label={dayLabel} max={100}
             format={(v) => `${Math.round(v)}%`}
-            series={[{ name: 'Current rules', color: 'var(--series-1)', value: (p) => (p.rulesTotal === 0 ? null : (p.rulesCurrent * 100) / p.rulesTotal) }]} />
+            series={[{ name: t('Current rules'), color: 'var(--series-1)', value: (p) => (p.rulesTotal === 0 ? null : (p.rulesCurrent * 100) / p.rulesTotal) }]} />
         </div>
       )}
     </>
@@ -267,11 +270,11 @@ function entries(m: Record<string, number>): NamedCount[] {
 
 function Tiles({ items }: { items: [string, number | string][] }) {
   return (
-    <ul className="mt-3 grid grid-cols-2 gap-3 sm:grid-cols-4" aria-label="Numbers">
+    <ul className="mt-3 grid grid-cols-2 gap-3 sm:grid-cols-4" aria-label={t('Numbers')}>
       {items.map(([name, value]) => (
         <li key={name} className="rounded-lg border px-3 py-2">
           <div className="text-xl font-semibold tabular-nums">{value}</div>
-          <div className="text-xs text-muted-foreground">{name}</div>
+          <div className="text-xs text-muted-foreground">{t(name)}</div>
         </li>
       ))}
     </ul>
@@ -293,7 +296,7 @@ function Bars({ title, items, raw = false }: { title: string; items: (NamedCount
             <span className="h-2 rounded-full bg-muted" aria-hidden="true">
               <span className="block h-2 rounded-full" style={{ width: `${(i.devices / top) * 100}%`, background: 'var(--series-1)' }} />
             </span>
-            <span className="tabular-nums text-muted-foreground">{i.of !== undefined ? `${i.devices} of ${i.of}` : i.devices}</span>
+            <span className="tabular-nums text-muted-foreground">{i.of !== undefined ? t('{used} of {total}', { used: i.devices, total: i.of }) : i.devices}</span>
           </li>
         ))}
       </ul>
@@ -335,8 +338,8 @@ function WidgetEditor({ widgets, revision, canUse, onSaved }: {
 
   return (
     <Card as="section" aria-labelledby="customize-title" className="mt-5 print:hidden">
-      <h2 id="customize-title">Customize the dashboard</h2>
-      <p className="text-sm text-muted-foreground">Choose the widgets you want to see and their order. Only you see this choice.</p>
+      <h2 id="customize-title">{t('Customize the dashboard')}</h2>
+      <p className="text-sm text-muted-foreground">{t('Choose the widgets you want to see and their order. Only you see this choice.')}</p>
       <ul className="mt-3 flex flex-col gap-1">
         {order.map((w, i) => (
           <li key={w} className="flex items-center gap-2">
@@ -347,17 +350,17 @@ function WidgetEditor({ widgets, revision, canUse, onSaved }: {
                   if (e.target.checked) next.add(w); else next.delete(w);
                   setOn(next);
                 }} />
-              {WIDGET_LABEL[w]}
-              {!canUse(w) && <span className="text-muted-foreground">(not available with your rights)</span>}
+              {t(WIDGET_LABEL[w])}
+              {!canUse(w) && <span className="text-muted-foreground">{t('(not available with your rights)')}</span>}
             </label>
-            <Button size="sm" variant="ghost" disabled={i === 0} onClick={() => move(i, -1)} aria-label={`Move ${WIDGET_LABEL[w]} up`}><ChevronUp aria-hidden="true" /></Button>
-            <Button size="sm" variant="ghost" disabled={i === order.length - 1} onClick={() => move(i, 1)} aria-label={`Move ${WIDGET_LABEL[w]} down`}><ChevronDown aria-hidden="true" /></Button>
+            <Button size="sm" variant="ghost" disabled={i === 0} onClick={() => move(i, -1)} aria-label={t('Move {widget} up', { widget: t(WIDGET_LABEL[w]) })}><ChevronUp aria-hidden="true" /></Button>
+            <Button size="sm" variant="ghost" disabled={i === order.length - 1} onClick={() => move(i, 1)} aria-label={t('Move {widget} down', { widget: t(WIDGET_LABEL[w]) })}><ChevronDown aria-hidden="true" /></Button>
           </li>
         ))}
       </ul>
       {error && <p className="mt-2 text-sm text-destructive" role="alert">{error}</p>}
       <div className="mt-3 flex gap-2">
-        <Button onClick={() => void save()} disabled={busy}>Save</Button>
+        <Button onClick={() => void save()} disabled={busy}>{t('Save')}</Button>
       </div>
     </Card>
   );

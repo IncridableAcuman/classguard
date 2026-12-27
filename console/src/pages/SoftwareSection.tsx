@@ -8,6 +8,7 @@ import { Badge } from '../components/ui/badge';
 import { Card } from '../components/ui/card';
 import { Input } from '../components/ui/input';
 import { Table, TableBody, TableCell, TableHead, TableHeader, TableRow } from '../components/ui/table';
+import { t } from '../i18n';
 
 /** Rows shown at once; the search narrows a longer list. */
 const SHOWN = 300;
@@ -35,41 +36,43 @@ export function SoftwareSection({ deviceId }: { deviceId: string }) {
 
   return (
     <Card as="section" aria-labelledby="software-title" className="mt-5">
-      <h2 id="software-title">Installed software</h2>
+      <h2 id="software-title">{t('Installed software')}</h2>
       {load.loading && !load.data ? (
-        <Loading label="Loading installed software" />
+        <Loading label={t('Loading installed software')} />
       ) : load.error ? (
         <ErrorState message={describeError(load.error)} onRetry={load.reload} />
       ) : !software ? (
         <p className="text-muted-foreground" data-testid="software-none">
-          Not reported yet. The agent sends the program list with its inventory after it starts and every 24 hours.
+          {t('Not reported yet. The agent sends the program list with its inventory after it starts and every 24 hours.')}
         </p>
       ) : (
         <>
           <div className="flex flex-wrap items-end gap-3">
             <label className="flex flex-col gap-1.5 text-sm font-medium">
-              Search programs
+              {t('Search programs')}
               <Input className="w-64" value={search} onChange={(e) => setSearch(e.target.value)} maxLength={100} />
             </label>
             <p className="text-muted-foreground text-sm" data-testid="software-count">
-              {search.trim() ? `${found.length} of ${software.total} programs` : `${software.total} programs`} ·
-              collected {dateTime(software.collectedAt)} (computer clock)
+              {search.trim()
+                ? t('{found} of {count} programs', { found: found.length, count: software.total })
+                : t('{count} programs', { count: software.total })}{' '}
+              · {t('collected {time} (computer clock)', { time: dateTime(software.collectedAt) })}
             </p>
             {unwantedCount > 0 && (
               <Badge variant="warning" data-testid="software-unwanted">
-                {unwantedCount} on the unwanted list
+                {t('{count} on the unwanted list', { count: unwantedCount })}
               </Badge>
             )}
           </div>
           {found.length === 0 ? (
-            <p className="text-muted-foreground">No program matches.</p>
+            <p className="text-muted-foreground">{t('No program matches.')}</p>
           ) : (
             <Table wrapClassName="mt-3">
               <TableHeader>
                 <TableRow>
-                  <TableHead scope="col">Program</TableHead>
-                  <TableHead scope="col">Version</TableHead>
-                  <TableHead scope="col">Publisher</TableHead>
+                  <TableHead scope="col">{t('Program')}</TableHead>
+                  <TableHead scope="col">{t('Version')}</TableHead>
+                  <TableHead scope="col">{t('Publisher')}</TableHead>
                 </TableRow>
               </TableHeader>
               <TableBody>
@@ -77,7 +80,7 @@ export function SoftwareSection({ deviceId }: { deviceId: string }) {
                   <TableRow key={`${p.name}\u0000${p.version ?? ''}`}>
                     <TableCell>
                       {p.name}
-                      {unwanted(p.name) && <Badge variant="warning" className="ml-2">Unwanted</Badge>}
+                      {unwanted(p.name) && <Badge variant="warning" className="ml-2">{t('Unwanted')}</Badge>}
                     </TableCell>
                     <TableCell>{p.version ?? '—'}</TableCell>
                     <TableCell>{p.publisher ?? '—'}</TableCell>
@@ -88,7 +91,7 @@ export function SoftwareSection({ deviceId }: { deviceId: string }) {
           )}
           {found.length > SHOWN && (
             <p className="text-muted-foreground text-sm">
-              The first {SHOWN} of {found.length} are shown; search to find others.
+              {t('The first {shown} of {count} are shown; search to find others.', { shown: SHOWN, count: found.length })}
             </p>
           )}
         </>
