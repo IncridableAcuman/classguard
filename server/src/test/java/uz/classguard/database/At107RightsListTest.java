@@ -67,6 +67,7 @@ class At107RightsListTest {
                         "app.device_task " + ORG,
                         "app.software_package " + ORG,
                         "app.software_package_part " + ORG,
+                        "app.screen_session " + ORG,
                         "app.device_rules_key " + ORG,
                         "app.unwanted_software " + ORG,
                         "app.security_incident " + ORG,
@@ -195,6 +196,8 @@ class At107RightsListTest {
                         // Map 9.7 to 9.12 (0071, D-258): software packages.
                         "app.software_package classguard_app DELETE,INSERT,SELECT",
                         "app.software_package_part classguard_app DELETE,INSERT,SELECT",
+                        // Map 11.7 and 11.8 (0076, D-270): screen sessions with consent.
+                        "app.screen_session classguard_app INSERT,SELECT",
                         "app.device_rules_key classguard_app INSERT,SELECT",
                         "app.unwanted_software classguard_app DELETE,INSERT,SELECT",
                         // Device map 13.15 (change file 0047): incidents and notes, notes are only added.
@@ -378,6 +381,7 @@ class At107RightsListTest {
                         "app.device_task classguard_app UPDATE delivered_at,finished_at,output,result_message,state",
                         "app.software_package classguard_app UPDATE archived_at,ready_at,sha256,state",
                         "app.software_package_part classguard_app UPDATE data",
+                        "app.screen_session classguard_app UPDATE answered_at,end_reason,ended_at,state",
                         "app.device_rules_key classguard_app UPDATE key_ids,reported_at",
                         // Map section 12 (0040): alerts, organization kinds, muted kinds of a user.
                         "app.device_alert classguard_app UPDATE acknowledged_at,acknowledged_by_name,closed_at,"

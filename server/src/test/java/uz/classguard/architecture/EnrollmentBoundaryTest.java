@@ -65,6 +65,8 @@ class EnrollmentBoundaryTest {
         assertThat(routes).containsExactly("/agent/v1/credential", "/agent/v1/credential/confirm",
                 "/agent/v1/enroll", "/agent/v1/heartbeat",
                 "/agent/v1/inventory", "/agent/v1/metrics", "/agent/v1/policy-results", "/agent/v1/rules",
+                "/agent/v1/screen-sessions/{id}/answer", "/agent/v1/screen-sessions/{id}/end",
+                "/agent/v1/screen-sessions/{id}/frame", "/agent/v1/screen-sessions/{id}/start",
                 "/agent/v1/site-categories/{id}",
                 "/agent/v1/software/{id}/file",
                 "/agent/v1/tasks",

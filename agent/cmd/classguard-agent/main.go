@@ -46,6 +46,7 @@ import (
 	"uz.classguard/agent/internal/removal"
 	"uz.classguard/agent/internal/renew"
 	"uz.classguard/agent/internal/rules"
+	"uz.classguard/agent/internal/screen"
 	"uz.classguard/agent/internal/settings"
 	"uz.classguard/agent/internal/state"
 	"uz.classguard/agent/internal/sysinfo"
@@ -78,6 +79,9 @@ func main() {
 		err = install(os.Args[2:])
 	case "setup":
 		err = setup(os.Args[2:])
+	case "screen-helper":
+		// D-270: started by the service in the signed-in user's session for a screen session with consent.
+		err = screen.RunHelper()
 	case "stop":
 		// Before a new version replaces the program (the MSI runs it).
 		err = winsvc.Stop()
@@ -490,6 +494,8 @@ func prepare(dir string, log *slog.Logger) (*agent, error) {
 		// D-258: signed software packages installed silently, programs removed by name (Windows).
 		Software: &tasks.Installer{Dir: dir, Fetch: c.SoftwarePackage, Run: tasks.RunProgram,
 			Remove: tasks.RemoveProgram, After: a.inventory.Report, Files: tasks.FilesDir()},
+		// D-270: screen viewing only after the person at the computer accepts.
+		Screen: &screen.Runner{Server: c, Launch: screen.Launch, Log: log.With("part", "screen")},
 		// D-256: tasks run only when signed with the rules key of this installation for this device.
 		Keys: func() (rules.Keys, error) { return rules.LoadKeys(dir) }}
 	a.beat = &beat.Loop{Sender: c, Log: log, Refused: a.renew.Refused, Answered: func(answer client.BeatAnswer) {

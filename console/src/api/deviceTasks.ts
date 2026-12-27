@@ -55,6 +55,15 @@ export const KIND_LABEL: Record<TaskKind, string> = {
   command: L('Command'),
 };
 
+/** Kinds the server creates elsewhere (inventory request, software, files, screen); shown in the task list. */
+export const OTHER_KIND_LABEL: Record<string, string> = {
+  inventory: L('Inventory report'),
+  install: L('Install a program'),
+  uninstall: L('Remove a program'),
+  file: L('Send a file'),
+  screen: L('Screen viewing'),
+};
+
 export const COMMAND_LABEL: Record<string, string> = {
   network_config: L('Network configuration'),
   route_table: L('Route table'),

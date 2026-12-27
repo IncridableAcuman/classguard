@@ -41,9 +41,15 @@ const (
 // Kinds are the task kinds the agent knows.
 // inventory (D-239) sends the inventory report at once (FR-INV-001 "on request").
 // install and uninstall (D-258) install a signed package or remove a program by name.
-// file (D-269) writes a signed file into the ClassGuard folder.
+// file (D-269) writes a signed file into the ClassGuard folder; screen (D-270) asks the person at the computer to
+// let one viewer see the screen.
 var Kinds = []string{"lock", "restart", "shutdown", "sign_out", "diagnose", "command", "inventory", "install",
-	"uninstall", "file"}
+	"uninstall", "file", "screen"}
+
+// Screen runs a screen session after the person at the computer accepts it (D-270).
+type Screen interface {
+	Run(ctx context.Context, session, viewer string) (string, error)
+}
 
 // SoftwareTimeout bounds one install or removal.
 const SoftwareTimeout = 30 * time.Minute
@@ -76,6 +82,8 @@ type Loop struct {
 	Device string
 	// Software installs and removes programs (D-258); nil fails such tasks.
 	Software Software
+	// Screen asks for and runs screen sessions (D-270); nil fails such tasks.
+	Screen Screen
 	// Now and Wait are replaced in tests.
 	Now  func() time.Time
 	Wait func(ctx context.Context, d time.Duration) bool
@@ -152,6 +160,9 @@ func (l *Loop) run(ctx context.Context, t client.Task) client.TaskResult {
 		l.Log.Warn("task refused", "task", t.ID, "reason", asRefusal(err))
 		return client.TaskResult{Result: "failed", Message: asRefusal(err)}
 	}
+	if t.Kind == "screen" {
+		return l.screen(ctx, t, doc)
+	}
 	if t.Kind == "install" || t.Kind == "uninstall" || t.Kind == "file" {
 		return l.software(ctx, t, doc)
 	}
@@ -175,6 +186,24 @@ func (l *Loop) run(ctx context.Context, t client.Task) client.TaskResult {
 		return client.TaskResult{Result: "failed", Message: cut(err.Error(), 500), Output: out}
 	}
 	return client.TaskResult{Result: "succeeded", Output: out}
+}
+
+// screen asks the person at the computer to let the signed viewer see the screen; the session then runs on its own.
+func (l *Loop) screen(ctx context.Context, t client.Task, doc *signedTask) client.TaskResult {
+	if t.ExpiresInSeconds <= 0 {
+		return client.TaskResult{Result: "failed", Message: "refused: expired"}
+	}
+	if doc.ScreenSessionID == "" || doc.Viewer == "" {
+		return client.TaskResult{Result: "failed", Message: "refused: the signed task names no screen session"}
+	}
+	if l.Screen == nil {
+		return client.TaskResult{Result: "failed", Message: "screen viewing is not supported on this system"}
+	}
+	text, err := l.Screen.Run(ctx, doc.ScreenSessionID, doc.Viewer)
+	if err != nil {
+		return client.TaskResult{Result: "failed", Message: cut(err.Error(), 500)}
+	}
+	return client.TaskResult{Result: "succeeded", Message: cut(text, 500)}
 }
 
 // software runs an install or uninstall task with the package or program of the signed document.

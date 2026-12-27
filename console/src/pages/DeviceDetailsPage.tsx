@@ -26,6 +26,7 @@ import { InventorySection } from './InventorySection';
 import { MetricsSection } from './MetricsSection';
 import { SoftwareSection } from './SoftwareSection';
 import { RemoteActionsSection } from './RemoteActionsSection';
+import { ScreenSection } from './ScreenSection';
 import { RemovalCodeSection } from './RemovalCodeSection';
 import { useFeature } from '../components/ServiceState';
 import { Alert } from '../components/ui/alert';
@@ -245,6 +246,11 @@ export function DeviceDetailsPage() {
       <SoftwareSection deviceId={d.id} />
       {remoteActions && (
         <RemoteActionsSection deviceId={d.id} deviceName={d.name} manage={can('device.manage')}
+          active={d.state === 'active' && !d.suspectedCopy} />
+      )}
+      {/* D-270: screen viewing with consent; Windows computers only for now. */}
+      {remoteActions && d.os === 'windows' && (
+        <ScreenSection deviceId={d.id} deviceName={d.name} manage={can('device.manage')}
           active={d.state === 'active' && !d.suspectedCopy} />
       )}
       {manage && d.state !== 'revoked' && d.state !== 'retired' && (

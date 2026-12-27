@@ -3,6 +3,7 @@ import {
   COMMAND_LABEL,
   KIND_CONSEQUENCE,
   KIND_LABEL,
+  OTHER_KIND_LABEL,
   tasksApi,
   type DeviceTask,
   type RoomTaskKind,
@@ -39,7 +40,8 @@ function actionName(kind: TaskKind, command: string | null) {
   // The labels live in api/deviceTasks.ts; their translations are in i18n/dict/devices.ts.
   return kind === 'command' && command
     ? COMMAND_LABEL[command] ? t(COMMAND_LABEL[command]) : command
-    : t(KIND_LABEL[kind]);
+    : KIND_LABEL[kind] ? t(KIND_LABEL[kind])
+      : OTHER_KIND_LABEL[kind] ? t(OTHER_KIND_LABEL[kind]) : kind;
 }
 
 /**

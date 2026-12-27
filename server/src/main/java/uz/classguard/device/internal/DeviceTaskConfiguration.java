@@ -19,6 +19,13 @@ class DeviceTaskConfiguration {
         return new DeviceTasks(storage, audit, storageState, identity, Clock.systemUTC(), key);
     }
 
+    /** D-270: screen sessions with consent; the pictures stay in this process's memory. */
+    @Bean
+    ScreenSessions screenSessions(Storage storage, AuditLog audit, AuditStorageState storageState,
+            AgentIdentity identity) {
+        return new ScreenSessions(storage, audit, storageState, identity, Clock.systemUTC());
+    }
+
     /** D-258: software packages; at most 4 agents download one at the same time. */
     @Bean
     SoftwarePackages softwarePackages(Storage storage, AuditLog audit, AuditStorageState storageState,

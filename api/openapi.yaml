@@ -349,6 +349,98 @@ paths:
         '401': {$ref: '#/components/responses/Error'}
         '404': {$ref: '#/components/responses/Error'}
         '503': {$ref: '#/components/responses/Error'}
+  /agent/v1/screen-sessions/{id}/start:
+    parameters:
+      - {name: id, in: path, required: true, schema: {type: string}}
+    post:
+      tags: [agent]
+      operationId: agentScreenStart
+      summary: Whether a screen session still waits for the answer (D-270)
+      description: Device key in TLS; only the session of this device. 410 session_ended when it is over.
+      responses:
+        '200':
+          description: The viewer and the time limit.
+          content:
+            application/json:
+              schema:
+                type: object
+                additionalProperties: false
+                required: [viewer, limitSeconds]
+                properties:
+                  viewer: {type: string}
+                  limitSeconds: {type: integer}
+        '401': {$ref: '#/components/responses/Error'}
+        '404': {$ref: '#/components/responses/Error'}
+        '410': {$ref: '#/components/responses/Error'}
+  /agent/v1/screen-sessions/{id}/answer:
+    parameters:
+      - {name: id, in: path, required: true, schema: {type: string}}
+    post:
+      tags: [agent]
+      operationId: agentScreenAnswer
+      summary: The answer of the person at the computer
+      description: Device key in TLS. reason (when not accepted) is refused, no_answer, not_supported or failed.
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              type: object
+              additionalProperties: false
+              required: [accepted]
+              properties:
+                accepted: {type: boolean}
+                reason: {type: string, enum: [refused, no_answer, not_supported, failed]}
+      responses:
+        '204': {description: Stored.}
+        '400': {$ref: '#/components/responses/Error'}
+        '401': {$ref: '#/components/responses/Error'}
+        '404': {$ref: '#/components/responses/Error'}
+        '410': {$ref: '#/components/responses/Error'}
+        '422': {$ref: '#/components/responses/Error'}
+  /agent/v1/screen-sessions/{id}/frame:
+    parameters:
+      - {name: id, in: path, required: true, schema: {type: string}}
+    put:
+      tags: [agent]
+      operationId: agentScreenFrame
+      summary: One picture of a running session
+      description: Device key in TLS; a JPEG of at most 2 MiB. 410 session_ended tells the agent to stop.
+      requestBody:
+        required: true
+        content:
+          image/jpeg:
+            schema: {type: string, contentEncoding: binary}
+      responses:
+        '204': {description: Kept as the latest picture.}
+        '401': {$ref: '#/components/responses/Error'}
+        '404': {$ref: '#/components/responses/Error'}
+        '410': {$ref: '#/components/responses/Error'}
+        '422': {$ref: '#/components/responses/Error'}
+  /agent/v1/screen-sessions/{id}/end:
+    parameters:
+      - {name: id, in: path, required: true, schema: {type: string}}
+    post:
+      tags: [agent]
+      operationId: agentScreenEnd
+      summary: The person at the computer stopped the session, or the agent could not go on
+      description: Device key in TLS. reason user or failed.
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              type: object
+              additionalProperties: false
+              required: [reason]
+              properties:
+                reason: {type: string, enum: [user, failed]}
+      responses:
+        '204': {description: Ended.}
+        '400': {$ref: '#/components/responses/Error'}
+        '401': {$ref: '#/components/responses/Error'}
+        '404': {$ref: '#/components/responses/Error'}
+        '422': {$ref: '#/components/responses/Error'}
   /agent/v1/tasks:
     get:
       tags: [agent]
@@ -5133,6 +5225,117 @@ paths:
                         deviceId: {type: string, format: uuid}
                         deviceName: {type: string}
                         task: {$ref: '#/components/schemas/DeviceTask'}
+        '401': {$ref: '#/components/responses/Error'}
+        '403': {$ref: '#/components/responses/Error'}
+        '404': {$ref: '#/components/responses/Error'}
+  /api/v1/devices/{id}/screen-sessions:
+    parameters:
+      - {name: id, in: path, required: true, schema: {type: string}}
+    post:
+      tags: [devices]
+      operationId: requestScreenSession
+      summary: Ask the person at the computer to show the screen (map 11.7, D-270)
+      description: >-
+        device.manage with a fresh verification. A signed device task of kind screen brings the question with the
+        viewer's name to the computer; the person accepts or refuses. 409 device_not_active, 409 session_open (one
+        open session per computer). Audit screen.session_requested.
+      security:
+        - userSession: []
+      parameters:
+        - $ref: '#/components/parameters/Origin'
+      responses:
+        '201':
+          description: The session, requested.
+          content:
+            application/json:
+              schema: {$ref: '#/components/schemas/ScreenSession'}
+        '401': {$ref: '#/components/responses/Error'}
+        '403': {$ref: '#/components/responses/Error'}
+        '404': {$ref: '#/components/responses/Error'}
+        '409': {$ref: '#/components/responses/Error'}
+    get:
+      tags: [devices]
+      operationId: listScreenSessions
+      summary: The latest 20 screen sessions of a computer
+      description: device.read; who asked, the answer and how each ended. No pictures.
+      security:
+        - userSession: []
+      responses:
+        '200':
+          description: The sessions.
+          content:
+            application/json:
+              schema:
+                type: object
+                additionalProperties: false
+                required: [items]
+                properties:
+                  items: {type: array, items: {$ref: '#/components/schemas/ScreenSession'}}
+        '401': {$ref: '#/components/responses/Error'}
+        '403': {$ref: '#/components/responses/Error'}
+        '404': {$ref: '#/components/responses/Error'}
+  /api/v1/screen-sessions/{id}:
+    parameters:
+      - {name: id, in: path, required: true, schema: {type: string}}
+    get:
+      tags: [devices]
+      operationId: getScreenSession
+      summary: A screen session of the viewer who asked
+      description: >-
+        device.manage; only the user who asked (404 for others). An unanswered request expires after 3 minutes; a
+        running session ends after 60 minutes, 60 seconds without the viewer, or 45 seconds without a picture.
+      security:
+        - userSession: []
+      responses:
+        '200':
+          description: The session.
+          content:
+            application/json:
+              schema: {$ref: '#/components/schemas/ScreenSession'}
+        '401': {$ref: '#/components/responses/Error'}
+        '403': {$ref: '#/components/responses/Error'}
+        '404': {$ref: '#/components/responses/Error'}
+  /api/v1/screen-sessions/{id}/frame:
+    parameters:
+      - {name: id, in: path, required: true, schema: {type: string}}
+    get:
+      tags: [devices]
+      operationId: getScreenFrame
+      summary: The latest picture of a running session
+      description: >-
+        device.manage; only the user who asked. The server keeps only the latest picture in memory and never stores
+        it. Asking keeps the session alive. 204 while there is no picture; 409 session_ended.
+      security:
+        - userSession: []
+      responses:
+        '200':
+          description: The picture.
+          content:
+            image/jpeg:
+              schema: {type: string, contentEncoding: binary}
+        '204': {description: No picture yet.}
+        '401': {$ref: '#/components/responses/Error'}
+        '403': {$ref: '#/components/responses/Error'}
+        '404': {$ref: '#/components/responses/Error'}
+        '409': {$ref: '#/components/responses/Error'}
+  /api/v1/screen-sessions/{id}/end:
+    parameters:
+      - {name: id, in: path, required: true, schema: {type: string}}
+    post:
+      tags: [devices]
+      operationId: endScreenSession
+      summary: End a screen session
+      description: device.manage; only the user who asked. Audit screen.session_ended.
+      security:
+        - userSession: []
+      parameters:
+        - $ref: '#/components/parameters/Origin'
+      responses:
+        '200':
+          description: The ended session.
+          content:
+            application/json:
+              schema: {$ref: '#/components/schemas/ScreenSession'}
         '401': {$ref: '#/components/responses/Error'}
         '403': {$ref: '#/components/responses/Error'}
         '404': {$ref: '#/components/responses/Error'}
@@ -10124,7 +10327,7 @@ components:
         id: {type: string, format: uuid}
         deviceId: {type: string, format: uuid}
         batchId: {type: [string, 'null'], format: uuid}
-        kind: {type: string, enum: [lock, restart, shutdown, sign_out, diagnose, command, inventory, install, uninstall, file]}
+        kind: {type: string, enum: [lock, restart, shutdown, sign_out, diagnose, command, inventory, install, uninstall, file, screen]}
         packageId: {type: [string, 'null'], format: uuid, description: 'D-258, D-269: the package of an install or file task.'}
         programName: {type: [string, 'null'], description: 'D-258: the program an uninstall task removes.'}
         command: {type: [string, 'null']}
@@ -10136,6 +10339,20 @@ components:
         finishedAt: {type: [string, 'null'], format: date-time}
         message: {type: [string, 'null']}
         output: {type: [string, 'null']}
+    ScreenSession:
+      type: object
+      additionalProperties: false
+      required: [id, deviceId, deviceName, requestedByName, state, createdAt, answeredAt, endedAt, endReason]
+      properties:
+        id: {type: string, format: uuid}
+        deviceId: {type: string, format: uuid}
+        deviceName: {type: string}
+        requestedByName: {type: string}
+        state: {type: string, enum: [requested, active, refused, ended, expired]}
+        createdAt: {type: string, format: date-time}
+        answeredAt: {type: [string, 'null'], format: date-time}
+        endedAt: {type: [string, 'null'], format: date-time}
+        endReason: {type: [string, 'null'], enum: [viewer, user, refused, no_answer, idle, time_limit, agent_lost, not_supported, failed, null]}
     SoftwarePackage:
       type: object
       additionalProperties: false

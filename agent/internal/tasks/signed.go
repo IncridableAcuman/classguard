@@ -34,6 +34,9 @@ type signedTask struct {
 	// Package and ProgramName are the subject of install and uninstall tasks (D-258).
 	Package     *Package `json:"package"`
 	ProgramName string   `json:"programName"`
+	// ScreenSessionID and Viewer are the subject of a screen task (D-270).
+	ScreenSessionID string `json:"screenSessionId"`
+	Viewer          string `json:"viewer"`
 }
 
 // errRefused is a reason to refuse a task; its text goes to the console as the task's message.

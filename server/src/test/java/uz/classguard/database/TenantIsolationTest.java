@@ -306,6 +306,11 @@ class TenantIsolationTest {
                     + " '1', 'exe', 'quiet', 1, 'uploading', now(), 'U') RETURNING organization_id, id)"
                     + " INSERT INTO app.software_package_part (organization_id, package_id, part, data)"
                     + " SELECT organization_id, id, 0, '\\x4d'::bytea FROM p;"
+                    // Screen sessions (0076, map 11.7): an ended session of the seed device.
+                    + " INSERT INTO app.screen_session (organization_id, id, device_id, requested_by, requested_by_name,"
+                    + " state, created_at, answered_at, ended_at, end_reason) SELECT " + id + ", gen_random_uuid(),"
+                    + " d.id, gen_random_uuid(), 'U', 'ended', now(), now(), now(), 'viewer' FROM app.device d"
+                    + " WHERE d.organization_id = " + id + " LIMIT 1;"
                     + " WITH r AS (INSERT INTO app.user_account (organization_id, id, email, name, role, state,"
                     + " password_hash, created_at, revision) VALUES (" + id + ", gen_random_uuid(), 'r@example.org',"
                     + " 'R', 'read_only', 'active', chr(36) || 'argon2id' || chr(36) || 'v=19', now(), 1) RETURNING id)"

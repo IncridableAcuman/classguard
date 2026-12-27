@@ -279,9 +279,9 @@ whether tasks are signed.
 | 11.4 | Remote logout | 🟢 | Signs out the user at the computer; one computer or the whole room (D-200) |
 | 11.5 | Remote configuration | 🔴 | No separate task: policies and rule sets already reach the computers (D-204) |
 | 11.6 | Remote command execution | 🟢 | Fixed list of read-only commands: network configuration, route table, connection to the server, disk space, running services, flushing the DNS cache; no free command or script (D-201) |
-| 11.7 | Remote screen viewing | 🔴 | Not now: no screen content (D-166, D-202); release 2 |
-| 11.8 | Remote assistance | 🔴 | Not now (D-202); release 2 |
-| 11.9 | Remote desktop | 🔴 | Not now (D-202); release 2 |
+| 11.7 | Remote screen viewing | 🟢 | "Ask to see the screen" on the device page (device.manage, fresh verification): the person at the computer gets a question with the viewer's name and must accept; while it runs a banner with a stop button stays on top (D-270). About one picture a second; the server keeps only the latest picture in memory, nothing is recorded; only the viewer who asked sees it. Ends after 60 minutes, when the viewer leaves, or when the person stops it; every request, answer and end is audited. Windows only; not run on a real Windows computer yet |
+| 11.8 | Remote assistance | 🟡 | The IT person can watch the screen with consent (11.7) while guiding the person by phone. Missing: pointing or control |
+| 11.9 | Remote desktop | 🔴 | Not built: control of mouse and keyboard would be the next step on top of 11.7 (D-270) |
 | 11.10 | Remote file transfer | 🟢 | Files page: an admin uploads a file (at most 128 MiB) and sends it to a computer, room, branch or the whole organization (D-269). Only server → computer. Each computer gets a signed task with the file's name, size and SHA-256; the agent refuses another file and saves it in the fixed ClassGuard folder (Public Documents\ClassGuard on Windows, /srv/classguard/files on Linux), replacing a file of the same name, and never runs it. Per computer status and audit as for software deployment. Not run on a real Windows computer yet |
 | 11.11 | Remote troubleshooting | 🟢 | Read-only checks: network interfaces, DNS and connection to the server, disks; output shown on the device page (D-200) |
 

@@ -350,6 +350,16 @@ class RouteRulesTest {
             Map.entry("GET /api/v1/software-deployments", "device.read"),
             Map.entry("GET /api/v1/software-deployments/{batch}", "device.read"),
             Map.entry("GET /agent/v1/software/{id}/file", "DEVICE_KEY"),
+            // Map 11.7 and 11.8 (D-270): screen sessions with consent; only the viewer who asked sees a session.
+            Map.entry("POST /api/v1/devices/{id}/screen-sessions", "device.manage+V"),
+            Map.entry("GET /api/v1/devices/{id}/screen-sessions", "device.read"),
+            Map.entry("GET /api/v1/screen-sessions/{id}", "device.manage"),
+            Map.entry("GET /api/v1/screen-sessions/{id}/frame", "device.manage"),
+            Map.entry("POST /api/v1/screen-sessions/{id}/end", "device.manage"),
+            Map.entry("POST /agent/v1/screen-sessions/{id}/start", "DEVICE_KEY"),
+            Map.entry("POST /agent/v1/screen-sessions/{id}/answer", "DEVICE_KEY"),
+            Map.entry("PUT /agent/v1/screen-sessions/{id}/frame", "DEVICE_KEY"),
+            Map.entry("POST /agent/v1/screen-sessions/{id}/end", "DEVICE_KEY"),
             Map.entry("PUT /agent/v1/metrics", "DEVICE_KEY"),
             // Map 8.13 to 8.15 (D-261, D-262): DNS filter switch, block counts from the agent, their statistics.
             Map.entry("PUT /agent/v1/web-blocks", "DEVICE_KEY"),

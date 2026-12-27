@@ -1247,3 +1247,14 @@ downloads, checks size and SHA-256 and writes the file into the ClassGuard folde
 computer). Tests: DeviceTasksDatabaseTest (refused names, any content, installer and file never mixed, signed hash,
 download), database and migration tests on a HEAD export; agent tasks tests; console files and software pages and
 i18n. Not run on a real Windows computer. Not accepted.
+
+**2026-12-27, screen viewing with consent (map 11.7, 11.8, D-270).** The PO chose "only with consent". Server:
+screen sessions (change file 0076, `ScreenSessions`): request with a signed screen task, agent start, answer,
+pictures kept only in memory for the viewer who asked, ends by viewer, person, time limit, idle viewer or lost agent,
+all audited. Agent: package `screen`; the service starts the helper (`screen-helper`) in the user's session with
+CreateProcessAsUser, the helper asks (MessageBoxTimeout, No by default), shows a topmost banner with a stop button
+(left out of the pictures where Windows allows), and captures the whole desktop every second as JPEG. Console: Screen
+card on the device page with the latest sessions, viewer page with the live picture and End session. Tests:
+ScreenSessionsDatabaseTest, database, migration, contract, architecture and route tests on a HEAD export; agent
+screen runner with a fake helper, picture scaling, task loop; console screen pages and i18n. The Windows helper is only
+compiled and vetted here: not run on a real Windows computer. Not accepted.

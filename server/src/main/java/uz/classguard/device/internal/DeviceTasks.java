@@ -510,9 +510,12 @@ public class DeviceTasks {
                     Instant now = now();
                     List<Row> open = s.query("SELECT t.id, t.kind, t.command, t.state, t.created_at, t.expires_at,"
                             + " t.program_name, p.id AS package_id, p.name AS package_name, p.version AS package_version,"
-                            + " p.file_type, p.silent, p.size AS package_size, p.sha256 FROM app.device_task t"
+                            + " p.file_type, p.silent, p.size AS package_size, p.sha256, t.screen_session_id,"
+                            + " ss.requested_by_name AS viewer FROM app.device_task t"
                             + " LEFT JOIN app.software_package p ON p.organization_id = t.organization_id"
                             + " AND p.id = t.package_id"
+                            + " LEFT JOIN app.screen_session ss ON ss.organization_id = t.organization_id"
+                            + " AND ss.id = t.screen_session_id"
                             + " WHERE t.device_id = ? AND t.state IN ('waiting', 'delivered') AND t.expires_at > ?"
                             + " ORDER BY t.created_at, t.id LIMIT 20 FOR UPDATE OF t", v.device(), now);
                     List<Delivery> tasks = new ArrayList<>();
@@ -705,6 +708,11 @@ public class DeviceTasks {
         }
         if (r.getString("program_name") != null) {
             document.put("programName", r.getString("program_name"));
+        }
+        // D-270: the screen session and the viewer the person at the computer is asked to accept.
+        if (r.getUuid("screen_session_id") != null) {
+            document.put("screenSessionId", r.getUuid("screen_session_id").toString());
+            document.put("viewer", r.getString("viewer"));
         }
         byte[] bytes = JSON.writeValueAsBytes(document);
         return new Delivery(id, kind, command, left, bytes, key.sign(bytes), key.keyId());

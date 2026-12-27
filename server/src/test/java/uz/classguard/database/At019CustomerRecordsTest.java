@@ -255,7 +255,11 @@ class At019CustomerRecordsTest {
                     + " created_at, created_by_name) VALUES (?, gen_random_uuid(), 'P', '1', 'exe', 'quiet', 1,"
                     + " 'uploading', " + NOW + ", 'U')",
             "INSERT INTO app.software_package_part (organization_id, package_id, part, data)"
-                    + " VALUES (?, gen_random_uuid(), 0, '\\x4d'::bytea)");
+                    + " VALUES (?, gen_random_uuid(), 0, '\\x4d'::bytea)",
+            // Map 11.7 (0076, D-270): a screen session.
+            "INSERT INTO app.screen_session (organization_id, id, device_id, requested_by, requested_by_name, state,"
+                    + " created_at) VALUES (?, gen_random_uuid(), gen_random_uuid(), gen_random_uuid(), 'U',"
+                    + " 'requested', " + NOW + ")");
 
     /** Platform tables: closed in an organization context (§3). */
     private static final List<String> PLATFORM_TABLES = List.of("app.operator_account", "app.operator_session",
