@@ -1,7 +1,7 @@
 import { useState, type FormEvent } from 'react';
 import { Link } from 'react-router';
 import { describeError } from '../api/client';
-import { operationsApi, type JobState, type OperationsJob } from '../api/operations';
+import { operationsApi, type JobState, type OperationsJob, type RequestLimitStatus } from '../api/operations';
 import { useAuth } from '../auth/AuthContext';
 import { ErrorState, Loading } from '../components/States';
 import { useToast } from '../components/Toasts';
@@ -41,9 +41,9 @@ const LOG_ARCHIVE: Record<string, { label: string; variant: 'success' | 'warning
 };
 
 /**
- * The operations view of the Platform Operator (FR-ADM-004, map 18.3 to 18.6, 18.10): whether the service works,
- * every background job with run, pause and resume, the backup and the log archive, maintenance mode, and totals per
- * organization (numbers only). A part that cannot be read is shown as failed.
+ * The operations view of the Platform Operator (FR-ADM-004, map 18.3 to 18.7, 18.10): whether the service works,
+ * every background job with run, pause and resume, the backup and the log archive, the request limits with their
+ * refusals, maintenance mode, and totals per organization (numbers only). A part that cannot be read is shown as failed.
  */
 export function OperationsPage() {
   const load = useLoad((signal) => operationsApi.view(signal), []);
@@ -104,6 +104,7 @@ export function OperationsPage() {
               until it is resumed.
             </p>
           </Card>
+          <RequestLimitsCard limits={v.requestLimits ?? []} />
           <MaintenanceCard maintenance={v.maintenance} manage={manage} onChanged={load.reload} />
           <Card>
             <h2>Organizations</h2>
@@ -197,6 +198,56 @@ function JobRow({ job, manage, onChanged }: { job: OperationsJob; manage: boolea
         </TableCell>
       )}
     </TableRow>
+  );
+}
+
+/** What each request limit protects, for the operator. */
+export const LIMITS: Record<RequestLimitStatus['name'], string> = {
+  console: 'Console and API token requests',
+  agent: 'Requests of the agent on each computer',
+  enrollment: 'Failed attempts to add a computer',
+  inquiry: 'Contact form of the website',
+};
+
+function allowance(l: RequestLimitStatus): string {
+  const window = l.windowSeconds % 3600 === 0 ? (l.windowSeconds === 3600 ? 'hour' : `${l.windowSeconds / 3600} hours`)
+    : l.windowSeconds === 60 ? 'minute' : `${l.windowSeconds / 60} minutes`;
+  return `${l.max} per ${l.per} per ${window}`;
+}
+
+/** Map 18.7 (D-233): every limit, what it allows and how often it refused a request. */
+function RequestLimitsCard({ limits }: { limits: RequestLimitStatus[] }) {
+  if (limits.length === 0) return null;
+  return (
+    <Card className="mb-5">
+      <h2>Request limits</h2>
+      <p className="text-muted-foreground">
+        A caller above its limit gets “too many requests” and a waiting time; nobody else is affected. Counted since this
+        server started.
+      </p>
+      <Table data-testid="request-limits">
+        <TableHeader>
+          <TableRow>
+            <TableHead scope="col">Limit</TableHead>
+            <TableHead scope="col">Allows</TableHead>
+            <TableHead scope="col" className="text-right">Refused this hour</TableHead>
+            <TableHead scope="col" className="text-right">Refused in 24 hours</TableHead>
+          </TableRow>
+        </TableHeader>
+        <TableBody>
+          {limits.map((l) => (
+            <TableRow key={l.name}>
+              <TableCell>{LIMITS[l.name] ?? l.name}</TableCell>
+              <TableCell>{allowance(l)}</TableCell>
+              <TableCell className="text-right">
+                {l.refusedThisHour > 0 ? <Badge variant="warning">{l.refusedThisHour}</Badge> : 0}
+              </TableCell>
+              <TableCell className="text-right">{l.refusedLastDay}</TableCell>
+            </TableRow>
+          ))}
+        </TableBody>
+      </Table>
+    </Card>
   );
 }
 

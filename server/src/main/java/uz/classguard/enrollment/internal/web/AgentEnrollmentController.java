@@ -16,6 +16,7 @@ import org.springframework.web.bind.annotation.RestController;
 import uz.classguard.enrollment.internal.EnrollmentRedemption;
 import uz.classguard.platform.api.ApiError;
 import uz.classguard.platform.api.DeviceKeys;
+import uz.classguard.platform.api.RequestLimits;
 import uz.classguard.platform.api.RequestNumber;
 
 /**
@@ -42,9 +43,16 @@ class AgentEnrollmentController {
     }
 
     private final EnrollmentRedemption redemption;
+    private final RequestLimits limits;
 
     AgentEnrollmentController(EnrollmentRedemption redemption) {
+        this(redemption, RequestLimits.NONE);
+    }
+
+    @org.springframework.beans.factory.annotation.Autowired
+    AgentEnrollmentController(EnrollmentRedemption redemption, RequestLimits limits) {
         this.redemption = redemption;
+        this.limits = limits;
     }
 
     @PostMapping(path = "/agent/v1/enroll", consumes = MediaType.APPLICATION_JSON_VALUE,
@@ -70,7 +78,7 @@ class AgentEnrollmentController {
             case EnrollmentRedemption.Outcome.Refused r -> ResponseEntity.status(HttpStatus.UNAUTHORIZED)
                     .cacheControl(CacheControl.noStore())
                     .body(ApiError.of("credential_refused", "Enrollment refused."));
-            case EnrollmentRedemption.Outcome.Limited l -> ResponseEntity.status(HttpStatus.TOO_MANY_REQUESTS)
+            case EnrollmentRedemption.Outcome.Limited l -> limited()
                     .header(HttpHeaders.RETRY_AFTER, Long.toString(Math.max(1, l.waitingTime().toSeconds())))
                     .body(ApiError.of("limit_reached", "Too many attempts. Try again later."));
             case EnrollmentRedemption.Outcome.Overloaded o -> ResponseEntity.status(HttpStatus.SERVICE_UNAVAILABLE)
@@ -83,6 +91,12 @@ class AgentEnrollmentController {
                             ? "The organization's subscription allows no more computers."
                             : "The organization's subscription has ended."));
         };
+    }
+
+    /** 429 of D-159; counted for the operations view (map 18.7). */
+    private ResponseEntity.BodyBuilder limited() {
+        limits.refused(RequestLimits.Limit.ENROLLMENT);
+        return ResponseEntity.status(HttpStatus.TOO_MANY_REQUESTS);
     }
 
     private static ResponseEntity<ApiError> malformed() {

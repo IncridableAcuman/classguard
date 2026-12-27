@@ -45,6 +45,7 @@ class WebSecurityConfiguration {
     @Bean
     SecurityFilterChain securityFilterChain(HttpSecurity http, ConsoleAuthentication authentication,
             List<RouteRules> modules, RecentVerification verification, ConsoleRequestLimit consoleLimit,
+            uz.classguard.platform.api.AgentRequestLimit agentLimit,
             org.springframework.beans.factory.ObjectProvider<uz.classguard.platform.internal.config.ClassGuardConfiguration>
                     configuration,
             org.springframework.beans.factory.ObjectProvider<uz.classguard.platform.api.AccessRefusals> refusalLog,
@@ -66,6 +67,8 @@ class WebSecurityConfiguration {
                 .sessionManagement(s -> s.sessionCreationPolicy(SessionCreationPolicy.STATELESS))
                 // D-158: agent routes only on the agent name, nothing else there (first, before any console check).
                 .addFilterBefore(new AgentNameFilter(agentName, agentPort), AnonymousAuthenticationFilter.class)
+                // NFR-SEC-005, D-233: the agent limit per device key, before any route work.
+                .addFilterAfter(new AgentLimitFilter(agentLimit), AgentNameFilter.class)
                 // The landing page's contact form from its own address (only /api/v1/inquiries).
                 .addFilterBefore(new InquiryCorsFilter(inquiryOrigins), AnonymousAuthenticationFilter.class)
                 .addFilterBefore(new ConsoleRequestFilter(inquiryOrigins), AnonymousAuthenticationFilter.class)

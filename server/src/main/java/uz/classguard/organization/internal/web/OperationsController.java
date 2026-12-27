@@ -23,6 +23,7 @@ import uz.classguard.organization.api.OperatorActor;
 import uz.classguard.organization.internal.Operations;
 import uz.classguard.platform.api.ApiError;
 import uz.classguard.platform.api.ConsoleAuthentication.ConsolePrincipal;
+import uz.classguard.platform.api.RequestLimits;
 import uz.classguard.platform.api.RequestNumber;
 import uz.classguard.platform.api.ServiceState;
 
@@ -30,7 +31,7 @@ import uz.classguard.platform.api.ServiceState;
  * Map section 18.
  * <ul>
  * <li>{@code GET /api/v1/operations} (FR-ADM-004): service, database, jobs, backup, log archive, maintenance, totals per
- * organization, warnings.</li>
+ * organization, warnings, and the request limits with their refusals (map 18.7, D-233).</li>
  * <li>{@code POST /api/v1/operations/jobs/{name}/run|pause|resume} (D-222): 204; 404 unknown job; 409
  * {@code state_conflict} to start a paused job.</li>
  * <li>{@code PUT /api/v1/operations/maintenance} (D-223): {@code active}, {@code message}; 204.</li>
@@ -50,10 +51,12 @@ class OperationsController {
 
     private final Operations operations;
     private final ServiceState state;
+    private final RequestLimits limits;
 
-    OperationsController(Operations operations, ServiceState state) {
+    OperationsController(Operations operations, ServiceState state, RequestLimits limits) {
         this.operations = operations;
         this.state = state;
+        this.limits = limits;
     }
 
     @GetMapping(path = "/api/v1/operations", produces = MediaType.APPLICATION_JSON_VALUE)
@@ -90,6 +93,16 @@ class OperationsController {
         }).toList());
         answer.put("organizationsComplete", v.organizationsComplete());
         answer.put("warnings", v.warnings());
+        answer.put("requestLimits", limits.status().stream().map(l -> {
+            Map<String, Object> m = new LinkedHashMap<>();
+            m.put("name", l.limit().key());
+            m.put("max", l.limit().max());
+            m.put("windowSeconds", l.limit().window().toSeconds());
+            m.put("per", l.limit().per());
+            m.put("refusedThisHour", l.refusedThisHour());
+            m.put("refusedLastDay", l.refusedLastDay());
+            return m;
+        }).toList());
         return ResponseEntity.ok().cacheControl(CacheControl.noStore()).body(answer);
     }
 

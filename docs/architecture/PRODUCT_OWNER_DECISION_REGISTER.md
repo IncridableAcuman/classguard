@@ -631,6 +631,16 @@ token design, "Ha, oddiy (Tavsiya)" for webhooks, "Keyinroq (Tavsiya)" for the i
 | D-227 | How do other programs read ClassGuard data (map 19.1 to 19.3, 19.9)? | **API tokens of an organization, sent as `Authorization: Bearer cg_…`**: a user with `user.manage` and the whole organization creates one after a recent verification, gives it a name, a lifetime of 1 to 366 days (90 by default) and some of the reading permissions `device.read`, `policy.read`, `audit.read`, `data.export` that the user holds; the value is shown once, only its SHA-256 is stored; at most 20 active tokens | A token reads only (GET), reaches the whole organization, never the own-account routes (`/api/v1/me…`), the token routes or the operator routes (403 `token_not_allowed`); a token together with a session cookie is refused; revoking stops it at once; creating and revoking are audited (`token.created`, `token.revoked`). `GET /api/v1/api-description` gives the OpenAPI description of the build; every `/api/` answer carries `API-Version: 1`; a breaking change gets `/api/v2` while `/api/v1` stays at least 12 months, announced by `Deprecation` and `Sunset`. Console: the Integrations page. Change file 0051 | `APPROVED` |
 | D-231 | Are an external identity provider (OIDC, SAML) and LDAP / Active Directory part of the MVP (map 19.5, 19.6)? | **Not now**: sign-in stays the own password with the second factor and the one-time first password (D-232) | Taken up again on request of pilot customers; the classroom track and the Windows agent come first | `DEFERRED` |
 
+### 1.46 Map 18.7: request limits for every caller
+
+Built on 2026-12-27. NFR-SEC-005 named an agent limit ("10 requests per device per minute on average") that was not
+yet enforced; the console, enrollment and contact form limits already were (D-159). Not yet accepted by the Product
+Owner.
+
+| ID | Question | Decision | Conditions | Status |
+|---|---|---|---|---|
+| D-233 | How is the agent limit of NFR-SEC-005 enforced, and what does the operator see (map 18.7)? | **100 requests per device key in a sliding 10 minutes** (10 a minute on average; a normal agent sends about 6), checked before any route work: above it 429 `limit_reached` with `Retry-After`, which the agent already honours. The operations view lists every limit (console 300 per user per minute, agent, enrollment 10 failures per network in 15 minutes, contact form 5 per network per hour) with the requests it refused in the running hour and the last 24 hours | In memory (ADR-014), lost on restart; counts only, never an account, address or device; enrollment keeps its own limit per network; at most 20,000 device keys held, beyond that 503 `overloaded`; values are starting values (SRS §1), not settings | `PROPOSED` |
+
 ## 2. Not decided
 
 | ID | Question | Recommendation or answer | Latest point | Status |

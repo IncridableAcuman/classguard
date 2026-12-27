@@ -24,6 +24,12 @@ function view(overrides: Partial<OperationsView> = {}): OperationsView {
     organizations: [{ id: ORG_ID, name: 'School 7', state: 'active', devices: 31, users: 4 }],
     organizationsComplete: true,
     warnings: ['job_failed:report_schedule', 'job_paused:audit_anchor', 'log_archive_behind'],
+    requestLimits: [
+      { name: 'console', max: 300, windowSeconds: 60, per: 'user', refusedThisHour: 0, refusedLastDay: 2 },
+      { name: 'agent', max: 100, windowSeconds: 600, per: 'device', refusedThisHour: 7, refusedLastDay: 9 },
+      { name: 'enrollment', max: 10, windowSeconds: 900, per: 'network', refusedThisHour: 0, refusedLastDay: 0 },
+      { name: 'inquiry', max: 5, windowSeconds: 3600, per: 'network', refusedThisHour: 0, refusedLastDay: 0 },
+    ],
     ...overrides,
   };
 }
@@ -92,6 +98,22 @@ describe('operations view (FR-ADM-004, map 18.3 to 18.6)', () => {
     expect(server.callsTo('PUT /api/v1/operations/maintenance').map((c) => c.body)).toEqual([
       { active: true, message: 'Update until 14:00.' }, { active: false, message: null },
     ]);
+  });
+
+  it('shows every request limit with what it allows and its refusals (map 18.7)', async () => {
+    fakeServer({
+      'GET /api/v1/me': { status: 200, body: OPERATOR },
+      'GET /api/v1/operations': { status: 200, body: view() },
+    });
+    renderAt('/operations');
+    const limits = await screen.findByTestId('request-limits');
+    const agent = within(limits).getByText('Requests of the agent on each computer').closest('tr')!;
+    expect(agent).toHaveTextContent('100 per device per 10 minutes');
+    expect(agent).toHaveTextContent('7');
+    expect(agent).toHaveTextContent('9');
+    expect(within(limits).getByText('300 per user per minute')).toBeInTheDocument();
+    expect(within(limits).getByText('5 per network per hour')).toBeInTheDocument();
+    expect(within(limits).getByText('10 per network per 15 minutes')).toBeInTheDocument();
   });
 
   it('shows a failed database as failed', async () => {

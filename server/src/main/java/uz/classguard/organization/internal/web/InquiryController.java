@@ -26,6 +26,7 @@ import uz.classguard.organization.internal.InquiryService;
 import uz.classguard.platform.api.ApiError;
 import uz.classguard.platform.api.ConsoleAuthentication.ConsolePrincipal;
 import uz.classguard.platform.api.RequestNumber;
+import uz.classguard.platform.api.RequestLimits;
 import uz.classguard.platform.api.SlidingWindowLimit;
 
 /**
@@ -59,14 +60,20 @@ class InquiryController {
     private final InquiryService inquiries;
     private final SlidingWindowLimit perNetwork;
     private final SlidingWindowLimit overall;
+    private final RequestLimits limits;
 
     @org.springframework.beans.factory.annotation.Autowired
-    InquiryController(InquiryService inquiries) {
-        this(inquiries, Clock.systemUTC());
+    InquiryController(InquiryService inquiries, RequestLimits limits) {
+        this(inquiries, Clock.systemUTC(), limits);
     }
 
     InquiryController(InquiryService inquiries, Clock clock) {
+        this(inquiries, clock, RequestLimits.NONE);
+    }
+
+    InquiryController(InquiryService inquiries, Clock clock, RequestLimits limits) {
         this.inquiries = inquiries;
+        this.limits = limits;
         this.perNetwork = new SlidingWindowLimit(5, Duration.ofHours(1), 10_000, clock);
         this.overall = new SlidingWindowLimit(200, Duration.ofHours(1), 1, clock);
     }
@@ -86,6 +93,7 @@ class InquiryController {
             }
         }
         if (wait.isPresent()) {
+            limits.refused(RequestLimits.Limit.INQUIRY);
             return ResponseEntity.status(HttpStatus.TOO_MANY_REQUESTS)
                     .header("Retry-After", Long.toString(wait.get().toSeconds()))
                     .body(ApiError.of("too_many_requests", "Too many requests."));

@@ -21,6 +21,16 @@ export interface OperationsJob {
   pausedByName: string | null;
 }
 
+/** Map 18.7 (D-233): a request limit and the requests it refused, counted in memory since the server started. */
+export interface RequestLimitStatus {
+  name: 'console' | 'agent' | 'enrollment' | 'inquiry';
+  max: number;
+  windowSeconds: number;
+  per: 'user' | 'device' | 'network';
+  refusedThisHour: number;
+  refusedLastDay: number;
+}
+
 export interface OperationsView {
   serverTime: string;
   service: 'ok';
@@ -33,6 +43,7 @@ export interface OperationsView {
   organizations: { id: string; name: string; state: string; devices: number; users: number }[];
   organizationsComplete: boolean;
   warnings: string[];
+  requestLimits: RequestLimitStatus[];
 }
 
 export interface ServiceStateAnswer {

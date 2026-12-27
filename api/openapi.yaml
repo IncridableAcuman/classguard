@@ -172,6 +172,7 @@ paths:
         '413': {$ref: '#/components/responses/Error'}
         '415': {$ref: '#/components/responses/Error'}
         '422': {$ref: '#/components/responses/Error'}
+        '429': {$ref: '#/components/responses/Error'}
         '503': {$ref: '#/components/responses/Error'}
   /agent/v1/metrics:
     put:
@@ -263,6 +264,7 @@ paths:
           $ref: '#/components/responses/Error'
         '409':
           $ref: '#/components/responses/Error'
+        '429': {$ref: '#/components/responses/Error'}
         '503':
           $ref: '#/components/responses/Error'
   /agent/v1/tasks/{id}/result:
@@ -312,6 +314,7 @@ paths:
           $ref: '#/components/responses/Error'
         '422':
           $ref: '#/components/responses/Error'
+        '429': {$ref: '#/components/responses/Error'}
         '503':
           $ref: '#/components/responses/Error'
   /agent/v1/credential:
@@ -357,6 +360,7 @@ paths:
         '403': {$ref: '#/components/responses/Error'}
         '409': {$ref: '#/components/responses/Error'}
         '422': {$ref: '#/components/responses/Error'}
+        '429': {$ref: '#/components/responses/Error'}
         '503': {$ref: '#/components/responses/Error'}
   /agent/v1/credential/confirm:
     post:
@@ -381,6 +385,7 @@ paths:
         '401': {$ref: '#/components/responses/Error'}
         '403': {$ref: '#/components/responses/Error'}
         '409': {$ref: '#/components/responses/Error'}
+        '429': {$ref: '#/components/responses/Error'}
         '503': {$ref: '#/components/responses/Error'}
   /agent/v1/inventory:
     put:
@@ -459,6 +464,7 @@ paths:
         '413': {$ref: '#/components/responses/Error'}
         '415': {$ref: '#/components/responses/Error'}
         '422': {$ref: '#/components/responses/Error'}
+        '429': {$ref: '#/components/responses/Error'}
         '503': {$ref: '#/components/responses/Error'}
   /agent/v1/rules:
     get:
@@ -501,6 +507,7 @@ paths:
         '401': {$ref: '#/components/responses/Error'}
         '403': {$ref: '#/components/responses/Error'}
         '409': {$ref: '#/components/responses/Error'}
+        '429': {$ref: '#/components/responses/Error'}
         '503': {$ref: '#/components/responses/Error'}
   /api/v1/session:
     post:
@@ -5633,7 +5640,7 @@ paths:
                 type: object
                 additionalProperties: false
                 required: [serverTime, service, database, structureVersion, jobs, backup, logArchive, maintenance,
-                  organizations, organizationsComplete, warnings]
+                  organizations, organizationsComplete, warnings, requestLimits]
                 properties:
                   serverTime: {type: string, format: date-time}
                   service: {type: string, enum: [ok]}
@@ -5672,6 +5679,22 @@ paths:
                         users: {type: integer}
                   organizationsComplete: {type: boolean}
                   warnings: {type: array, items: {type: string}}
+                  requestLimits:
+                    description: >-
+                      Map 18.7, D-233. Every request limit with its allowance and the requests it refused in the
+                      running clock hour (UTC) and the last 24 hours, counted in memory since this server started.
+                    type: array
+                    items:
+                      type: object
+                      additionalProperties: false
+                      required: [name, max, windowSeconds, per, refusedThisHour, refusedLastDay]
+                      properties:
+                        name: {type: string, enum: [console, agent, enrollment, inquiry]}
+                        max: {type: integer}
+                        windowSeconds: {type: integer}
+                        per: {type: string, enum: [user, device, network]}
+                        refusedThisHour: {type: integer}
+                        refusedLastDay: {type: integer}
         '401': {$ref: '#/components/responses/Error'}
         '403': {$ref: '#/components/responses/Error'}
         '503': {$ref: '#/components/responses/Error'}
