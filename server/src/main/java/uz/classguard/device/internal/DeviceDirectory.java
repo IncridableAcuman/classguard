@@ -10,6 +10,8 @@ import java.util.Optional;
 import java.util.Set;
 import java.util.UUID;
 import java.util.regex.Pattern;
+import tools.jackson.databind.JsonNode;
+import tools.jackson.databind.json.JsonMapper;
 import uz.classguard.organization.api.InvalidInput;
 import uz.classguard.platform.api.Access;
 import uz.classguard.platform.api.ConsoleAuthentication.ConsolePrincipal;
@@ -71,17 +73,42 @@ public class DeviceDirectory {
 
     /** {@code tags}: the device's tags in their stored order (map 5.16, D-248). */
     public record Listed(UUID id, String name, String os, String connection, boolean stale, Instant lastSeen,
-            String state, String agentVersion, List<String> tags) {
+            String state, String agentVersion, List<String> tags, Seen seen) {
 
         public Listed {
             tags = tags == null ? List.of() : List.copyOf(tags);
         }
 
         public Listed(UUID id, String name, String os, String connection, boolean stale, Instant lastSeen,
+                String state, String agentVersion, List<String> tags) {
+            this(id, name, os, connection, stale, lastSeen, state, agentVersion, tags, null);
+        }
+
+        public Listed(UUID id, String name, String os, String connection, boolean stale, Instant lastSeen,
                 String state, String agentVersion) {
-            this(id, name, os, connection, stale, lastSeen, state, agentVersion, List.of());
+            this(id, name, os, connection, stale, lastSeen, state, agentVersion, List.of(), null);
         }
     }
+
+    /**
+     * What the device list shows beside the device itself (map 5.17, D-273): its room with the branch, the account
+     * signed in at the last report (the agent's own value, kept also while offline) and the IPv4 addresses of the last
+     * inventory. Only in the list; {@code null} elsewhere.
+     */
+    public record Seen(RoomRef room, String sessionAccount, boolean sessionAdministrator, List<String> addresses) {
+        public Seen {
+            addresses = addresses == null ? List.of() : List.copyOf(addresses);
+        }
+    }
+
+    /** The extra list columns of {@link Seen}, each one subquery of the device's own organization. */
+    private static final String SEEN_COLUMNS = ", session_account, session_account_admin,"
+            + " (SELECT json_build_object('id', r.id, 'name', r.name, 'branchId', b.id, 'branch', b.name)::text"
+            + " FROM app.room_device rd JOIN app.room r ON r.organization_id = rd.organization_id AND r.id = rd.room_id"
+            + " JOIN app.branch b ON b.organization_id = r.organization_id AND b.id = r.branch_id"
+            + " WHERE rd.organization_id = d.organization_id AND rd.device_id = d.id) AS room_json,"
+            + " (SELECT array_to_string(i.addresses, ' ') FROM app.device_inventory i"
+            + " WHERE i.organization_id = d.organization_id AND i.device_id = d.id) AS address_list";
 
     /** A tag used in the organization and how many reached devices carry it (D-248). */
     public record TagUse(String tag, long devices) {
@@ -325,13 +352,18 @@ public class DeviceDirectory {
     static Query query(Filter f, Instant now, ConsolePrincipal reader) {
         int size = DeviceInput.limit(f.limit(), DEFAULT_PAGE, MAX_PAGE);
         Sort sort = sort(f.sort());
-        StringBuilder sql = new StringBuilder("SELECT " + COLUMNS + ", lower(name) AS name_key FROM app.device d"
-                + " WHERE true");
+        StringBuilder sql = new StringBuilder("SELECT " + COLUMNS + SEEN_COLUMNS
+                + ", lower(name) AS name_key FROM app.device d WHERE true");
         List<Object> values = new ArrayList<>();
         if (f.search() != null) {
             String search = DeviceInput.text(f.search(), 100, "search");
-            sql.append(" AND strpos(lower(name), ?) > 0");
+            // D-273: also the account signed in and the start of an IPv4 address of the last inventory.
+            sql.append(" AND (strpos(lower(name), ?) > 0 OR strpos(lower(coalesce(session_account, '')), ?) > 0"
+                    + " OR EXISTS (SELECT 1 FROM app.device_inventory si, unnest(si.addresses) AS a"
+                    + " WHERE si.organization_id = d.organization_id AND si.device_id = d.id AND strpos(a, ?) = 1))");
             values.add(search.toLowerCase(Locale.ROOT));
+            values.add(search.toLowerCase(Locale.ROOT));
+            values.add(search);
         }
         if (f.state() != null) {
             if (!STATES.contains(f.state())) {
@@ -458,7 +490,27 @@ public class DeviceDirectory {
         Instant lastSeen = r.getInstant("last_seen_at");
         return new Listed(r.getUuid("id"), r.getString("name"), r.getString("os"),
                 Connection.of(lastSeen, now).code(), Connection.stale(lastSeen, r.getInstant("created_at"), now),
-                lastSeen, r.getString("state"), r.getString("agent_version"), DeviceTags.parse((String) r.values().get("tag_list")));
+                lastSeen, r.getString("state"), r.getString("agent_version"),
+                DeviceTags.parse((String) r.values().get("tag_list")), seen(r));
+    }
+
+    private static final JsonMapper JSON = JsonMapper.builder().build();
+
+    /** The list columns of D-273, or {@code null} for a row without them (the device page). */
+    static Seen seen(Row r) {
+        if (!r.values().containsKey("room_json")) {
+            return null;
+        }
+        String room = r.getString("room_json");
+        RoomRef ref = null;
+        if (room != null) {
+            JsonNode n = JSON.readTree(room);
+            ref = new RoomRef(UUID.fromString(n.path("id").asString()), n.path("name").asString(),
+                    UUID.fromString(n.path("branchId").asString()), n.path("branch").asString());
+        }
+        String addresses = r.getString("address_list");
+        return new Seen(ref, r.getString("session_account"), Boolean.TRUE.equals(r.getBoolean("session_account_admin")),
+                addresses == null || addresses.isBlank() ? List.of() : List.of(addresses.split(" ")));
     }
 
     private static OrganizationId reader(ConsolePrincipal p) {

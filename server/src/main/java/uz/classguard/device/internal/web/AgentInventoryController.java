@@ -39,7 +39,12 @@ class AgentInventoryController {
     record InventoryBody(String collectedAt, Boolean unchanged, String hostName, String manufacturer, String model,
             String serialNumber, String processor, Integer processorCores, Long memoryBytes, Long diskBytes,
             Long diskFreeBytes, String systemName, String systemVersion, String systemBuild, String architecture,
-            Map<String, String> unknown, List<ProgramBody> software, ProtectionBody protection) {
+            Map<String, String> unknown, List<ProgramBody> software, ProtectionBody protection,
+            List<AdapterBody> networks) {
+    }
+
+    /** One network adapter (map 5.17, D-273). */
+    record AdapterBody(String name, String mac, List<String> ipv4) {
     }
 
     /** The protection state (FR-INV-002, FR-INV-004, D-239); any other field is refused as well. */
@@ -78,7 +83,7 @@ class AgentInventoryController {
                 || body.memoryBytes() != null || body.diskBytes() != null || body.diskFreeBytes() != null
                 || body.systemName() != null || body.systemVersion() != null || body.systemBuild() != null
                 || body.architecture() != null || body.unknown() != null || body.software() != null
-                || body.protection() != null;
+                || body.protection() != null || body.networks() != null;
         DeviceInventory.Facts facts = unchanged && !anyFact ? null : new DeviceInventory.Facts(body.hostName(),
                 body.manufacturer(), body.model(), body.serialNumber(), body.processor(), body.processorCores(),
                 body.memoryBytes(), body.diskBytes(), body.diskFreeBytes(), body.systemName(), body.systemVersion(),
@@ -98,8 +103,10 @@ class AgentInventoryController {
             protection = new DeviceInventory.Protection(p.diskEncryption(), p.firewall(), p.screenLock(),
                     p.updatesMissing(), checked, p.unknown());
         }
+        List<DeviceInventory.Adapter> networks = body.networks() == null ? null : body.networks().stream()
+                .map(a -> a == null ? null : new DeviceInventory.Adapter(a.name(), a.mac(), a.ipv4())).toList();
         DeviceInventory.Outcome outcome = inventory.report(new DeviceInventory.Report(collected, unchanged, facts,
-                software, protection),
+                software, protection, networks),
                 request.getAttribute(DeviceKeys.CERTIFICATE_ATTRIBUTE));
         return switch (outcome) {
             case DeviceInventory.Outcome.Stored s -> ResponseEntity.ok().cacheControl(CacheControl.noStore())
@@ -200,6 +207,13 @@ class AgentInventoryController {
             protection.put("unknown", p.unknown());
             m.put("protection", protection);
         }
+        m.put("networks", s.networks() == null ? null : s.networks().stream().map(a -> {
+            Map<String, Object> n = new LinkedHashMap<>();
+            n.put("name", a.name());
+            n.put("mac", a.mac());
+            n.put("ipv4", a.ipv4());
+            return n;
+        }).toList());
         return m;
     }
 

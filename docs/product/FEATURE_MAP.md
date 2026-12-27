@@ -125,7 +125,7 @@ ClassGuard'ning asosiy modullaridan biri.
 | 5.14 | Operating system information | 🟢 | System and architecture; protection state and missing system updates (D-239) |
 | 5.15 | Device groups | 🟢 | Groups page and group page; adding a computer shows the affected policies first (FR-DEV-007) |
 | 5.16 | Device tags | 🟢 | Up to 10 tags per computer, set with `device.manage` on the device page; tag filter and tags on the Devices page, in its CSV export and in the Devices report (D-248, change file 0064, not accepted) |
-| 5.17 | Device search and filtering | 🟢 | Devices page: search, filters and sort on the server, kept in the address; CSV export |
+| 5.17 | Device search and filtering | 🟢 | Devices page: search by name, signed-in account or the start of an IP address; room with branch, signed-in account and IPv4 addresses in the list; online count; filters and sort on the server, kept in the address; CSV export. Several computers selected at once get lock, sign out, restart or shut down (D-273, not accepted). The agent reports its network adapters (name, MAC, IPv4) with the inventory, shown on the device page |
 | 5.18 | Device history | 🟢 | Device page: history newest first, type filter; who acted from the audit log with `audit.read` |
 | 5.19 | Device replacement | 🟢 | Re-enrollment gets a new identity and a link to the earlier record (hint); a key replaced by a renewal and used again within 90 days marks a suspected copy (FR-DEV-003/4, change file 0063, not accepted) |
 | 5.20 | Device quarantine | 🟢 | A suspected copy gets no new rules and no tasks until revoked (FR-DEV-003/3); alert says what to do |
@@ -473,4 +473,4 @@ from the development sessions (no `gh`), so no CI run is known to have passed.
 | 21.12 | Penetration testing | 🟡 | `qa/pentest`: 60 automated attacks, none got through. Missing: a penetration test by an outside person |
 | 21.13 | Disaster recovery testing | 🟢 | `dr-drill.sh`: data folder lost, restored with the offline key, nothing lost (106 of 106 writes), 12 s |
 | 21.14 | CI/CD automation | 🟡 | CI on every push to main and every pull request: server, console, Go, Windows agent build, scans, QA stack job. Missing: no run seen passing; no automatic deployment |
-| 21.15 | Release management | 🟢 | `release.yml` on `vX.Y.Z` tags: all checks, then a draft release with SHA-256 sums, marked pre-release for 0.x; the tag, agent, server and console must name one version and `docs/release/<tag>.md` holds the notes. First tag `v0.1.0` (D-279, not accepted); the Product Owner reviews and publishes the draft. Agent self-update with staged rollout (6.10, 6.11) |
+| 21.15 | Release management | 🟡 | `release.yml` on `vX.Y.Z` tags: all checks, draft release with SHA-256 sums; agent self-update with staged rollout (6.10, 6.11). Missing: no version tag yet, so it has never run |

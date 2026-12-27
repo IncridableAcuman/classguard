@@ -136,14 +136,57 @@ public class DeviceInventory {
      * state when collected.
      */
     public record Report(Instant collectedAt, boolean unchanged, Facts facts, List<Program> software,
-            Protection protection) {
+            Protection protection, List<Adapter> networks) {
+        public Report(Instant collectedAt, boolean unchanged, Facts facts, List<Program> software,
+                Protection protection) {
+            this(collectedAt, unchanged, facts, software, protection, null);
+        }
+
         public Report(Instant collectedAt, boolean unchanged, Facts facts, List<Program> software) {
-            this(collectedAt, unchanged, facts, software, null);
+            this(collectedAt, unchanged, facts, software, null, null);
         }
 
         public Report(Instant collectedAt, boolean unchanged, Facts facts) {
-            this(collectedAt, unchanged, facts, null, null);
+            this(collectedAt, unchanged, facts, null, null, null);
         }
+    }
+
+    /**
+     * One network adapter (map 5.17, D-273): name, hardware address and IPv4 addresses. At most 8 adapters with at most
+     * 4 addresses each; the addresses are what the device list shows and searches, the hardware address is for
+     * Wake-on-LAN. An absent list leaves the stored one as it is.
+     */
+    public record Adapter(String name, String mac, List<String> ipv4) {
+        public Adapter {
+            ipv4 = ipv4 == null ? List.of() : List.copyOf(ipv4);
+        }
+    }
+
+    static final int MAX_ADAPTERS = 8;
+    static final int MAX_ADAPTER_ADDRESSES = 4;
+    private static final java.util.regex.Pattern MAC = java.util.regex.Pattern.compile("^([0-9a-f]{2}:){5}[0-9a-f]{2}$");
+    private static final java.util.regex.Pattern IPV4 = java.util.regex.Pattern.compile(
+            "^((25[0-5]|2[0-4][0-9]|1[0-9][0-9]|[1-9]?[0-9])\\.){3}(25[0-5]|2[0-4][0-9]|1[0-9][0-9]|[1-9]?[0-9])$");
+
+    /** Checks the adapters of a report; {@code null} stays {@code null}. */
+    static List<Adapter> adapters(List<Adapter> list) {
+        if (list == null) {
+            return null;
+        }
+        if (list.size() > MAX_ADAPTERS) {
+            throw new DeviceRegistration.InvalidFact("networks");
+        }
+        List<Adapter> out = new ArrayList<>();
+        for (Adapter a : list) {
+            if (a == null || a.name() == null || a.name().isBlank() || a.name().strip().length() > 100
+                    || control(a.name()) || a.mac() == null || !MAC.matcher(a.mac()).matches()
+                    || a.ipv4().size() > MAX_ADAPTER_ADDRESSES
+                    || a.ipv4().stream().anyMatch(ip -> ip == null || !IPV4.matcher(ip).matches())) {
+                throw new DeviceRegistration.InvalidFact("networks");
+            }
+            out.add(new Adapter(a.name().strip(), a.mac(), a.ipv4()));
+        }
+        return List.copyOf(out);
     }
 
     /** The stored software list of a device: collection time, number of programs, those matching the search. */
@@ -182,9 +225,14 @@ public class DeviceInventory {
 
     /** What the console shows; {@code protection} and {@code protectionAt} are null before the first part. */
     public record Stored(Facts facts, Instant collectedAt, Instant receivedAt, Instant confirmedAt,
-            Protection protection, Instant protectionAt) {
+            Protection protection, Instant protectionAt, List<Adapter> networks) {
+        public Stored(Facts facts, Instant collectedAt, Instant receivedAt, Instant confirmedAt,
+                Protection protection, Instant protectionAt) {
+            this(facts, collectedAt, receivedAt, confirmedAt, protection, protectionAt, null);
+        }
+
         public Stored(Facts facts, Instant collectedAt, Instant receivedAt, Instant confirmedAt) {
-            this(facts, collectedAt, receivedAt, confirmedAt, null, null);
+            this(facts, collectedAt, receivedAt, confirmedAt, null, null, null);
         }
     }
 
@@ -193,7 +241,7 @@ public class DeviceInventory {
             + " serial_number, processor, processor_cores, memory_bytes, disk_bytes, disk_free_bytes, system_name,"
             + " system_version, system_build, architecture, unknown::text AS unknown, software_count, disk_encryption,"
             + " firewall, screen_lock, updates_missing, updates_checked_at, protection_unknown::text AS"
-            + " protection_unknown, protection_at";
+            + " protection_unknown, protection_at, networks::text AS networks";
 
     private final Storage storage;
     private final AgentIdentity identity;
@@ -276,6 +324,7 @@ public class DeviceInventory {
                     "First hardware and system inventory received.");
             software(s, organization, device.device(), now, false, report.software());
             protection(s, organization, device.device(), now, null, report.protection());
+            networks(s, device.device(), report.networks());
         } else {
             changed = changes(facts(before.get()), f);
             List<Object> parameters = new ArrayList<>(List.of(collected, now, now));
@@ -294,8 +343,33 @@ public class DeviceInventory {
             software(s, organization, device.device(), now, before.get().getLong("software_count") != null,
                     report.software());
             protection(s, organization, device.device(), now, protectionOf(before.get()), report.protection());
+            networks(s, device.device(), report.networks());
         }
         return new Outcome.Stored(before.isEmpty(), changed);
+    }
+
+    /** Stores reported adapters and their addresses, the latter searchable from the device list (D-273). */
+    private static void networks(StorageSession s, UUID device, List<Adapter> networks) {
+        if (networks == null) {
+            return;
+        }
+        List<String> addresses = networks.stream().flatMap(a -> a.ipv4().stream()).distinct().toList();
+        s.update("UPDATE app.device_inventory SET networks = CAST(? AS jsonb), addresses = string_to_array(?, ' ')"
+                + " WHERE device_id = ?", JSON.writeValueAsString(networks), String.join(" ", addresses), device);
+    }
+
+    static List<Adapter> networksOf(Row r) {
+        String text = r.getString("networks");
+        if (text == null) {
+            return null;
+        }
+        List<Adapter> out = new ArrayList<>();
+        for (tools.jackson.databind.JsonNode n : JSON.readTree(text)) {
+            List<String> ipv4 = new ArrayList<>();
+            n.path("ipv4").forEach(ip -> ipv4.add(ip.asString()));
+            out.add(new Adapter(n.path("name").asString(), n.path("mac").asString(), ipv4));
+        }
+        return List.copyOf(out);
     }
 
     /** Stores a reported protection state and writes the history entry of what changed. */
@@ -509,7 +583,7 @@ public class DeviceInventory {
             }
             return Optional.of(s.queryOne("SELECT " + COLUMNS + " FROM app.device_inventory WHERE device_id = ?",
                     device).map(r -> new Stored(facts(r), r.getInstant("collected_at"), r.getInstant("received_at"),
-                    r.getInstant("confirmed_at"), protectionOf(r), r.getInstant("protection_at"))));
+                    r.getInstant("confirmed_at"), protectionOf(r), r.getInstant("protection_at"), networksOf(r))));
         });
     }
 
@@ -553,7 +627,7 @@ public class DeviceInventory {
             throw new DeviceRegistration.InvalidFact("collectedAt");
         }
         if (r.unchanged()) {
-            if (r.facts() != null || r.software() != null || r.protection() != null) {
+            if (r.facts() != null || r.software() != null || r.protection() != null || r.networks() != null) {
                 throw new DeviceRegistration.InvalidFact("unchanged");
             }
             return r;
@@ -605,7 +679,7 @@ public class DeviceInventory {
             }
         }
         return new Report(r.collectedAt(), false, normalized, programs(r.software()), protection(r.protection(),
-                r.collectedAt()));
+                r.collectedAt()), adapters(r.networks()));
     }
 
     /**

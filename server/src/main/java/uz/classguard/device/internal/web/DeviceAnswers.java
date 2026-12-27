@@ -29,6 +29,16 @@ final class DeviceAnswers {
         item.put("state", d.state());
         item.put("agentVersion", d.agentVersion());
         item.put("tags", d.tags());
+        // D-273: only in the list.
+        if (d.seen() != null) {
+            DeviceDirectory.Seen seen = d.seen();
+            item.put("room", seen.room() == null ? null : Map.of("id", seen.room().id().toString(), "name",
+                    seen.room().name(), "branchId", seen.room().branchId().toString(), "branchName",
+                    seen.room().branchName()));
+            item.put("session", seen.sessionAccount() == null ? null : Map.of("account", seen.sessionAccount(),
+                    "administrator", seen.sessionAdministrator()));
+            item.put("addresses", seen.addresses());
+        }
         return item;
     }
 

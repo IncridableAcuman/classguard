@@ -1,8 +1,12 @@
 import { useEffect, useState, type FormEvent } from 'react';
 import { Link, useSearchParams } from 'react-router';
 import { api } from '../api/endpoints';
-import { describeError, download } from '../api/client';
+import { ApiError, describeError, download } from '../api/client';
 import { useAuth } from '../auth/AuthContext';
+import { tasksApi, KIND_LABEL } from '../api/deviceTasks';
+import { useFeature } from '../components/ServiceState';
+import { ConfirmTaskDialog, POWER } from './RemoteActionsSection';
+import type { RoomTaskKind } from '../api/deviceTasks';
 import type { Connection, DeviceFilter, DeviceState, Os } from '../api/types';
 import { useLoad } from '../components/useLoad';
 import { useEvery } from '../components/useEvery';
@@ -59,8 +63,52 @@ export function DevicesPage() {
   // Map 5.16 (D-248): the tags of the reached devices are the choices of the tag filter.
   const tags = useLoad((signal) => api.deviceTags(signal), []);
   const page = useLoad((signal) => api.devices({ ...filter, cursor, limit: PAGE_SIZE }, signal), [key, cursor]);
+  // Map 5.17 (D-273): how many computers of the branch or room are online, as the Monitoring page counts them.
+  const counts = useLoad((signal) => api.monitoring({ branchId: filter.branchId, roomId: filter.roomId }, signal),
+    [filter.branchId, filter.roomId]);
   // FR-ADM-001/3: the connection state shown is at most 30 seconds old while the page is open.
   useEvery(REFRESH_MS, page.reload);
+  useEvery(REFRESH_MS, counts.reload);
+  // Map 5.17 (D-273): remote actions for several selected computers at once (device.manage).
+  const remoteActions = useFeature('remote_actions');
+  const canAct = can('device.manage') && remoteActions;
+  const [selected, setSelected] = useState<Set<string>>(new Set());
+  const [bulk, setBulk] = useState<RoomTaskKind | null>(null);
+  useEffect(() => setSelected(new Set()), [key, cursor]);
+  const items = page.data?.items ?? [];
+  const selectable = items.filter((d) => d.state === 'active');
+  const allSelected = selectable.length > 0 && selectable.every((d) => selected.has(d.id));
+
+  function toggle(id: string) {
+    setSelected((s) => {
+      const next = new Set(s);
+      if (next.has(id)) next.delete(id);
+      else next.add(id);
+      return next;
+    });
+  }
+
+  async function sendToSelected(kind: RoomTaskKind): Promise<string> {
+    const targets = items.filter((d) => selected.has(d.id));
+    let sent = 0;
+    const failed: string[] = [];
+    for (const d of targets) {
+      try {
+        await tasksApi.create(d.id, kind);
+        sent++;
+      } catch (e) {
+        // A refused or cancelled verification stops the whole action: nothing more is sent.
+        if (e instanceof ApiError && e.code === 'verification_required') throw e;
+        failed.push(d.name);
+      }
+    }
+    if (sent === 0) throw new Error(t('Nothing was sent: {names}.', { names: failed.join(', ') }));
+    setSelected(new Set());
+    const action = t(KIND_LABEL[kind]);
+    return failed.length
+      ? t('{action} sent to {count} computers; not sent to {names}.', { action, count: sent, names: failed.join(', ') })
+      : t('{action} sent to {count} computers.', { action, count: sent });
+  }
 
   function update(name: string, value: string) {
     const next = new URLSearchParams(params);
@@ -105,6 +153,14 @@ export function DevicesPage() {
         <div>
           <h1 id="devices-title">{t('Devices')}</h1>
           <p className="text-muted-foreground">{t('Devices of your organization. Connection state is computed by the server.')}</p>
+          {counts.data && (
+            <p className="text-sm" data-testid="device-counts">
+              {t('{total} computers, {online} online now', {
+                total: counts.data.summary.total, online: counts.data.summary.connections.online ?? 0,
+              })}
+              {(filter.roomId || filter.branchId) && <span className="text-muted-foreground"> · {t('in the chosen branch or room')}</span>}
+            </p>
+          )}
         </div>
         {can('data.export') && (
           <Button variant="outline" onClick={() => void exportCsv()} disabled={exporting}>
@@ -123,7 +179,7 @@ export function DevicesPage() {
             className="w-60"
             id="device-search"
             type="search"
-            placeholder={t('Search by name')}
+            placeholder={t('Name, signed-in account or IP address')}
             maxLength={100}
             value={search}
             onChange={(e) => setSearch(e.target.value)}
@@ -203,10 +259,39 @@ export function DevicesPage() {
         )
       ) : page.data ? (
         <>
+          {canAct && (
+            <div className="mb-3 flex flex-wrap items-center gap-2" role="toolbar" aria-label={t('Actions for the selected computers')}
+              data-testid="bulk-actions">
+              <span className="text-sm">{t('{count} selected', { count: selected.size })}</span>
+              {POWER.map((k) => (
+                <Button key={k} size="sm" variant="outline" disabled={selected.size === 0} onClick={() => setBulk(k)}>
+                  {t(KIND_LABEL[k])}
+                </Button>
+              ))}
+            </div>
+          )}
+          {bulk && (
+            <ConfirmTaskDialog
+              kind={bulk}
+              command={null}
+              target={t('{count} selected computers', { count: selected.size })}
+              onClose={() => setBulk(null)}
+              send={() => sendToSelected(bulk)}
+            />
+          )}
           <Table aria-busy={page.loading}>
             <TableHeader>
               <TableRow>
+                {canAct && (
+                  <TableHead scope="col" className="w-8">
+                    <input type="checkbox" aria-label={t('Select all active computers on this page')}
+                      checked={allSelected} disabled={selectable.length === 0}
+                      onChange={() => setSelected(allSelected ? new Set() : new Set(selectable.map((d) => d.id)))} />
+                  </TableHead>
+                )}
                 <TableHead scope="col">{t('Name')}</TableHead>
+                <TableHead scope="col">{t('Room')}</TableHead>
+                <TableHead scope="col">{t('Signed in')}</TableHead>
                 <TableHead scope="col">{t('State')}</TableHead>
                 <TableHead scope="col">{t('Connection')}</TableHead>
                 <TableHead scope="col">{t('Operating system')}</TableHead>
@@ -216,9 +301,20 @@ export function DevicesPage() {
             </TableHeader>
             <TableBody>
               {page.data.items.map((d) => (
-                <TableRow key={d.id}>
+                <TableRow key={d.id} data-state={selected.has(d.id) ? 'selected' : undefined}>
+                  {canAct && (
+                    <TableCell>
+                      <input type="checkbox" aria-label={t('Select {name}', { name: d.name })}
+                        checked={selected.has(d.id)} disabled={d.state !== 'active'} onChange={() => toggle(d.id)} />
+                    </TableCell>
+                  )}
                   <TableCell>
                     <Link to={`/devices/${d.id}`}>{d.name}</Link>
+                    {d.addresses && d.addresses.length > 0 && (
+                      <div className="text-muted-foreground font-mono text-xs" data-testid="device-addresses">
+                        {d.addresses.join(', ')}
+                      </div>
+                    )}
                     {d.tags && d.tags.length > 0 && (
                       <ul className="mt-1 flex flex-wrap gap-1" aria-label={t('Tags')}>
                         {d.tags.map((tag) => (
@@ -231,6 +327,22 @@ export function DevicesPage() {
                         ))}
                       </ul>
                     )}
+                  </TableCell>
+                  <TableCell>
+                    {d.room ? (
+                      <>
+                        <Link to={`/rooms/${d.room.id}`}>{d.room.name}</Link>
+                        <span className="text-muted-foreground"> · {d.room.branchName}</span>
+                      </>
+                    ) : <span className="text-muted-foreground">—</span>}
+                  </TableCell>
+                  <TableCell className={d.connection === 'online' ? undefined : 'text-muted-foreground'}>
+                    {d.session ? (
+                      <>
+                        {d.session.account}
+                        {d.session.administrator && <Badge variant="warning" className="ml-1.5">{t('Administrator')}</Badge>}
+                      </>
+                    ) : <span className="text-muted-foreground">—</span>}
                   </TableCell>
                   <TableCell><StateBadge state={d.state} /></TableCell>
                   <TableCell><ConnectionBadge connection={d.connection} stale={d.stale} /></TableCell>

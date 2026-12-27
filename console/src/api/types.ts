@@ -105,6 +105,10 @@ export interface Device {
   agentVersion: string | null;
   /** Map 5.16 (D-248); older servers may leave it out. */
   tags?: string[];
+  /** Map 5.17 (D-273): only in the list, and older servers leave them out. */
+  room?: { id: string; name: string; branchId: string; branchName: string } | null;
+  session?: { account: string; administrator: boolean } | null;
+  addresses?: string[];
 }
 
 /** A tag used on reached devices (D-248). */
@@ -450,6 +454,8 @@ export interface DeviceInventory {
   unknown: Record<string, string>;
   /** FR-INV-002, FR-INV-004 (D-239): null before the agent reported one; a null part is unknown. */
   protection?: DeviceProtection | null;
+  /** Map 5.17 (D-273): network adapters; null while not reported, absent from older servers. */
+  networks?: { name: string; mac: string; ipv4: string[] }[] | null;
 }
 
 export type OnOff = 'on' | 'off';

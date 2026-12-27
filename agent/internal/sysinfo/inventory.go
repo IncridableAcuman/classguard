@@ -15,6 +15,8 @@ type Inventory struct {
 	Unknown                                                map[string]string
 	// Software is the installed programs; nil when the list could not be read (reason in Unknown["software"]).
 	Software []Program
+	// Adapters is the network adapters with their IPv4 addresses (map 5.17, D-273); nil when they could not be read.
+	Adapters []Adapter
 }
 
 // set stores a text value, or the reason why it is unknown (an error, or a placeholder of the manufacturer).

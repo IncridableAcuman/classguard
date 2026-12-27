@@ -126,6 +126,13 @@ func body(inv sysinfo.Inventory, at time.Time) client.Inventory {
 		}
 		b.Software = &list
 	}
+	if inv.Adapters != nil {
+		list := make([]client.Adapter, len(inv.Adapters))
+		for i, a := range inv.Adapters {
+			list[i] = client.Adapter{Name: a.Name, MAC: a.MAC, IPv4: a.IPv4}
+		}
+		b.Networks = &list
+	}
 	if inv.DiskBytes > 0 {
 		free := min(inv.DiskFreeBytes, inv.DiskBytes)
 		b.DiskFreeBytes = &free

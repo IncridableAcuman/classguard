@@ -91,6 +91,21 @@ export function InventorySection({ deviceId, canRequest = false }: { deviceId: s
             </dd>
             <dt>{t('Architecture')}</dt>
             <dd>{value(inv, 'architecture')}</dd>
+            {inv.networks && inv.networks.length > 0 && (
+              <>
+                <dt>{t('Network')}</dt>
+                <dd data-testid="inventory-networks">
+                  <ul>
+                    {inv.networks.map((n) => (
+                      <li key={n.name + n.mac}>
+                        {n.name}: <span className="font-mono">{n.ipv4.length ? n.ipv4.join(', ') : t('no IPv4 address')}</span>
+                        <span className="text-muted-foreground font-mono"> · {n.mac}</span>
+                      </li>
+                    ))}
+                  </ul>
+                </dd>
+              </>
+            )}
           </dl>
           <p className="text-muted-foreground" data-testid="inventory-times">
             {t('Collected {collected} (computer clock) · last confirmed {confirmed}', { collected: dateTime(inv.collectedAt), confirmed: dateTime(inv.confirmedAt) })}

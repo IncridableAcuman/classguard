@@ -33,7 +33,7 @@ const STATE_BADGE: Record<TaskState, { label: string; variant: 'neutral' | 'info
   expired: { label: L('Expired'), variant: 'warning' },
 };
 
-const POWER: TaskKind[] = ['lock', 'sign_out', 'restart', 'shutdown'];
+export const POWER: RoomTaskKind[] = ['lock', 'sign_out', 'restart', 'shutdown'];
 const DESTRUCTIVE = new Set<TaskKind>(['sign_out', 'restart', 'shutdown']);
 
 function actionName(kind: TaskKind, command: string | null) {

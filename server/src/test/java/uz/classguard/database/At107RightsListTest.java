@@ -359,9 +359,9 @@ class At107RightsListTest {
                         "app.device_metric_hour classguard_app UPDATE cpu_count,cpu_max,cpu_sum,disk_total_bytes,"
                                 + "disk_used_max,memory_count,memory_total_bytes,memory_used_max,memory_used_sum,"
                                 + "net_received_bytes,net_sent_bytes,samples",
-                        "app.device_inventory classguard_app UPDATE architecture,collected_at,confirmed_at,"
+                        "app.device_inventory classguard_app UPDATE addresses,architecture,collected_at,confirmed_at,"
                                 + "disk_bytes,disk_encryption,disk_free_bytes,firewall,host_name,manufacturer,"
-                                + "memory_bytes,model,processor,processor_cores,protection_at,protection_unknown,"
+                                + "memory_bytes,model,networks,processor,processor_cores,protection_at,protection_unknown,"
                                 + "received_at,screen_lock,serial_number,software_count,system_build,"
                                 + "system_name,system_version,unknown,updates_checked_at,updates_missing",
                         "app.device_setting_result classguard_app UPDATE policy_id,policy_version,reason,"

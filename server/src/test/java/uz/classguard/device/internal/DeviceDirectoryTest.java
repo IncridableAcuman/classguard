@@ -47,7 +47,9 @@ class DeviceDirectoryTest {
                 "online", "linux", group, "name", null, 10), NOW);
         assertThat(q.sql()).contains("strpos(lower(name), ?) > 0", "state = ?", "os = ?", "last_seen_at >= ?",
                 "m.group_id = ?").endsWith("ORDER BY lower(name), id LIMIT ?").doesNotContain("OR 1=1");
-        assertThat(q.values()).containsExactly("lab' or 1=1", "active", "linux", NOW.minus(Connection.ONLINE_LIMIT), group, 11);
+        // D-273: the search also looks at the signed-in account and the start of an IPv4 address.
+        assertThat(q.values()).containsExactly("lab' or 1=1", "lab' or 1=1", "Lab' OR 1=1", "active", "linux",
+                NOW.minus(Connection.ONLINE_LIMIT), group, 11);
         assertThat(DeviceDirectory.query(new DeviceDirectory.Filter(null, null, "offline", null, null, "lastSeen",
                 null, null), NOW).sql()).contains("last_seen_at < ?")
                 .endsWith("ORDER BY last_seen_at DESC NULLS LAST, id LIMIT ?");

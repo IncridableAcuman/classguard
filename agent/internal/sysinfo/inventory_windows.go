@@ -75,6 +75,7 @@ func CollectInventory() Inventory {
 	inv.SystemBuild = build
 	inv.Architecture = runtime.GOARCH
 	inv.collectSoftware()
+	inv.Adapters = Adapters()
 	return inv
 }
 
