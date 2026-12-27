@@ -11,6 +11,7 @@ import { Field } from '../components/ui/field';
 import { Input } from '../components/ui/input';
 import { SecondStepForm } from './SecondStepForm';
 import { LANDING_URL } from '../lib/landing';
+import { L, t } from '../i18n';
 
 /**
  * Sign-in with the organization's sign-in name, e-mail and password (FR-IAM-001, D-05), then the second factor
@@ -36,8 +37,8 @@ export function SignInPage() {
     event.preventDefault();
     setMessage(null);
     if ((!operator && !signInName.trim()) || !email.trim() || !password) {
-      setMessage(operator ? 'Enter your e-mail address and your password.'
-        : 'Enter the organization sign-in name, your e-mail address and your password.');
+      setMessage(operator ? t('Enter your e-mail address and your password.')
+        : t('Enter the organization sign-in name, your e-mail address and your password.'));
       return;
     }
     setBusy(true);
@@ -53,8 +54,8 @@ export function SignInPage() {
       setPassword('');
       setMessage(
         error instanceof ApiError && error.code === 'sign_in_refused'
-          ? operator ? 'Sign-in refused. Check the e-mail address and password.'
-            : 'Sign-in refused. Check the sign-in name, e-mail address and password.'
+          ? operator ? t('Sign-in refused. Check the e-mail address and password.')
+            : t('Sign-in refused. Check the sign-in name, e-mail address and password.')
           : describeError(error),
       );
     } finally {
@@ -80,16 +81,16 @@ export function SignInPage() {
           transition={{ duration: 0.6, ease: [0.22, 1, 0.36, 1] }}
         >
           <h2 className="mb-4 text-3xl leading-tight font-semibold tracking-tight">
-            Calm, focused classrooms on every school computer.
+            {t('Calm, focused classrooms on every school computer.')}
           </h2>
           <p className="text-white/70">
-            Manage devices, rooms, website rules and lesson timetables of your organization from one console.
+            {t('Manage devices, rooms, website rules and lesson timetables of your organization from one console.')}
           </p>
           <ul className="m-0 list-none p-0 mt-8 grid gap-3 text-sm text-white/85">
             {[
-              [Monitor, 'Every computer and its connection at a glance'],
-              [Globe, 'Website rules that follow the lesson timetable'],
-              [Lock, 'Every change recorded in the audit trail'],
+              [Monitor, L('Every computer and its connection at a glance')],
+              [Globe, L('Website rules that follow the lesson timetable')],
+              [Lock, L('Every change recorded in the audit trail')],
             ].map(([Icon, text]) => {
               const I = Icon as typeof Monitor;
               return (
@@ -97,7 +98,7 @@ export function SignInPage() {
                   <span className="inline-grid size-8 place-items-center rounded-lg bg-white/10 ring-1 ring-white/15">
                     <I className="size-4" aria-hidden="true" />
                   </span>
-                  {text as string}
+                  {t(text as string)}
                 </li>
               );
             })}
@@ -127,19 +128,19 @@ export function SignInPage() {
         >
           <Logo className="lg:hidden" />
           <h1 id="signin-title" className="mt-8 text-3xl lg:mt-0">
-            {operator ? 'Operator sign-in' : 'Sign in'}
+            {operator ? t('Operator sign-in') : t('Sign in')}
           </h1>
           <p className="text-muted-foreground mb-8 text-sm">
-            {operator ? 'Sign in to manage the ClassGuard platform.' : 'Welcome back. Sign in to your organization\'s console.'}
+            {operator ? t('Sign in to manage the ClassGuard platform.') : t("Welcome back. Sign in to your organization's console.")}
           </p>
           {sessionEnded && (
             <Alert as="p" role="status">
-              Your session has ended. Sign in again to continue.
+              {t('Your session has ended. Sign in again to continue.')}
             </Alert>
           )}
           {!operator && (
           <Field>
-            <span>Organization sign-in name</span>
+            <span>{t('Organization sign-in name')}</span>
             <span className="relative">
               <Building2 className="pointer-events-none absolute top-1/2 left-3 size-4 -translate-y-1/2 text-muted-foreground" aria-hidden="true" />
               <Input className="w-full pl-9"
@@ -155,7 +156,7 @@ export function SignInPage() {
           </Field>
           )}
           <Field>
-            <span>E-mail address</span>
+            <span>{t('E-mail address')}</span>
             <span className="relative">
               <Mail className="pointer-events-none absolute top-1/2 left-3 size-4 -translate-y-1/2 text-muted-foreground" aria-hidden="true" />
               <Input className="w-full pl-9"
@@ -171,7 +172,7 @@ export function SignInPage() {
             </span>
           </Field>
           <Field>
-            <span>Password</span>
+            <span>{t('Password')}</span>
             <span className="relative">
               <Lock className="pointer-events-none absolute top-1/2 left-3 size-4 -translate-y-1/2 text-muted-foreground" aria-hidden="true" />
               <Input className="w-full pl-9"
@@ -194,21 +195,21 @@ export function SignInPage() {
             {busy ? (
               <LoaderCircle className="animate-spin" aria-hidden="true" />
             ) : null}
-            {busy ? 'Signing in…' : 'Sign in'}
+            {busy ? t('Signing in…') : t('Sign in')}
             {!busy && <ArrowRight aria-hidden="true" />}
           </Button>
           <p className="text-muted-foreground mt-6 text-center text-xs">
-            Protected connection. Your password is sent only once and never stored in the browser.
+            {t('Protected connection. Your password is sent only once and never stored in the browser.')}
           </p>
           <p className="mt-2 text-center text-xs">
             <Link className="text-muted-foreground underline-offset-4 hover:underline" to={operator ? '/sign-in' : '/sign-in?operator'}>
-              {operator ? 'Sign in to an organization instead' : 'Platform operator sign-in'}
+              {operator ? t('Sign in to an organization instead') : t('Platform operator sign-in')}
             </Link>
           </p>
           <p className="mt-2 text-center text-xs">
             <a className="text-muted-foreground inline-flex items-center gap-1 underline-offset-4 hover:underline" href={LANDING_URL}>
               <ArrowLeft className="size-3" aria-hidden="true" />
-              Back to the ClassGuard website
+              {t('Back to the ClassGuard website')}
             </a>
           </p>
         </motion.form>

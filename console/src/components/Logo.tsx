@@ -1,5 +1,6 @@
 import { ShieldCheck } from 'lucide-react';
 import { cn } from '../lib/utils';
+import { t } from '../i18n';
 
 export function Logo({ className, withName = true }: { className?: string; withName?: boolean }) {
   return (
@@ -13,7 +14,7 @@ export function Logo({ className, withName = true }: { className?: string; withN
       {withName && (
         <span className="flex flex-col leading-none">
           <span className="text-[0.95rem] font-semibold tracking-tight text-foreground">ClassGuard</span>
-          <span className="mt-1 text-[0.68rem] font-medium uppercase tracking-[0.14em] text-muted-foreground">Console</span>
+          <span className="mt-1 text-[0.68rem] font-medium uppercase tracking-[0.14em] text-muted-foreground">{t('Console')}</span>
         </span>
       )}
     </span>

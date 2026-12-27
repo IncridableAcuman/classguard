@@ -2,6 +2,7 @@ import { useCallback, useEffect, useState } from 'react';
 import { Link } from 'react-router';
 import { TriangleAlert } from 'lucide-react';
 import { api } from '../api/endpoints';
+import { t } from '../i18n';
 
 const REFRESH_MS = 60_000;
 
@@ -24,7 +25,7 @@ export function AlertIndicator() {
   if (fresh === 0) return null;
   return (
     <Link to="/alerts" className="inline-flex items-center gap-1.5 rounded-full bg-warning/10 px-2.5 py-1 text-xs font-medium text-warning ring-1 ring-warning/25"
-      aria-label={`${fresh} new ${fresh === 1 ? 'alert' : 'alerts'}`} data-testid="alert-indicator">
+      aria-label={fresh === 1 ? t('1 new alert') : t('{count} new alerts', { count: fresh })} data-testid="alert-indicator">
       <TriangleAlert className="size-3.5" />
       {fresh}
     </Link>

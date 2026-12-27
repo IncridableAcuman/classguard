@@ -3,6 +3,7 @@ import { Bell } from 'lucide-react';
 import { api } from '../api/endpoints';
 import type { SecurityNotice } from '../api/types';
 import { Button } from './ui/button';
+import { locale, t } from '../i18n';
 
 const REFRESH_MS = 60_000;
 
@@ -11,24 +12,39 @@ export function describeNotice(notice: SecurityNotice): string {
   const d = notice.details as Record<string, string | undefined>;
   switch (notice.kind) {
     case 'unusual_sign_in':
-      return `Unusual sign-in${d.email ? ` of ${d.email}` : ''} from a new browser${d.browser ? ` (${d.browser})` : ''} and a new network (${d.network ?? 'unknown'}).`;
+    {
+      const vars = { email: d.email ?? '', browser: d.browser ?? '', network: d.network ?? t('unknown') };
+      if (d.email && d.browser) return t('Unusual sign-in of {email} from a new browser ({browser}) and a new network ({network}).', vars);
+      if (d.email) return t('Unusual sign-in of {email} from a new browser and a new network ({network}).', vars);
+      if (d.browser) return t('Unusual sign-in from a new browser ({browser}) and a new network ({network}).', vars);
+      return t('Unusual sign-in from a new browser and a new network ({network}).', vars);
+    }
     case 'password_changed':
-      return d.by === 'password_reset' ? 'Your password was reset with a reset link.' : 'Your password was changed.';
+      return d.by === 'password_reset' ? t('Your password was reset with a reset link.') : t('Your password was changed.');
     case 'factor_reset':
-      return `Your second factor was reset${d.by ? ` by ${d.by}` : ''}. You set up a new one at sign-in.`;
+      return d.by
+        ? t('Your second factor was reset by {by}. You set up a new one at sign-in.', { by: d.by })
+        : t('Your second factor was reset. You set up a new one at sign-in.');
     case 'recovery_code_used':
-      return `A recovery code was used to sign in. ${d.recovery_codes_left ?? 'Some'} codes are left.`;
+      return d.recovery_codes_left !== undefined
+        ? t('A recovery code was used to sign in. {count} codes are left.', { count: d.recovery_codes_left })
+        : t('A recovery code was used to sign in. Some codes are left.');
     case 'sessions_ended':
-      return `All your sessions were ended${d.by ? ` by ${d.by}` : ''}.`;
+      return d.by ? t('All your sessions were ended by {by}.', { by: d.by }) : t('All your sessions were ended.');
     case 'alert_escalated': {
       const count = Number(d.count ?? '1');
-      const what = `${d.device ?? 'A computer'}: ${d.problem ?? 'an alert'}`;
+      const what = `${d.device ?? t('A computer')}: ${d.problem ?? t('an alert')}`;
+      if (d.minutes === undefined) {
+        return count > 1
+          ? t('{count} alerts were not acknowledged for some minutes, for example {what}.', { count, what })
+          : t('An alert was not acknowledged for some minutes: {what}.', { what });
+      }
       return count > 1
-        ? `${count} alerts were not acknowledged for ${d.minutes ?? 'some'} minutes, for example ${what}.`
-        : `An alert was not acknowledged for ${d.minutes ?? 'some'} minutes: ${what}.`;
+        ? t('{count} alerts were not acknowledged for {minutes} minutes, for example {what}.', { count, minutes: d.minutes, what })
+        : t('An alert was not acknowledged for {minutes} minutes: {what}.', { minutes: d.minutes, what });
     }
     default:
-      return 'Notice.';
+      return t('Notice.');
   }
 }
 
@@ -82,7 +98,7 @@ export function NoticeBell() {
         variant="ghost"
         size="icon"
         className="relative size-9"
-        aria-label={unread > 0 ? `Notifications, ${unread} unread` : 'Notifications'}
+        aria-label={unread > 0 ? t('Notifications, {count} unread', { count: unread }) : t('Notifications')}
         aria-expanded={open}
         onClick={() => setOpen((v) => !v)}
       >
@@ -96,25 +112,25 @@ export function NoticeBell() {
       {open && (
         <section
           className="absolute right-0 z-30 mt-2 w-80 rounded-xl border bg-card p-3 text-sm shadow-xl"
-          aria-label="Notifications"
+          aria-label={t('Notifications')}
         >
           <div className="mb-2 flex items-center justify-between">
-            <h2 className="text-sm font-semibold">Notifications</h2>
+            <h2 className="text-sm font-semibold">{t('Notifications')}</h2>
             {unread > 0 && (
               <Button size="sm" variant="ghost" onClick={markAll}>
-                Mark all read
+                {t('Mark all read')}
               </Button>
             )}
           </div>
           {items.length === 0 ? (
-            <p className="text-muted-foreground">No notices.</p>
+            <p className="text-muted-foreground">{t('No notices.')}</p>
           ) : (
             <ul className="m-0 grid max-h-80 list-none gap-2 overflow-auto p-0">
               {items.map((n) => (
                 <li key={n.id} className={`rounded-lg border p-2 ${n.readAt ? 'opacity-70' : 'bg-accent/40'}`}>
                   <p className="m-0">{describeNotice(n)}</p>
                   <time className="text-xs text-muted-foreground" dateTime={n.createdAt}>
-                    {new Date(n.createdAt).toLocaleString()}
+                    {new Date(n.createdAt).toLocaleString(locale())}
                   </time>
                 </li>
               ))}

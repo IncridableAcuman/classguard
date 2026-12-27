@@ -5,6 +5,7 @@ import { FormError } from '../components/ui/alert';
 import { Button } from '../components/ui/button';
 import { Field } from '../components/ui/field';
 import { Input } from '../components/ui/input';
+import { t } from '../i18n';
 
 /** Same rule as the server (D-194): an optional +, digits, spaces, hyphens and brackets, 5 to 32 characters. */
 const PHONE = /^\+?[0-9][0-9 ()-]{3,30}[0-9]$/;
@@ -32,7 +33,7 @@ export function WorkDetailsForm({
     setError(null);
     const phone = workPhone.trim();
     if (phone && !PHONE.test(phone)) {
-      setError('Write the phone with digits, and if needed +, spaces, hyphens or brackets (5 to 32 characters).');
+      setError(t('Write the phone with digits, and if needed +, spaces, hyphens or brackets (5 to 32 characters).'));
       return;
     }
     setBusy(true);
@@ -41,9 +42,9 @@ export function WorkDetailsForm({
     } catch (failure) {
       setError(
         failure instanceof ApiError && failure.field === 'workPhone'
-          ? 'The server refused this phone number.'
+          ? t('The server refused this phone number.')
           : failure instanceof ApiError && failure.field === 'jobTitle'
-            ? 'The job title needs at most 100 characters and no line breaks.'
+            ? t('The job title needs at most 100 characters and no line breaks.')
             : describeError(failure),
       );
     } finally {
@@ -55,17 +56,17 @@ export function WorkDetailsForm({
     <form onSubmit={onSubmit} noValidate aria-label={label}>
       <div className="grid gap-x-4 sm:grid-cols-2">
         <Field>
-          <span>Job title</span>
+          <span>{t('Job title')}</span>
           <Input
             value={jobTitle}
             onChange={(e) => setJobTitle(e.target.value)}
             maxLength={100}
-            placeholder="For example: Informatika o'qituvchisi"
+            placeholder={t("For example: Informatika o'qituvchisi")}
             disabled={disabled || busy}
           />
         </Field>
         <Field>
-          <span>Work phone</span>
+          <span>{t('Work phone')}</span>
           <Input
             type="tel"
             value={workPhone}
@@ -79,7 +80,7 @@ export function WorkDetailsForm({
       {error && <FormError>{error}</FormError>}
       <div className="flex justify-end">
         <Button type="submit" disabled={disabled || busy || !changed}>
-          {busy ? 'Saving…' : 'Save work details'}
+          {busy ? t('Saving…') : t('Save work details')}
         </Button>
       </div>
     </form>

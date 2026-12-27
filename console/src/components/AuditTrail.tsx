@@ -5,6 +5,12 @@ import { dateTime } from '../format';
 import { EmptyState, ErrorState, Loading } from './States';
 import { Card } from './ui/card';
 import { Table, TableBody, TableCell, TableHead, TableHeader, TableRow } from './ui/table';
+import { L, t } from '../i18n';
+
+const EMPTY: Record<string, string> = {
+  device: L('No audit records for this device'),
+  policy: L('No audit records for this policy'),
+};
 
 /**
  * Who changed something: the audit records with it as target (FR-AUD-003, GET /api/v1/audit-events), shown only with
@@ -14,21 +20,21 @@ export function AuditTrail({ targetId, version, subject }: { targetId: string; v
   const audit = useLoad((signal) => api.auditForTarget(targetId, signal), [targetId, version]);
   return (
     <Card as="section" className="mt-5" aria-labelledby="audit-title">
-      <h2 id="audit-title">Audit trail</h2>
+      <h2 id="audit-title">{t('Audit trail')}</h2>
       {audit.loading && !audit.data ? (
-        <Loading label="Loading audit records" />
+        <Loading label={t('Loading audit records')} />
       ) : audit.error ? (
         <ErrorState message={describeError(audit.error)} onRetry={audit.reload} />
       ) : !audit.data || audit.data.items.length === 0 ? (
-        <EmptyState title={`No audit records for this ${subject}`} />
+        <EmptyState title={EMPTY[subject] ? t(EMPTY[subject]) : t('No audit records for this {subject}', { subject })} />
       ) : (
         <Table>
           <TableHeader>
             <TableRow>
-              <TableHead scope="col">Time</TableHead>
-              <TableHead scope="col">Action</TableHead>
-              <TableHead scope="col">Actor</TableHead>
-              <TableHead scope="col">Result</TableHead>
+              <TableHead scope="col">{t('Time')}</TableHead>
+              <TableHead scope="col">{t('Action')}</TableHead>
+              <TableHead scope="col">{t('Actor')}</TableHead>
+              <TableHead scope="col">{t('Result')}</TableHead>
             </TableRow>
           </TableHeader>
           <TableBody>

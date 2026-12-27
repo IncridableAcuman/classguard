@@ -19,6 +19,7 @@ import { Field } from '../components/ui/field';
 import { Input } from '../components/ui/input';
 import { PageHeader } from '../components/ui/page-header';
 import { Table, TableBody, TableCell, TableHead, TableHeader, TableRow } from '../components/ui/table';
+import { L, t } from '../i18n';
 
 /** The scope that GET /api/v1/me carries since D-186: identities only. */
 interface MeScope {
@@ -28,18 +29,18 @@ interface MeScope {
 }
 
 const ACTION_LABEL: Record<string, string> = {
-  'signin.succeeded': 'Signed in',
-  'signin.failed': 'Sign-in failed',
-  'signin.wait_started': 'Sign-in paused after failures',
-  'signout.completed': 'Signed out',
-  'session.ended': 'Session ended',
-  'user.sessions_ended': 'Signed out everywhere by an administrator',
-  'access.known_browser_ended': 'Remembered browser forgotten',
-  'access.unusual_sign_in': 'Unusual sign-in',
+  'signin.succeeded': L('Signed in'),
+  'signin.failed': L('Sign-in failed'),
+  'signin.wait_started': L('Sign-in paused after failures'),
+  'signout.completed': L('Signed out'),
+  'session.ended': L('Session ended'),
+  'user.sessions_ended': L('Signed out everywhere by an administrator'),
+  'access.known_browser_ended': L('Remembered browser forgotten'),
+  'access.unusual_sign_in': L('Unusual sign-in'),
 };
 
 function actionLabel(action: string): string {
-  return ACTION_LABEL[action] ?? action.replace(/[._]/g, ' ');
+  return ACTION_LABEL[action] ? t(ACTION_LABEL[action]) : action.replace(/[._]/g, ' ');
 }
 
 /**
@@ -53,22 +54,22 @@ export function ProfilePage() {
   const branches = useLoad((signal) => (limited ? api.branches(signal).then((a) => a.items) : Promise.resolve([])), [limited]);
   if (!me) return null;
 
-  let where = 'Whole organization';
+  let where = t('Whole organization');
   if (limited) {
     const names: string[] = [];
     for (const b of branches.data ?? []) {
       if (scope.branches.includes(b.id)) names.push(b.name);
       for (const r of b.rooms) if (scope.rooms.includes(r.id)) names.push(`${r.name} (${b.name})`);
     }
-    where = names.length > 0 ? names.join(', ') : `${scope.branches.length + scope.rooms.length} places`;
+    where = names.length > 0 ? names.join(', ') : t('{count} places', { count: scope.branches.length + scope.rooms.length });
   }
 
   return (
     <section aria-labelledby="profile-title">
       <PageHeader>
         <div>
-          <h1 id="profile-title">Profile</h1>
-          <p className="text-muted-foreground">Your account, your password and where you are signed in.</p>
+          <h1 id="profile-title">{t('Profile')}</h1>
+          <p className="text-muted-foreground">{t('Your account, your password and where you are signed in.')}</p>
         </div>
       </PageHeader>
 
@@ -85,13 +86,13 @@ export function ProfilePage() {
           </div>
           <Badge variant="info" className="self-start sm:self-end">
             <ShieldCheck aria-hidden="true" />
-            {ROLE_LABEL[me.role] ?? me.role}
+            {t(ROLE_LABEL[me.role] ?? me.role)}
           </Badge>
         </div>
         <dl className="m-0 grid grid-cols-1 gap-px border-t bg-border text-sm sm:grid-cols-3">
-          <Fact icon={Building2} label="Organization" value={me.organization?.name ?? 'Platform'} />
-          <Fact icon={MapPin} label="Works in" value={where} />
-          <Fact icon={Clock} label="This session ends" value={dateTime(me.sessionEndsAt)} />
+          <Fact icon={Building2} label={t('Organization')} value={me.organization?.name ?? t('Platform')} />
+          <Fact icon={MapPin} label={t('Works in')} value={where} />
+          <Fact icon={Clock} label={t('This session ends')} value={dateTime(me.sessionEndsAt)} />
         </dl>
       </Card>
 
@@ -99,16 +100,15 @@ export function ProfilePage() {
         <PasswordCard />
         <Card as="section" aria-labelledby="factor-title">
           <CardHeader className="mb-2">
-            <h2 id="factor-title">Second factor</h2>
-            <Badge variant="outline">Coming</Badge>
+            <h2 id="factor-title">{t('Second factor')}</h2>
+            <Badge variant="outline">{t('Coming')}</Badge>
           </CardHeader>
           <CardDescription>
-            A code from an authenticator app at sign-in. Registering it, new recovery codes and its state appear here
-            once the server offers them.
+            {t('A code from an authenticator app at sign-in. Registering it, new recovery codes and its state appear here once the server offers them.')}
           </CardDescription>
           <div className="mt-4 flex items-center gap-3 rounded-lg border border-dashed p-3 text-sm text-muted-foreground">
             <Smartphone className="size-5" aria-hidden="true" />
-            Not available in this version yet.
+            {t('Not available in this version yet.')}
           </div>
         </Card>
       </div>
@@ -127,22 +127,22 @@ function WorkDetailsCard() {
   return (
     <Card as="section" className="mt-5" aria-labelledby="work-title">
       <CardHeader className="mb-2">
-        <h2 id="work-title">Work details</h2>
+        <h2 id="work-title">{t('Work details')}</h2>
         <Briefcase className="size-4 text-muted-foreground" aria-hidden="true" />
       </CardHeader>
-      <CardDescription className="mb-4">Shown to your colleagues in the employee directory.</CardDescription>
+      <CardDescription className="mb-4">{t('Shown to your colleagues in the employee directory.')}</CardDescription>
       {details.loading && !details.data ? (
-        <Loading label="Loading work details" />
+        <Loading label={t('Loading work details')} />
       ) : details.error ? (
         <ErrorState message={describeError(details.error)} onRetry={details.reload} />
       ) : (
         <WorkDetailsForm
           key={details.data!.revision}
           details={details.data!}
-          label="Work details"
+          label={t('Work details')}
           onSave={async (jobTitle, workPhone) => {
             details.replace(await detailsApi.changeOwn(jobTitle, workPhone));
-            toast('success', 'Work details saved.');
+            toast('success', t('Work details saved.'));
           }}
         />
       )}
@@ -176,29 +176,29 @@ function PasswordCard() {
     event.preventDefault();
     setError(null);
     if (!current || !next) {
-      setError('Enter your current and your new password.');
+      setError(t('Enter your current and your new password.'));
       return;
     }
     if (next.length < 12 || next.length > 128) {
-      setError('The new password needs 12 to 128 characters.');
+      setError(t('The new password needs 12 to 128 characters.'));
       return;
     }
     if (next !== again) {
-      setError('The two new passwords differ.');
+      setError(t('The two new passwords differ.'));
       return;
     }
     setBusy(true);
     try {
       await usersApi.changePassword(current, next);
-      toast('success', 'Password changed. Every session ended; sign in with the new password.');
+      toast('success', t('Password changed. Every session ended; sign in with the new password.'));
       reload();
     } catch (failure) {
       setCurrent('');
       setError(
         failure instanceof ApiError && failure.field === 'currentPassword'
-          ? 'The current password is wrong.'
+          ? t('The current password is wrong.')
           : failure instanceof ApiError && failure.field === 'newPassword'
-            ? 'The server refused the new password: it is too short, too long or too common.'
+            ? t('The server refused the new password: it is too short, too long or too common.')
             : describeError(failure),
       );
       setBusy(false);
@@ -208,29 +208,29 @@ function PasswordCard() {
   return (
     <Card as="section" aria-labelledby="password-title">
       <CardHeader className="mb-2">
-        <h2 id="password-title">Password</h2>
+        <h2 id="password-title">{t('Password')}</h2>
         <KeyRound className="size-4 text-muted-foreground" aria-hidden="true" />
       </CardHeader>
-      <CardDescription className="mb-4">At least 12 characters and not a common password. All your sessions end.</CardDescription>
-      <form onSubmit={onSubmit} noValidate aria-label="Change password">
+      <CardDescription className="mb-4">{t('At least 12 characters and not a common password. All your sessions end.')}</CardDescription>
+      <form onSubmit={onSubmit} noValidate aria-label={t('Change password')}>
         <Field>
-          <span>Current password</span>
+          <span>{t('Current password')}</span>
           <Input type="password" autoComplete="current-password" value={current} onChange={(e) => setCurrent(e.target.value)} />
         </Field>
         <div className="grid gap-x-4 sm:grid-cols-2">
           <Field>
-            <span>New password</span>
+            <span>{t('New password')}</span>
             <Input type="password" autoComplete="new-password" value={next} onChange={(e) => setNext(e.target.value)} maxLength={128} />
           </Field>
           <Field>
-            <span>New password again</span>
+            <span>{t('New password again')}</span>
             <Input type="password" autoComplete="new-password" value={again} onChange={(e) => setAgain(e.target.value)} maxLength={128} />
           </Field>
         </div>
         {error && <FormError>{error}</FormError>}
         <div className="flex justify-end">
           <Button type="submit" disabled={busy}>
-            {busy ? 'Changing…' : 'Change password'}
+            {busy ? t('Changing…') : t('Change password')}
           </Button>
         </div>
       </form>
@@ -257,7 +257,7 @@ function Sessions() {
         reload();
         return;
       }
-      toast('success', 'Session ended.');
+      toast('success', t('Session ended.'));
       setVersion((v) => v + 1);
     } catch (failure) {
       setError(describeError(failure));
@@ -271,7 +271,7 @@ function Sessions() {
     setError(null);
     try {
       const answer = await usersApi.endOtherSessions();
-      toast('success', answer.ended === 1 ? '1 other session ended.' : `${answer.ended} other sessions ended.`);
+      toast('success', answer.ended === 1 ? t('1 other session ended.') : t('{count} other sessions ended.', { count: answer.ended }));
       setVersion((v) => v + 1);
     } catch (failure) {
       setError(describeError(failure));
@@ -284,17 +284,17 @@ function Sessions() {
     <Card as="section" className="mt-5" aria-labelledby="sessions-title">
       <CardHeader>
         <div>
-          <h2 id="sessions-title">Where you are signed in</h2>
-          <CardDescription className="mt-1">End a session you do not recognize, then change your password.</CardDescription>
+          <h2 id="sessions-title">{t('Where you are signed in')}</h2>
+          <CardDescription className="mt-1">{t('End a session you do not recognize, then change your password.')}</CardDescription>
         </div>
         <Button variant="outline" onClick={endOthers} disabled={others === 0 || busy !== null}>
           <LogOut aria-hidden="true" />
-          {busy === 'others' ? 'Ending…' : 'End all other sessions'}
+          {busy === 'others' ? t('Ending…') : t('End all other sessions')}
         </Button>
       </CardHeader>
       {error && <FormError>{error}</FormError>}
       {list.loading && !list.data ? (
-        <Loading label="Loading sessions" />
+        <Loading label={t('Loading sessions')} />
       ) : list.error ? (
         <ErrorState message={describeError(list.error)} onRetry={list.reload} />
       ) : (
@@ -309,22 +309,25 @@ function Sessions() {
               </span>
               <span className="min-w-0 flex-1 text-sm">
                 <span className="flex items-center gap-2 font-medium">
-                  {s.browser ?? 'Unknown browser'}
-                  {s.current && <Badge variant="info">This browser</Badge>}
+                  {s.browser ?? t('Unknown browser')}
+                  {s.current && <Badge variant="info">{t('This browser')}</Badge>}
                 </span>
                 <span className="block text-xs text-muted-foreground">
-                  {s.networkAddress ?? 'Address not recorded'} · started {dateTime(s.startedAt)} · last active{' '}
-                  {dateTime(s.lastActivityAt)}
+                  {t('{address} · started {started} · last active {active}', {
+                    address: s.networkAddress ?? t('Address not recorded'),
+                    started: dateTime(s.startedAt),
+                    active: dateTime(s.lastActivityAt),
+                  })}
                 </span>
               </span>
               <Button
                 variant="outline"
                 size="sm"
                 disabled={busy !== null}
-                aria-label={s.current ? 'Sign out of this browser' : `End session in ${s.browser ?? 'unknown browser'}`}
+                aria-label={s.current ? t('Sign out of this browser') : t('End session in {browser}', { browser: s.browser ?? t('unknown browser') })}
                 onClick={() => end(s.id, s.current)}
               >
-                {busy === s.id ? 'Ending…' : s.current ? 'Sign out' : 'End'}
+                {busy === s.id ? t('Ending…') : s.current ? t('Sign out') : t('End')}
               </Button>
             </li>
           ))}
@@ -342,28 +345,28 @@ function SignIns() {
     <Card as="section" className="mt-5" aria-labelledby="signins-title">
       <CardHeader>
         <div>
-          <h2 id="signins-title">Sign-in history</h2>
-          <CardDescription className="mt-1">Your last 100 sign-ins, sign-outs and refusals.</CardDescription>
+          <h2 id="signins-title">{t('Sign-in history')}</h2>
+          <CardDescription className="mt-1">{t('Your last 100 sign-ins, sign-outs and refusals.')}</CardDescription>
         </div>
       </CardHeader>
       {list.loading && !list.data ? (
-        <Loading label="Loading sign-in history" />
+        <Loading label={t('Loading sign-in history')} />
       ) : list.error ? (
         <ErrorState message={describeError(list.error)} onRetry={list.reload} />
       ) : items.length === 0 ? (
-        <EmptyState title="No sign-ins recorded" />
+        <EmptyState title={t('No sign-ins recorded')} />
       ) : (
         <>
           {items.some((e) => e.action === 'access.unusual_sign_in') && (
-            <Alert variant="warning">An unusual sign-in is recorded. If it was not you, change your password now.</Alert>
+            <Alert variant="warning">{t('An unusual sign-in is recorded. If it was not you, change your password now.')}</Alert>
           )}
           <Table wrapClassName="shadow-none">
             <TableHeader>
               <TableRow>
-                <TableHead scope="col">Time</TableHead>
-                <TableHead scope="col">Event</TableHead>
-                <TableHead scope="col">Address</TableHead>
-                <TableHead scope="col">Result</TableHead>
+                <TableHead scope="col">{t('Time')}</TableHead>
+                <TableHead scope="col">{t('Event')}</TableHead>
+                <TableHead scope="col">{t('Address')}</TableHead>
+                <TableHead scope="col">{t('Result')}</TableHead>
               </TableRow>
             </TableHeader>
             <TableBody>

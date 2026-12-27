@@ -9,6 +9,7 @@ import { Alert, FormError } from '../components/ui/alert';
 import { Button } from '../components/ui/button';
 import { Field } from '../components/ui/field';
 import { Input } from '../components/ui/input';
+import { t } from '../i18n';
 
 type Step = 'register_factor' | 'verify_factor';
 
@@ -40,7 +41,7 @@ export function SecondStepForm({ step, onRestart }: { step: Step; onRestart: (me
 
   function refused(failure: unknown) {
     if (failure instanceof ApiError && failure.code === 'sign_in_refused') {
-      onRestart('The sign-in step has ended (5 minutes or too many wrong codes). Sign in again.');
+      onRestart(t('The sign-in step has ended (5 minutes or too many wrong codes). Sign in again.'));
     } else {
       setMessage(describeError(failure));
     }
@@ -50,8 +51,8 @@ export function SecondStepForm({ step, onRestart }: { step: Step; onRestart: (me
     event.preventDefault();
     const typed = code.trim();
     if (!typed) {
-      setMessage(step === 'register_factor' ? 'Enter the 6-digit code from your authenticator app.'
-        : 'Enter the 6-digit code from your authenticator app or one recovery code.');
+      setMessage(step === 'register_factor' ? t('Enter the 6-digit code from your authenticator app.')
+        : t('Enter the 6-digit code from your authenticator app or one recovery code.'));
       return;
     }
     setBusy(true);
@@ -84,46 +85,44 @@ export function SecondStepForm({ step, onRestart }: { step: Step; onRestart: (me
         {step === 'register_factor' ? <Smartphone aria-hidden="true" /> : <ShieldCheck aria-hidden="true" />}
       </span>
       <h1 id="factor-step-title" className="text-3xl">
-        {step === 'register_factor' ? 'Set up your authenticator' : 'Second factor'}
+        {step === 'register_factor' ? t('Set up your authenticator') : t('Second factor')}
       </h1>
       {step === 'register_factor' ? (
         <>
           <p className="text-muted-foreground mb-4 text-sm">
-            ClassGuard needs a second factor for every account. Add this key to an authenticator app (for example
-            Google Authenticator, Microsoft Authenticator or Aegis), then enter the 6-digit code it shows.
+            {t('ClassGuard needs a second factor for every account. Add this key to an authenticator app (for example Google Authenticator, Microsoft Authenticator or Aegis), then enter the 6-digit code it shows.')}
           </p>
           {registration ? (
             <div className="mb-4 rounded-xl border bg-muted/40 p-4">
-              <p className="mb-1 text-xs font-medium text-muted-foreground">Setup key</p>
+              <p className="mb-1 text-xs font-medium text-muted-foreground">{t('Setup key')}</p>
               <p className="font-mono text-base tracking-wider break-all" data-testid="factor-secret">
                 {registration.secret.match(/.{1,4}/g)?.join(' ')}
               </p>
               <div className="mt-3 flex flex-wrap gap-2">
-                <CopyButton text={registration.secret} label="Copy key" />
+                <CopyButton text={registration.secret} label={t('Copy key')} />
                 <Button asChild size="sm" variant="outline">
-                  <a href={registration.otpauthUri}>Open in authenticator app</a>
+                  <a href={registration.otpauthUri}>{t('Open in authenticator app')}</a>
                 </Button>
               </div>
               <p className="mt-3 text-xs text-muted-foreground">
-                Choose &quot;time-based&quot;, 6 digits, every 30 seconds. Keep this key secret; it is shown only now.
+                {t('Choose "time-based", 6 digits, every 30 seconds. Keep this key secret; it is shown only now.')}
               </p>
             </div>
           ) : (
             !message && (
               <p className="mb-4 flex items-center gap-2 text-sm text-muted-foreground" role="status">
-                <LoaderCircle className="size-4 animate-spin" aria-hidden="true" /> Preparing a new key…
+                <LoaderCircle className="size-4 animate-spin" aria-hidden="true" /> {t('Preparing a new key…')}
               </p>
             )
           )}
         </>
       ) : (
         <p className="text-muted-foreground mb-6 text-sm">
-          Enter the current code from your authenticator app. Without your phone, enter one of your recovery codes; each
-          works only once.
+          {t('Enter the current code from your authenticator app. Without your phone, enter one of your recovery codes; each works only once.')}
         </p>
       )}
       <Field>
-        <span>{step === 'register_factor' ? 'Code from the app' : 'Code or recovery code'}</span>
+        <span>{step === 'register_factor' ? t('Code from the app') : t('Code or recovery code')}</span>
         <Input
           name="code"
           autoComplete="one-time-code"
@@ -137,10 +136,10 @@ export function SecondStepForm({ step, onRestart }: { step: Step; onRestart: (me
       {message && <FormError>{message}</FormError>}
       <Button className="mt-2 h-10 w-full" type="submit" disabled={busy || (step === 'register_factor' && !registration)}>
         {busy && <LoaderCircle className="animate-spin" aria-hidden="true" />}
-        {busy ? 'Checking…' : step === 'register_factor' ? 'Confirm and sign in' : 'Sign in'}
+        {busy ? t('Checking…') : step === 'register_factor' ? t('Confirm and sign in') : t('Sign in')}
       </Button>
       <Button className="mt-3" type="button" variant="ghost" onClick={() => onRestart(null)} disabled={busy}>
-        <ArrowLeft aria-hidden="true" /> Back to password
+        <ArrowLeft aria-hidden="true" /> {t('Back to password')}
       </Button>
     </motion.form>
   );
@@ -176,32 +175,32 @@ function RecoveryCodes({ codes, onContinue }: { codes: string[]; onContinue: () 
         <KeyRound aria-hidden="true" />
       </span>
       <h1 id="recovery-title" className="text-3xl">
-        Save your recovery codes
+        {t('Save your recovery codes')}
       </h1>
       <p className="text-muted-foreground mb-4 text-sm">
-        If you lose your phone, each of these codes signs you in once. They are shown only now; store them somewhere safe.
+        {t('If you lose your phone, each of these codes signs you in once. They are shown only now; store them somewhere safe.')}
       </p>
-      <ol className="m-0 mb-4 grid list-none grid-cols-2 gap-2 rounded-xl border bg-muted/40 p-4 font-mono text-sm" aria-label="Recovery codes">
+      <ol className="m-0 mb-4 grid list-none grid-cols-2 gap-2 rounded-xl border bg-muted/40 p-4 font-mono text-sm" aria-label={t('Recovery codes')}>
         {codes.map((c) => (
           <li key={c}>{c}</li>
         ))}
       </ol>
       <div className="mb-4 flex gap-2">
-        <CopyButton text={codes.join('\n')} label="Copy all" />
+        <CopyButton text={codes.join('\n')} label={t('Copy all')} />
         <Button size="sm" variant="outline" onClick={download}>
-          Download
+          {t('Download')}
         </Button>
       </div>
       <label className="mb-4 flex items-start gap-2 text-sm">
         <input type="checkbox" className="mt-0.5" checked={saved} onChange={(e) => setSaved(e.target.checked)} />
-        I have saved these codes.
+        {t('I have saved these codes.')}
       </label>
       {message && <FormError>{message}</FormError>}
       <Button className="h-10 w-full" onClick={next} disabled={!saved || busy}>
-        Continue to the console
+        {t('Continue to the console')}
       </Button>
       <Alert as="p" className="mt-4">
-        Recovery codes can be replaced later in your profile.
+        {t('Recovery codes can be replaced later in your profile.')}
       </Alert>
     </section>
   );
@@ -218,7 +217,7 @@ function CopyButton({ text, label }: { text: string; label: string }) {
       }}
     >
       {copied ? <Check aria-hidden="true" /> : <Copy aria-hidden="true" />}
-      {copied ? 'Copied' : label}
+      {copied ? t('Copied') : label}
     </Button>
   );
 }

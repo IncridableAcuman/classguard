@@ -6,6 +6,7 @@ import { FormError } from './ui/alert';
 import { Button } from './ui/button';
 import { Field } from './ui/field';
 import { Input } from './ui/input';
+import { t } from '../i18n';
 
 /**
  * Verification "V" of the own session (FR-IAM-005, D-181 Q5). When a route answers 403 verification_required, this
@@ -59,7 +60,7 @@ export function VerifyDialog({ onDone }: { onDone: (verified: boolean) => void }
     event.preventDefault();
     const typed = code.replace(/\s/g, '');
     if (!/^\d{6}$/.test(typed)) {
-      setMessage('Enter the 6-digit code from your authenticator app.');
+      setMessage(t('Enter the 6-digit code from your authenticator app.'));
       return;
     }
     setBusy(true);
@@ -80,13 +81,13 @@ export function VerifyDialog({ onDone }: { onDone: (verified: boolean) => void }
   }
 
   return (
-    <Dialog title="Confirm it is you" onClose={() => onDone(false)} busy={busy}>
+    <Dialog title={t('Confirm it is you')} onClose={() => onDone(false)} busy={busy}>
       <form onSubmit={onSubmit} noValidate>
         <p className="text-muted-foreground">
-          This action needs a recent second-factor check. Enter the current code from your authenticator app.
+          {t('This action needs a recent second-factor check. Enter the current code from your authenticator app.')}
         </p>
         <Field>
-          <span>Authenticator code</span>
+          <span>{t('Authenticator code')}</span>
           <Input
             name="code"
             inputMode="numeric"
@@ -100,10 +101,10 @@ export function VerifyDialog({ onDone }: { onDone: (verified: boolean) => void }
         {message && <FormError>{message}</FormError>}
         <div className="mt-2 flex justify-end gap-2">
           <Button type="button" variant="outline" onClick={() => onDone(false)} disabled={busy}>
-            Cancel
+            {t('Cancel')}
           </Button>
           <Button type="submit" disabled={busy}>
-            {busy ? 'Checking…' : 'Confirm'}
+            {busy ? t('Checking…') : t('Confirm')}
           </Button>
         </div>
       </form>

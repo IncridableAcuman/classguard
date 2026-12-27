@@ -1,4 +1,5 @@
 import { useId, useState } from 'react';
+import { t } from '../i18n';
 
 export interface LineSeries<P> {
   name: string;
@@ -64,7 +65,7 @@ export function LineChart<P>({ title, points, at, label, series, format, max }: 
     <figure className="m-0" aria-labelledby={`${id}-t`}>
       <figcaption id={`${id}-t`} className="text-sm font-medium">{title}</figcaption>
       {series.length > 1 && (
-        <ul className="mt-1 flex flex-wrap gap-4 text-xs text-muted-foreground" aria-label="Legend">
+        <ul className="mt-1 flex flex-wrap gap-4 text-xs text-muted-foreground" aria-label={t('Legend')}>
           {series.map((s) => (
             <li key={s.name} className="flex items-center gap-1.5">
               <svg width="14" height="4" aria-hidden="true"><line x1="0" y1="2" x2="14" y2="2" stroke={s.color} strokeWidth="2" strokeLinecap="round" /></svg>
@@ -118,11 +119,11 @@ export function LineChart<P>({ title, points, at, label, series, format, max }: 
         )}
       </div>
       <details className="mt-1 text-xs">
-        <summary className="cursor-pointer text-muted-foreground">Show as table</summary>
+        <summary className="cursor-pointer text-muted-foreground">{t('Show as table')}</summary>
         <table className="mt-1 w-full">
           <thead>
             <tr>
-              <th scope="col" className="text-left">Day</th>
+              <th scope="col" className="text-left">{t('Day')}</th>
               {series.map((s) => <th key={s.name} scope="col" className="text-right">{s.name}</th>)}
             </tr>
           </thead>

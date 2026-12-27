@@ -1,6 +1,7 @@
 import type { Connection, DeviceState } from '../api/types';
 import { connectionLabel, stateLabel } from '../format';
 import { Badge, type BadgeProps } from './ui/badge';
+import { t } from '../i18n';
 
 type Variant = NonNullable<BadgeProps['variant']>;
 
@@ -35,8 +36,8 @@ export function ConnectionBadge({ connection, stale }: { connection: Connection;
         {connectionLabel(connection)}
       </Badge>
       {stale && (
-        <Badge variant="warning" title="No contact for more than 30 days">
-          Stale
+        <Badge variant="warning" title={t('No contact for more than 30 days')}>
+          {t('Stale')}
         </Badge>
       )}
     </span>

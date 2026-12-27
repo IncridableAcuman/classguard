@@ -1,0 +1,260 @@
+import type { Part } from '../types';
+
+/**
+ * Shared components (States, Pager, Toasts, VerifyDialog, Badges, AuditTrail, AuditChain, NoticeBell, AlertIndicator,
+ * LineChart, Logo) and the policy and group text helpers (policyText.ts, groupName.ts).
+ */
+const part: Part = {
+  uz: {
+    // States, Pager, Toasts
+    Loading: 'Yuklanmoqda',
+    'Could not load': "Yuklab bo'lmadi",
+    'Try again': 'Qayta urinish',
+    Pages: 'Sahifalar',
+    Previous: 'Oldingi',
+    'Page {page}': '{page}-sahifa',
+    Next: 'Keyingi',
+    Notifications: 'Bildirishnomalar',
+    'Dismiss notification': 'Bildirishnomani yopish',
+
+    // Verification dialog
+    'Enter the 6-digit code from your authenticator app.': 'Autentifikator ilovasidagi 6 xonali kodni kiriting.',
+    'Confirm it is you': 'Bu siz ekanligingizni tasdiqlang',
+    'This action needs a recent second-factor check. Enter the current code from your authenticator app.':
+      "Bu amal uchun ikkinchi bosqich yaqinda tekshirilgan bo'lishi kerak. Autentifikator ilovasidagi joriy kodni kiriting.",
+    'Authenticator code': 'Autentifikator kodi',
+    Cancel: 'Bekor qilish',
+    'Checking…': 'Tekshirilmoqda…',
+    Confirm: 'Tasdiqlash',
+
+    // Badges
+    'No contact for more than 30 days': "30 kundan ortiq aloqa yo'q",
+    Stale: 'Eskirgan',
+
+    // Audit trail and chain
+    'No audit records for this device': "Bu qurilma uchun audit yozuvlari yo'q",
+    'No audit records for this policy': "Bu siyosat uchun audit yozuvlari yo'q",
+    'No audit records for this {subject}': "Bu {subject} uchun audit yozuvlari yo'q",
+    'Audit trail': 'Audit tarixi',
+    'Loading audit records': 'Audit yozuvlari yuklanmoqda',
+    Time: 'Vaqt',
+    Action: 'Amal',
+    Actor: 'Bajaruvchi',
+    Result: 'Natija',
+    'Audit chain value': 'Audit zanjiri qiymati',
+    'Loading the audit chain value': 'Audit zanjiri qiymati yuklanmoqda',
+    'Every record is linked to the one before. Copy this value now and then and keep it outside ClassGuard: if an older record is ever changed or removed, the value will no longer match.':
+      "Har bir yozuv oldingisiga bog'langan. Bu qiymatni vaqti-vaqti bilan nusxalab, ClassGuard'dan tashqarida saqlang: agar eski yozuv o'zgartirilsa yoki o'chirilsa, qiymat endi mos kelmaydi.",
+    Position: 'Pozitsiya',
+    'newest record {time}': 'eng yangi yozuv: {time}',
+    'Copy value': 'Qiymatni nusxalash',
+    'Copied.': 'Nusxalandi.',
+    'The daily check has not run in the last two days.': "Kunlik tekshiruv so'nggi ikki kunda bajarilmadi.",
+    'The last check found a problem in the audit records.': "Oxirgi tekshiruv audit yozuvlarida muammo topdi.",
+    'Chain values are not saved outside the database (classguard.audit.anchor-directory).':
+      "Zanjir qiymatlari ma'lumotlar bazasidan tashqarida saqlanmayapti (classguard.audit.anchor-directory).",
+    'The last save of chain values outside the database failed.':
+      "Zanjir qiymatlarini ma'lumotlar bazasidan tashqarida oxirgi saqlash muvaffaqiyatsiz bo'ldi.",
+    'Audit chain check': 'Audit zanjirini tekshirish',
+    'Loading the audit check': 'Audit tekshiruvi yuklanmoqda',
+    'Last check {time}:': 'Oxirgi tekshiruv {time}:',
+    passed: "muvaffaqiyatli o'tdi",
+    failed: 'muvaffaqiyatsiz',
+    '{chains} chains, {records} records, {compared} outside values compared':
+      "{chains} ta zanjir, {records} ta yozuv, {compared} ta tashqi qiymat solishtirildi",
+    'No check has run yet.': "Hali birorta tekshiruv bajarilmagan.",
+    'Last outside save: {time}': 'Oxirgi tashqi saqlash: {time}',
+    never: 'hech qachon',
+    'Problems found': 'Topilgan muammolar',
+
+    // Notices
+    unknown: "noma'lum",
+    'Unusual sign-in of {email} from a new browser ({browser}) and a new network ({network}).':
+      "{email} hisobiga yangi brauzer ({browser}) va yangi tarmoqdan ({network}) g'ayrioddiy kirish.",
+    'Unusual sign-in of {email} from a new browser and a new network ({network}).':
+      "{email} hisobiga yangi brauzer va yangi tarmoqdan ({network}) g'ayrioddiy kirish.",
+    'Unusual sign-in from a new browser ({browser}) and a new network ({network}).':
+      "Yangi brauzer ({browser}) va yangi tarmoqdan ({network}) g'ayrioddiy kirish.",
+    'Unusual sign-in from a new browser and a new network ({network}).':
+      "Yangi brauzer va yangi tarmoqdan ({network}) g'ayrioddiy kirish.",
+    'Your password was reset with a reset link.': 'Parolingiz tiklash havolasi orqali tiklandi.',
+    'Your password was changed.': "Parolingiz o'zgartirildi.",
+    'Your second factor was reset by {by}. You set up a new one at sign-in.':
+      "Ikkinchi bosqichingiz {by} tomonidan bekor qilindi. Kirishda yangisini sozlaysiz.",
+    'Your second factor was reset. You set up a new one at sign-in.':
+      'Ikkinchi bosqichingiz bekor qilindi. Kirishda yangisini sozlaysiz.',
+    'A recovery code was used to sign in. {count} codes are left.':
+      'Kirish uchun tiklash kodi ishlatildi. {count} ta kod qoldi.',
+    'A recovery code was used to sign in. Some codes are left.':
+      'Kirish uchun tiklash kodi ishlatildi. Bir nechta kod qoldi.',
+    'All your sessions were ended by {by}.': 'Barcha seanslaringiz {by} tomonidan tugatildi.',
+    'All your sessions were ended.': 'Barcha seanslaringiz tugatildi.',
+    'A computer': 'Kompyuter',
+    'an alert': 'ogohlantirish',
+    '{count} alerts were not acknowledged for some minutes, for example {what}.':
+      "{count} ta ogohlantirish bir necha daqiqa davomida qabul qilinmadi, masalan, {what}.",
+    'An alert was not acknowledged for some minutes: {what}.':
+      'Ogohlantirish bir necha daqiqa davomida qabul qilinmadi: {what}.',
+    '{count} alerts were not acknowledged for {minutes} minutes, for example {what}.':
+      "{count} ta ogohlantirish {minutes} daqiqa davomida qabul qilinmadi, masalan, {what}.",
+    'An alert was not acknowledged for {minutes} minutes: {what}.':
+      'Ogohlantirish {minutes} daqiqa davomida qabul qilinmadi: {what}.',
+    'Notice.': 'Bildirishnoma.',
+    'Notifications, {count} unread': "Bildirishnomalar, {count} ta o'qilmagan",
+    'Mark all read': "Hammasini o'qilgan deb belgilash",
+    'No notices.': "Bildirishnomalar yo'q.",
+    '1 new alert': '1 ta yangi ogohlantirish',
+    '{count} new alerts': '{count} ta yangi ogohlantirish',
+
+    // Line chart, logo
+    Legend: 'Izoh',
+    'Show as table': "Jadval ko'rinishida",
+    Day: 'Kun',
+    Console: 'Konsol',
+
+    // Policy and group texts
+    Firewall: 'Tarmoqlararo ekran',
+    'Screen lock': 'Ekranni qulflash',
+    'Not managed': 'Boshqarilmaydi',
+    On: 'Yoqilgan',
+    'After {count} min': '{count} daqiqadan keyin',
+    'Firewall on': 'Tarmoqlararo ekran yoqilgan',
+    'Screen lock after {count} min': 'Ekran {count} daqiqadan keyin qulflanadi',
+    'No settings': "Sozlamalar yo'q",
+    'Enter a name.': 'Nomini kiriting.',
+    'Remove the spaces at the start or end.': "Boshidagi yoki oxiridagi bo'sh joylarni olib tashlang.",
+    'The name can have at most 100 characters.': "Nom ko'pi bilan 100 ta belgidan iborat bo'lishi mumkin.",
+    'The name cannot contain control characters.': "Nomda boshqaruv belgilari bo'lishi mumkin emas.",
+    'Enter whole minutes from 1 to 60, or leave empty.': "1 dan 60 gacha butun daqiqalarni kiriting yoki bo'sh qoldiring.",
+  },
+  ru: {
+    Loading: 'Загрузка',
+    'Could not load': 'Не удалось загрузить',
+    'Try again': 'Повторить',
+    Pages: 'Страницы',
+    Previous: 'Назад',
+    'Page {page}': 'Страница {page}',
+    Next: 'Далее',
+    Notifications: 'Уведомления',
+    'Dismiss notification': 'Закрыть уведомление',
+
+    'Enter the 6-digit code from your authenticator app.': 'Введите 6-значный код из приложения-аутентификатора.',
+    'Confirm it is you': 'Подтвердите, что это вы',
+    'This action needs a recent second-factor check. Enter the current code from your authenticator app.':
+      'Для этого действия нужна недавняя проверка второго фактора. Введите текущий код из приложения-аутентификатора.',
+    'Authenticator code': 'Код аутентификатора',
+    Cancel: 'Отмена',
+    'Checking…': 'Проверка…',
+    Confirm: 'Подтвердить',
+
+    'No contact for more than 30 days': 'Нет связи более 30 дней',
+    Stale: 'Устарело',
+
+    'No audit records for this device': 'Для этого устройства нет записей аудита',
+    'No audit records for this policy': 'Для этой политики нет записей аудита',
+    'No audit records for this {subject}': 'Нет записей аудита для объекта «{subject}»',
+    'Audit trail': 'История аудита',
+    'Loading audit records': 'Загрузка записей аудита',
+    Time: 'Время',
+    Action: 'Действие',
+    Actor: 'Исполнитель',
+    Result: 'Результат',
+    'Audit chain value': 'Значение цепочки аудита',
+    'Loading the audit chain value': 'Загрузка значения цепочки аудита',
+    'Every record is linked to the one before. Copy this value now and then and keep it outside ClassGuard: if an older record is ever changed or removed, the value will no longer match.':
+      'Каждая запись связана с предыдущей. Время от времени копируйте это значение и храните его вне ClassGuard: если старую запись изменят или удалят, значение перестанет совпадать.',
+    Position: 'Позиция',
+    'newest record {time}': 'последняя запись {time}',
+    'Copy value': 'Скопировать значение',
+    'Copied.': 'Скопировано.',
+    'The daily check has not run in the last two days.': 'Ежедневная проверка не выполнялась последние два дня.',
+    'The last check found a problem in the audit records.': 'Последняя проверка обнаружила проблему в записях аудита.',
+    'Chain values are not saved outside the database (classguard.audit.anchor-directory).':
+      'Значения цепочки не сохраняются вне базы данных (classguard.audit.anchor-directory).',
+    'The last save of chain values outside the database failed.':
+      'Последнее сохранение значений цепочки вне базы данных завершилось ошибкой.',
+    'Audit chain check': 'Проверка цепочки аудита',
+    'Loading the audit check': 'Загрузка проверки аудита',
+    'Last check {time}:': 'Последняя проверка {time}:',
+    passed: 'пройдена',
+    failed: 'не пройдена',
+    '{chains} chains, {records} records, {compared} outside values compared':
+      'цепочек: {chains}, записей: {records}, сверено внешних значений: {compared}',
+    'No check has run yet.': 'Проверка ещё не выполнялась.',
+    'Last outside save: {time}': 'Последнее внешнее сохранение: {time}',
+    never: 'никогда',
+    'Problems found': 'Найденные проблемы',
+
+    unknown: 'неизвестно',
+    'Unusual sign-in of {email} from a new browser ({browser}) and a new network ({network}).':
+      'Необычный вход {email} из нового браузера ({browser}) и новой сети ({network}).',
+    'Unusual sign-in of {email} from a new browser and a new network ({network}).':
+      'Необычный вход {email} из нового браузера и новой сети ({network}).',
+    'Unusual sign-in from a new browser ({browser}) and a new network ({network}).':
+      'Необычный вход из нового браузера ({browser}) и новой сети ({network}).',
+    'Unusual sign-in from a new browser and a new network ({network}).':
+      'Необычный вход из нового браузера и новой сети ({network}).',
+    'Your password was reset with a reset link.': 'Ваш пароль сброшен по ссылке для сброса.',
+    'Your password was changed.': 'Ваш пароль изменён.',
+    'Your second factor was reset by {by}. You set up a new one at sign-in.':
+      'Ваш второй фактор сбросил(а) {by}. Настройте новый при входе.',
+    'Your second factor was reset. You set up a new one at sign-in.':
+      'Ваш второй фактор сброшен. Настройте новый при входе.',
+    'A recovery code was used to sign in. {count} codes are left.': [
+      'Для входа использован код восстановления. Остался {count} код.',
+      'Для входа использован код восстановления. Осталось {count} кода.',
+      'Для входа использован код восстановления. Осталось {count} кодов.',
+    ],
+    'A recovery code was used to sign in. Some codes are left.':
+      'Для входа использован код восстановления. Осталось несколько кодов.',
+    'All your sessions were ended by {by}.': 'Все ваши сеансы завершил(а) {by}.',
+    'All your sessions were ended.': 'Все ваши сеансы завершены.',
+    'A computer': 'Компьютер',
+    'an alert': 'оповещение',
+    '{count} alerts were not acknowledged for some minutes, for example {what}.': [
+      '{count} оповещение не подтверждено в течение нескольких минут, например {what}.',
+      '{count} оповещения не подтверждены в течение нескольких минут, например {what}.',
+      '{count} оповещений не подтверждено в течение нескольких минут, например {what}.',
+    ],
+    'An alert was not acknowledged for some minutes: {what}.':
+      'Оповещение не подтверждено в течение нескольких минут: {what}.',
+    '{count} alerts were not acknowledged for {minutes} minutes, for example {what}.': [
+      '{count} оповещение не подтверждено в течение {minutes} мин, например {what}.',
+      '{count} оповещения не подтверждены в течение {minutes} мин, например {what}.',
+      '{count} оповещений не подтверждено в течение {minutes} мин, например {what}.',
+    ],
+    'An alert was not acknowledged for {minutes} minutes: {what}.':
+      'Оповещение не подтверждено в течение {minutes} мин: {what}.',
+    'Notice.': 'Уведомление.',
+    'Notifications, {count} unread': [
+      'Уведомления, {count} непрочитанное',
+      'Уведомления, {count} непрочитанных',
+      'Уведомления, {count} непрочитанных',
+    ],
+    'Mark all read': 'Отметить все как прочитанные',
+    'No notices.': 'Уведомлений нет.',
+    '1 new alert': '1 новое оповещение',
+    '{count} new alerts': ['{count} новое оповещение', '{count} новых оповещения', '{count} новых оповещений'],
+
+    Legend: 'Легенда',
+    'Show as table': 'Показать таблицей',
+    Day: 'День',
+    Console: 'Консоль',
+
+    Firewall: 'Брандмауэр',
+    'Screen lock': 'Блокировка экрана',
+    'Not managed': 'Не управляется',
+    On: 'Включён',
+    'After {count} min': 'Через {count} мин',
+    'Firewall on': 'Брандмауэр включён',
+    'Screen lock after {count} min': 'Блокировка экрана через {count} мин',
+    'No settings': 'Нет настроек',
+    'Enter a name.': 'Введите название.',
+    'Remove the spaces at the start or end.': 'Уберите пробелы в начале или в конце.',
+    'The name can have at most 100 characters.': 'Название может содержать не более 100 символов.',
+    'The name cannot contain control characters.': 'Название не может содержать управляющие символы.',
+    'Enter whole minutes from 1 to 60, or leave empty.': 'Введите целое число минут от 1 до 60 или оставьте поле пустым.',
+  },
+};
+
+export default part;
