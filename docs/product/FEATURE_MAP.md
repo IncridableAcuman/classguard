@@ -16,8 +16,8 @@ States:
 
 "Not accepted" in a note: built, but not yet accepted by the Product Owner.
 
-Only the sections the Product Owner has given in this repository's sessions are listed so far: 1, 2, 3, 4, 5, 6, 7, 15,
-17, 19 and 20 (added 2026-12-27). The other sections are added as they are given.
+Only the sections the Product Owner has given in this repository's sessions are listed so far: 1, 2, 3, 4, 5, 6, 7,
+8, 15, 17, 19 and 20 (added 2026-12-27). The other sections are added as they are given.
 
 ## 1. Identity & Authentication
 
@@ -181,6 +181,32 @@ screen lock) stay assigned to groups (D-199).
 | 7.17 | Policy digital signatures | 🟡 | Ed25519 signature checked by the agent before applying. Missing: one server key, no key rotation |
 | 7.18 | Offline policy cache | 🟢 | The agent keeps the last good signed document and goes on applying it without the server |
 | 7.19 | Policy compliance | 🟢 | Compliance page: computers per state, filter by branch or room. Not accepted |
+
+## 8. Web Filtering
+
+Guardo'dagi asosiy imkoniyatlardan biri.
+
+Rules are applied through the managed policies of Chrome, Edge and Firefox; other browsers are stopped while a rule set
+is active (D-172). No visited or blocked site is collected (D-166, D-210).
+
+| № | Funksiya | Holati | Izoh |
+|---|---|---|---|
+| 8.1 | Website blocking | 🟢 | Website rules page: rule sets in "block" mode, sent to the computers as signed rules (C-2, C-4) |
+| 8.2 | Website allowlist | 🟢 | "Allow only" mode: every other site is blocked (D-172) |
+| 8.3 | Website blocklist | 🟢 | "Block" mode with a list of domains and pages |
+| 8.4 | Domain filtering | 🟢 | A domain covers itself and its subdomains; internationalized names accepted |
+| 8.5 | URL filtering | 🟢 | Single pages: host and path, with the query if given |
+| 8.6 | Category-based filtering | 🔴 | Needs a category data supplier (WEB-04); waits for the Product Owner |
+| 8.7 | Social media restrictions | 🟡 | Ready-made lists "social networks" and "messengers" to start a rule set from. Missing: only the large well-known sites, no category database (8.6) |
+| 8.8 | Gaming websites restrictions | 🟡 | Ready-made list "games". Missing: as 8.7 |
+| 8.9 | Adult content restrictions | 🟡 | Ready-made list "adult content". Missing: as 8.7 |
+| 8.10 | Gambling website restrictions | 🟡 | Ready-made list "gambling". Missing: as 8.7 |
+| 8.11 | Schedule-based filtering | 🟢 | Room timetables: a rule set per lesson, applied on the computer's clock (C-3, D-198) |
+| 8.12 | Group-based filtering | 🟢 | Rule sets on the organization, a branch, a room, a group or one computer (D-196, D-197). Not accepted |
+| 8.13 | DNS filtering | 🔴 | Not built: browser policies were chosen instead (D-172) |
+| 8.14 | Filtering event logs | 🔴 | Not built: browsers do not tell the agent which address they blocked, and browsing stays private (D-166, WEB-06). Events that are logged: browsers stopped, rules refused |
+| 8.15 | Filtering reports | 🟡 | Dashboard web filtering figures from the settings only: rule sets, lists, assignments, computers following them (D-210). Missing: reports of blocked sites (8.14) |
+| 8.16 | Policy synchronization | 🟢 | Signed rules with ETag; the heartbeat says when rules changed and the agent reports the applied checksum (C-4 to C-6) |
 
 ## 15. Reports
 
