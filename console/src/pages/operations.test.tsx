@@ -116,6 +116,23 @@ describe('operations view (FR-ADM-004, map 18.3 to 18.6)', () => {
     expect(within(limits).getByText('10 per network per 15 minutes')).toBeInTheDocument();
   });
 
+  it('says whether the Prometheus metrics are set up (map 19.8)', async () => {
+    const s = fakeServer({
+      'GET /api/v1/me': { status: 200, body: OPERATOR },
+      'GET /api/v1/operations': { status: 200, body: view() },
+    });
+    const first = renderAt('/operations');
+    let card = await screen.findByTestId('monitoring');
+    expect(within(card).getByText('Off')).toBeInTheDocument();
+    expect(card).toHaveTextContent('classguard.monitoring.token-file');
+    first.unmount();
+    s.set('GET /api/v1/operations', { status: 200, body: view({ monitoring: { prometheus: true } }) });
+    renderAt('/operations');
+    card = await screen.findByTestId('monitoring');
+    expect(within(card).getByText('On')).toBeInTheDocument();
+    expect(card).toHaveTextContent('GET /metrics');
+  });
+
   it('shows a failed database as failed', async () => {
     fakeServer({
       'GET /api/v1/me': { status: 200, body: OPERATOR },

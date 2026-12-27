@@ -45,6 +45,8 @@ export interface OperationsView {
   organizationsComplete: boolean;
   warnings: string[];
   requestLimits: RequestLimitStatus[];
+  /** Map 19.8 (D-230): whether GET /metrics is set up. */
+  monitoring?: { prometheus: boolean };
 }
 
 export interface ServiceStateAnswer {

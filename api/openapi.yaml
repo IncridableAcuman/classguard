@@ -5887,7 +5887,7 @@ paths:
                 type: object
                 additionalProperties: false
                 required: [serverTime, service, database, structureVersion, jobs, backup, logArchive, maintenance,
-                  organizations, organizationsComplete, warnings, requestLimits]
+                  organizations, organizationsComplete, warnings, requestLimits, monitoring]
                 properties:
                   serverTime: {type: string, format: date-time}
                   service: {type: string, enum: [ok]}
@@ -5942,6 +5942,15 @@ paths:
                         per: {type: string, enum: [user, device, network]}
                         refusedThisHour: {type: integer}
                         refusedLastDay: {type: integer}
+                  monitoring:
+                    description: >-
+                      Map 19.8, D-230. Whether GET /metrics (Prometheus text format, with the monitoring token as
+                      Bearer) is set up on this server.
+                    type: object
+                    additionalProperties: false
+                    required: [prometheus]
+                    properties:
+                      prometheus: {type: boolean}
         '401': {$ref: '#/components/responses/Error'}
         '403': {$ref: '#/components/responses/Error'}
         '503': {$ref: '#/components/responses/Error'}

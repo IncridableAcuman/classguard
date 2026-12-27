@@ -107,6 +107,7 @@ export function OperationsPage() {
             </p>
           </Card>
           <RequestLimitsCard limits={v.requestLimits ?? []} />
+          <MonitoringCard prometheus={v.monitoring?.prometheus ?? false} />
           <MaintenanceCard maintenance={v.maintenance} manage={manage} onChanged={load.reload} />
           <Card>
             <h2>{t('Organizations')}</h2>
@@ -223,6 +224,25 @@ function allowance(l: RequestLimitStatus): string {
   const per = l.per === 'user' ? tc('per', 'user') : l.per === 'device' ? tc('per', 'device')
     : l.per === 'network' ? tc('per', 'network') : l.per;
   return t('{max} per {per} per {window}', { max: l.max, per, window });
+}
+
+/** Map 19.8 (D-230): how an outside monitoring system reads this server. */
+function MonitoringCard({ prometheus }: { prometheus: boolean }) {
+  return (
+    <Card className="mb-5" data-testid="monitoring">
+      <h2>{t('Monitoring')}</h2>
+      <p>
+        {t('Prometheus metrics')}{' '}
+        <Badge variant={prometheus ? 'success' : 'neutral'}>{prometheus ? t('On') : t('Off')}</Badge>
+      </p>
+      <p className="text-muted-foreground text-sm">
+        {prometheus
+          ? t('A monitoring system reads GET /metrics with the monitoring token as “Authorization: Bearer”. It shows platform totals only, never names of organizations or users.')
+          : t('To turn it on, give the server classguard.monitoring.token-file: a file with a token of at least 32 characters, readable only by the server account. Then restart the server.')}
+      </p>
+      <p className="text-muted-foreground text-sm">{t('Health without a token: GET /health.')}</p>
+    </Card>
+  );
 }
 
 /** Map 18.7 (D-233): every limit, what it allows and how often it refused a request. */

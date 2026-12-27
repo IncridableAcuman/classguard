@@ -23,6 +23,7 @@ import uz.classguard.organization.api.OperatorActor;
 import uz.classguard.organization.internal.Operations;
 import uz.classguard.platform.api.ApiError;
 import uz.classguard.platform.api.ConsoleAuthentication.ConsolePrincipal;
+import uz.classguard.platform.api.MonitoringToken;
 import uz.classguard.platform.api.RequestLimits;
 import uz.classguard.platform.api.RequestNumber;
 import uz.classguard.platform.api.ServiceState;
@@ -52,11 +53,14 @@ class OperationsController {
     private final Operations operations;
     private final ServiceState state;
     private final RequestLimits limits;
+    private final MonitoringToken monitoring;
 
-    OperationsController(Operations operations, ServiceState state, RequestLimits limits) {
+    OperationsController(Operations operations, ServiceState state, RequestLimits limits,
+            MonitoringToken monitoring) {
         this.operations = operations;
         this.state = state;
         this.limits = limits;
+        this.monitoring = monitoring;
     }
 
     @GetMapping(path = "/api/v1/operations", produces = MediaType.APPLICATION_JSON_VALUE)
@@ -103,6 +107,8 @@ class OperationsController {
             m.put("refusedLastDay", l.refusedLastDay());
             return m;
         }).toList());
+        // Map 19.8 (D-230): whether the Prometheus route is set up.
+        answer.put("monitoring", Map.of("prometheus", monitoring.configured()));
         return ResponseEntity.ok().cacheControl(CacheControl.noStore()).body(answer);
     }
 

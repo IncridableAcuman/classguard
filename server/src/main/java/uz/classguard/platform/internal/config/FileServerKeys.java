@@ -43,6 +43,47 @@ class FileServerKeys {
         }
     }
 
+    /** Map 19.8 (D-230): the token of {@code GET /metrics}, or none when the optional setting is absent. */
+    @Bean
+    uz.classguard.platform.api.MonitoringToken monitoringToken(org.springframework.core.env.Environment environment) {
+        String path = environment.getProperty(MONITORING_TOKEN_FILE);
+        if (path == null || path.isBlank()) {
+            return uz.classguard.platform.api.MonitoringToken.NONE;
+        }
+        byte[] token = read(MONITORING_TOKEN_FILE, path);
+        try {
+            if (token.length < 32) {
+                throw new ConfigurationException(java.util.List.of(MONITORING_TOKEN_FILE
+                        + ": the token must have at least 32 characters"));
+            }
+            byte[] hash = sha256(token);
+            return new uz.classguard.platform.api.MonitoringToken() {
+                @Override
+                public boolean configured() {
+                    return true;
+                }
+
+                @Override
+                public boolean matches(String presented) {
+                    return presented != null && java.security.MessageDigest.isEqual(hash,
+                            sha256(presented.getBytes(StandardCharsets.UTF_8)));
+                }
+            };
+        } finally {
+            Arrays.fill(token, (byte) 0);
+        }
+    }
+
+    static final String MONITORING_TOKEN_FILE = "classguard.monitoring.token-file";
+
+    static byte[] sha256(byte[] value) {
+        try {
+            return java.security.MessageDigest.getInstance("SHA-256").digest(value);
+        } catch (java.security.NoSuchAlgorithmException e) {
+            throw new IllegalStateException("SHA-256 not available", e);
+        }
+    }
+
     private static byte[] read(String key, String path) {
         Secret secret = new SecretFilePolicy().read(key, path);
         char[] value = secret.copyValue();

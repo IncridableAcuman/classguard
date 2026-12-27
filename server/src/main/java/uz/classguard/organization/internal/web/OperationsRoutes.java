@@ -22,6 +22,8 @@ class OperationsRoutes implements RouteRules {
                 RouteRule.permission("PUT", "/api/v1/operations/maintenance", "org.manage"),
                 RouteRule.permission("GET", "/api/v1/organizations/{id}/features", "org.manage"),
                 RouteRule.permission("PUT", "/api/v1/organizations/{id}/features/{feature}", "org.manage"),
-                RouteRule.session("GET", "/api/v1/service-state"));
+                RouteRule.session("GET", "/api/v1/service-state"),
+                // Map 19.8 (D-230): the monitoring token is checked by ServerMetricsController itself.
+                RouteRule.open("GET", "/metrics"));
     }
 }

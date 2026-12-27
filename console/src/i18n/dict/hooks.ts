@@ -1,6 +1,6 @@
 import type { Part } from '../types';
 
-/** Webhooks and the SIEM export on the Integrations page (map 19.4, 19.7). */
+/** Webhooks and the SIEM export on the Integrations page (map 19.4, 19.7); monitoring on Operations (19.8). */
 const part: Part = {
   uz: {
     'Alert opened': 'Ogohlantirish ochildi',
@@ -79,6 +79,12 @@ const part: Part = {
     '{count} messages sent': '{count} ta xabar yuborildi',
     'last failure: {reason}': 'oxirgi xato: {reason}',
     'Send a test message': 'Sinov xabarini yuborish',
+    'Prometheus metrics': 'Prometheus metrikalari',
+    'A monitoring system reads GET /metrics with the monitoring token as “Authorization: Bearer”. It shows platform totals only, never names of organizations or users.':
+      "Monitoring tizimi GET /metrics manzilini monitoring tokeni bilan “Authorization: Bearer” sarlavhasida o'qiydi. U faqat platforma bo'yicha jami sonlarni ko'rsatadi, tashkilot yoki foydalanuvchi nomlarini hech qachon ko'rsatmaydi.",
+    'To turn it on, give the server classguard.monitoring.token-file: a file with a token of at least 32 characters, readable only by the server account. Then restart the server.':
+      "Yoqish uchun serverga classguard.monitoring.token-file sozlamasini bering: kamida 32 belgili token yozilgan, faqat server hisobi o'qiy oladigan fayl. So'ng serverni qayta ishga tushiring.",
+    'Health without a token: GET /health.': 'Tokensiz holat tekshiruvi: GET /health.',
   },
   ru: {
     'Alert opened': 'Оповещение открыто',
@@ -157,6 +163,12 @@ const part: Part = {
     '{count} messages sent': ['Отправлено {count} сообщение', 'Отправлено {count} сообщения', 'Отправлено {count} сообщений'],
     'last failure: {reason}': 'последняя ошибка: {reason}',
     'Send a test message': 'Отправить тестовое сообщение',
+    'Prometheus metrics': 'Метрики Prometheus',
+    'A monitoring system reads GET /metrics with the monitoring token as “Authorization: Bearer”. It shows platform totals only, never names of organizations or users.':
+      'Система мониторинга читает GET /metrics с токеном мониторинга в заголовке «Authorization: Bearer». Там только общие показатели платформы, без названий организаций и имён пользователей.',
+    'To turn it on, give the server classguard.monitoring.token-file: a file with a token of at least 32 characters, readable only by the server account. Then restart the server.':
+      'Чтобы включить, укажите серверу classguard.monitoring.token-file: файл с токеном не короче 32 символов, доступный для чтения только учётной записи сервера. Затем перезапустите сервер.',
+    'Health without a token: GET /health.': 'Проверка состояния без токена: GET /health.',
   },
 };
 
