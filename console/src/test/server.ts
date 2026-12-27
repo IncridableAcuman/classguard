@@ -15,6 +15,11 @@ export interface Call {
 type Answer = { status: number; body?: unknown };
 type Handler = (call: Call) => Answer | Promise<Answer>;
 
+/** Answers every test gets unless it names its own: the frame asks for the service state (map 18.10, 18.11). */
+const DEFAULTS: Record<string, Answer> = {
+  'GET /api/v1/service-state': { status: 200, body: { maintenance: null, disabledFeatures: [] } },
+};
+
 export function fakeServer(handlers: Record<string, Handler | Answer>) {
   const calls: Call[] = [];
   const fetchMock = vi.fn(async (input: RequestInfo | URL, init?: RequestInit) => {
@@ -27,7 +32,7 @@ export function fakeServer(handlers: Record<string, Handler | Answer>) {
       body: init?.body ? JSON.parse(String(init.body)) : undefined,
     };
     calls.push(call);
-    const handler = handlers[`${method} ${url.pathname}`];
+    const handler = handlers[`${method} ${url.pathname}`] ?? DEFAULTS[`${method} ${url.pathname}`];
     if (!handler) throw new Error(`unexpected request ${method} ${url.pathname}${url.search}`);
     const answer = typeof handler === 'function' ? await handler(call) : handler;
     return new Response(answer.body === undefined ? null : JSON.stringify(answer.body), {

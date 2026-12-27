@@ -607,6 +607,17 @@ the person later changes to their own. Answers to the two follow-up questions: "
 |---|---|---|---|---|
 | D-232 | How does a person get an account and a first password? | **The administrator creates the account (e-mail, name, role, scope) and the server generates a one-time password**, shown once; invitation links and password reset links leave the console; an administrator's password reset gives a new one-time password and ends the user's sessions | No sign-up; the second factor stays: password, then the authenticator, then the user must set an own password (until then the session reaches only `GET /api/v1/me`, `PUT /api/v1/me/initial-password` and sign-out, else 403 `password_change_required`); later changes on the profile page; change file 0048 `password_change_required`. The Platform Operator's first owner of a new organization follows in the next step | `APPROVED` |
 
+### 1.44 Map section 18: jobs, maintenance mode and features per organization (map 18.6, 18.10, 18.11)
+
+Built on 2026-12-26 in 9abd074 within the Platform Operator's administration (FR-ADM-004). These rows record the
+choices of that commit, which already names them; they are not yet accepted by the Product Owner.
+
+| ID | Question | Decision | Conditions | Status |
+|---|---|---|---|---|
+| D-222 | How does the operator manage the scheduler (map 18.6)? | **Run now, pause and resume per background job** on the Operations page; each job shows OK, running, late (15 minutes after it was due), last run failed or paused | "Run now" makes the job due, so the next check of any server claims it; a paused job is claimed by no server (change file 0050); `org.manage`; every action is in the platform audit log | `PROPOSED` |
+| D-223 | What does maintenance mode do (map 18.10)? | **Organization users may sign in and read; every change (POST, PUT, PATCH, DELETE under `/api/`) answers 503 `maintenance`**, except signing out; the console shows the operator's message and the start time | The Platform Operator and the agents are not affected; the message is required (at most 500 characters); `org.manage`, audited; other servers see a change within a few seconds | `PROPOSED` |
+| D-224 | Which product areas can be turned off per organization (map 18.11)? | **Five: classroom live view, unwanted software, reports, remote actions, e-mail alerts**; all on by default. A turned-off area disappears from the organization's console, its routes answer 403 `feature_disabled` and its background work skips the organization | Set by the Platform Operator per organization (`org.manage`, audited); no per-user or percentage flags | `PROPOSED` |
+
 ## 2. Not decided
 
 | ID | Question | Recommendation or answer | Latest point | Status |

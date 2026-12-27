@@ -22,6 +22,7 @@ import { InventorySection } from './InventorySection';
 import { MetricsSection } from './MetricsSection';
 import { SoftwareSection } from './SoftwareSection';
 import { RemoteActionsSection } from './RemoteActionsSection';
+import { useFeature } from '../components/ServiceState';
 import { Alert } from '../components/ui/alert';
 import { Badge } from '../components/ui/badge';
 import { Button } from '../components/ui/button';
@@ -30,6 +31,7 @@ import { Breadcrumb, PageActions, PageHeader } from '../components/ui/page-heade
 export function DeviceDetailsPage() {
   const { id = '' } = useParams();
   const { can } = useAuth();
+  const remoteActions = useFeature('remote_actions');
   const [open, setOpen] = useState<Open>(null);
   const [historyVersion, setHistoryVersion] = useState(0);
   const device = useLoad((signal) => api.device(id, signal), [id]);
@@ -216,8 +218,10 @@ export function DeviceDetailsPage() {
 
       {d.state === 'active' && <MetricsSection deviceId={d.id} />}
       <SoftwareSection deviceId={d.id} />
-      <RemoteActionsSection deviceId={d.id} deviceName={d.name} manage={can('device.manage')}
-        active={d.state === 'active' && !d.suspectedCopy} />
+      {remoteActions && (
+        <RemoteActionsSection deviceId={d.id} deviceName={d.name} manage={can('device.manage')}
+          active={d.state === 'active' && !d.suspectedCopy} />
+      )}
       <DeviceHistory deviceId={d.id} version={historyVersion} />
       {can('policy.read') && <EffectiveRulesSection deviceId={d.id} />}
       {can('audit.read') && <AuditTrail targetId={d.id} version={historyVersion} subject="device" />}

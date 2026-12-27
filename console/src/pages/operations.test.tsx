@@ -1,0 +1,149 @@
+import { screen, within } from '@testing-library/react';
+import userEvent from '@testing-library/user-event';
+import { describe, expect, it } from 'vitest';
+import type { OperationsView } from '../api/operations';
+import { renderAt } from '../test/render';
+import { error, fakeServer, IT_ADMIN, me, page } from '../test/server';
+
+const OPERATOR = { ...me(['org.manage', 'service.view', 'release.manage'], 'platform_operator'), organization: null };
+const ORG_ID = '44444444-4444-4444-8444-444444444444';
+
+function view(overrides: Partial<OperationsView> = {}): OperationsView {
+  return {
+    serverTime: '2026-12-26T10:00:00Z', service: 'ok', database: 'ok', structureVersion: 50,
+    jobs: [
+      { name: 'alert_check', state: 'ok', nextStartAt: '2026-12-26T10:01:00Z', lastStartedAt: '2026-12-26T10:00:00Z',
+        lastFinishedAt: '2026-12-26T10:00:01Z', lastResult: 'success', pausedAt: null, pausedByName: null },
+      { name: 'report_schedule', state: 'failed', nextStartAt: '2026-12-26T10:15:00Z',
+        lastStartedAt: '2026-12-26T10:00:00Z', lastFinishedAt: '2026-12-26T10:00:02Z', lastResult: 'failed',
+        pausedAt: null, pausedByName: null },
+      { name: 'audit_anchor', state: 'paused', nextStartAt: null, lastStartedAt: null, lastFinishedAt: null,
+        lastResult: null, pausedAt: '2026-12-26T09:00:00Z', pausedByName: 'Olim' },
+    ],
+    backup: { configured: true, warnings: [] }, logArchive: 'behind', maintenance: null,
+    organizations: [{ id: ORG_ID, name: 'School 7', state: 'active', devices: 31, users: 4 }],
+    organizationsComplete: true,
+    warnings: ['job_failed:report_schedule', 'job_paused:audit_anchor', 'log_archive_behind'],
+    ...overrides,
+  };
+}
+
+describe('operations view (FR-ADM-004, map 18.3 to 18.6)', () => {
+  it('shows the parts, jobs with their state, warnings and totals per organization', async () => {
+    fakeServer({
+      'GET /api/v1/me': { status: 200, body: OPERATOR },
+      'GET /api/v1/operations': { status: 200, body: view() },
+    });
+    renderAt('/operations');
+    const warnings = await screen.findByTestId('operations-warnings');
+    expect(warnings).toHaveTextContent('job report_schedule failed');
+    expect(warnings).toHaveTextContent('the log archive is more than 5 minutes behind');
+    const parts = screen.getByTestId('operations-parts');
+    expect(within(parts).getByLabelText('Database: OK, structure version 50')).toBeInTheDocument();
+    expect(within(parts).getByLabelText('Log archive: More than 5 minutes behind')).toBeInTheDocument();
+    const jobs = screen.getByTestId('jobs');
+    expect(within(jobs).getByText('Last run failed')).toBeInTheDocument();
+    expect(within(jobs).getByText(/by Olim/)).toBeInTheDocument();
+    const totals = screen.getByTestId('organization-totals');
+    expect(within(totals).getByText('31')).toBeInTheDocument();
+    expect(screen.getByRole('link', { name: 'Operations' })).toBeInTheDocument();
+  });
+
+  it('runs, pauses and resumes a job', async () => {
+    const server = fakeServer({
+      'GET /api/v1/me': { status: 200, body: OPERATOR },
+      'GET /api/v1/operations': { status: 200, body: view() },
+      'POST /api/v1/operations/jobs/alert_check/run': { status: 204 },
+      'POST /api/v1/operations/jobs/alert_check/pause': { status: 204 },
+      'POST /api/v1/operations/jobs/audit_anchor/resume': { status: 204 },
+    });
+    renderAt('/operations');
+    const user = userEvent.setup();
+    await user.click(await screen.findByRole('button', { name: 'Run alert_check now' }));
+    expect(await screen.findByText('alert_check starts at its next check.')).toBeInTheDocument();
+    await user.click(screen.getByRole('button', { name: 'Pause alert_check' }));
+    await user.click(screen.getByRole('button', { name: 'Resume audit_anchor' }));
+    expect(server.callsTo('POST /api/v1/operations/jobs/alert_check/pause')).toHaveLength(1);
+    expect(server.callsTo('POST /api/v1/operations/jobs/audit_anchor/resume')).toHaveLength(1);
+    expect(screen.queryByRole('button', { name: 'Run audit_anchor now' })).not.toBeInTheDocument();
+  });
+
+  it('turns maintenance mode on with a message and off again', async () => {
+    let maintenance: OperationsView['maintenance'] = null;
+    const server = fakeServer({
+      'GET /api/v1/me': { status: 200, body: OPERATOR },
+      'GET /api/v1/operations': () => ({ status: 200, body: view({ maintenance }) }),
+      'PUT /api/v1/operations/maintenance': (call) => {
+        const body = call.body as { active: boolean; message: string | null };
+        maintenance = body.active ? { message: body.message!, since: '2026-12-26T10:00:00Z' } : null;
+        return { status: 204 };
+      },
+    });
+    renderAt('/operations');
+    const user = userEvent.setup();
+    const form = await screen.findByRole('form', { name: 'Maintenance mode' });
+    await user.click(within(form).getByRole('button', { name: 'Turn on' }));
+    expect(await within(form).findByRole('alert')).toHaveTextContent('Write the message');
+    await user.type(within(form).getByLabelText('Message for organization users'), 'Update until 14:00.');
+    await user.click(within(form).getByRole('button', { name: 'Turn on' }));
+    expect(await screen.findByText(/On since .*: Update until 14:00\./)).toBeInTheDocument();
+    await user.click(screen.getByRole('button', { name: 'Turn off' }));
+    await screen.findByRole('button', { name: 'Turn on' });
+    expect(server.callsTo('PUT /api/v1/operations/maintenance').map((c) => c.body)).toEqual([
+      { active: true, message: 'Update until 14:00.' }, { active: false, message: null },
+    ]);
+  });
+
+  it('shows a failed database as failed', async () => {
+    fakeServer({
+      'GET /api/v1/me': { status: 200, body: OPERATOR },
+      'GET /api/v1/operations': { status: 200, body: view({ database: 'failed', warnings: ['database_failed'] }) },
+    });
+    renderAt('/operations');
+    expect(await screen.findByLabelText('Database: Failed')).toBeInTheDocument();
+  });
+});
+
+describe('features per organization (map 18.11)', () => {
+  it('lets the operator turn a feature of an organization off', async () => {
+    const server = fakeServer({
+      'GET /api/v1/me': { status: 200, body: OPERATOR },
+      'GET /api/v1/organizations': page([{ id: ORG_ID, name: 'School 7', signInName: 'school-7', state: 'active',
+        deviceCount: 31 }]),
+      'GET /api/v1/platform/audit-check': { status: 200, body: { checkedAt: null, result: null, details: {},
+        lastOutsideSaveAt: null, lastOutsideSaveResult: null, warnings: [] } },
+      [`GET /api/v1/organizations/${ORG_ID}/features`]: { status: 200, body: { features: [
+        { feature: 'room_live', enabled: true }, { feature: 'unwanted_software', enabled: true },
+        { feature: 'reports', enabled: true }, { feature: 'remote_actions', enabled: true },
+        { feature: 'email_alerts', enabled: true }] } },
+      [`PUT /api/v1/organizations/${ORG_ID}/features/reports`]: { status: 204 },
+    });
+    renderAt('/organizations');
+    const user = userEvent.setup();
+    await user.click(await screen.findByRole('button', { name: 'Features of School 7' }));
+    await user.click(await screen.findByRole('checkbox', { name: /Reports/ }));
+    expect(await screen.findByText('Reports: off for School 7.')).toBeInTheDocument();
+    expect(server.callsTo(`PUT /api/v1/organizations/${ORG_ID}/features/reports`)[0]!.body).toEqual({ enabled: false });
+  });
+
+  it('hides turned-off areas from organization users and shows maintenance', async () => {
+    fakeServer({
+      'GET /api/v1/me': { status: 200, body: me([...IT_ADMIN, 'data.export']) },
+      'GET /api/v1/service-state': { status: 200, body: {
+        maintenance: { message: 'Update until 14:00.', since: '2026-12-26T09:00:00Z' },
+        disabledFeatures: ['unwanted_software', 'reports'] } },
+      'GET /api/v1/profile': { status: 200, body: {} },
+    });
+    renderAt('/profile');
+    expect(await screen.findByText(/Update until 14:00\./)).toBeInTheDocument();
+    expect(screen.getByRole('link', { name: 'Devices' })).toBeInTheDocument();
+    expect(screen.queryByRole('link', { name: 'Unwanted software' })).not.toBeInTheDocument();
+    expect(screen.queryByRole('link', { name: 'Reports' })).not.toBeInTheDocument();
+  });
+
+  it('explains a refusal of maintenance and of a turned-off feature', async () => {
+    const { describeError, ApiError } = await import('../api/client');
+    expect(describeError(new ApiError(503, error(503, 'maintenance').body as never))).toMatch(/in maintenance/);
+    expect(describeError(new ApiError(403, error(403, 'feature_disabled').body as never))).toMatch(/turned off/);
+  });
+});

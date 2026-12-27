@@ -24,6 +24,7 @@ import { AuditPage } from './pages/AuditPage';
 import { SecurityPage } from './pages/SecurityPage';
 import { IncidentsPage } from './pages/IncidentsPage';
 import { IncidentDetailsPage } from './pages/IncidentDetailsPage';
+import { OperationsPage } from './pages/OperationsPage';
 import { SiteRulesPage } from './pages/SiteRulesPage';
 import { UnwantedSoftwarePage } from './pages/UnwantedSoftwarePage';
 import { AlertsPage } from './pages/AlertsPage';
@@ -84,6 +85,7 @@ export function AppRoutes() {
         <Route path="/incidents/:id" element={<RequireAuth permission="audit.read"><IncidentDetailsPage /></RequireAuth>} />
         <Route path="/organizations" element={<RequireAuth permission="org.manage"><OrganizationsPage /></RequireAuth>} />
         <Route path="/backup" element={<RequireAuth permission="service.view"><BackupPage /></RequireAuth>} />
+        <Route path="/operations" element={<RequireAuth permission="service.view"><OperationsPage /></RequireAuth>} />
         <Route path="/inquiries" element={<RequireAuth permission="org.manage"><InquiriesPage /></RequireAuth>} />
         <Route path="/directory" element={<DirectoryPage />} />
         <Route path="/profile" element={<ProfilePage />} />

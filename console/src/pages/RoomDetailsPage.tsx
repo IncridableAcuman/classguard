@@ -26,6 +26,7 @@ import { Input } from '../components/ui/input';
 import { Breadcrumb, PageActions, PageHeader } from '../components/ui/page-header';
 import { Table, TableBody, TableCell, TableHead, TableHeader, TableRow } from '../components/ui/table';
 import { RoomActionsSection } from './RemoteActionsSection';
+import { useFeature } from '../components/ServiceState';
 
 type Open = null | 'rename' | 'delete' | 'add';
 
@@ -34,6 +35,8 @@ export function RoomDetailsPage() {
   const { id = '' } = useParams();
   const { can } = useAuth();
   const manage = can('group.manage');
+  const liveView = useFeature('room_live');
+  const remoteActions = useFeature('remote_actions');
   const toast = useToast();
   const [open, setOpen] = useState<Open>(null);
   const [cursors, setCursors] = useState<(string | undefined)[]>([undefined]);
@@ -47,7 +50,8 @@ export function RoomDetailsPage() {
   const devices = useLoad((signal) => api.devices({ roomId: id, cursor, limit: 50 }, signal), [id, cursor]);
   const readRules = can('policy.read');
   // C-6: account signed in and rules applied, refreshed with the list every 15 s while the page is visible.
-  const live = useLoad((signal) => api.roomLive(id, signal).catch(() => null), [id]);
+  const live = useLoad((signal) => (liveView ? api.roomLive(id, signal).catch(() => null) : Promise.resolve(null)),
+    [id, liveView]);
   useEvery(15_000, () => {
     devices.reload();
     live.reload();
@@ -103,7 +107,7 @@ export function RoomDetailsPage() {
 
       {readRules && <TimetableSection roomId={r.id} manage={can('policy.manage')} />}
 
-      {can('device.manage') && <RoomActionsSection roomId={r.id} roomName={r.name} />}
+      {can('device.manage') && remoteActions && <RoomActionsSection roomId={r.id} roomName={r.name} />}
 
       {can('device.enroll') && <RoomEnrollmentCodesSection roomId={r.id} roomName={r.name} onUsed={refresh} />}
 

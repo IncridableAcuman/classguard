@@ -177,6 +177,10 @@ export function describeError(error: unknown): string {
       return error.retryAfter
         ? `Too many requests. Try again in ${error.retryAfter} seconds.`
         : 'Too many requests. Try again later.';
+    case 'maintenance':
+      return 'ClassGuard is in maintenance. You can look at everything, but changes are not possible right now.';
+    case 'feature_disabled':
+      return 'This part of ClassGuard is turned off for your organization.';
     case 'overloaded':
       return 'The server is busy or storage is full. Nothing was changed. Try again later.';
     case 'origin_refused':

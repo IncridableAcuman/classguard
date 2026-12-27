@@ -12,6 +12,7 @@ import {
   Contact,
   ShieldCheck,
   ShieldAlert,
+  Gauge,
   Siren,
   FileClock,
   LayoutDashboard,
@@ -38,6 +39,8 @@ import {
 } from 'lucide-react';
 import { goToLanding } from '../lib/landing';
 import { useAuth } from '../auth/AuthContext';
+import type { Feature } from '../api/operations';
+import { MaintenanceBanner, ServiceStateContext, useLoadedServiceState } from './ServiceState';
 import { useToast } from './Toasts';
 import { describeError } from '../api/client';
 import { cn } from '../lib/utils';
@@ -58,6 +61,8 @@ interface Item {
   icon: ComponentType<{ className?: string }>;
   /** Empty: every signed-in user. */
   permission: string;
+  /** Map 18.11: hidden when the operator turned this feature off for the organization. */
+  feature?: Feature;
 }
 
 /** Marks an item for every signed-in user of an organization, whatever the role. */
@@ -84,7 +89,8 @@ const SECTIONS: { title: string; items: Item[] }[] = [
       { to: '/site-rule-levels', label: 'Rule levels', icon: Layers, permission: 'policy.read' },
       { to: '/site-rule-compliance', label: 'Compliance', icon: ClipboardCheck, permission: 'policy.read' },
       { to: '/policies', label: 'Policies', icon: ScrollText, permission: 'policy.read' },
-      { to: '/unwanted-software', label: 'Unwanted software', icon: PackageSearch, permission: 'device.read' },
+      { to: '/unwanted-software', label: 'Unwanted software', icon: PackageSearch, permission: 'device.read',
+        feature: 'unwanted_software' },
     ],
   },
   {
@@ -100,7 +106,7 @@ const SECTIONS: { title: string; items: Item[] }[] = [
       { to: '/security', label: 'Security events', icon: ShieldAlert, permission: 'audit.read' },
       { to: '/incidents', label: 'Security incidents', icon: Siren, permission: 'audit.read' },
       // Map section 15: the page shows the reports the user's permissions allow.
-      { to: '/reports', label: 'Reports', icon: FileBarChart, permission: ORGANIZATION_MEMBER },
+      { to: '/reports', label: 'Reports', icon: FileBarChart, permission: ORGANIZATION_MEMBER, feature: 'reports' },
     ],
   },
   {
@@ -109,6 +115,7 @@ const SECTIONS: { title: string; items: Item[] }[] = [
     items: [
       { to: '/organizations', label: 'Organizations', icon: Landmark, permission: 'org.manage' },
       { to: '/inquiries', label: 'Inquiries', icon: Inbox, permission: 'org.manage' },
+      { to: '/operations', label: 'Operations', icon: Gauge, permission: 'service.view' },
       { to: '/backup', label: 'Backup', icon: DatabaseBackup, permission: 'service.view' },
     ],
   },
@@ -124,6 +131,7 @@ const SECTIONS: { title: string; items: Item[] }[] = [
 
 export function Layout() {
   const { me, can, signOut } = useAuth();
+  const service = useLoadedServiceState();
   const toast = useToast();
   const navigate = useNavigate();
   const location = useLocation();
@@ -145,13 +153,15 @@ export function Layout() {
   }
 
   const sections = SECTIONS.map((s) => ({ ...s, items: s.items.filter((i) =>
-      i.permission === ORGANIZATION_MEMBER ? !!me?.organization : !i.permission || can(i.permission),
+      (i.permission === ORGANIZATION_MEMBER ? !!me?.organization : !i.permission || can(i.permission))
+      && !(i.feature && service.disabled.has(i.feature)),
     ) })).filter(
     (s) => s.items.length > 0,
   );
   const current = SECTIONS.flatMap((s) => s.items).find((i) => location.pathname.startsWith(i.to));
 
   return (
+    <ServiceStateContext.Provider value={service}>
     <div className="flex min-h-screen bg-background">
       <a
         className="sr-only z-50 rounded-lg bg-card px-3 py-2 text-sm font-medium shadow-lg ring-1 ring-border focus:not-sr-only focus:absolute focus:top-3 focus:left-3"
@@ -324,10 +334,12 @@ export function Layout() {
             animate={{ opacity: 1, y: 0 }}
             transition={{ duration: 0.28, ease: [0.22, 1, 0.36, 1] }}
           >
+            <MaintenanceBanner />
             <Outlet />
           </motion.div>
         </main>
       </div>
     </div>
+    </ServiceStateContext.Provider>
   );
 }
