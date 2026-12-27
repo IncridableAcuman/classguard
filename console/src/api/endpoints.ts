@@ -79,8 +79,10 @@ export const api = {
   ownNotices: () => request<{ items: SecurityNotice[]; unread: number }>('/api/v1/me/notices'),
   markNoticesRead: (ids?: string[]) =>
     request<{ marked: number }>('/api/v1/me/notices/read', { method: 'POST', body: ids ? { ids } : {} }),
+  /** 204 at once (undefined), or 202 with effectiveAt when it waits 24 hours (FR-IAM-009/4). */
   resetUserFactor: (id: string, reason?: string) =>
-    request<void>(`/api/v1/users/${encodeURIComponent(id)}/factor-reset`, { method: 'POST', body: { reason } }),
+    request<{ effectiveAt: string } | undefined>(`/api/v1/users/${encodeURIComponent(id)}/factor-reset`,
+      { method: 'POST', body: { reason } }),
   me: (signal?: AbortSignal) => request<Me>('/api/v1/me', { signal }),
 
   devices: (filter: DeviceFilter, signal?: AbortSignal) =>

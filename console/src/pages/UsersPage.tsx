@@ -23,6 +23,7 @@ import { Input } from '../components/ui/input';
 import { PageActions, PageHeader } from '../components/ui/page-header';
 import { Table, TableBody, TableCell, TableHead, TableHeader, TableRow } from '../components/ui/table';
 import { Textarea } from '../components/ui/textarea';
+import { PendingResetNotice } from '../components/PendingResetNotice';
 import {
   OneTimePasswordPanel,
   RolePicker,
@@ -593,6 +594,9 @@ function ManageDialog({
   const [confirm, setConfirm] = useState<null | 'disable' | 'sessions' | 'reset' | 'factor'>(null);
   const [reason, setReason] = useState('');
   const [resetPassword, setResetPassword] = useState<string | null>(null);
+  // FR-IAM-009/4: when the reset waits, the time the one-time password starts to work.
+  const [resetEffectiveAt, setResetEffectiveAt] = useState<string | null>(null);
+  const [resetsStarted, setResetsStarted] = useState(0);
   const [tab, setTab] = useState<'access' | 'activity'>('access');
 
   const roleChanged = role !== roleChoice(user.role, user.customRoleId);
@@ -655,6 +659,8 @@ function ManageDialog({
       setConfirm(null);
       setReason('');
       setResetPassword(answer.temporaryPassword);
+      setResetEffectiveAt(answer.effectiveAt ?? null);
+      setResetsStarted((n) => n + 1);
     });
   };
   // FR-IAM-006/1: an owner resets the second factor of someone who lost the phone and the recovery codes.
@@ -663,10 +669,13 @@ function ManageDialog({
       setError(t('Give a reason; it is recorded in the audit log.'));
       return;
     }
-    run('factor', () => api.resetUserFactor(user.id, reason.trim()), () => {
+    run('factor', () => api.resetUserFactor(user.id, reason.trim()), (answer) => {
       setConfirm(null);
       setReason('');
-      toast('success', t('Second factor of {name} reset. Their sessions ended; at the next sign-in they set up the authenticator again.', { name: user.name }));
+      setResetsStarted((n) => n + 1);
+      toast('success', answer?.effectiveAt
+        ? t('The second factor reset of {name} waits until {time}, because the password was reset in the last 7 days.', { name: user.name, time: dateTime(answer.effectiveAt) })
+        : t('Second factor of {name} reset. Their sessions ended; at the next sign-in they set up the authenticator again.', { name: user.name }));
     });
   };
 
@@ -752,6 +761,7 @@ function ManageDialog({
 
           <section aria-labelledby="access-title" className="rounded-xl border p-4">
             <h3 id="access-title" className="mb-3 text-sm font-semibold">{t('Access')}</h3>
+            <PendingResetNotice userId={user.id} name={user.name} refresh={resetsStarted} />
             {resetPassword && (
               <div className="mb-3">
                 <OneTimePasswordPanel
@@ -759,7 +769,9 @@ function ManageDialog({
                   signInName={me?.organization?.signInName ?? null}
                   email={user.email}
                   password={resetPassword}
-                  note={t('Their sessions ended. Give this to the person privately; at the next sign-in they choose their own password.')}
+                  note={resetEffectiveAt
+                    ? t('This password works only from {time}: the second factor was reset in the last 7 days, so the reset waits 24 hours and the user and every owner can stop it. Their sessions continue until then.', { time: dateTime(resetEffectiveAt) })
+                    : t('Their sessions ended. Give this to the person privately; at the next sign-in they choose their own password.')}
                 />
               </div>
             )}

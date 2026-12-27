@@ -4,6 +4,7 @@ import { api } from '../api/endpoints';
 import type { SecurityNotice } from '../api/types';
 import { Button } from './ui/button';
 import { locale, t } from '../i18n';
+import { dateTime } from '../format';
 
 const REFRESH_MS = 60_000;
 
@@ -31,6 +32,14 @@ export function describeNotice(notice: SecurityNotice): string {
         : t('A recovery code was used to sign in. Some codes are left.');
     case 'sessions_ended':
       return d.by ? t('All your sessions were ended by {by}.', { by: d.by }) : t('All your sessions were ended.');
+    case 'reset_waiting': {
+      const vars = { by: d.by || t('An administrator'), email: d.email ?? '', time: d.effective_at ? dateTime(d.effective_at) : '' };
+      return d.kind === 'factor'
+        ? t('{by} reset the second factor of {email} soon after its password. It takes effect at {time} unless the user or an owner stops it.', vars)
+        : t('{by} reset the password of {email} soon after its second factor. It takes effect at {time} unless the user or an owner stops it.', vars);
+    }
+    case 'reset_stopped':
+      return t('{by} stopped the waiting reset of {email}.', { by: d.by || t('An administrator'), email: d.email ?? '' });
     case 'alert_escalated': {
       const count = Number(d.count ?? '1');
       const what = `${d.device ?? t('A computer')}: ${d.problem ?? t('an alert')}`;

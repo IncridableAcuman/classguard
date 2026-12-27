@@ -93,9 +93,17 @@ export const usersApi = {
   createUser: (body: { email: string; name: string; role: UserRole; customRoleId?: string; scope?: ScopeRequest }) =>
     request<CreatedUser>('/api/v1/users', { method: 'POST', body }),
   endSessionsOf: (id: string) => request<{ ended: number }>(`${user(id)}/sessions`, { method: 'DELETE' }),
-  /** A new one-time password for another user; every session of that user ends. */
+  /**
+   * A new one-time password for another user; every session of that user ends. effectiveAt is null when it works at
+   * once, else the time it starts to work (FR-IAM-009/4: the second factor was reset within 7 days).
+   */
   resetPassword: (id: string, reason: string) =>
-    request<{ userId: string; temporaryPassword: string }>(`${user(id)}/password-reset`, { method: 'POST', body: { reason } }),
+    request<{ userId: string; temporaryPassword: string; effectiveAt: string | null }>(`${user(id)}/password-reset`,
+      { method: 'POST', body: { reason } }),
+  /** FR-IAM-009/4: the waiting second reset of a user, for the user or anyone who may manage the user. */
+  pendingReset: (id: string, signal?: AbortSignal) =>
+    request<{ pending: PendingReset | null }>(`${user(id)}/pending-reset`, { signal }),
+  stopPendingReset: (id: string) => request<void>(`${user(id)}/pending-reset`, { method: 'DELETE' }),
   /** The first own password after a one-time password; this session stays. */
   setInitialPassword: (currentPassword: string, newPassword: string) =>
     request<void>('/api/v1/me/initial-password', { method: 'PUT', body: { currentPassword, newPassword } }),
@@ -178,4 +186,13 @@ export function scopeSummary(scope: UserScope): string {
   if (scope.organizationWide) return t('Whole organization');
   const parts = [...scope.branches.map((b) => b.name), ...scope.rooms.map((r) => r.name)];
   return parts.length === 0 ? t('Nothing') : parts.join(', ');
+}
+
+/** A second reset that waits 24 hours (FR-IAM-009/4). */
+export interface PendingReset {
+  id: string;
+  kind: 'password' | 'factor';
+  requestedAt: string;
+  effectiveAt: string;
+  requestedByName: string | null;
 }

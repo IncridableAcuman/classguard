@@ -171,5 +171,6 @@ CREATE TABLE IF NOT EXISTS mark.test_mark (
     set_at timestamptz NOT NULL DEFAULT now()
 );
 REVOKE ALL ON mark.test_mark FROM PUBLIC;
-GRANT USAGE ON SCHEMA mark TO classguard_app, classguard_migration, classguard_retention;
-GRANT SELECT ON mark.test_mark TO classguard_app, classguard_migration, classguard_retention;
+GRANT USAGE ON SCHEMA mark TO classguard_app, classguard_migration, classguard_retention, classguard_operator_setup;
+GRANT SELECT ON mark.test_mark TO classguard_app, classguard_migration, classguard_retention,
+    classguard_operator_setup;

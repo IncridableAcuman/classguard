@@ -27,6 +27,9 @@ class MigrationArchitectureTest {
     /** Classes of the part maintenance program (own source set and jar, part 10). */
     static final String PARTITION_OUTPUT = "/classes/java/partition/";
 
+    /** Classes of the operator setup command (own source set and jar, D-246). */
+    static final String OPERATOR_SETUP_OUTPUT = "/classes/java/operatorSetup/";
+
     /** Classes of the migration command of the insecure-test build. */
     static final String INSECURE_TEST_MIGRATE_OUTPUT = "/classes/java/insecureTestMigrate/";
 
@@ -36,7 +39,8 @@ class MigrationArchitectureTest {
      */
     static final ImportOption SERVER_ONLY = location -> !location.contains(MIGRATION_OUTPUT)
             && !location.contains(INSECURE_TEST_OUTPUT) && !location.contains(RETENTION_OUTPUT)
-            && !location.contains(INSECURE_TEST_MIGRATE_OUTPUT) && !location.contains(PARTITION_OUTPUT);
+            && !location.contains(INSECURE_TEST_MIGRATE_OUTPUT) && !location.contains(PARTITION_OUTPUT)
+            && !location.contains(OPERATOR_SETUP_OUTPUT);
 
 
     private static final JavaClasses MIGRATION = new ClassFileImporter()

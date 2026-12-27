@@ -69,6 +69,27 @@ const part: Part = {
 
     'QR code of the setup key for an authenticator app': 'Autentifikator ilovasi uchun sozlash kalitining QR kodi',
     'Scan it with the authenticator app, or enter the key below.': "Uni autentifikator ilovasi bilan skanerlang yoki quyidagi kalitni kiriting.",
+    // Delayed second reset (FR-IAM-009/4)
+    'The second factor reset of {name} waits until {time}, because the password was reset in the last 7 days.':
+      "{name} ikkinchi bosqichini bekor qilish {time} gacha kutadi, chunki parol so'nggi 7 kunda tiklangan.",
+    'This password works only from {time}: the second factor was reset in the last 7 days, so the reset waits 24 hours and the user and every owner can stop it. Their sessions continue until then.':
+      "Bu parol faqat {time} dan ishlaydi: ikkinchi bosqich so'nggi 7 kunda bekor qilingan, shuning uchun tiklash 24 soat kutadi va foydalanuvchi hamda har bir ega uni to'xtata oladi. Ungacha seanslari davom etadi.",
+    'The waiting reset is stopped.': "Kutilayotgan tiklash to'xtatildi.",
+    'An administrator': 'Administrator',
+    '{by} reset your password soon after your second factor. The new password works from {time}. If you did not ask for this, stop it now.':
+      "{by} parolingizni ikkinchi bosqichingizdan ko'p o'tmay tikladi. Yangi parol {time} dan ishlaydi. Agar buni so'ramagan bo'lsangiz, hozir to'xtating.",
+    '{by} reset your second factor soon after your password. It takes effect at {time}. If you did not ask for this, stop it now.':
+      "{by} ikkinchi bosqichingizni parolingizdan ko'p o'tmay bekor qildi. Bu {time} da kuchga kiradi. Agar buni so'ramagan bo'lsangiz, hozir to'xtating.",
+    'The password reset of {name} waits until {time}, because the second factor was reset in the last 7 days. The user and every owner were told.':
+      "{name} parolini tiklash {time} gacha kutadi, chunki ikkinchi bosqich so'nggi 7 kunda bekor qilingan. Foydalanuvchi va har bir egaga xabar berildi.",
+    'The second factor reset of {name} waits until {time}, because the password was reset in the last 7 days. The user and every owner were told.':
+      "{name} ikkinchi bosqichini bekor qilish {time} gacha kutadi, chunki parol so'nggi 7 kunda tiklangan. Foydalanuvchi va har bir egaga xabar berildi.",
+    'Stop the reset': "Tiklashni to'xtatish",
+    '{by} reset the second factor of {email} soon after its password. It takes effect at {time} unless the user or an owner stops it.':
+      "{by} {email} hisobining ikkinchi bosqichini parolidan ko'p o'tmay bekor qildi. Foydalanuvchi yoki ega to'xtatmasa, bu {time} da kuchga kiradi.",
+    '{by} reset the password of {email} soon after its second factor. It takes effect at {time} unless the user or an owner stops it.':
+      "{by} {email} hisobining parolini ikkinchi bosqichidan ko'p o'tmay tikladi. Foydalanuvchi yoki ega to'xtatmasa, bu {time} da kuchga kiradi.",
+    '{by} stopped the waiting reset of {email}.': "{by} {email} hisobining kutilayotgan tiklashini to'xtatdi.",
     // E-mail verification (D-243)
     'We sent a 6-digit code to {email}. It may take a minute to arrive.':
       "{email} manziliga 6 xonali kod yubordik. U bir daqiqada yetib kelishi mumkin.",
@@ -209,6 +230,27 @@ const part: Part = {
 
     'QR code of the setup key for an authenticator app': 'QR-код ключа настройки для приложения-аутентификатора',
     'Scan it with the authenticator app, or enter the key below.': 'Отсканируйте его приложением-аутентификатором или введите ключ ниже.',
+    // Delayed second reset (FR-IAM-009/4)
+    'The second factor reset of {name} waits until {time}, because the password was reset in the last 7 days.':
+      'Сброс второго фактора {name} ждёт до {time}, потому что пароль сбрасывали за последние 7 дней.',
+    'This password works only from {time}: the second factor was reset in the last 7 days, so the reset waits 24 hours and the user and every owner can stop it. Their sessions continue until then.':
+      'Этот пароль начнёт действовать только с {time}: второй фактор сбрасывали за последние 7 дней, поэтому сброс ждёт 24 часа, и пользователь и каждый владелец могут его остановить. До этого сеансы продолжаются.',
+    'The waiting reset is stopped.': 'Ожидающий сброс остановлен.',
+    'An administrator': 'Администратор',
+    '{by} reset your password soon after your second factor. The new password works from {time}. If you did not ask for this, stop it now.':
+      '{by} сбросил(а) ваш пароль вскоре после второго фактора. Новый пароль действует с {time}. Если вы об этом не просили, остановите сброс сейчас.',
+    '{by} reset your second factor soon after your password. It takes effect at {time}. If you did not ask for this, stop it now.':
+      '{by} сбросил(а) ваш второй фактор вскоре после пароля. Сброс вступит в силу в {time}. Если вы об этом не просили, остановите его сейчас.',
+    'The password reset of {name} waits until {time}, because the second factor was reset in the last 7 days. The user and every owner were told.':
+      'Сброс пароля {name} ждёт до {time}, потому что второй фактор сбрасывали за последние 7 дней. Пользователь и каждый владелец уведомлены.',
+    'The second factor reset of {name} waits until {time}, because the password was reset in the last 7 days. The user and every owner were told.':
+      'Сброс второго фактора {name} ждёт до {time}, потому что пароль сбрасывали за последние 7 дней. Пользователь и каждый владелец уведомлены.',
+    'Stop the reset': 'Остановить сброс',
+    '{by} reset the second factor of {email} soon after its password. It takes effect at {time} unless the user or an owner stops it.':
+      '{by} сбросил(а) второй фактор {email} вскоре после пароля. Сброс вступит в силу в {time}, если пользователь или владелец его не остановит.',
+    '{by} reset the password of {email} soon after its second factor. It takes effect at {time} unless the user or an owner stops it.':
+      '{by} сбросил(а) пароль {email} вскоре после второго фактора. Сброс вступит в силу в {time}, если пользователь или владелец его не остановит.',
+    '{by} stopped the waiting reset of {email}.': '{by} остановил(а) ожидающий сброс {email}.',
     // E-mail verification (D-243)
     'We sent a 6-digit code to {email}. It may take a minute to arrive.':
       'Мы отправили 6-значный код на {email}. Он может прийти в течение минуты.',

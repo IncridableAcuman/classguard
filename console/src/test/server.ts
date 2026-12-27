@@ -26,6 +26,8 @@ const DEFAULTS: Record<string, Answer> = {
 
 /** Defaults for any id: no setting results yet (FR-POL-004, D-240). */
 const PATTERN_DEFAULTS: [RegExp, Answer][] = [
+  // FR-IAM-009/4: no second reset waits.
+  [/^GET \/api\/v1\/users\/[^/]+\/pending-reset$/, { status: 200, body: { pending: null } }],
   [/^GET \/api\/v1\/devices\/[^/]+\/setting-results$/, { status: 200, body: { items: [] } }],
   [/^GET \/api\/v1\/policies\/[^/]+\/results$/, { status: 200, body: { currentVersion: 1, items: [], nextCursor: null } }],
 ];

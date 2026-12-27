@@ -87,6 +87,9 @@ if [ "$("${PSQL[@]}" -At -d postgres -c "SELECT count(*) FROM pg_database WHERE 
     "${PSQL[@]}" -d postgres -c "CREATE DATABASE classguard TEMPLATE template0 ENCODING 'UTF8'"
     "${PSQL[@]}" -d classguard < "$ROOT/database/setup/roles.sql" >/dev/null
     "${PSQL[@]}" -d classguard < "$ROOT/database/setup/test-mark.sql" >/dev/null
+else
+    # Roles added later (such as classguard_operator_setup, D-246) before the change files that need them.
+    "${PSQL[@]}" -d classguard < "$ROOT/database/setup/roles.sql" >/dev/null
 fi
 for role in app migration; do
     printf "ALTER ROLE classguard_%s PASSWORD '%s';\n" "$role" "$(cat "$S/$role-db")" | "${PSQL[@]}" -d classguard

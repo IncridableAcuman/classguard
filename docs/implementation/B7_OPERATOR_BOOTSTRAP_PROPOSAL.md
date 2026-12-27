@@ -3,7 +3,7 @@
 | Field | Value |
 |---|---|
 | Date | 2026-12-25 |
-| State | **`PROPOSED` — nothing in this document is built.** It needs the Product Owner's decision. |
+| State | **Decided by D-246 (2026-12-27) and built**, with a one-time password instead of the setup link: a separate role `classguard_operator_setup` with narrow table rights and restrictive row rules (not functions), an own command jar (not a start mode of the server jar), no network route. The text below is the original proposal. |
 | Blocker | B-7 (`AUTONOMOUS_PROGRESS.md`) |
 | Basis | FR-IAM-008/1–5, D-64, ADR-005 (core `PROPOSED`), ADR-005A rule 5A-30 ("approved by existing decision, text `PROPOSED`"), 5A-31 (`DEFERRED`, D-57) |
 

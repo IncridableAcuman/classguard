@@ -31,7 +31,8 @@ else
 fi
 
 # Part 10: the same for the part maintenance and retention accounts, when their system users are installed.
-for pair in partition:classguard_partition_maintenance retention:classguard_retention backup:classguard_backup; do
+for pair in partition:classguard_partition_maintenance retention:classguard_retention backup:classguard_backup \
+        operator-setup:classguard_operator_setup; do
     name="${pair%%:*}"; role="${pair#*:}"
     if id "classguard-$name" >/dev/null 2>&1; then
         VERIFIER="$(sudo -u "classguard-$name" -- /bin/sh -c \

@@ -277,7 +277,16 @@ class At107RightsListTest {
                         "audit.organization_record classguard_app INSERT,SELECT",
                         "audit.organization_record classguard_retention DELETE,INSERT,SELECT",
                         "audit.platform_record classguard_app INSERT,SELECT",
-                        "audit.platform_record classguard_retention DELETE,INSERT,SELECT")));
+                        "audit.platform_record classguard_retention DELETE,INSERT,SELECT",
+                        // D-246 (change file 0060): the operator setup command.
+                        "app.operator_account classguard_operator_setup INSERT,SELECT",
+                        "app.operator_known_browser classguard_operator_setup SELECT",
+                        "app.operator_recovery_code classguard_operator_setup DELETE,SELECT",
+                        "app.operator_second_factor classguard_operator_setup DELETE,SELECT",
+                        "app.operator_session classguard_operator_setup SELECT",
+                        "app.platform_chain classguard_operator_setup SELECT",
+                        "app.structure_version classguard_operator_setup SELECT",
+                        "audit.platform_record classguard_operator_setup INSERT,SELECT")));
     }
 
     /** UPDATE only on the listed columns: the sign-in name, identities and hashes can never be changed. */
@@ -386,7 +395,12 @@ class At107RightsListTest {
                                 + "locked_until,next_start_at,paused_at,paused_by_name",
                         "app.service_setting classguard_app UPDATE changed_at,changed_by_name,maintenance,"
                                 + "maintenance_message,maintenance_since,revision",
-                        "app.operator_account classguard_app UPDATE completed_at,name,password_hash,revision,state",
+                        "app.operator_account classguard_app UPDATE completed_at,name,password_change_required,"
+                                + "password_hash,revision,state",
+                        "app.operator_account classguard_operator_setup UPDATE password_hash,revision",
+                        "app.operator_known_browser classguard_operator_setup UPDATE end_reason,ended_at",
+                        "app.operator_session classguard_operator_setup UPDATE end_reason,ended_at",
+                        "app.platform_chain classguard_operator_setup UPDATE last_position,last_value",
                         "app.operator_known_browser classguard_app UPDATE end_reason,ended_at",
                         "app.operator_session classguard_app UPDATE end_reason,ended_at,last_activity_at,"
                                 + "last_verified_at",
@@ -546,15 +560,18 @@ class At107RightsListTest {
                         "role classguard_lookup_owner login=false super=false bypassrls=true createrole=false createdb=false",
                         "role classguard_migration login=true super=false bypassrls=false createrole=false"
                                 + " createdb=false",
+                        // D-246: the operator setup command.
+                        "role classguard_operator_setup login=true super=false bypassrls=false createrole=false"
+                                + " createdb=false",
                         "role classguard_partition_maintenance login=true super=false bypassrls=false"
                                 + " createrole=false createdb=false",
                         "role classguard_partition_owner login=false super=false bypassrls=false createrole=false"
                                 + " createdb=false",
                         "role classguard_retention login=true super=false bypassrls=false createrole=false"
                                 + " createdb=false",
-                        "schema app owner=classguard_migration usage=classguard_app,classguard_lookup_owner,classguard_retention"
-                                + " create=-",
-                        "schema audit owner=classguard_partition_owner usage=classguard_app,"
+                        "schema app owner=classguard_migration usage=classguard_app,classguard_lookup_owner,"
+                                + "classguard_operator_setup,classguard_retention create=-",
+                        "schema audit owner=classguard_partition_owner usage=classguard_app,classguard_operator_setup,"
                                 + "classguard_partition_maintenance,classguard_retention create=-",
                         "schema lookup owner=classguard_migration usage=classguard_app,classguard_lookup_owner,classguard_retention"
                                 + " create=classguard_lookup_owner",

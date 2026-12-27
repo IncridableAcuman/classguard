@@ -409,13 +409,20 @@ class TenantIsolationTest {
                  ORDER BY 1;""").split("\n");
         assertThat(rules).hasSizeGreaterThan(20);
         // Restrictive rules only narrow what a permissive rule allows; the only ones are the insert rules of 0018
-        // (a new device is pending, a new credential is not ended), for the application account.
+        // (a new device is pending, a new credential is not ended), for the application account, and those of 0060
+        // (D-246): the operator setup account changes only operator accounts that still have a one-time password.
         assertThat(sql("""
                 SELECT string_agg(schemaname || '.' || tablename || ' ' || policyname || ' ' || cmd || ' '
-                       || roles::text, ',' ORDER BY tablename)
+                       || roles::text, ',' ORDER BY tablename, policyname)
                   FROM pg_policies WHERE schemaname IN ('app', 'audit') AND permissive = 'RESTRICTIVE';"""))
                 .isEqualTo("app.device device_insert_pending INSERT {classguard_app},"
-                        + "app.device_credential device_credential_insert_new INSERT {classguard_app}");
+                        + "app.device_credential device_credential_insert_new INSERT {classguard_app},"
+                        + "app.operator_account operator_account_setup_insert INSERT {classguard_operator_setup},"
+                        + "app.operator_account operator_account_setup_update UPDATE {classguard_operator_setup},"
+                        + "app.operator_known_browser operator_known_browser_setup UPDATE {classguard_operator_setup},"
+                        + "app.operator_recovery_code operator_recovery_code_setup DELETE {classguard_operator_setup},"
+                        + "app.operator_second_factor operator_second_factor_setup DELETE {classguard_operator_setup},"
+                        + "app.operator_session operator_session_setup UPDATE {classguard_operator_setup}");
         assertThat(CUSTOMER).as("customer tables found").containsKeys("app.organization", "app.user_account",
                 "app.user_session", "app.user_known_browser", "audit.organization_record", "app.invitation");
         assertThat(PLATFORM).as("platform tables found").contains("audit.platform_record", "app.sign_in_failure",

@@ -143,6 +143,34 @@ class PasswordChangeTest {
         verifyNoInteractions(audit);
     }
 
+    /** D-246: an operator made by the operator setup command replaces its one-time password in the platform log. */
+    @Test
+    void anOperatorSetsItsFirstOwnPasswordInThePlatformContext() {
+        Map<String, Object> values = new java.util.HashMap<>();
+        values.put("password_hash", OLD_HASH);
+        values.put("password_change_required", true);
+        when(session.queryOne(contains("password_change_required FROM app.operator_account"), eq(operator.actor())))
+                .thenReturn(Optional.of(new Row(values)));
+        when(session.queryOne(contains("FOR UPDATE"), eq(operator.actor())))
+                .thenReturn(Optional.of(new Row(Map.of("password_hash", OLD_HASH))));
+        when(session.update(contains("UPDATE app.operator_account"), any(Object[].class))).thenReturn(1);
+        when(session.update(contains("UPDATE app.operator_session"), any(Object[].class))).thenReturn(2);
+
+        assertThat(change.initial(operator, OLD, NEW, "r", "10.0.0.2"))
+                .isEqualTo(new PasswordChange.Result.Changed(2));
+
+        verify(storage, never()).inOrganization(any(), any(), any());
+        verify(session).update(contains("password_change_required = false"),
+                argThat(h -> h instanceof String s && HASHING.matches(NEW, s)), eq(operator.actor()));
+        verify(session).update(contains("id <> ?"), eq(NOW), eq("password_changed"), eq(operator.actor()),
+                eq(operator.session()));
+        ArgumentCaptor<AuditRecord> record = ArgumentCaptor.forClass(AuditRecord.class);
+        verify(audit).recordInPlatform(eq(session), record.capture());
+        assertThat(record.getValue().action()).isEqualTo("operator.password_set");
+        assertThat(record.getValue().toString() + record.getValue().details()).doesNotContain(OLD)
+                .doesNotContain(NEW).doesNotContain("$argon2id$");
+    }
+
     @Test
     void anOperatorChangesThePasswordInThePlatformContext() {
         stored("app.operator_account", OLD_HASH);
