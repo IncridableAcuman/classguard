@@ -282,7 +282,7 @@ public class AlertMail implements uz.classguard.platform.api.OrganizationMail {
         return enabled(session);
     }
 
-    /** D-240, D-241: a security notice or an e-mail verification code of the identity module. */
+    /** D-244, D-243: a security notice or an e-mail verification code of the identity module. */
     @Override
     public void queueMessage(StorageSession s, OrganizationId organization, String reason, String recipient,
             String subject, String body, Instant now) {

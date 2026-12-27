@@ -19,7 +19,7 @@ import uz.classguard.platform.api.Storage;
 import uz.classguard.platform.api.StorageSession;
 
 /**
- * E-mail of security notices (D-240, map 1.17). A notice of a security kind is written as pending
+ * E-mail of security notices (D-244, map 1.17). A notice of a security kind is written as pending
  * ({@link SecurityNotices#add}); the job {@code security_notice_mail} (every minute, one server at a time through the
  * lock in {@code app.job}) queues one e-mail per pending notice to the address of its user through the organization's
  * own e-mail, in the organization's language, and marks it queued. While the organization's e-mail is off or not set

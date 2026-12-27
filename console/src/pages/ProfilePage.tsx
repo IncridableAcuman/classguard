@@ -10,6 +10,7 @@ import { useAuth } from '../auth/AuthContext';
 import { EmptyState, ErrorState, Loading } from '../components/States';
 import { useToast } from '../components/Toasts';
 import { useLoad } from '../components/useLoad';
+import { emailVerificationApi } from '../api/emailVerification';
 import { dateTime } from '../format';
 import { Alert, FormError } from '../components/ui/alert';
 import { Avatar } from '../components/ui/avatar';
@@ -50,6 +51,9 @@ function actionLabel(action: string): string {
  */
 export function ProfilePage() {
   const { me } = useAuth();
+  const member = !!me?.organization;
+  const verification = useLoad((signal) => (member ? emailVerificationApi.state(signal).catch(() => null)
+    : Promise.resolve(null)), [member]);
   const scope = (me as unknown as { scope?: MeScope } | null)?.scope;
   const limited = scope && !scope.organizationWide;
   const branches = useLoad((signal) => (limited ? api.branches(signal).then((a) => a.items) : Promise.resolve([])), [limited]);
@@ -83,6 +87,9 @@ export function ProfilePage() {
             <p className="flex items-center gap-1.5 text-sm text-muted-foreground">
               <Mail className="size-3.5" aria-hidden="true" />
               {me.user.email}
+              {verification.data && (verification.data.verified
+                ? <Badge variant="success" data-testid="email-verified">{t('Confirmed')}</Badge>
+                : <Badge variant="warning" data-testid="email-verified">{t('Not confirmed')}</Badge>)}
             </p>
           </div>
           <Badge variant="info" className="self-start sm:self-end">

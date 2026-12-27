@@ -708,13 +708,15 @@ Asked on 2026-12-27 after the map 20 server gaps: should policy delivery (FR-POL
 ### 1.54 Answer of 2026-12-27: security e-mail and e-mail verification (map 1.16, 1.17)
 
 Asked on 2026-12-27 when the Product Owner sent map section 1 (identity). Answers "Console + e-mail (Recommended)"
-and "Code at first sign-in (Recommended)". D-240 lifts "only inside the console" of D-182 for security notices;
-D-241 replaces "e-mail verification is the acceptance of the invitation link" of D-182, which D-232 had left empty.
+and "Code at first sign-in (Recommended)". D-244 lifts "only inside the console" of D-182 for security notices;
+D-243 replaces "e-mail verification is the acceptance of the invitation link" of D-182, which D-232 had left empty.
+They were first entered as D-240 and D-241, which change file 0058 still names in its comment (an applied change
+file is never changed); D-240 is used by the managed device settings (FR-POL-004/005, change file 0057).
 
 | ID | Question | Decision | Conditions | Status |
 |---|---|---|---|---|
-| D-240 | Are security notices also e-mailed? | **Yes, through the organization's own e-mail (D-225)**: every security notice (unusual sign-in, password changed or reset, second factor reset, recovery code used, sessions ended by an owner) is also queued as an e-mail to the address of the user it is for, in the organization's language (D-236), when the organization's e-mail is set up and on | No secret, code, token or link in the e-mail; the console notice and the audit record stay; no e-mail when e-mail is off or not set up | `APPROVED` |
-| D-241 | How is the e-mail address of an account verified? | **A 6-digit code at the first sign-in**: when the organization's e-mail is on, a user whose address is not verified gets a code by e-mail after signing in and enters it in the console; the account is then verified. Without e-mail the account stays "not verified", is shown so, and works | The code lives 15 minutes, 5 wrong entries end it, a new one at most every minute; stored only as a hash; a changed address is not verified again until its code is entered | `APPROVED` |
+| D-243 | How is the e-mail address of an account verified? | **A 6-digit code at the first sign-in**: when the organization's e-mail is on, a user whose address is not verified gets a code by e-mail after signing in and enters it in the console; the account is then verified. Without e-mail the account stays "not verified", is shown so, and works | The code lives 15 minutes, 5 wrong entries end it, a new one at most every minute; stored only as a hash; a changed address is not verified again until its code is entered | `APPROVED` |
+| D-244 | Are security notices also e-mailed? | **Yes, through the organization's own e-mail (D-225)**: every security notice (unusual sign-in, password changed or reset, second factor reset, recovery code used, sessions ended by an owner) is also queued as an e-mail to the address of the user it is for, in the organization's language (D-236), when the organization's e-mail is set up and on | No secret, code, token or link in the e-mail; the console notice and the audit record stay; no e-mail when e-mail is off or not set up | `APPROVED` |
 
 ## 2. Not decided
 

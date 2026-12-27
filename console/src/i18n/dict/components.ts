@@ -67,6 +67,26 @@ const part: Part = {
     never: 'hech qachon',
     'Problems found': 'Topilgan muammolar',
 
+    // E-mail verification (D-243)
+    'We sent a 6-digit code to {email}. It may take a minute to arrive.':
+      "{email} manziliga 6 xonali kod yubordik. U bir daqiqada yetib kelishi mumkin.",
+    'A code was sent less than a minute ago. Wait a little, then ask again.':
+      "Kod bir daqiqadan kamroq vaqt oldin yuborildi. Biroz kuting, keyin yana so'rang.",
+    'The code could not be sent. Try again later.': "Kodni yuborib bo'lmadi. Keyinroq urinib ko'ring.",
+    'Your e-mail address is confirmed.': 'E-pochta manzilingiz tasdiqlandi.',
+    'The code is not right. Check the latest e-mail and try again.':
+      "Kod noto'g'ri. Eng so'nggi xatni tekshiring va yana urinib ko'ring.",
+    'The code has expired or was entered wrong too often. Ask for a new one.':
+      "Kod muddati tugadi yoki ko'p marta noto'g'ri kiritildi. Yangisini so'rang.",
+    'The code could not be checked. Try again later.': "Kodni tekshirib bo'lmadi. Keyinroq urinib ko'ring.",
+    'Confirm your e-mail address {email}: enter the code we e-mailed to it.':
+      "{email} e-pochta manzilingizni tasdiqlang: unga yuborgan kodimizni kiriting.",
+    'Confirmation code': 'Tasdiqlash kodi',
+    'Send a new code': "Yangi kod yuborish",
+    Later: 'Keyinroq',
+    Confirmed: 'Tasdiqlangan',
+    'Not confirmed': 'Tasdiqlanmagan',
+    'E-mail address confirmed': 'E-pochta manzili tasdiqlandi',
     // Notices
     unknown: "noma'lum",
     'Unusual sign-in of {email} from a new browser ({browser}) and a new network ({network}).':
@@ -185,6 +205,26 @@ const part: Part = {
     never: 'никогда',
     'Problems found': 'Найденные проблемы',
 
+    // E-mail verification (D-243)
+    'We sent a 6-digit code to {email}. It may take a minute to arrive.':
+      'Мы отправили 6-значный код на {email}. Он может прийти в течение минуты.',
+    'A code was sent less than a minute ago. Wait a little, then ask again.':
+      'Код был отправлен меньше минуты назад. Подождите немного и запросите снова.',
+    'The code could not be sent. Try again later.': 'Не удалось отправить код. Попробуйте позже.',
+    'Your e-mail address is confirmed.': 'Ваш адрес электронной почты подтверждён.',
+    'The code is not right. Check the latest e-mail and try again.':
+      'Код неверный. Проверьте последнее письмо и попробуйте снова.',
+    'The code has expired or was entered wrong too often. Ask for a new one.':
+      'Срок кода истёк или он слишком много раз введён неверно. Запросите новый.',
+    'The code could not be checked. Try again later.': 'Не удалось проверить код. Попробуйте позже.',
+    'Confirm your e-mail address {email}: enter the code we e-mailed to it.':
+      'Подтвердите адрес электронной почты {email}: введите код, который мы на него отправили.',
+    'Confirmation code': 'Код подтверждения',
+    'Send a new code': 'Отправить новый код',
+    Later: 'Позже',
+    Confirmed: 'Подтверждён',
+    'Not confirmed': 'Не подтверждён',
+    'E-mail address confirmed': 'Адрес электронной почты подтверждён',
     unknown: 'неизвестно',
     'Unusual sign-in of {email} from a new browser ({browser}) and a new network ({network}).':
       'Необычный вход в учётную запись {email} из нового браузера ({browser}) и новой сети ({network}).',

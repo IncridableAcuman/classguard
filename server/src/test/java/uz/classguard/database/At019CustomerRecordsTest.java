@@ -188,6 +188,10 @@ class At019CustomerRecordsTest {
                     + " VALUES (?, gen_random_uuid(), gen_random_uuid(), chr(36) || 'argon2id' || chr(36), " + NOW + ")",
             "INSERT INTO app.user_notice (organization_id, id, user_id, kind, details, created_at)"
                     + " VALUES (?, gen_random_uuid(), gen_random_uuid(), 'unusual_sign_in', '{}', " + NOW + ")",
+            // E-mail verification (0058, D-243).
+            "INSERT INTO app.email_verification (organization_id, user_id, code_hash, sent_at, expires_at)"
+                    + " VALUES (?, gen_random_uuid(), '" + "a".repeat(64) + "', " + NOW + ", " + NOW
+                    + " + interval '15 minutes')",
             "INSERT INTO app.user_sign_in_network (organization_id, user_id, network, last_seen_at)"
                     + " VALUES (?, gen_random_uuid(), '192.0.2.0/24', " + NOW + ")",
             "INSERT INTO app.policy_version (organization_id, policy_id, version, published_at, published_by,"

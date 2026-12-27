@@ -29,7 +29,7 @@ import uz.classguard.platform.api.RouteRules;
 import uz.classguard.platform.api.Storage;
 
 /**
- * E-mail verification of the own account (D-241, map 1.16).
+ * E-mail verification of the own account (D-243, map 1.16).
  * <ul>
  * <li>{@code GET /api/v1/me/email-verification}: {@code verified}, {@code verifiedAt}, {@code emailAvailable} (the
  * organization's e-mail is on), {@code codeSentAt} and {@code codeExpiresAt} of a code still valid.</li>
@@ -131,7 +131,7 @@ class EmailVerificationController {
                     Clock.systemUTC());
         }
 
-        /** D-240: security notices are also e-mailed, by a job of their own. */
+        /** D-244: security notices are also e-mailed, by a job of their own. */
         @Bean(destroyMethod = "close")
         SecurityNoticeMail securityNoticeMail(Storage storage, ObjectProvider<OrganizationMail> mail) {
             return SecurityNoticeMail.started(storage, mail.getIfAvailable(() -> OrganizationMail.NONE));

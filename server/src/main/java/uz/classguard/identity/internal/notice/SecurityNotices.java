@@ -31,7 +31,7 @@ public final class SecurityNotices {
     public static final String RECOVERY_CODE_USED = "recovery_code_used";
     public static final String SESSIONS_ENDED = "sessions_ended";
 
-    /** The kinds that are also e-mailed (D-240). */
+    /** The kinds that are also e-mailed (D-244). */
     static final java.util.Set<String> EMAILED = java.util.Set.of(UNUSUAL_SIGN_IN, PASSWORD_CHANGED, FACTOR_RESET,
             RECOVERY_CODE_USED, SESSIONS_ENDED);
 
@@ -56,7 +56,7 @@ public final class SecurityNotices {
     public static void add(StorageSession s, OrganizationId organization, Collection<UUID> users, String kind,
             Map<String, String> details, Instant now) {
         String json = json(details);
-        // D-240: notices of a security kind are also e-mailed (SecurityNoticeMail); others (alert escalation) are not.
+        // D-244: notices of a security kind are also e-mailed (SecurityNoticeMail); others (alert escalation) are not.
         String email = EMAILED.contains(kind) ? "pending" : "none";
         for (UUID user : new LinkedHashSet<>(users)) {
             s.update("INSERT INTO app.user_notice (organization_id, id, user_id, kind, details, created_at,"

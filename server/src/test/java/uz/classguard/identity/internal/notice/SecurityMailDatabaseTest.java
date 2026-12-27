@@ -31,7 +31,7 @@ import uz.classguard.support.TestDatabase;
 import uz.classguard.support.TestMaterial;
 import uz.classguard.support.TestStorage;
 
-/** Security notice e-mail (D-240) and e-mail verification (D-241), change file 0058, as the application account. */
+/** Security notice e-mail (D-244) and e-mail verification (D-243), change file 0058, as the application account. */
 class SecurityMailDatabaseTest {
 
     private static TestMaterial material;

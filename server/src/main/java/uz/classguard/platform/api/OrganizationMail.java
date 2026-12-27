@@ -5,7 +5,7 @@ import java.util.UUID;
 
 /**
  * The organization's own e-mail (map 12.7, D-225) for other modules: scheduled reports send their CSV with it (map
- * 15.8, D-237); security notices (D-240) and e-mail verification codes (D-241) are sent with it. Implemented by the
+ * 15.8, D-237); security notices (D-244) and e-mail verification codes (D-243) are sent with it. Implemented by the
  * module that keeps the e-mail settings and the queue; delivery, retries and the history are the same as for alert
  * e-mails.
  */
@@ -23,7 +23,7 @@ public interface OrganizationMail {
 
     /**
      * Queues one plain e-mail in the caller's transaction (organization context). {@code reason} is
-     * {@code security_notice} (D-240) or {@code email_verification} (D-241); the subject is cut to 200 and the body to
+     * {@code security_notice} (D-244) or {@code email_verification} (D-243); the subject is cut to 200 and the body to
      * 8000 characters.
      */
     void queueMessage(StorageSession session, OrganizationId organization, String reason, String recipient,

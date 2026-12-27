@@ -45,6 +45,7 @@ import { useAuth } from '../auth/AuthContext';
 import type { Feature } from '../api/operations';
 import { MaintenanceBanner, ServiceStateContext, useLoadedServiceState } from './ServiceState';
 import { SubscriptionBanner } from './SubscriptionBanner';
+import { EmailVerificationBanner } from './EmailVerificationBanner';
 import { useToast } from './Toasts';
 import { describeError } from '../api/client';
 import { cn } from '../lib/utils';
@@ -349,6 +350,7 @@ export function Layout() {
           >
             <MaintenanceBanner />
             <SubscriptionBanner />
+            <EmailVerificationBanner />
             <Outlet />
           </motion.div>
         </main>

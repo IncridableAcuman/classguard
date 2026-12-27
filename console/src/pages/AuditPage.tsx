@@ -39,6 +39,7 @@ const ACTIONS: [string, string][] = [
   ['organization.reactivated', L('Organization reactivated')],
   ['access.refused', L('Access refused')],
   ['access.unusual_sign_in', L('Unusual sign-in')],
+  ['user.email_verified', L('E-mail address confirmed')],
   ['device.suspected_copy', L('Suspected copy')],
   ['audit.exported', L('Audit log exported')],
   ['audit.records_removed', L('Records older than one year removed')],

@@ -1591,6 +1591,102 @@ paths:
         '404': {$ref: '#/components/responses/Error'}
         '409': {$ref: '#/components/responses/Error'}
         '503': {$ref: '#/components/responses/Error'}
+  /api/v1/me/email-verification:
+    get:
+      tags: [session]
+      operationId: ownEmailVerification
+      summary: Whether the own e-mail address is verified (D-243, map 1.16)
+      description: >-
+        emailAvailable is whether the organization's e-mail (D-225) is set up and on; without it no
+        code can be sent and the account works not verified. codeSentAt and codeExpiresAt describe a
+        code that is still valid. An operator has no address here (404).
+      security:
+        - userSession: []
+      responses:
+        '200':
+          description: The state.
+          content:
+            application/json:
+              schema:
+                type: object
+                additionalProperties: false
+                required: [verified, verifiedAt, emailAvailable, codeSentAt, codeExpiresAt]
+                properties:
+                  verified: {type: boolean}
+                  verifiedAt: {type: [string, 'null'], format: date-time}
+                  emailAvailable: {type: boolean}
+                  codeSentAt: {type: [string, 'null'], format: date-time}
+                  codeExpiresAt: {type: [string, 'null'], format: date-time}
+        '401': {$ref: '#/components/responses/Error'}
+        '404': {$ref: '#/components/responses/Error'}
+        '503': {$ref: '#/components/responses/Error'}
+    post:
+      tags: [session]
+      operationId: sendEmailVerificationCode
+      summary: E-mail a new 6-digit code to the own address (D-243)
+      description: >-
+        The code lives 15 minutes, ends after 5 wrong entries and is stored only as a hash; a new one
+        ends the earlier one and may be asked for at most once a minute (429 too_soon with
+        Retry-After). 409 already_verified or email_not_available. Audited (user.email_code_sent).
+      security:
+        - userSession: []
+      responses:
+        '202':
+          description: The code is queued for the account's address.
+          content:
+            application/json:
+              schema:
+                type: object
+                additionalProperties: false
+                required: [expiresAt]
+                properties:
+                  expiresAt: {type: string, format: date-time}
+        '401': {$ref: '#/components/responses/Error'}
+        '404': {$ref: '#/components/responses/Error'}
+        '409': {$ref: '#/components/responses/Error'}
+        '429': {$ref: '#/components/responses/Error'}
+        '503': {$ref: '#/components/responses/Error'}
+  /api/v1/me/email-verification/confirm:
+    post:
+      tags: [session]
+      operationId: confirmEmailVerificationCode
+      summary: Verify the own address with the e-mailed code (D-243)
+      description: >-
+        204 verified (audited user.email_verified). 422 wrong_code with attemptsLeft (audited
+        user.email_verification_failed); 410 no_code when no code is valid (ask for a new one); 409
+        already_verified.
+      security:
+        - userSession: []
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              type: object
+              additionalProperties: false
+              required: [code]
+              properties:
+                code: {type: string, maxLength: 20}
+      responses:
+        '204': {description: The address is verified.}
+        '401': {$ref: '#/components/responses/Error'}
+        '404': {$ref: '#/components/responses/Error'}
+        '409': {$ref: '#/components/responses/Error'}
+        '410': {$ref: '#/components/responses/Error'}
+        '422':
+          description: The code is not right.
+          content:
+            application/json:
+              schema:
+                type: object
+                required: [code, message]
+                properties:
+                  code: {type: string, enum: [wrong_code, invalid_value]}
+                  message: {type: string}
+                  field: {type: [string, 'null']}
+                  requestId: {type: [string, 'null']}
+                  attemptsLeft: {type: integer, minimum: 0, maximum: 4}
+        '503': {$ref: '#/components/responses/Error'}
   /api/v1/me/notices:
     get:
       tags: [session]
@@ -1599,7 +1695,8 @@ paths:
       description: >-
         The latest 50 notices with the unread count. Kinds unusual_sign_in (D-183, also to every
         active owner), password_changed, factor_reset, recovery_code_used and sessions_ended. A notice
-        holds no secret; the audit record stays the record. An operator has none.
+        holds no secret; the audit record stays the record. An operator has none. These kinds are also
+        e-mailed to the user's address through the organization's e-mail within a minute (D-244).
       security:
         - userSession: []
         - operatorSession: []

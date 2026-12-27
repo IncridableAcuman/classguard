@@ -20,6 +20,8 @@ const DEFAULTS: Record<string, Answer> = {
   'GET /api/v1/service-state': { status: 200, body: { maintenance: null, disabledFeatures: [] } },
   // The profile page reads the own second factor (FR-IAM-006).
   'GET /api/v1/me/factor': { status: 200, body: { registered: true, confirmedAt: '2026-12-20T09:00:00Z', recoveryCodesLeft: 10 } },
+  // D-243: the own address is verified, so no banner asks for a code.
+  'GET /api/v1/me/email-verification': { status: 200, body: { verified: true, verifiedAt: '2026-12-20T09:00:00Z', emailAvailable: true, codeSentAt: null, codeExpiresAt: null } },
 };
 
 /** Defaults for any id: no setting results yet (FR-POL-004, D-240). */

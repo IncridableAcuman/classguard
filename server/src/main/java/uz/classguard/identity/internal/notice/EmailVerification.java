@@ -25,7 +25,7 @@ import uz.classguard.platform.api.ServerText;
 import uz.classguard.platform.api.Storage;
 
 /**
- * E-mail verification of the own account (D-241, map 1.16). When the organization's e-mail is on, a user whose address
+ * E-mail verification of the own account (D-243, map 1.16). When the organization's e-mail is on, a user whose address
  * is not verified asks for a 6-digit code; it is e-mailed to the account's address and entered in the console, and the
  * account is then verified ({@code user_account.email_verified_at}, audited {@code user.email_verified}). The code is
  * kept only as a SHA-256 hash bound to the user, lives {@link #LIFETIME}, ends after {@link #MAX_FAILURES} wrong

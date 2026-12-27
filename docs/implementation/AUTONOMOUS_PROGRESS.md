@@ -1079,3 +1079,24 @@ checked, not rebuilt. The Frontend & UX session did 20.14 to 20.16; this session
   another session (0058, 0059), plus one boundary test, fixed in ddd4870.
 - Not tried: the new parts against a real Windows computer (D-175) and in a browser against a running server.
   Translations had no native-speaker review. Nothing here is accepted (D-235, D-238 to D-240 `PROPOSED`).
+
+### Map 1.16, 1.17: e-mail verification and security e-mail (D-243, D-244, 2026-12-27)
+
+PO answers of 2026-12-27 (register §1.54; first entered as D-240/D-241, the comment of change file 0058 keeps
+those numbers).
+
+- 0058: `user_notice.email_state` (none, pending, queued, skipped), `user_account.email_verified_at`,
+  `app.email_verification` (code hash only, 15 minutes, 5 failures), e-mail reasons `security_notice` and
+  `email_verification`, job `security_notice_mail`.
+- D-244: the five security notice kinds are written as pending; the job (every minute) queues one e-mail per notice
+  through the organization's own e-mail, in its language, with no code, token or link; skipped while e-mail is off
+  or for a suspended account. Alert escalation notices are not e-mailed here. `OrganizationMail.queueMessage`.
+- D-243: `GET/POST /api/v1/me/email-verification`, `POST .../confirm`; audited `user.email_code_sent`,
+  `user.email_verification_failed`, `user.email_verified`. Console: a banner sends the first code by itself and
+  takes the code ("Later" hides it until the next sign-in); the profile page shows confirmed / not confirmed.
+- Checked: SecurityMailDatabaseTest 4/4, OpenApiContractTest, RouteRulesTest, At019, At107, TenantIsolationTest,
+  MigrationProgramTest, DeviceAlertsDatabaseTest, ServerTextTest pass on native PostgreSQL 18; console 297/297.
+- Open: delivery of these e-mails follows the alert e-mail job, so it stops while the operator has turned
+  `email_alerts` off for the organization (D-224); the code may take up to a minute to arrive. Administrators do
+  not yet see per user whether the address is confirmed. Not tried against a real SMTP server or in a browser.
+  Nothing here is accepted.

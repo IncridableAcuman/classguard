@@ -87,7 +87,7 @@ public final class ServerText {
     }
 
     static {
-        // Security notice e-mails (map 1.17, D-240); the sentences are those of the console's notice bell.
+        // Security notice e-mails (map 1.17, D-244); the sentences are those of the console's notice bell.
         text("ClassGuard: security notice", "ClassGuard: xavfsizlik bildirishnomasi",
                 "ClassGuard: уведомление безопасности");
         text("Unusual sign-in of {email} from a new browser ({browser}) and a new network ({network}).",
@@ -132,7 +132,7 @@ public final class ServerText {
                         + " keldi. Xuddi shu bildirishnoma konsolda ham bor (yuqoridagi qo'ng'iroqcha).",
                 "Вы получили это письмо, потому что ClassGuard отправляет уведомления безопасности вашей учётной"
                         + " записи на ваш адрес. То же уведомление есть в консоли (колокольчик вверху).");
-        // E-mail verification (map 1.16, D-241)
+        // E-mail verification (map 1.16, D-243)
         text("ClassGuard: your confirmation code", "ClassGuard: tasdiqlash kodingiz",
                 "ClassGuard: ваш код подтверждения");
         text("Your code to confirm this e-mail address in ClassGuard: {code}",
