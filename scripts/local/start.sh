@@ -4,6 +4,7 @@
 #   scripts/local/start.sh --build    build the server and the console again, then start
 #   scripts/local/start.sh --reset    empty the database (a new test school), then start
 #   scripts/local/stop.sh             stop the database (Ctrl+C stops the server)
+# A test Platform Operator (operator@classguard.test, password in operator-password) creates organizations.
 # Everything lives in ~/.local/share/classguard-local (700): certificates and secrets (database/lan-test/
 # prepare-certificates.sh), the rules signing key, an own PostgreSQL 18 cluster on 127.0.0.1:55450, the database
 # classguard with the test mark, and the test school "Sinov maktabi". The server is the insecure-test build on
@@ -108,6 +109,16 @@ SELECT id, gen_random_uuid(), '$OWNER_EMAIL', 'Sinov egasi', 'owner', 'active', 
 SQL
     unset HASH
 fi
+# A test Platform Operator: creates organizations and their first owner's login with a one-time password (D-232).
+# The product has no operator command yet (D-64), so the local try-out puts one in, like the test owner above.
+OPERATOR_EMAIL=operator@classguard.test
+if [ "$("${PSQL[@]}" -At -d classguard -c "SELECT count(*) FROM app.operator_account WHERE email = '$OPERATOR_EMAIL'")" = 0 ]; then
+    [ -s "$DIR/operator-password" ] || head -c 18 /dev/urandom | base64 | tr -d '/+=\n' > "$DIR/operator-password"
+    HASH="$(java -cp "$DIST/classguard-insecure-test.jar:$DIST/lib/*" "$ROOT/database/lan-test/HashPassword.java" < "$DIR/operator-password")"
+    "${PSQL[@]}" -d classguard -c "INSERT INTO app.operator_account (id, email, name, state, password_hash, created_at,
+        completed_at, revision) VALUES (gen_random_uuid(), '$OPERATOR_EMAIL', 'Sinov operatori', 'active', '$HASH', now(), now(), 1)" >/dev/null
+    unset HASH
+fi
 # The owner signs in with the e-mail of owner-email (changed there, it moves to the existing owner).
 "${PSQL[@]}" -d classguard -c "UPDATE app.user_account u SET email = '$OWNER_EMAIL' FROM app.organization o
     WHERE o.id = u.organization_id AND o.sign_in_name = 'sinov' AND u.email <> '$OWNER_EMAIL'
@@ -123,6 +134,10 @@ cat <<INFO
   Sign in: organization  sinov
            e-mail        $OWNER_EMAIL
            password      $(cat "$DIR/owner-password")
+  Operator (organizations, their logins and one-time passwords):
+           https://localhost:$PORT/sign-in?operator
+           e-mail        $OPERATOR_EMAIL
+           password      $(cat "$DIR/operator-password")
   Stop: Ctrl+C here, then scripts/local/stop.sh for the database.
   Agent: server $AGENT_NAME:$PORT, CA $S/ca.crt, rules key $S/rules-public.pem
 
