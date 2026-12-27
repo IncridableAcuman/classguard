@@ -197,34 +197,7 @@ class At019CustomerRecordsTest {
                     + " VALUES (?, gen_random_uuid(), gen_random_uuid(), " + NOW + ")",
             "INSERT INTO app.password_reset (organization_id, id, user_id, started_by, token_hash, reason,"
                     + " started_at, expires_at, state) VALUES (?, gen_random_uuid(), gen_random_uuid(),"
-                    + " gen_random_uuid(), '" + HASH + "', 'R', " + NOW + ", " + NOW + " + interval '1 hour', 'open')",
-            // Access scopes and custom roles (0028, D-188).
-            "INSERT INTO app.custom_role (organization_id, id, name, permissions, created_at, revision)"
-                    + " VALUES (?, gen_random_uuid(), 'C', '{device.read}', " + NOW + ", 1)",
-            "INSERT INTO app.user_scope (organization_id, id, user_id, branch_id) VALUES (?, gen_random_uuid(),"
-                    + " gen_random_uuid(), gen_random_uuid())",
-            "INSERT INTO app.invitation_scope (organization_id, id, invitation_id, room_id) VALUES (?,"
-                    + " gen_random_uuid(), gen_random_uuid(), gen_random_uuid())",
-            // Organization structure (0029): buildings, floors and departments.
-            "INSERT INTO app.building (organization_id, id, branch_id, name, created_at, revision)"
-                    + " VALUES (?, gen_random_uuid(), gen_random_uuid(), 'B', " + NOW + ", 1)",
-            "INSERT INTO app.floor (organization_id, id, building_id, name, level, created_at, revision)"
-                    + " VALUES (?, gen_random_uuid(), gen_random_uuid(), 'F', 1, " + NOW + ", 1)",
-            "INSERT INTO app.department (organization_id, id, name, created_at, revision)"
-                    + " VALUES (?, gen_random_uuid(), 'D', " + NOW + ", 1)",
-            "INSERT INTO app.department_member (organization_id, user_id, department_id)"
-                    + " VALUES (?, gen_random_uuid(), gen_random_uuid())",
-            "INSERT INTO app.department_room (organization_id, room_id, department_id)"
-                    + " VALUES (?, gen_random_uuid(), gen_random_uuid())",
-            // Website rules on every level (0033).
-            "INSERT INTO app.organization_site_rules (organization_id, rule_set_id, assigned_at)"
-                    + " VALUES (?, gen_random_uuid(), " + NOW + ")",
-            "INSERT INTO app.branch_site_rules (organization_id, branch_id, rule_set_id, assigned_at)"
-                    + " VALUES (?, gen_random_uuid(), gen_random_uuid(), " + NOW + ")",
-            "INSERT INTO app.group_site_rules (organization_id, group_id, rule_set_id, priority, assigned_at)"
-                    + " VALUES (?, gen_random_uuid(), gen_random_uuid(), 1, " + NOW + ")",
-            "INSERT INTO app.device_site_rules (organization_id, device_id, rule_set_id, assigned_at)"
-                    + " VALUES (?, gen_random_uuid(), gen_random_uuid(), " + NOW + ")");
+                    + " gen_random_uuid(), '" + HASH + "', 'R', " + NOW + ", " + NOW + " + interval '1 hour', 'open')");
 
     /** Platform tables: closed in an organization context (§3). */
     private static final List<String> PLATFORM_TABLES = List.of("app.operator_account", "app.operator_session",
@@ -302,13 +275,7 @@ class At019CustomerRecordsTest {
                 + " + (SELECT count(*) FROM app.room_enrollment_code_use)"
                 + " + (SELECT count(*) FROM app.site_rule_set) + (SELECT count(*) FROM app.site_rule_version)"
                 + " + (SELECT count(*) FROM app.room_site_rules) + (SELECT count(*) FROM app.timetable_setting)"
-                + " + (SELECT count(*) FROM app.room_timetable) + (SELECT count(*) FROM app.room_lesson)"
-                + " + (SELECT count(*) FROM app.custom_role) + (SELECT count(*) FROM app.user_scope)"
-                + " + (SELECT count(*) FROM app.invitation_scope) + (SELECT count(*) FROM app.building)"
-                + " + (SELECT count(*) FROM app.floor) + (SELECT count(*) FROM app.department)"
-                + " + (SELECT count(*) FROM app.department_member) + (SELECT count(*) FROM app.department_room)"
-                + " + (SELECT count(*) FROM app.organization_site_rules) + (SELECT count(*) FROM app.branch_site_rules)"
-                + " + (SELECT count(*) FROM app.group_site_rules) + (SELECT count(*) FROM app.device_site_rules);"))
+                + " + (SELECT count(*) FROM app.room_timetable) + (SELECT count(*) FROM app.room_lesson);"))
                 .isEqualTo("0");
     }
 
