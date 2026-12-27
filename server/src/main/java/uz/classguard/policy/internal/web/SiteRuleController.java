@@ -39,7 +39,7 @@ class SiteRuleController {
     }
 
     record ChangeBody(String name, String mode, List<String> domains, List<String> pages, String appMode,
-            List<String> apps, Long revision) {
+            List<String> apps, List<String> categories, Long revision) {
     }
 
     record VersionBody(Long revision) {
@@ -129,7 +129,8 @@ class SiteRuleController {
             return malformed();
         }
         return answer(rules.change(principal, set, body.name(), body.mode(), body.domains(), body.pages(),
-                body.appMode(), body.apps(), body.revision(), RequestNumber.current(), request.getRemoteAddr()));
+                body.appMode(), body.apps(), body.categories(), body.revision(), RequestNumber.current(),
+                request.getRemoteAddr()));
     }
 
     @PostMapping(path = "/api/v1/site-rules/{id}/versions", consumes = MediaType.APPLICATION_JSON_VALUE,
@@ -244,6 +245,8 @@ class SiteRuleController {
         item.put("pages", c.pages());
         item.put("appMode", c.appMode());
         item.put("apps", c.apps());
+        // Map 8.6 (D-263): site categories, blocked by the agents' DNS filter.
+        item.put("categories", c.categories());
         return item;
     }
 

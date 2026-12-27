@@ -32,6 +32,8 @@ type Loop struct {
 	Counts  *Counts
 	Report  Reporter
 	Log     *slog.Logger
+	// Lists gives the site category lists the rules name (map 8.6, D-263); nil blocks no category.
+	Lists *Lists
 	// Listen starts a filter on an address; replaced in tests.
 	Listen func(f *Filter, addr string) (closer, error)
 	Now    func() time.Time
@@ -104,7 +106,11 @@ func (l *Loop) Step(ctx context.Context) {
 		if l.running.Load() && now.Sub(l.takenAt) >= Retake {
 			l.take(now)
 		}
-		l.filter.SetPlan(planOf(doc, now))
+		var lists map[string]*CategoryList
+		if l.Lists != nil && len(doc.CategoryLists) > 0 {
+			lists = l.Lists.Ready(ctx, doc.CategoryLists, now)
+		}
+		l.filter.SetPlan(planOf(doc, now, lists))
 	}
 	if now.Sub(l.savedAt) >= time.Minute {
 		l.savedAt = now
@@ -124,13 +130,22 @@ func (l *Loop) Step(ctx context.Context) {
 	}
 }
 
-func planOf(doc *rules.Document, now time.Time) *Plan {
+func planOf(doc *rules.Document, now time.Time, lists map[string]*CategoryList) *Plan {
 	active := doc.At(now)
-	if active.Set == nil || active.Set.Mode != "block" || len(active.Set.Domains) == 0 {
+	if active.Set == nil || active.Set.Mode != "block" {
+		return nil
+	}
+	var categories []*CategoryList
+	for _, c := range active.Set.Categories {
+		if l := lists[c]; l != nil {
+			categories = append(categories, l)
+		}
+	}
+	if len(active.Set.Domains) == 0 && len(categories) == 0 {
 		return nil
 	}
 	id, _, _ := strings.Cut(active.Key, "/")
-	return &Plan{RuleSet: id, Domains: active.Set.Domains}
+	return &Plan{RuleSet: id, Domains: active.Set.Domains, Categories: categories}
 }
 
 func (l *Loop) start(now time.Time) {

@@ -17,6 +17,7 @@ import { Checkbox } from '../components/ui/checkbox';
 import { Breadcrumb, PageActions, PageHeader } from '../components/ui/page-header';
 import { Textarea } from '../components/ui/textarea';
 import { L, locale, t } from '../i18n';
+import { siteCategoryApi } from '../api/siteCategories';
 
 const lines = (text: string) => text.split('\n').map((l) => l.trim()).filter((l) => l !== '');
 
@@ -58,6 +59,14 @@ export function appProblem(failure: unknown, apps: string[]): string | null {
   return null;
 }
 
+/** Map 8.6 (D-263): why categories were refused. */
+export function categoryProblem(failure: unknown): string | null {
+  if (!(failure instanceof ApiError) || failure.field !== 'categories') return null;
+  return failure.code === 'invalid_value' && failure.status === 422
+    ? t('Site categories work only in a “block” rule set, at most 40, from the list shown.')
+    : null;
+}
+
 function verificationText(failure: unknown): string | null {
   return failure instanceof ApiError && failure.code === 'verification_required'
     ? t('Publishing needs a sign-in within the last 5 minutes. Sign in again and retry. Nothing was published.')
@@ -80,6 +89,8 @@ export function SiteRuleDetailsPage() {
   const [pages, setPages] = useState('');
   const [appMode, setAppMode] = useState<AppMode>('off');
   const [apps, setApps] = useState('');
+  const [categories, setCategories] = useState<string[]>([]);
+  const catalog = useLoad((signal) => siteCategoryApi.catalog(signal), []);
   const [busy, setBusy] = useState(false);
   const [error, setError] = useState<string | null>(null);
   const [rooms, setRooms] = useState(false);
@@ -95,6 +106,7 @@ export function SiteRuleDetailsPage() {
     setPages(s.draft.pages.join('\n'));
     setAppMode(s.draft.appMode ?? 'off');
     setApps((s.draft.apps ?? []).join('\n'));
+    setCategories(s.draft.categories ?? []);
   }
 
   if (set.loading && !s) return <Loading label={t('Loading rule set')} />;
@@ -105,7 +117,8 @@ export function SiteRuleDetailsPage() {
   const editable = manage && !archived;
   const dirty = mode !== s.draft.mode || lines(domains).join('\n') !== s.draft.domains.join('\n')
     || lines(pages).join('\n') !== s.draft.pages.join('\n')
-    || appMode !== (s.draft.appMode ?? 'off') || lines(apps).join('\n') !== (s.draft.apps ?? []).join('\n');
+    || appMode !== (s.draft.appMode ?? 'off') || lines(apps).join('\n') !== (s.draft.apps ?? []).join('\n')
+    || [...categories].sort().join(' ') !== [...(s.draft.categories ?? [])].sort().join(' ');
 
   async function save(rules: SiteRules) {
     setBusy(true);
@@ -115,12 +128,12 @@ export function SiteRuleDetailsPage() {
     const a = lines(apps);
     try {
       // The answer holds the draft in the form the server saved (lower case, no scheme, repeats once).
-      set.replace(await api.changeSiteRules(rules.id, { mode, domains: d, pages: p, appMode, apps: a, revision: rules.revision }));
+      set.replace(await api.changeSiteRules(rules.id, { mode, domains: d, pages: p, appMode, apps: a, categories, revision: rules.revision }));
       toast('success', t('Draft saved.'));
     } catch (failure) {
       setError(failure instanceof ApiError && failure.code === 'old_revision'
         ? t('Someone else changed this rule set. Reload the page to see their change.')
-        : entryProblem(failure, d, p) ?? appProblem(failure, a) ?? describeError(failure));
+        : entryProblem(failure, d, p) ?? appProblem(failure, a) ?? categoryProblem(failure) ?? describeError(failure));
     } finally {
       setBusy(false);
     }
@@ -135,7 +148,7 @@ export function SiteRuleDetailsPage() {
       set.reload();
     } catch (failure) {
       setError(verificationText(failure) ?? entryProblem(failure, rules.draft.domains, rules.draft.pages)
-        ?? appProblem(failure, rules.draft.apps ?? []) ?? describeError(failure));
+        ?? appProblem(failure, rules.draft.apps ?? []) ?? categoryProblem(failure) ?? describeError(failure));
     } finally {
       setBusy(false);
     }
@@ -208,6 +221,32 @@ export function SiteRuleDetailsPage() {
           <Textarea rows={4} value={pages} onChange={(e) => setPages(e.target.value)} disabled={!editable || busy}
             placeholder="youtube.com/watch?v=…" spellCheck={false} />
         </label>
+        <fieldset disabled={!editable || busy} className="mt-4" data-testid="site-categories">
+          <legend>{t('Site categories')}</legend>
+          {catalog.data ? (
+            <>
+              <div className="grid gap-1 sm:grid-cols-2 lg:grid-cols-3">
+                {catalog.data.items.map((c) => (
+                  <label key={c.id} className="inline-flex items-center gap-2 text-sm">
+                    <Checkbox checked={categories.includes(c.id)} disabled={mode !== 'block' && !categories.includes(c.id)}
+                      onChange={(e) => setCategories(e.target.checked
+                        ? [...categories, c.id] : categories.filter((x) => x !== c.id))} />
+                    {t(c.name)}
+                    {c.domains === null && <span className="text-muted-foreground">({t('list not loaded')})</span>}
+                  </label>
+                ))}
+              </div>
+              <p className="text-muted-foreground">
+                {mode === 'block'
+                  ? t('Computers block every site of the chosen categories at DNS level, so the DNS filter must be on. A category whose list is not loaded blocks nothing yet.')
+                  : t('Categories work only in a “block” rule set.')}
+              </p>
+              <p className="text-muted-foreground text-xs" data-testid="category-attribution">{catalog.data.attribution}</p>
+            </>
+          ) : catalog.error ? (
+            <p className="text-muted-foreground">{t('Site categories could not be loaded.')}</p>
+          ) : null}
+        </fieldset>
         <fieldset disabled={!editable || busy} className="mt-4" data-testid="app-rules">
           <legend>{t('Programs')}</legend>
           {(['off', 'block', 'allow_only'] as const).map((m) => (
@@ -289,6 +328,9 @@ export function SiteRuleDetailsPage() {
                 })}
                 {v.appMode && v.appMode !== 'off'
                   ? ' · ' + t('{mode}: {count} program(s)', { mode: t(APP_MODE_LABEL[v.appMode]), count: (v.apps ?? []).length })
+                  : ''}
+                {(v.categories?.length ?? 0) > 0
+                  ? ' · ' + t('{count} site categories', { count: v.categories!.length })
                   : ''}
               </li>
             ))}

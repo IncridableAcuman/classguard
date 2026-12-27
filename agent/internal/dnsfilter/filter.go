@@ -17,6 +17,8 @@ import (
 type Plan struct {
 	RuleSet string   // the rule set id, for the counts
 	Domains []string // ASCII, lower case; each covers itself and its subdomains
+	// Categories are the site category lists of the rule set (map 8.6, D-263) that are here.
+	Categories []*CategoryList
 }
 
 // Blocks gives the rule set that blocks name, or "" when name may be looked up.
@@ -29,6 +31,9 @@ func (p *Plan) Blocks(name string) string {
 		if name == d || strings.HasSuffix(name, "."+d) {
 			return p.RuleSet
 		}
+	}
+	if inLists(name, p.Categories) {
+		return p.RuleSet
 	}
 	return ""
 }
@@ -47,7 +52,7 @@ type Filter struct {
 
 // SetPlan changes what is blocked; nil blocks nothing (queries are still passed on).
 func (f *Filter) SetPlan(p *Plan) {
-	if p != nil && len(p.Domains) == 0 {
+	if p != nil && len(p.Domains) == 0 && len(p.Categories) == 0 {
 		p = nil
 	}
 	f.plan.Store(p)

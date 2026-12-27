@@ -370,7 +370,15 @@ class TenantIsolationTest {
                 + " INSERT INTO app.agent_installer (id, version, size, state, created_at, created_by_name) VALUES"
                 + " ('00000000-0000-0000-0000-00000000a6e2', '0.2.0', 1, 'uploading', now(), 'Op');"
                 + " INSERT INTO app.agent_installer_part (installer_id, part, data) VALUES"
-                + " ('00000000-0000-0000-0000-00000000a6e2', 0, 'x'::bytea);");
+                + " ('00000000-0000-0000-0000-00000000a6e2', 0, 'x'::bytea);"
+                // 0072 (map 8.6): a site category upload and a list, one part each.
+                + " INSERT INTO app.site_category_upload (id, category, size, created_at, created_by_name) VALUES"
+                + " ('00000000-0000-0000-0000-00000000a6e3', 'games', 1, now(), 'Op');"
+                + " INSERT INTO app.site_category_upload_part (upload_id, part, data) VALUES"
+                + " ('00000000-0000-0000-0000-00000000a6e3', 0, 'x'::bytea);"
+                + " INSERT INTO app.site_category_list (category, domain_count, size, sha256, imported_at,"
+                + " imported_by_name) VALUES ('games', 1, 20, repeat('a', 64), now(), 'Op');"
+                + " INSERT INTO app.site_category_list_part (category, part, data) VALUES ('games', 0, 'x'::bytea);");
         for (String row : sql("""
                 SELECT n.nspname || '.' || c.relname || '|' || coalesce((SELECT a.attname FROM pg_attribute a
                          WHERE a.attrelid = c.oid AND a.attname = 'organization_id' AND NOT a.attisdropped), '')

@@ -473,7 +473,10 @@ func prepare(dir string, log *slog.Logger) (*agent, error) {
 					out[i] = client.BlockCount{Day: k.Day, RuleSetID: k.RuleSet, Count: k.Count}
 				}
 				return c.SendBlockCounts(ctx, out)
-			}, Log: log.With("part", "dns")}
+			}, Log: log.With("part", "dns"),
+			// Site categories (map 8.6, D-263): lists named in the signed rules, checked against their SHA-256.
+			Lists: &dnsfilter.Lists{Dir: filepath.Join(dir, "categories"), Fetch: c.SiteCategoryList,
+				Log: log.With("part", "dns")}}
 	}
 	// Remote actions of map section 11 (D-200, D-201): typed tasks only, never a free command.
 	a.tasks = &tasks.Loop{Source: c, Runner: &tasks.System{Server: s.Server, Address: s.Address, Version: Version,

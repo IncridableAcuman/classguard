@@ -81,4 +81,5 @@
     <include file="0069-app-rules.sql" relativeToChangelogFile="true"/>
     <include file="0070-agent-installer-linux.sql" relativeToChangelogFile="true"/>
     <include file="0071-software-packages.sql" relativeToChangelogFile="true"/>
+    <include file="0072-site-categories.sql" relativeToChangelogFile="true"/>
 </databaseChangeLog>

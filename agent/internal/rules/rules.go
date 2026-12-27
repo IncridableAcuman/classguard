@@ -44,6 +44,14 @@ type RuleSet struct {
 	// and folders; absent (off) on sets without them and from older servers.
 	AppMode string   `json:"appMode,omitempty"`
 	Apps    []string `json:"apps,omitempty"`
+	// Categories are the site categories the set blocks (map 8.6, D-263), only through the DNS filter.
+	Categories []string `json:"categories,omitempty"`
+}
+
+// CategoryList names the version of a site category list: its SHA-256 and number of domains.
+type CategoryList struct {
+	SHA256 string `json:"sha256"`
+	Count  int    `json:"count"`
 }
 
 // Lesson is one weekly lesson: ISO weekday (1 = Monday), start and end as HH:MM in the time zone of the document.
@@ -93,6 +101,8 @@ type Document struct {
 	NextKey *NextKey `json:"nextKey"`
 	// DNSFilter turns the agent's DNS filter on (map 8.13, D-261), an organization setting; older servers send none.
 	DNSFilter bool `json:"dnsFilter"`
+	// CategoryLists are the lists of the categories the rule sets name, to download (map 8.6, D-263).
+	CategoryLists map[string]CategoryList `json:"categoryLists,omitempty"`
 
 	location *time.Location
 }

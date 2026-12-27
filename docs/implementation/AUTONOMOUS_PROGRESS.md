@@ -1201,6 +1201,16 @@ for its own device and task id, with the signed kind and command. Fixed with it:
 packages, DeviceTasksDatabaseTest, DeviceTaskControllerTest, architecture tests, console remote actions and device
 pages 42/42. Not run on Windows. Not accepted.
 
+**2026-12-27, site categories (map 8.6 to 8.10, D-263).** The PO approved free UT1 lists blocked by the DNS filter.
+Server: change file 0072 (platform tables for uploads and lists, `draft_categories` and version `categories`),
+`SiteCategories` (catalog, upload in parts, plain, gzip or UT1 `.tar.gz` read into sorted 8-byte SHA-256 prefixes,
+lists read every minute for the signed rules), `categories` on rule sets (block mode only) and `categoryLists` in the
+signed rules, `GET /agent/v1/site-categories/{id}`. Agent: `dnsfilter.Lists` downloads, checks and keeps the lists and
+the filter matches a name and its parent domains. Console: category boxes with the CC BY-SA attribution on the rule
+set page, Platform → Site categories for uploads. Tests: SiteCategories unit and database tests, site rules, effective
+rules, routes, rights, tenant isolation, contract and architecture tests; agent dnsfilter with -race (Windows and
+macOS vetted); console 351/351. No real UT1 list loaded yet, not run on Windows (D-175). Not accepted.
+
 **2026-12-27, DNS filter and blocked-site counts (map 8.13 to 8.15, D-261, D-262).** The PO's list "Saytlarni
 bloklash va internet nazorati" compared with section 8. Linux application of website rules (item 1) was built by the
 agent session (D-253). The PO chose "DNS filter + counts" and free open category lists. Built: the agent's DNS filter

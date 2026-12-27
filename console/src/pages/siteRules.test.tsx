@@ -109,7 +109,7 @@ describe('website rule set', () => {
     await user.click(screen.getByRole('radio', { name: 'Allow only listed sites' }));
     await user.click(screen.getByRole('button', { name: 'Save draft' }));
     expect(await screen.findByRole('alert')).toHaveTextContent('Line 2 of domains is not a domain: “not a domain”');
-    expect(server.callsTo('PATCH /api/v1/site-rules/s-1')[0]?.body).toEqual({ mode: 'allow_only', domains: ['youtube.com', 'not a domain'], pages: [], appMode: 'off', apps: [], revision: 3 });
+    expect(server.callsTo('PATCH /api/v1/site-rules/s-1')[0]?.body).toEqual({ mode: 'allow_only', domains: ['youtube.com', 'not a domain'], pages: [], appMode: 'off', apps: [], categories: [], revision: 3 });
   });
 
   it('blocks programs, names a refused program line and shows them on a version (D-257)', async () => {
@@ -131,7 +131,7 @@ describe('website rule set', () => {
     await user.click(screen.getByRole('button', { name: 'Save draft' }));
     expect(await screen.findByRole('alert')).toHaveTextContent('Line 2 of programs is not a program name or folder: “not/valid”');
     expect(server.callsTo('PATCH /api/v1/site-rules/s-1')[0]?.body).toEqual({
-      mode: 'block', domains: ['games.example'], pages: [], appMode: 'block', apps: ['Steam.exe', 'not/valid'], revision: 3,
+      mode: 'block', domains: ['games.example'], pages: [], appMode: 'block', apps: ['Steam.exe', 'not/valid'], categories: [], revision: 3,
     });
     await user.click(screen.getByRole('radio', { name: 'Allow only the listed programs' }));
     expect(screen.getByText(/Only the listed programs and Windows itself can run/)).toBeInTheDocument();

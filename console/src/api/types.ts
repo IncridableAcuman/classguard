@@ -209,6 +209,8 @@ export interface SiteRuleContent {
   appMode?: AppMode;
   /** Program file names (steam.exe) and folders ending with \\ or / . */
   apps?: string[];
+  /** Site categories blocked by the agents' DNS filter (map 8.6, D-263); older servers send none. */
+  categories?: string[];
 }
 
 /** `block`: listed programs are stopped; `allow_only`: only listed programs run in the user's session. */

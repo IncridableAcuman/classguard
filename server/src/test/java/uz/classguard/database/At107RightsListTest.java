@@ -129,6 +129,11 @@ class At107RightsListTest {
                         "app.agent_release_part " + ORG,
                         "app.agent_release_device " + ORG,
                         "app.agent_installer " + ORG,
+                        // Map 8.6 (change file 0072, D-263): site category uploads and lists (platform).
+                        "app.site_category_upload " + ORG,
+                        "app.site_category_upload_part " + ORG,
+                        "app.site_category_list " + ORG,
+                        "app.site_category_list_part " + ORG,
                         "app.agent_installer_part " + ORG,
                         "app.subscription_event " + ORG,
                         "app.operator_account " + ORG,
@@ -279,6 +284,10 @@ class At107RightsListTest {
                         "app.agent_release_device classguard_app INSERT,SELECT",
                         // Map 6.4 (change file 0067): the Windows installer; platform tables.
                         "app.agent_installer classguard_app DELETE,INSERT,SELECT",
+                        "app.site_category_upload classguard_app DELETE,INSERT,SELECT",
+                        "app.site_category_upload_part classguard_app DELETE,INSERT,SELECT",
+                        "app.site_category_list classguard_app DELETE,INSERT,SELECT",
+                        "app.site_category_list_part classguard_app DELETE,INSERT,SELECT",
                         "app.agent_installer_part classguard_app DELETE,INSERT,SELECT",
                         "app.subscription_event classguard_app INSERT,SELECT",
                         "app.operator_account classguard_app SELECT",
@@ -406,7 +415,7 @@ class At107RightsListTest {
                         "app.group_site_rules classguard_app UPDATE assigned_at,priority,rule_set_id",
                         "app.device_site_rules classguard_app UPDATE assigned_at,rule_set_id",
                         "app.room_timetable classguard_app UPDATE changed_at,changed_by_name,revision",
-                        "app.site_rule_set classguard_app UPDATE archived_at,current_version,draft_app_mode,draft_apps,draft_changed_at,draft_changed_by_name,draft_domains,draft_mode,draft_pages,name,revision",
+                        "app.site_rule_set classguard_app UPDATE archived_at,current_version,draft_app_mode,draft_apps,draft_categories,draft_changed_at,draft_changed_by_name,draft_domains,draft_mode,draft_pages,name,revision",
                         "app.timetable_setting classguard_app UPDATE changed_at,changed_by_name,revision,time_zone",
                         "app.web_filter_setting classguard_app UPDATE changed_at,changed_by_name,dns_filter,revision",
                         "app.web_block_count classguard_app UPDATE count,received_at",
@@ -433,6 +442,8 @@ class At107RightsListTest {
                         "app.agent_release_device classguard_app UPDATE answered_at,reason,result",
                         "app.agent_installer classguard_app UPDATE ready_at,sha256,state",
                         "app.agent_installer_part classguard_app UPDATE data",
+                        "app.site_category_upload_part classguard_app UPDATE data",
+                        "app.site_category_list_part classguard_app UPDATE data",
                         "app.job classguard_app UPDATE last_finished_at,last_result,last_started_at,locked_by,"
                                 + "locked_until,next_start_at,paused_at,paused_by_name",
                         "app.service_setting classguard_app UPDATE changed_at,changed_by_name,maintenance,"

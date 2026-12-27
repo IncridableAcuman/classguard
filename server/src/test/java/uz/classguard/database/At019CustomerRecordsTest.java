@@ -267,7 +267,10 @@ class At019CustomerRecordsTest {
             // Map 6.10, 6.11 (0065): agent releases of the Platform Operator.
             "app.agent_update_key", "app.agent_release", "app.agent_release_part", "app.agent_release_device",
             // Map 6.4 (0067): the Windows installer of the server.
-            "app.agent_installer", "app.agent_installer_part");
+            "app.agent_installer", "app.agent_installer_part",
+            // Map 8.6 (0072): site category lists, built from open lists (no customer data).
+            "app.site_category_upload", "app.site_category_upload_part", "app.site_category_list",
+            "app.site_category_list_part");
 
     /** Tables outside both lists, with their written reason. */
     private static final List<String> EXCEPTIONS = List.of(

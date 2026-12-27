@@ -28,6 +28,7 @@ import { IncidentDetailsPage } from './pages/IncidentDetailsPage';
 import { OperationsPage } from './pages/OperationsPage';
 import { ServerLogPage } from './pages/ServerLogPage';
 import { SiteRulesPage } from './pages/SiteRulesPage';
+import { SiteCategoryListsPage } from './pages/SiteCategoryListsPage';
 import { SoftwarePage } from './pages/SoftwarePage';
 import { UnwantedSoftwarePage } from './pages/UnwantedSoftwarePage';
 import { AlertsPage } from './pages/AlertsPage';
@@ -99,6 +100,7 @@ export function AppRoutes() {
         <Route path="/organizations" element={<RequireAuth permission="org.manage"><OrganizationsPage /></RequireAuth>} />
         <Route path="/backup" element={<RequireAuth permission="service.view"><BackupPage /></RequireAuth>} />
         <Route path="/agent-releases" element={<RequireAuth permission="release.manage"><AgentReleasesPage /></RequireAuth>} />
+        <Route path="/site-category-lists" element={<RequireAuth permission="release.manage"><SiteCategoryListsPage /></RequireAuth>} />
         <Route path="/operations" element={<RequireAuth permission="service.view"><OperationsPage /></RequireAuth>} />
         <Route path="/operations/log" element={<RequireAuth permission="service.view"><ServerLogPage /></RequireAuth>} />
         <Route path="/inquiries" element={<RequireAuth permission="org.manage"><InquiriesPage /></RequireAuth>} />

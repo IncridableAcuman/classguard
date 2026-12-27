@@ -197,11 +197,11 @@ is collected: only the number of blocked lookups per rule set and day (D-166, D-
 | 8.3 | Website blocklist | 🟢 | "Block" mode with a list of domains and pages |
 | 8.4 | Domain filtering | 🟢 | A domain covers itself and its subdomains; internationalized names accepted |
 | 8.5 | URL filtering | 🟢 | Single pages: host and path, with the query if given |
-| 8.6 | Category-based filtering | 🔴 | Needs a category data supplier (WEB-04); waits for the Product Owner |
-| 8.7 | Social media restrictions | 🟡 | Ready-made lists "social networks" and "messengers" to start a rule set from. Missing: only the large well-known sites, no category database (8.6) |
-| 8.8 | Gaming websites restrictions | 🟡 | Ready-made list "games". Missing: as 8.7 |
-| 8.9 | Adult content restrictions | 🟡 | Ready-made list "adult content". Missing: as 8.7 |
-| 8.10 | Gambling website restrictions | 🟡 | Ready-made list "gambling". Missing: as 8.7 |
+| 8.6 | Category-based filtering | 🟡 | 17 site categories from the open UT1 lists (D-263, not accepted): the Platform Operator uploads each list (Platform → Site categories), a "block" rule set ticks categories, the agents download the lists checked by SHA-256 and block them in the DNS filter (8.13). Only domain fingerprints are kept. Missing: lists are not loaded on any server yet; no automatic list update; needs the DNS filter on; not run on a real Windows computer (D-175) |
+| 8.7 | Social media restrictions | 🟡 | Categories "social networks" and "chat and messengers" (8.6) and the ready-made lists to start a rule set from. Missing: as 8.6 |
+| 8.8 | Gaming websites restrictions | 🟡 | Category "games" (8.6) and the ready-made list. Missing: as 8.6 |
+| 8.9 | Adult content restrictions | 🟡 | Category "adult content" (8.6) and the ready-made list. Missing: as 8.6 |
+| 8.10 | Gambling website restrictions | 🟡 | Category "gambling" (8.6) and the ready-made list. Missing: as 8.6 |
 | 8.11 | Schedule-based filtering | 🟢 | Room timetables: a rule set per lesson, applied on the computer's clock (C-3, D-198) |
 | 8.12 | Group-based filtering | 🟢 | Rule sets on the organization, a branch, a room, a group or one computer (D-196, D-197). Not accepted |
 | 8.13 | DNS filtering | 🟡 | Switch "Also block at DNS level" on the Website rules page (D-261, not accepted): the agent answers on 127.0.0.1 and becomes the computer's first DNS server, "no such site" for the domains of the active "block" rule set, everything else passed to the computer's own servers; original settings put back when off, on stop and after a crash. Windows (netsh) and Linux (resolv.conf). Missing: a run on a real Windows computer (D-175); pages and "allow only" stay with the browsers |

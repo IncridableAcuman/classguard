@@ -7,6 +7,7 @@ import {
   Briefcase,
   DatabaseBackup,
   PackageCheck,
+  ListFilter,
   PackagePlus,
   Inbox,
   Landmark,
@@ -134,6 +135,8 @@ const SECTIONS: { title: string; items: Item[] }[] = [
       { to: '/backup', label: L('Backup'), icon: DatabaseBackup, permission: 'service.view' },
       // Map 6.10, 6.11: signed agent versions and their staged rollout.
       { to: '/agent-releases', label: L('Agent releases'), icon: PackageCheck, permission: 'release.manage' },
+      // Map 8.6 (D-263): the open lists behind site categories.
+      { to: '/site-category-lists', label: L('Site categories'), icon: ListFilter, permission: 'release.manage' },
     ],
   },
   {

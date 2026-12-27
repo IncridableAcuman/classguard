@@ -25,8 +25,18 @@ class PolicyConfiguration {
     /** Signed effective rules of the devices (classroom track C-4). */
     @Bean
     EffectiveRules effectiveRules(Storage storage, uz.classguard.device.api.RoomReach rooms, GroupReach groups,
-            uz.classguard.device.api.AgentIdentity agents, uz.classguard.platform.api.RulesSigningKey key) {
-        return new EffectiveRules(storage, rooms, groups, agents, key, Clock.systemUTC());
+            uz.classguard.device.api.AgentIdentity agents, uz.classguard.platform.api.RulesSigningKey key,
+            SiteCategories categories) {
+        return new EffectiveRules(storage, rooms, groups, agents, key, Clock.systemUTC(), categories::cached);
+    }
+
+    /** Site categories from open lists (map 8.6, D-263); the lists are read every minute for the signed rules. */
+    @Bean(destroyMethod = "close")
+    SiteCategories siteCategories(Storage storage, AuditLog audit, AuditStorageState storageState,
+            uz.classguard.device.api.AgentIdentity agents) {
+        SiteCategories categories = new SiteCategories(storage, audit, storageState, agents, Clock.systemUTC());
+        categories.refreshEvery(java.time.Duration.ofMinutes(1));
+        return categories;
     }
 
     /** Website rule sets of the organization, branches, groups and devices (map section 7, D-196 to D-199). */

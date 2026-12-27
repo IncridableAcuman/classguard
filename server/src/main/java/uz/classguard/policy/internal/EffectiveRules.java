@@ -119,9 +119,18 @@ public class EffectiveRules implements uz.classguard.device.api.RulesChecksum {
     private final AgentIdentity agents;
     private final RulesSigningKey key;
     private final Clock clock;
+    private final java.util.function.Supplier<Map<String, SiteCategories.Ready>> categoryLists;
 
     public EffectiveRules(Storage storage, RoomReach rooms, uz.classguard.device.api.GroupReach groups,
             AgentIdentity agents, RulesSigningKey key, Clock clock) {
+        this(storage, rooms, groups, agents, key, clock, Map::of);
+    }
+
+    /** With the site category lists that exist (map 8.6, D-263), read from the platform outside the transaction. */
+    public EffectiveRules(Storage storage, RoomReach rooms, uz.classguard.device.api.GroupReach groups,
+            AgentIdentity agents, RulesSigningKey key, Clock clock,
+            java.util.function.Supplier<Map<String, SiteCategories.Ready>> categoryLists) {
+        this.categoryLists = categoryLists;
         this.storage = storage;
         this.rooms = rooms;
         this.groups = groups;
@@ -240,7 +249,8 @@ public class EffectiveRules implements uz.classguard.device.api.RulesChecksum {
      * Map 7.17 (D-249): during a key change the content also announces the next key, so it is signed by the current
      * key and part of the checksum: every agent fetches it once, and a device that applied it has learnt the key.
      */
-    Map<String, Object> keyed(Map<String, Object> content) {
+    Map<String, Object> keyed(Map<String, Object> plain) {
+        Map<String, Object> content = withCategoryLists(plain);
         if (!key.available() || key.nextKeyId() == null) {
             return content;
         }
@@ -250,6 +260,44 @@ public class EffectiveRules implements uz.classguard.device.api.RulesChecksum {
         Map<String, Object> keyed = new TreeMap<>(content);
         keyed.put("nextKey", next);
         return keyed;
+    }
+
+    /**
+     * Map 8.6 (D-263): for every category a rule set of the document names and that has a list, the list's SHA-256 and
+     * count ({@code categoryLists}), so the agent downloads it and checks what it got. Absent without categories.
+     */
+    @SuppressWarnings("unchecked")
+    private Map<String, Object> withCategoryLists(Map<String, Object> content) {
+        Object sets = content.get("ruleSets");
+        if (!(sets instanceof Map<?, ?> all)) {
+            return content;
+        }
+        java.util.TreeSet<String> named = new java.util.TreeSet<>();
+        for (Object set : all.values()) {
+            if (set instanceof Map<?, ?> m && m.get("categories") instanceof List<?> list) {
+                list.forEach(c -> named.add(String.valueOf(c)));
+            }
+        }
+        if (named.isEmpty()) {
+            return content;
+        }
+        Map<String, SiteCategories.Ready> ready = categoryLists.get();
+        Map<String, Object> lists = new TreeMap<>();
+        for (String c : named) {
+            SiteCategories.Ready r = ready.get(c);
+            if (r != null) {
+                Map<String, Object> l = new TreeMap<>();
+                l.put("sha256", r.sha256());
+                l.put("count", r.domains());
+                lists.put(c, l);
+            }
+        }
+        if (lists.isEmpty()) {
+            return content;
+        }
+        Map<String, Object> with = new TreeMap<>(content);
+        with.put("categoryLists", lists);
+        return with;
     }
 
     /** For the heartbeat: the checksum the device would get now, or empty while no signing key is configured. */
@@ -348,7 +396,7 @@ public class EffectiveRules implements uz.classguard.device.api.RulesChecksum {
                     + " AND v.version = s.current_version";
             String columns = "s.id AS set_id, s.name AS set_name, v.version, v.mode, array_to_string(v.domains, E'\\n')"
                     + " AS domains, array_to_string(v.pages, E'\\n') AS pages, v.app_mode,"
-                    + " array_to_string(v.apps, E'\\n') AS apps";
+                    + " array_to_string(v.apps, E'\\n') AS apps, array_to_string(v.categories, E'\\n') AS categories";
             List<Object> found = new ArrayList<>();
             for (Row r : s.query("SELECT x.weekday, x.starts_at::text AS starts_at, x.ends_at::text AS ends_at, "
                     + columns + " FROM app.room_lesson x" + versions + " WHERE x.room_id = ?"
@@ -383,7 +431,8 @@ public class EffectiveRules implements uz.classguard.device.api.RulesChecksum {
         }
         Row r = s.queryOne("SELECT s.id AS set_id, s.name AS set_name, v.version, v.mode,"
                 + " array_to_string(v.domains, E'\\n') AS domains, array_to_string(v.pages, E'\\n') AS pages,"
-                + " v.app_mode, array_to_string(v.apps, E'\\n') AS apps"
+                + " v.app_mode, array_to_string(v.apps, E'\\n') AS apps,"
+                + " array_to_string(v.categories, E'\\n') AS categories"
                 + " FROM app.site_rule_set s JOIN app.site_rule_version v ON v.organization_id = s.organization_id"
                 + " AND v.rule_set_id = s.id AND v.version = ? WHERE s.id = ?", ref.version(), ref.id())
                 .orElseThrow(() -> new IllegalStateException("effective rules: version " + ref.key() + " missing"));
@@ -402,6 +451,11 @@ public class EffectiveRules implements uz.classguard.device.api.RulesChecksum {
         if (appMode != null && !AppEntries.MODE_OFF.equals(appMode)) {
             set.put("appMode", appMode);
             set.put("apps", lines(r.getString("apps")));
+        }
+        // Map 8.6 (D-263): site categories only when the set has some, for the agent's DNS filter.
+        List<Object> categories = lines(r.getString("categories"));
+        if (!categories.isEmpty()) {
+            set.put("categories", categories);
         }
         sets.put(id, set);
         return id;

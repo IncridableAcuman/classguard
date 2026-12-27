@@ -356,6 +356,14 @@ class RouteRulesTest {
             Map.entry("GET /monitoring", "OPEN"),
             // C-4: the signed effective rules of the device of the TLS key, and their preview in the console.
             Map.entry("GET /agent/v1/rules", "DEVICE_KEY"),
+            // Map 8.6 (D-263): site category lists for the agent's DNS filter; the catalog; the operator's uploads.
+            Map.entry("GET /agent/v1/site-categories/{id}", "DEVICE_KEY"),
+            Map.entry("GET /api/v1/site-categories", "policy.read"),
+            Map.entry("GET /api/v1/site-category-lists", "release.manage"),
+            Map.entry("POST /api/v1/site-category-uploads", "release.manage"),
+            Map.entry("PUT /api/v1/site-category-uploads/{id}/parts/{part}", "release.manage"),
+            Map.entry("POST /api/v1/site-category-uploads/{id}/completion", "release.manage"),
+            Map.entry("DELETE /api/v1/site-category-lists/{category}", "release.manage"),
             // Map 6.10 (FR-AGENT-008): the agent update, for the device of the TLS key.
             Map.entry("GET /agent/v1/updates/{id}", "DEVICE_KEY"),
             Map.entry("GET /agent/v1/updates/{id}/package", "DEVICE_KEY"),

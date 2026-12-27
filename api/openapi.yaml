@@ -238,6 +238,33 @@ paths:
         '422': {$ref: '#/components/responses/Error'}
         '429': {$ref: '#/components/responses/Error'}
         '503': {$ref: '#/components/responses/Error'}
+  /agent/v1/site-categories/{id}:
+    parameters:
+      - {name: id, in: path, required: true, schema: {type: string}}
+    get:
+      tags: [agent]
+      operationId: agentSiteCategoryList
+      summary: A site category list for the agent's DNS filter (map 8.6, D-263)
+      description: >-
+        Only on the agent TLS name with the device key in TLS; an active device that is not a suspected copy (401
+        credential_refused, 403 organization_suspended, 409 device_not_active). The body is "CGCAT001", the count as
+        4 bytes and then, sorted as unsigned numbers, the first 8 bytes of the SHA-256 of each domain (big-endian).
+        ETag is the SHA-256 of the body as named in the signed rules; 304 with If-None-Match. 404 not_found while the
+        category has no list. 429 too_soon with Retry-After while the server sends 8 lists at once.
+      parameters:
+        - {name: If-None-Match, in: header, required: false, schema: {type: string}}
+      responses:
+        '200':
+          description: The list.
+          content:
+            application/octet-stream:
+              schema: {type: string, format: binary}
+        '304': {description: The agent has this list.}
+        '401': {$ref: '#/components/responses/Error'}
+        '403': {$ref: '#/components/responses/Error'}
+        '404': {$ref: '#/components/responses/Error'}
+        '409': {$ref: '#/components/responses/Error'}
+        '429': {$ref: '#/components/responses/Error'}
   /agent/v1/web-blocks:
     put:
       tags: [agent]
@@ -740,7 +767,8 @@ paths:
         agent knows from its installation. The document holds format, organizationId, deviceId, room, timeZone,
         outsideLessons (a key of ruleSets or null), lessons (weekday 1 = Monday, start, end as HH:MM, ruleSet),
         ruleSets ("<set id>/<version>" to name, mode, domains, pages, and appMode and apps when the set has program
-        rules, D-257), checksum (SHA-256 hex of the same document
+        rules, D-257, and categories when it blocks site categories, D-263), categoryLists (for every named category
+        that has a list: sha256 and count, to fetch from /agent/v1/site-categories/{id}; absent otherwise), checksum (SHA-256 hex of the same document
         without checksum and issuedAt) and issuedAt. The agent refuses a document with another signature or older
         than the one it applied. Polled with If-None-Match "<checksum>"; 304 while nothing changed. 503
         rules_unavailable while the server has no signing key (classguard.rules.signing-key-file). 409
@@ -3208,6 +3236,187 @@ paths:
         '403': {$ref: '#/components/responses/Error'}
         '404': {$ref: '#/components/responses/Error'}
         '409': {$ref: '#/components/responses/Error'}
+  /api/v1/site-categories:
+    get:
+      tags: [policy]
+      operationId: listSiteCategories
+      summary: Site categories a rule set can block (map 8.6, D-263)
+      description: >-
+        policy.read. The catalog in order; domains and importedAt are null while the Platform Operator has not loaded
+        the category's list (a rule set naming it then blocks nothing for it). attribution names the source of the
+        lists, to be shown with them.
+      security:
+        - userSession: []
+      responses:
+        '200':
+          description: The catalog.
+          content:
+            application/json:
+              schema:
+                type: object
+                additionalProperties: false
+                required: [items, attribution]
+                properties:
+                  items:
+                    type: array
+                    items:
+                      type: object
+                      additionalProperties: false
+                      required: [id, name, domains, importedAt]
+                      properties:
+                        id: {type: string}
+                        name: {type: string}
+                        domains: {type: [integer, 'null']}
+                        importedAt: {type: [string, 'null'], format: date-time}
+                  attribution: {type: string}
+        '401': {$ref: '#/components/responses/Error'}
+        '403': {$ref: '#/components/responses/Error'}
+  /api/v1/site-category-lists:
+    get:
+      tags: [platform]
+      operationId: listSiteCategoryLists
+      summary: Site category lists of this server and unfinished uploads (map 8.6, D-263)
+      description: >-
+        release.manage (Platform Operator). For every category of the catalog: the UT1 folder it is taken from
+        (source), its list or null and its unfinished upload or null. partSize is the size of an upload part, maxSize
+        the largest file.
+      security:
+        - operatorSession: []
+      responses:
+        '200':
+          description: Lists.
+          content:
+            application/json:
+              schema:
+                type: object
+                additionalProperties: false
+                required: [items, partSize, maxSize, attribution]
+                properties:
+                  items:
+                    type: array
+                    items:
+                      type: object
+                      additionalProperties: false
+                      required: [id, name, source, list, upload]
+                      properties:
+                        id: {type: string}
+                        name: {type: string}
+                        source: {type: string}
+                        list:
+                          oneOf:
+                            - {type: 'null'}
+                            - {$ref: '#/components/schemas/SiteCategoryList'}
+                        upload:
+                          oneOf:
+                            - {type: 'null'}
+                            - {$ref: '#/components/schemas/SiteCategoryUpload'}
+                  partSize: {type: integer}
+                  maxSize: {type: integer}
+                  attribution: {type: string}
+        '401': {$ref: '#/components/responses/Error'}
+        '403': {$ref: '#/components/responses/Error'}
+  /api/v1/site-category-lists/{category}:
+    parameters:
+      - {name: category, in: path, required: true, schema: {type: string}}
+    delete:
+      tags: [platform]
+      operationId: deleteSiteCategoryList
+      summary: Remove a category's list and any unfinished upload of it
+      description: release.manage. Rule sets naming the category then block nothing for it. Audited.
+      security:
+        - operatorSession: []
+      responses:
+        '204': {description: Removed.}
+        '401': {$ref: '#/components/responses/Error'}
+        '403': {$ref: '#/components/responses/Error'}
+        '404': {$ref: '#/components/responses/Error'}
+  /api/v1/site-category-uploads:
+    post:
+      tags: [platform]
+      operationId: startSiteCategoryUpload
+      summary: Start the upload of a category file (map 8.6, D-263)
+      description: >-
+        release.manage. The UT1 domains file of the category, plain or gzip, or its .tar.gz as UT1 publishes it (the
+        domains member is read); size in bytes, at most 256 MiB. An unfinished upload of the same category is
+        replaced. The file follows in parts.
+      security:
+        - operatorSession: []
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              type: object
+              additionalProperties: false
+              required: [category, size]
+              properties:
+                category: {type: string}
+                size: {type: integer}
+      responses:
+        '201':
+          description: The upload was started.
+          content:
+            application/json:
+              schema: {$ref: '#/components/schemas/SiteCategoryUpload'}
+        '400': {$ref: '#/components/responses/Error'}
+        '401': {$ref: '#/components/responses/Error'}
+        '403': {$ref: '#/components/responses/Error'}
+        '422': {$ref: '#/components/responses/Error'}
+  /api/v1/site-category-uploads/{id}/parts/{part}:
+    parameters:
+      - {name: id, in: path, required: true, schema: {type: string}}
+      - {name: part, in: path, required: true, schema: {type: string}}
+    put:
+      tags: [platform]
+      operationId: storeSiteCategoryPart
+      summary: One part of a category file
+      description: >-
+        release.manage. Parts are numbered from 0; each holds partSize bytes (base64) except the last, which holds the
+        rest. A part may be sent again.
+      security:
+        - operatorSession: []
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              type: object
+              additionalProperties: false
+              required: [data]
+              properties:
+                data: {type: string, contentEncoding: base64}
+      responses:
+        '204': {description: Stored.}
+        '400': {$ref: '#/components/responses/Error'}
+        '401': {$ref: '#/components/responses/Error'}
+        '403': {$ref: '#/components/responses/Error'}
+        '404': {$ref: '#/components/responses/Error'}
+        '422': {$ref: '#/components/responses/Error'}
+  /api/v1/site-category-uploads/{id}/completion:
+    parameters:
+      - {name: id, in: path, required: true, schema: {type: string}}
+    post:
+      tags: [platform]
+      operationId: completeSiteCategoryUpload
+      summary: Build the category's list from the file; it replaces the earlier one
+      description: >-
+        release.manage. Every domain line (lower case, at least two labels, no address) becomes the first 8 bytes of
+        its SHA-256; the domains are not kept. 409 parts_missing while a part is missing; 422 file when no domain
+        could be read, 422 size with more than 10 million domains (the upload is removed in both cases). Audited with
+        count and SHA-256.
+      security:
+        - operatorSession: []
+      responses:
+        '200':
+          description: The list agents now download.
+          content:
+            application/json:
+              schema: {$ref: '#/components/schemas/SiteCategoryList'}
+        '401': {$ref: '#/components/responses/Error'}
+        '403': {$ref: '#/components/responses/Error'}
+        '404': {$ref: '#/components/responses/Error'}
+        '409': {$ref: '#/components/responses/Error'}
+        '422': {$ref: '#/components/responses/Error'}
   /api/v1/agent-installers:
     get:
       tags: [platform]
@@ -6478,6 +6687,7 @@ paths:
                 pages: {type: array, maxItems: 1000, items: {type: string, maxLength: 2008}}
                 appMode: {type: string, enum: ['off', block, allow_only], description: 'Program rules (map 9.2 to 9.4, D-257).'}
                 apps: {type: array, maxItems: 200, items: {type: string, maxLength: 260}, description: Program file names or folders ending with their separator.}
+                categories: {type: array, maxItems: 40, items: {type: string}, description: 'Site categories to block (map 8.6, D-263): ids from GET /api/v1/site-categories, no repeats; kept in catalog order. 422 categories for an unknown id; a set with categories can only be published in block mode.'}
                 revision: {type: integer, minimum: 1}
       responses:
         '200':
@@ -9197,6 +9407,7 @@ components:
         pages: {type: array, items: {type: string}, description: Host and path (with query), without scheme and fragment.}
         appMode: {type: string, enum: ['off', block, allow_only], description: 'Program rules (map 9.2 to 9.4, D-257): block stops the listed programs; allow_only lets only them run in the user session.'}
         apps: {type: array, items: {type: string}, description: Program file names (steam.exe) or folders ending with their separator; lower case.}
+        categories: {type: array, items: {type: string}, description: 'Site categories blocked by the agents'' DNS filter (map 8.6, D-263).'}
     ListedSiteRules:
       type: object
       additionalProperties: false
@@ -9297,6 +9508,28 @@ components:
         createdAt: {type: string, format: date-time}
         archivedAt: {type: [string, 'null'], format: date-time}
         revision: {type: integer}
+    SiteCategoryList:
+      type: object
+      additionalProperties: false
+      required: [domains, size, sha256, importedAt, importedByName]
+      properties:
+        domains: {type: integer}
+        size: {type: integer}
+        sha256: {type: string}
+        importedAt: {type: string, format: date-time}
+        importedByName: {type: string}
+    SiteCategoryUpload:
+      type: object
+      additionalProperties: false
+      required: [id, category, size, partsExpected, partsStored, createdAt, createdByName]
+      properties:
+        id: {type: string, format: uuid}
+        category: {type: string}
+        size: {type: integer}
+        partsExpected: {type: integer}
+        partsStored: {type: integer}
+        createdAt: {type: string, format: date-time}
+        createdByName: {type: string}
     WebFilterSettings:
       type: object
       additionalProperties: false
