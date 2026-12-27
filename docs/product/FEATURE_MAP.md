@@ -17,7 +17,7 @@ States:
 "Not accepted" in a note: built, but not yet accepted by the Product Owner.
 
 Only the sections the Product Owner has given in this repository's sessions are listed so far: 1, 2, 3, 4, 5, 6, 7,
-8, 9, 10, 11, 12, 13, 15, 17, 19 and 20 (added 2026-12-27). The other sections are added as they are given.
+8, 9, 10, 11, 12, 13, 14, 15, 17, 19 and 20 (added 2026-12-27). The other sections are added as they are given.
 
 ## 1. Identity & Authentication
 
@@ -321,6 +321,25 @@ Built by 2026-12-26, not accepted.
 | 13.13 | Secret management | 🟢 | Secrets only in files with a checked owner and mode, never in settings or logs |
 | 13.14 | Certificate rotation | 🟡 | Device credentials are renewed after 30 days, the earlier key kept 7 days (FR-AGENT-004). Missing: the server's own TLS certificate is not reloaded while running; the rules signing key has no rotation (7.17) |
 | 13.15 | Security incident management | 🟢 | Security incidents page: title, severity, state, notes; opened from a security event; every change recorded (minimal version chosen by the Product Owner) |
+
+## 14. Dashboard & Analytics
+
+Dashboard page, the console's start page (D-209 to D-212). Built 2026-12-26; checked 2026-12-27: DashboardDatabaseTest
+4/4, console dashboard tests 7/7. Not accepted.
+
+| № | Funksiya | Holati | Izoh |
+|---|---|---|---|
+| 14.1 | Admin dashboard | 🟢 | Dashboard is the start page; each section shown only with its permission; a limited reader counts only what it reaches (D-209, D-186) |
+| 14.2 | Device statistics | 🟢 | Devices widget: computers by state, system and ownership; agent versions in use |
+| 14.3 | Organization statistics | 🟢 | Organization widget: branches, rooms, departments, groups, computers in no room |
+| 14.4 | Online/offline statistics | 🟢 | Online and offline widget: online, offline, never connected, seen in 24 hours and 7 days (server time) |
+| 14.5 | Security statistics | 🟢 | Security widget: suspected copies, key protection, open alerts by kind and severity, revoked in 30 days |
+| 14.6 | Policy compliance statistics | 🟢 | Rules compliance widget (`policy.read`) |
+| 14.7 | Application statistics | 🟢 | Applications widget: most installed programs, unwanted software found and on how many computers |
+| 14.8 | Web filtering statistics | 🟢 | From the settings only: rule sets, lists, where assigned, computers that follow them; no visited sites collected (D-210) |
+| 14.9 | Historical charts | 🟢 | One line per organization and day, kept a year; charts for 30, 90 and 365 days (D-211) |
+| 14.10 | Custom dashboard widgets | 🟢 | Each user switches the eight widgets on or off and orders them; saved per user (D-209) |
+| 14.11 | CSV / PDF export | 🟢 | CSV per widget from the server, recorded as `dashboard.exported`; PDF is the printed page (D-212) |
 
 ## 15. Reports
 
