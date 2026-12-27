@@ -1,4 +1,4 @@
-//go:build !windows
+//go:build !windows && !linux
 
 package settings
 
@@ -7,7 +7,7 @@ import (
 	"encoding/json"
 )
 
-// other reports every setting as not supported: the agent manages device settings on Windows only (D-240).
+// other reports every setting as not supported: the agent manages device settings on Windows and Linux only.
 type other struct{}
 
 // Default is the system of this computer.

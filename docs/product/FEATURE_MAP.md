@@ -137,7 +137,7 @@ Server bilan qurilmalar o‘rtasidagi asosiy aloqa qatlami.
 
 | № | Funksiya | Holati | Izoh |
 |---|---|---|---|
-| 6.1 | Linux agent | 🟡 | The Go agent runs on Linux: enrollment, heartbeat, inventory, metrics, tasks. Website rules applied (D-253, not accepted): Chrome, Chromium and Edge through their managed policy files, Firefox through its keys in `/etc/firefox/policies/policies.json`, other browsers stopped. Device settings still Windows only (D-240); no Linux package or systemd service |
+| 6.1 | Linux agent | 🟡 | The Go agent runs on Linux: enrollment, heartbeat, inventory, metrics, tasks. Website rules applied (D-253, not accepted): Chrome, Chromium and Edge through their managed policy files, Firefox through its keys in `/etc/firefox/policies/policies.json`, other browsers stopped. Device settings (D-253): firewall on through ufw or firewalld, GNOME screen lock as a locked dconf setting; refused while SSH, xrdp, VNC or a remote tool runs; no Linux package or systemd service |
 | 6.2 | Windows agent | 🟡 | Service ClassGuardAgent under LocalSystem; website rules in Chrome, Edge, Firefox; firewall and screen lock (D-240). Built and vetted for Windows, not yet run on a real Windows computer |
 | 6.3 | macOS agent | 🔴 | Deferred until after the pilot (D-09) |
 | 6.4 | Agent installation | 🟡 | Windows MSI (`agent/packaging/windows`): `setup` enrolls with a room code, installs and starts the service; update keys built in; the operator uploads the MSI (Agent releases page) and a new room code shows the download and the exact `msiexec … ROOMCODE=…` command. Not signed yet (D-177), not run on real Windows; no Linux installer |
