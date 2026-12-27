@@ -16,8 +16,8 @@ States:
 
 "Not accepted" in a note: built, but not yet accepted by the Product Owner.
 
-Only the sections the Product Owner has given in this repository's sessions are listed so far: 1, 2, 3, 4, 6, 7, 15, 17,
-19 and 20 (added 2026-12-27). The other sections are added as they are given.
+Only the sections the Product Owner has given in this repository's sessions are listed so far: 1, 2, 3, 4, 5, 6, 7, 15,
+17, 19 and 20 (added 2026-12-27). The other sections are added as they are given.
 
 ## 1. Identity & Authentication
 
@@ -102,6 +102,34 @@ Tashkilot ichidagi xodimlar, o‘qituvchilar va operatorlarni boshqarish.
 | 4.10 | User activity history | 🟢 | "Activity" tab of the Manage dialog: the user's audit records (needs the audit permission) |
 | 4.11 | User profile | 🟢 | Profile page: own account and scope, e-mail confirmation, job title and work phone, password, second factor and recovery codes, sessions |
 | 4.12 | Employee directory | 🟢 | Directory page: the organization's active people with role, department, scope and work details; search, department and branch filters (D-193 to D-195). Not accepted |
+
+## 5. Device Management
+
+ClassGuard'ning asosiy modullaridan biri.
+
+| № | Funksiya | Holati | Izoh |
+|---|---|---|---|
+| 5.1 | Device enrollment | 🟢 | Agent enrolls with a token or a room code; real runs with the Linux agent (2026-12-26) and the Windows agent |
+| 5.2 | Enrollment token generation | 🟢 | Enrollment tokens page; 256 bits, only the hash stored (D-155) |
+| 5.3 | Token expiration | 🟢 | Lifetime 24 hours (D-155) |
+| 5.4 | Single-use enrollment | 🟢 | A token is consumed at most once (D-155) |
+| 5.5 | Device credential issuance | 🟢 | Own P-256 device key, credential for 90 days; renewal after 30 days (D-156, FR-AGENT-004) |
+| 5.6 | Device identity | 🟢 | Identity from the key fingerprint, checked against the server records on every request (D-156) |
+| 5.7 | Device certificate validation | 🟢 | Device key in mutual TLS; expired, revoked or unknown keys answer 401 (D-156) |
+| 5.8 | Device revocation | 🟢 | Device page: revoke with a reason and "V"; the agent gets 401 at once; then retirement |
+| 5.9 | Device activation | 🟢 | Pending → active at the first heartbeat (`device.activated`); pending list on the Devices page |
+| 5.10 | Device heartbeat | 🟢 | Every 30 s ±10 %, backoff 5 s to 2 min (D-157) |
+| 5.11 | Online / Offline status | 🟢 | Offline after 3 missed heartbeats; shown in the list and on the device page (D-157) |
+| 5.12 | Device inventory | 🟢 | Inventory report of the agent; installed software with search; inventory now on request (D-239) |
+| 5.13 | Hardware information | 🟢 | Manufacturer, model, serial number, processor, memory, system disk; unknown values with their reason (FR-INV-001) |
+| 5.14 | Operating system information | 🟢 | System and architecture; protection state and missing system updates (D-239) |
+| 5.15 | Device groups | 🟢 | Groups page and group page; adding a computer shows the affected policies first (FR-DEV-007) |
+| 5.16 | Device tags | 🔴 | Not built; no decision yet |
+| 5.17 | Device search and filtering | 🟢 | Devices page: search, filters and sort on the server, kept in the address; CSV export |
+| 5.18 | Device history | 🟢 | Device page: history newest first, type filter; who acted from the audit log with `audit.read` |
+| 5.19 | Device replacement | 🟡 | Re-enrollment gets a new identity and a link to the earlier record of the same hardware (hint). Missing: the copy signal through a replaced key (FR-DEV-003/4, AT-106) |
+| 5.20 | Device quarantine | 🟢 | A suspected copy gets no new rules and no tasks until revoked (FR-DEV-003/3); alert says what to do |
+| 5.21 | Device remote actions | 🟢 | Lock, restart, shut down, sign out, fixed checks; one computer or a whole room (D-200) |
 
 ## 6. Agent Management
 
