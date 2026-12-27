@@ -1,4 +1,4 @@
-import { useEffect, useState, type FormEvent } from 'react';
+import { useEffect, useState, type FormEvent, type ReactNode } from 'react';
 import { Link, useNavigate, useParams } from 'react-router';
 import { api } from '../api/endpoints';
 import { ApiError, describeError } from '../api/client';
@@ -22,6 +22,7 @@ import { Breadcrumb, PageActions, PageHeader } from '../components/ui/page-heade
 import { Table, TableBody, TableCell, TableHead, TableHeader, TableRow } from '../components/ui/table';
 import { Circle, CircleCheck, CircleDashed } from 'lucide-react';
 import { cn } from '../lib/utils';
+import { L, t } from '../i18n';
 
 const STEP_TONE: Record<string, string> = {
   done: 'border-success/25 bg-success/5',
@@ -30,6 +31,12 @@ const STEP_TONE: Record<string, string> = {
 };
 
 type Open = null | 'publish' | 'archive' | 'assign' | { restore: PolicyVersion };
+
+/** A translated sentence with one part in bold: `{strong}` in the text marks where it goes, in any language. */
+function withStrong(text: string, strong: ReactNode) {
+  const [before, after = ''] = text.split('{strong}');
+  return <>{before}<strong>{strong}</strong>{after}</>;
+}
 
 /** One policy (FR-POL-001, FR-POL-002): draft, versions, assignments, and where it stands. */
 export function PolicyDetailsPage() {
@@ -40,10 +47,10 @@ export function PolicyDetailsPage() {
   const policy = useLoad((signal) => api.policy(id, signal), [id, version]);
   const refresh = () => setVersion((n) => n + 1);
 
-  if (policy.loading && !policy.data) return <Loading label="Loading policy" />;
+  if (policy.loading && !policy.data) return <Loading label={t('Loading policy')} />;
   if (policy.error) {
     if (policy.error instanceof ApiError && policy.error.status === 404) {
-      return <ErrorState title="Policy not found" message="This policy does not exist or belongs to another organization." />;
+      return <ErrorState title={t('Policy not found')} message={t('This policy does not exist or belongs to another organization.')} />;
     }
     return <ErrorState message={describeError(policy.error)} onRetry={policy.reload} />;
   }
@@ -53,25 +60,25 @@ export function PolicyDetailsPage() {
 
   return (
     <section aria-labelledby="policy-title">
-      <Breadcrumb><Link to="/policies">Policies</Link> / {p.name}</Breadcrumb>
+      <Breadcrumb><Link to="/policies">{t('Policies')}</Link> / {p.name}</Breadcrumb>
       <PageHeader>
         <div>
           <h1 id="policy-title">{p.name}</h1>
           <div className="mt-1.5 inline-flex flex-wrap gap-1.5">
-            {p.state === 'archived' && <Badge>Archived</Badge>}
+            {p.state === 'archived' && <Badge>{t('Archived')}</Badge>}
             {p.currentVersion === null ? (
-              <Badge>Draft only</Badge>
+              <Badge>{t('Draft only')}</Badge>
             ) : (
-              <Badge variant="success">Version {p.currentVersion} published</Badge>
+              <Badge variant="success">{t('Version {version} published', { version: p.currentVersion })}</Badge>
             )}
             {p.currentVersion !== null && !p.draft.published && (
-              <Badge variant="warning">Unpublished draft changes</Badge>
+              <Badge variant="warning">{t('Unpublished draft changes')}</Badge>
             )}
           </div>
         </div>
         {manage && (
           <PageActions>
-            <Button variant="destructive" onClick={() => setOpen('archive')}>Archive…</Button>
+            <Button variant="destructive" onClick={() => setOpen('archive')}>{t('Archive…')}</Button>
           </PageActions>
         )}
       </PageHeader>
@@ -84,19 +91,19 @@ export function PolicyDetailsPage() {
       </div>
 
       <Card as="section" className="mt-5" aria-labelledby="versions-title">
-        <h2 id="versions-title">Versions</h2>
+        <h2 id="versions-title">{t('Versions')}</h2>
         {p.versions.length === 0 ? (
-          <EmptyState title="No published version yet">Publish the draft to create version 1.</EmptyState>
+          <EmptyState title={t('No published version yet')}>{t('Publish the draft to create version 1.')}</EmptyState>
         ) : (
           <Table>
             <TableHeader>
               <TableRow>
-                <TableHead scope="col">Version</TableHead>
-                <TableHead scope="col">Settings</TableHead>
-                <TableHead scope="col">What changed</TableHead>
-                <TableHead scope="col">Published by</TableHead>
-                <TableHead scope="col">Time</TableHead>
-                {manage && <TableHead scope="col"><span className="sr-only">Actions</span></TableHead>}
+                <TableHead scope="col">{t('Version')}</TableHead>
+                <TableHead scope="col">{t('Settings')}</TableHead>
+                <TableHead scope="col">{t('What changed')}</TableHead>
+                <TableHead scope="col">{t('Published by')}</TableHead>
+                <TableHead scope="col">{t('Time')}</TableHead>
+                {manage && <TableHead scope="col"><span className="sr-only">{t('Actions')}</span></TableHead>}
               </TableRow>
             </TableHeader>
             <TableBody>
@@ -104,8 +111,8 @@ export function PolicyDetailsPage() {
                 <TableRow key={v.version}>
                   <TableCell>
                     {v.version}
-                    {v.version === p.currentVersion && <Badge variant="success"> current</Badge>}
-                    {v.restoredFrom !== null && <div className="text-muted-foreground text-xs">Restored from version {v.restoredFrom}</div>}
+                    {v.version === p.currentVersion && <Badge variant="success"> {t('current')}</Badge>}
+                    {v.restoredFrom !== null && <div className="text-muted-foreground text-xs">{t('Restored from version {version}', { version: v.restoredFrom })}</div>}
                   </TableCell>
                   <TableCell>{settingsSummary(v.settings)}</TableCell>
                   <TableCell>
@@ -123,7 +130,7 @@ export function PolicyDetailsPage() {
                     <TableCell>
                       {v.version !== p.currentVersion && (
                         <Button variant="outline" size="sm" onClick={() => setOpen({ restore: v })}>
-                          Restore…
+                          {t('Restore…')}
                         </Button>
                       )}
                     </TableCell>
@@ -153,23 +160,27 @@ export function PolicyDetailsPage() {
  */
 function StatusCard({ policy }: { policy: Policy }) {
   const steps: { label: string; state: 'done' | 'open' | 'unavailable'; text: string }[] = [
-    { label: 'Created', state: 'done', text: dateTime(policy.createdAt) },
+    { label: L('Created'), state: 'done', text: dateTime(policy.createdAt) },
     {
-      label: 'Published',
+      label: L('Published'),
       state: policy.currentVersion === null ? 'open' : 'done',
-      text: policy.currentVersion === null ? 'No version yet' : `Version ${policy.currentVersion}`,
+      text: policy.currentVersion === null ? t('No version yet') : t('Version {version}', { version: policy.currentVersion }),
     },
     {
-      label: 'Assigned',
+      label: L('Assigned'),
       state: policy.groups.length === 0 ? 'open' : 'done',
-      text: policy.groups.length === 0 ? 'No group' : `${policy.groups.length} ${policy.groups.length === 1 ? 'group' : 'groups'}`,
+      text: policy.groups.length === 0
+        ? t('No group')
+        : policy.groups.length === 1
+          ? t('{count} group', { count: 1 })
+          : t('{count} groups', { count: policy.groups.length }),
     },
-    { label: 'Delivered to devices', state: 'unavailable', text: 'Not available: needs the ClassGuard agent' },
-    { label: 'Applied by devices', state: 'unavailable', text: 'Not available: results come only from agents' },
+    { label: L('Delivered to devices'), state: 'unavailable', text: t('Not available: needs the ClassGuard agent') },
+    { label: L('Applied by devices'), state: 'unavailable', text: t('Not available: results come only from agents') },
   ];
   return (
     <Card as="section" className="mt-5" aria-labelledby="status-title">
-      <h2 id="status-title">Where this policy stands</h2>
+      <h2 id="status-title">{t('Where this policy stands')}</h2>
       <ol className="m-0 mb-3 grid list-none grid-cols-[repeat(auto-fit,minmax(170px,1fr))] gap-2 p-0">
         {steps.map((s) => (
           <li key={s.label} className={cn('flex flex-col gap-0.5 rounded-lg border px-3 py-2.5 text-sm', STEP_TONE[s.state])}>
@@ -181,15 +192,14 @@ function StatusCard({ policy }: { policy: Policy }) {
               ) : (
                 <CircleDashed className="size-4 text-muted-foreground" aria-hidden="true" />
               )}
-              {s.label}
+              {t(s.label)}
             </strong>
             <span>{s.text}</span>
           </li>
         ))}
       </ol>
       <p className="text-muted-foreground text-xs">
-        Assigning decides which devices are meant to receive the policy. No device has received or applied it: the agent
-        that delivers policies and reports results is not available yet (blocker B-11).
+        {t('Assigning decides which devices are meant to receive the policy. No device has received or applied it: the agent that delivers policies and reports results is not available yet (blocker B-11).')}
       </p>
     </Card>
   );
@@ -234,15 +244,15 @@ function DraftCard({
     setBusy(true);
     try {
       await api.changePolicy(policy.id, { name, settings }, policy.revision);
-      toast('success', 'Draft saved. It is not published yet.');
+      toast('success', t('Draft saved. It is not published yet.'));
       onSaved();
     } catch (failure) {
       if (failure instanceof ApiError && failure.code === 'old_revision') onSaved();
       setProblem(
         failure instanceof ApiError && failure.code === 'already_exists'
-          ? 'Another policy already has this name.'
+          ? t('Another policy already has this name.')
           : failure instanceof ApiError && failure.field?.startsWith('settings.')
-            ? `The server refused the value of ${settingLabel(failure.field.slice(9))}.`
+            ? t('The server refused the value of {setting}.', { setting: settingLabel(failure.field.slice(9)) })
             : describeError(failure),
       );
     } finally {
@@ -253,47 +263,47 @@ function DraftCard({
   if (!manage) {
     return (
       <Card as="section" aria-labelledby="draft-title">
-        <h2 id="draft-title">Draft</h2>
+        <h2 id="draft-title">{t('Draft')}</h2>
         <p>{settingsSummary(policy.draft.settings)}</p>
-        <p className="text-muted-foreground text-xs">Last changed {dateTime(policy.draft.changedAt)} by {policy.draft.changedBy}</p>
+        <p className="text-muted-foreground text-xs">{t('Last changed {time} by {name}', { time: dateTime(policy.draft.changedAt), name: policy.draft.changedBy })}</p>
       </Card>
     );
   }
 
   return (
     <Card as="section" aria-labelledby="draft-title">
-      <h2 id="draft-title">Draft</h2>
+      <h2 id="draft-title">{t('Draft')}</h2>
       <form onSubmit={onSave} noValidate>
         <Field>
-          <span>Name</span>
+          <span>{t('Name')}</span>
           <Input value={name} maxLength={100} onChange={(e) => setName(e.target.value)} />
         </Field>
         <fieldset className="m-0 mb-3 flex flex-col gap-2 border-0 p-0 [&_legend]:mb-2 [&_legend]:text-sm [&_legend]:font-medium [&>label]:inline-flex [&>label]:items-center [&>label]:gap-2 [&>label]:text-sm">
-          <legend>Settings</legend>
+          <legend>{t('Settings')}</legend>
           <label>
             <Checkbox type="checkbox" checked={firewall} onChange={(e) => setFirewall(e.target.checked)} />
-            Turn the firewall on
+            {t('Turn the firewall on')}
           </label>
           <Field>
-            <span>Screen lock after (minutes, 1–60; empty = not managed)</span>
-            <Input inputMode="numeric" value={lock} onChange={(e) => setLock(e.target.value)} aria-label="Screen lock minutes" />
+            <span>{t('Screen lock after (minutes, 1–60; empty = not managed)')}</span>
+            <Input inputMode="numeric" value={lock} onChange={(e) => setLock(e.target.value)} aria-label={t('Screen lock minutes')} />
           </Field>
         </fieldset>
         {problem && <FormError>{problem}</FormError>}
-        <p className="text-muted-foreground text-xs">Last changed {dateTime(policy.draft.changedAt)} by {policy.draft.changedBy}</p>
+        <p className="text-muted-foreground text-xs">{t('Last changed {time} by {name}', { time: dateTime(policy.draft.changedAt), name: policy.draft.changedBy })}</p>
         <div className="mt-6 flex flex-wrap justify-end gap-2">
-          <Button variant="outline" type="submit" disabled={busy || !dirty}>{busy ? 'Saving…' : 'Save draft'}</Button>
+          <Button variant="outline" type="submit" disabled={busy || !dirty}>{busy ? t('Saving…') : t('Save draft')}</Button>
           <Button
            
            
             onClick={onPublish}
             disabled={busy || dirty || empty || policy.draft.published}
-            title={dirty ? 'Save the draft first' : policy.draft.published ? 'The draft equals the current version' : undefined}>
-            Publish…
+            title={dirty ? t('Save the draft first') : policy.draft.published ? t('The draft equals the current version') : undefined}>
+            {t('Publish…')}
           </Button>
         </div>
-        {empty && <p className="text-muted-foreground text-xs">Choose at least one setting before publishing.</p>}
-        {dirty && <p className="text-muted-foreground text-xs">Save the draft before publishing.</p>}
+        {empty && <p className="text-muted-foreground text-xs">{t('Choose at least one setting before publishing.')}</p>}
+        {dirty && <p className="text-muted-foreground text-xs">{t('Save the draft before publishing.')}</p>}
       </form>
     </Card>
   );
@@ -303,17 +313,17 @@ function AssignmentsCard({ policy, manage, onChange }: { policy: Policy; manage:
   return (
     <Card as="section" aria-labelledby="assign-title">
       <CardHeader>
-        <h2 id="assign-title">Assigned groups</h2>
+        <h2 id="assign-title">{t('Assigned groups')}</h2>
         {manage && (
           <Button variant="outline" size="sm" onClick={onChange} disabled={policy.currentVersion === null}
-            title={policy.currentVersion === null ? 'Publish a version first' : undefined}>
-            Change…
+            title={policy.currentVersion === null ? t('Publish a version first') : undefined}>
+            {t('Change…')}
           </Button>
         )}
       </CardHeader>
       {policy.groups.length === 0 ? (
         <p className="text-muted-foreground">
-          Not assigned.{policy.currentVersion === null && manage ? ' A published version is needed before assigning.' : ''}
+          {t('Not assigned.')}{policy.currentVersion === null && manage ? ' ' + t('A published version is needed before assigning.') : ''}
         </p>
       ) : (
         <ul className="m-0 flex list-none flex-wrap gap-1.5 p-0 [&_li]:rounded-full [&_li]:bg-secondary [&_li]:px-2.5 [&_li]:py-0.5 [&_li]:text-xs [&_li]:font-medium">
@@ -328,7 +338,7 @@ function AssignmentsCard({ policy, manage, onChange }: { policy: Policy; manage:
 
 function verificationText(failure: unknown): string | null {
   return failure instanceof ApiError && failure.code === 'verification_required'
-    ? 'Second-factor verification required. The server refused this change because it needs a verification within the last 5 minutes, and second-factor verification is not available yet (decision B-8 is open). Nothing was changed.'
+    ? t('Second-factor verification required. The server refused this change because it needs a verification within the last 5 minutes, and second-factor verification is not available yet (decision B-8 is open). Nothing was changed.')
     : null;
 }
 
@@ -356,7 +366,7 @@ function PublishDialog({
       const answer = restore
         ? await api.restorePolicyVersion(policy.id, restore.version)
         : await api.publishPolicy(policy.id, policy.revision);
-      toast('success', `Version ${answer.version} of ${policy.name} published.`);
+      toast('success', t('Version {version} of {name} published.', { version: answer.version, name: policy.name }));
       onDone();
       onClose();
     } catch (failure) {
@@ -364,7 +374,7 @@ function PublishDialog({
       setError(
         verificationText(failure) ??
           (failure instanceof ApiError && failure.field === 'unchanged'
-            ? 'Nothing to publish: the content equals the current version.'
+            ? t('Nothing to publish: the content equals the current version.')
             : describeError(failure)),
       );
     } finally {
@@ -373,23 +383,28 @@ function PublishDialog({
   }
 
   return (
-    <Dialog title={restore ? `Restore version ${restore.version}` : 'Publish draft'} onClose={onClose} busy={busy}>
+    <Dialog title={restore ? t('Restore version {version}', { version: restore.version }) : t('Publish draft')} onClose={onClose} busy={busy}>
       <p>
-        This creates <strong>version {next}</strong> of {policy.name} with: {settingsSummary(content)}.
+        {withStrong(
+          t('This creates {strong} of {name} with: {settings}.', { name: policy.name, settings: settingsSummary(content) }),
+          t('version {version}', { version: next }),
+        )}
       </p>
       <ul className="my-3 list-disc space-y-1 pl-5 text-sm">
-        <li>A published version can never be changed; a later change needs a new version.</li>
+        <li>{t('A published version can never be changed; a later change needs a new version.')}</li>
         <li>
           {policy.groups.length === 0
-            ? 'The policy is not assigned, so no device is meant to receive it yet.'
-            : `It becomes the version meant for the devices of ${policy.groups.length} assigned ${policy.groups.length === 1 ? 'group' : 'groups'}. Delivery needs the agent, which is not available yet.`}
+            ? t('The policy is not assigned, so no device is meant to receive it yet.')
+            : policy.groups.length === 1
+              ? t('It becomes the version meant for the devices of {count} assigned group. Delivery needs the agent, which is not available yet.', { count: 1 })
+              : t('It becomes the version meant for the devices of {count} assigned groups. Delivery needs the agent, which is not available yet.', { count: policy.groups.length })}
         </li>
       </ul>
       {error && <FormError>{error}</FormError>}
       <div className="mt-6 flex flex-wrap justify-end gap-2">
-        <Button variant="outline" onClick={onClose} disabled={busy}>Cancel</Button>
+        <Button variant="outline" onClick={onClose} disabled={busy}>{t('Cancel')}</Button>
         <Button onClick={onConfirm} disabled={busy}>
-          {busy ? 'Publishing…' : `Publish version ${next}`}
+          {busy ? t('Publishing…') : t('Publish version {version}', { version: next })}
         </Button>
       </div>
     </Dialog>
@@ -408,12 +423,12 @@ function ArchiveDialog({ policy, onClose, onStale }: { policy: Policy; onClose: 
     setError(null);
     try {
       await api.archivePolicy(policy.id);
-      toast('success', `Policy ${policy.name} archived.`);
+      toast('success', t('Policy {name} archived.', { name: policy.name }));
       navigate('/policies', { replace: true });
     } catch (failure) {
       setError(
         failure instanceof ApiError && failure.field === 'still_assigned'
-          ? 'The policy is still assigned. Remove all group assignments first.'
+          ? t('The policy is still assigned. Remove all group assignments first.')
           : describeError(failure),
       );
       onStale();
@@ -422,23 +437,27 @@ function ArchiveDialog({ policy, onClose, onStale }: { policy: Policy; onClose: 
   }
 
   return (
-    <Dialog title="Archive policy" onClose={onClose} busy={busy}>
+    <Dialog title={t('Archive policy')} onClose={onClose} busy={busy}>
       {assigned ? (
         <p>
-          <strong>{policy.name}</strong> is assigned to {policy.groups.length}{' '}
-          {policy.groups.length === 1 ? 'group' : 'groups'}. Remove all assignments before archiving.
+          {withStrong(policy.groups.length === 1
+            ? t('{strong} is assigned to {count} group. Remove all assignments before archiving.', { count: 1 })
+            : t('{strong} is assigned to {count} groups. Remove all assignments before archiving.', { count: policy.groups.length }),
+          policy.name)}
         </p>
       ) : (
         <p>
-          Archive <strong>{policy.name}</strong>? It disappears from the policy list and cannot be changed or assigned
-          any more. Its versions and history stay readable.
+          {withStrong(
+            t('Archive {strong}? It disappears from the policy list and cannot be changed or assigned any more. Its versions and history stay readable.'),
+            policy.name,
+          )}
         </p>
       )}
       {error && <FormError>{error}</FormError>}
       <div className="mt-6 flex flex-wrap justify-end gap-2">
-        <Button variant="outline" onClick={onClose} disabled={busy} data-autofocus>Cancel</Button>
+        <Button variant="outline" onClick={onClose} disabled={busy} data-autofocus>{t('Cancel')}</Button>
         <Button variant="destructive" onClick={onArchive} disabled={busy || assigned}>
-          {busy ? 'Archiving…' : 'Archive policy'}
+          {busy ? t('Archiving…') : t('Archive policy')}
         </Button>
       </div>
     </Dialog>
@@ -484,14 +503,14 @@ function AssignDialog({ policy, onClose, onDone }: { policy: Policy; onClose: ()
       const before = new Set(policy.groups.map((g) => g.id));
       if (fresh.groups.length !== before.size || fresh.groups.some((g) => !before.has(g.id))) {
         setError(
-          'Someone else changed the assignments of this policy after you opened this dialog. Nothing was saved. Close the dialog to see the current groups, then try again.',
+          t('Someone else changed the assignments of this policy after you opened this dialog. Nothing was saved. Close the dialog to see the current groups, then try again.'),
         );
         setPreview(null);
         onDone();
         return;
       }
       const answer = await api.assignPolicy(policy.id, [...chosen], false);
-      toast('success', answer.changed ? `Assignments of ${policy.name} saved.` : 'Nothing changed.');
+      toast('success', answer.changed ? t('Assignments of {name} saved.', { name: policy.name }) : t('Nothing changed.'));
       onDone();
       onClose();
     } catch (failure) {
@@ -504,20 +523,20 @@ function AssignDialog({ policy, onClose, onDone }: { policy: Policy; onClose: ()
 
   const items = groups.data?.items ?? [];
   return (
-    <Dialog title={`Assign ${policy.name}`} onClose={onClose} busy={busy}>
-      <p className="text-muted-foreground text-xs">Choose the groups whose devices are meant to receive version {policy.currentVersion}.</p>
+    <Dialog title={t('Assign {name}', { name: policy.name })} onClose={onClose} busy={busy}>
+      <p className="text-muted-foreground text-xs">{t('Choose the groups whose devices are meant to receive version {version}.', { version: policy.currentVersion ?? '' })}</p>
       <div className="my-3 max-h-64 overflow-auto rounded-lg border p-1.5">
         {groups.loading ? (
-          <Loading label="Loading groups" />
+          <Loading label={t('Loading groups')} />
         ) : groups.error ? (
           <FormError>{describeError(groups.error)}</FormError>
         ) : items.length === 0 ? (
-          <p className="text-muted-foreground">No groups exist. Create one on the Groups page.</p>
+          <p className="text-muted-foreground">{t('No groups exist. Create one on the Groups page.')}</p>
         ) : (
           items.map((g) => (
             <label key={g.id} className="flex cursor-pointer items-center gap-2.5 rounded-md px-2 py-1.5 text-sm hover:bg-accent">
               <Checkbox type="checkbox" checked={chosen.has(g.id)} onChange={(e) => toggle(g.id, e.target.checked)} />
-              {g.name} <span className="text-muted-foreground text-xs">{g.deviceCount} {g.deviceCount === 1 ? 'device' : 'devices'}</span>
+              {g.name} <span className="text-muted-foreground text-xs">{g.deviceCount === 1 ? t('{count} device', { count: 1 }) : t('{count} devices', { count: g.deviceCount })}</span>
             </label>
           ))
         )}
@@ -525,7 +544,9 @@ function AssignDialog({ policy, onClose, onDone }: { policy: Policy; onClose: ()
       {preview && (
         <Alert role="status">
           <strong>
-            {preview.totalDevices} {preview.totalDevices === 1 ? 'device' : 'devices'} would be meant to receive this policy
+            {preview.totalDevices === 1
+              ? t('{count} device would be meant to receive this policy', { count: 1 })
+              : t('{count} devices would be meant to receive this policy', { count: preview.totalDevices })}
           </strong>
           {preview.totalDevices > 0 && (
             <ul className="m-0 list-none p-0">
@@ -535,21 +556,21 @@ function AssignDialog({ policy, onClose, onDone }: { policy: Policy; onClose: ()
             </ul>
           )}
           <div className="text-muted-foreground text-xs">
-            {chosen.size === 0 ? 'No group chosen: the policy would no longer be assigned. ' : ''}
-            Counts pending and active devices. Later members of these groups are included automatically.
+            {chosen.size === 0 ? t('No group chosen: the policy would no longer be assigned.') + ' ' : ''}
+            {t('Counts pending and active devices. Later members of these groups are included automatically.')}
           </div>
         </Alert>
       )}
       {error && <FormError>{error}</FormError>}
       <div className="mt-6 flex flex-wrap justify-end gap-2">
-        <Button variant="outline" onClick={onClose} disabled={busy}>Cancel</Button>
+        <Button variant="outline" onClick={onClose} disabled={busy}>{t('Cancel')}</Button>
         {preview ? (
           <Button onClick={onConfirm} disabled={busy}>
-            {busy ? 'Saving…' : 'Confirm assignment'}
+            {busy ? t('Saving…') : t('Confirm assignment')}
           </Button>
         ) : (
           <Button onClick={onPreview} disabled={busy || groups.loading}>
-            {busy ? 'Checking…' : 'Preview'}
+            {busy ? t('Checking…') : t('Preview')}
           </Button>
         )}
       </div>

@@ -16,6 +16,7 @@ import { Field } from '../components/ui/field';
 import { Input } from '../components/ui/input';
 import { PageHeader } from '../components/ui/page-header';
 import { Table, TableBody, TableCell, TableHead, TableHeader, TableRow } from '../components/ui/table';
+import { t } from '../i18n';
 
 /** Policies (FR-POL-001, GET/POST /api/v1/policies). Archived policies are not listed; their history stays readable. */
 export function PoliciesPage() {
@@ -37,12 +38,12 @@ export function PoliciesPage() {
     setBusy(true);
     try {
       const policy = await api.createPolicy(name, { firewall: null, screenLockMinutes: null });
-      toast('success', `Policy ${policy.name} created as a draft.`);
+      toast('success', t('Policy {name} created as a draft.', { name: policy.name }));
       navigate(`/policies/${policy.id}`);
     } catch (failure) {
       setProblem(
         failure instanceof ApiError && failure.code === 'already_exists'
-          ? 'A policy with this name already exists (capital letters do not matter).'
+          ? t('A policy with this name already exists (capital letters do not matter).')
           : describeError(failure),
       );
       setBusy(false);
@@ -53,44 +54,43 @@ export function PoliciesPage() {
     <section aria-labelledby="policies-title">
       <PageHeader>
         <div>
-          <h1 id="policies-title">Policies</h1>
+          <h1 id="policies-title">{t('Policies')}</h1>
           <p className="text-muted-foreground">
-            A policy holds defined settings. Each publish creates a new version that cannot be changed; assigning it
-            to groups decides which devices are meant to receive it.
+            {t('A policy holds defined settings. Each publish creates a new version that cannot be changed; assigning it to groups decides which devices are meant to receive it.')}
           </p>
         </div>
       </PageHeader>
 
       {can('policy.manage') && (
-        <Card as="form" className="mb-5 flex flex-wrap items-end gap-3 [&>label]:mb-0" onSubmit={onCreate} noValidate aria-label="Create policy">
+        <Card as="form" className="mb-5 flex flex-wrap items-end gap-3 [&>label]:mb-0" onSubmit={onCreate} noValidate aria-label={t('Create policy')}>
           <Field className="min-w-56 flex-1">
-            <span>New policy name</span>
+            <span>{t('New policy name')}</span>
             <Input name="name" maxLength={100} value={name} onChange={(e) => setName(e.target.value)}
               aria-invalid={!!problem} aria-describedby={problem ? 'policy-problem' : undefined} />
           </Field>
           <Button type="submit" disabled={busy}>
-            {busy ? 'Creating…' : 'Create draft'}
+            {busy ? t('Creating…') : t('Create draft')}
           </Button>
           {problem && <FormError className="basis-full" id="policy-problem">{problem}</FormError>}
         </Card>
       )}
 
       {list.loading && !list.data ? (
-        <Loading label="Loading policies" />
+        <Loading label={t('Loading policies')} />
       ) : list.error ? (
         <ErrorState message={describeError(list.error)} onRetry={list.reload} />
       ) : list.data && list.data.items.length === 0 ? (
-        <EmptyState title="No policies yet">
-          {can('policy.manage') ? 'Create the first policy above.' : 'An administrator can create policies.'}
+        <EmptyState title={t('No policies yet')}>
+          {can('policy.manage') ? t('Create the first policy above.') : t('An administrator can create policies.')}
         </EmptyState>
       ) : list.data ? (
         <>
           <Table>
             <TableHeader>
               <TableRow>
-                <TableHead scope="col">Name</TableHead>
-                <TableHead scope="col">Published version</TableHead>
-                <TableHead scope="col">Assigned groups</TableHead>
+                <TableHead scope="col">{t('Name')}</TableHead>
+                <TableHead scope="col">{t('Published version')}</TableHead>
+                <TableHead scope="col">{t('Assigned groups')}</TableHead>
               </TableRow>
             </TableHeader>
             <TableBody>
@@ -99,14 +99,14 @@ export function PoliciesPage() {
                   <TableCell><Link to={`/policies/${p.id}`}>{p.name}</Link></TableCell>
                   <TableCell>
                     {p.currentVersion === null ? (
-                      <Badge>Draft only</Badge>
+                      <Badge>{t('Draft only')}</Badge>
                     ) : (
-                      <Badge variant="success">Version {p.currentVersion}</Badge>
+                      <Badge variant="success">{t('Version {version}', { version: p.currentVersion })}</Badge>
                     )}
                   </TableCell>
                   <TableCell>
                     {p.groups.length === 0 ? (
-                      <span className="text-muted-foreground">Not assigned</span>
+                      <span className="text-muted-foreground">{t('Not assigned')}</span>
                     ) : (
                       p.groups.map((g) => g.name ?? g.id).join(', ')
                     )}

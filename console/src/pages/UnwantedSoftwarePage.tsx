@@ -12,6 +12,7 @@ import { Card } from '../components/ui/card';
 import { Input } from '../components/ui/input';
 import { PageHeader } from '../components/ui/page-header';
 import { Table, TableBody, TableCell, TableHead, TableHeader, TableRow } from '../components/ui/table';
+import { t } from '../i18n';
 
 /**
  * Unwanted software (APP-01, application map 9.6): name patterns of programs the organization does not want, and
@@ -34,7 +35,7 @@ export function UnwantedSoftwarePage() {
     setBusy(id);
     try {
       await api.removeUnwantedSoftware(id);
-      toast('success', `"${pattern}" removed from the list.`);
+      toast('success', t('"{pattern}" removed from the list.', { pattern }));
       reload();
     } catch (failure) {
       toast('error', describeError(failure));
@@ -47,33 +48,32 @@ export function UnwantedSoftwarePage() {
     <section aria-labelledby="unwanted-title">
       <PageHeader>
         <div>
-          <h1 id="unwanted-title">Unwanted software</h1>
+          <h1 id="unwanted-title">{t('Unwanted software')}</h1>
           <p className="text-muted-foreground">
-            Find games and other programs that should not be on school computers. ClassGuard only shows where they
-            are installed; it does not block or remove them.
+            {t('Find games and other programs that should not be on school computers. ClassGuard only shows where they are installed; it does not block or remove them.')}
           </p>
         </div>
       </PageHeader>
       {manage && <AddForm onAdded={reload} />}
       <Card as="section" className="mt-5" aria-labelledby="patterns-title">
-        <h2 id="patterns-title">Listed programs</h2>
+        <h2 id="patterns-title">{t('Listed programs')}</h2>
         {patterns.loading && !patterns.data ? (
-          <Loading label="Loading the list" />
+          <Loading label={t('Loading the list')} />
         ) : patterns.error ? (
           <ErrorState message={describeError(patterns.error)} onRetry={patterns.reload} />
         ) : (patterns.data?.items.length ?? 0) === 0 ? (
-          <EmptyState title="Nothing listed yet">
-            {manage ? 'Add a part of a program name, for example "Roblox" or "Steam".' : null}
+          <EmptyState title={t('Nothing listed yet')}>
+            {manage ? t('Add a part of a program name, for example "Roblox" or "Steam".') : null}
           </EmptyState>
         ) : (
           <Table wrapClassName="mt-3">
             <TableHeader>
               <TableRow>
-                <TableHead scope="col">Name contains</TableHead>
-                <TableHead scope="col">Note</TableHead>
-                <TableHead scope="col">Computers</TableHead>
-                <TableHead scope="col">Added by</TableHead>
-                {manage && <TableHead scope="col"><span className="sr-only">Actions</span></TableHead>}
+                <TableHead scope="col">{t('Name contains')}</TableHead>
+                <TableHead scope="col">{t('Note')}</TableHead>
+                <TableHead scope="col">{t('Computers')}</TableHead>
+                <TableHead scope="col">{t('Added by')}</TableHead>
+                {manage && <TableHead scope="col"><span className="sr-only">{t('Actions')}</span></TableHead>}
               </TableRow>
             </TableHeader>
             <TableBody>
@@ -86,8 +86,8 @@ export function UnwantedSoftwarePage() {
                   {manage && (
                     <TableCell>
                       <Button variant="outline" size="sm" disabled={busy === p.id}
-                        aria-label={`Remove ${p.pattern}`} onClick={() => remove(p.id, p.pattern)}>
-                        Remove
+                        aria-label={t('Remove {name}', { name: p.pattern })} onClick={() => remove(p.id, p.pattern)}>
+                        {t('Remove')}
                       </Button>
                     </TableCell>
                   )}
@@ -98,24 +98,24 @@ export function UnwantedSoftwarePage() {
         )}
       </Card>
       <Card as="section" className="mt-5" aria-labelledby="findings-title">
-        <h2 id="findings-title">Found on computers</h2>
+        <h2 id="findings-title">{t('Found on computers')}</h2>
         {findings.loading && !findings.data ? (
-          <Loading label="Loading findings" />
+          <Loading label={t('Loading findings')} />
         ) : findings.error ? (
           <ErrorState message={describeError(findings.error)} onRetry={findings.reload} />
         ) : (findings.data?.items.length ?? 0) === 0 ? (
           <p className="text-muted-foreground" data-testid="findings-none">
-            No listed program was found on the computers you can see. Lists come from the agent's daily inventory.
+            {t("No listed program was found on the computers you can see. Lists come from the agent's daily inventory.")}
           </p>
         ) : (
           <>
             <Table wrapClassName="mt-3">
               <TableHeader>
                 <TableRow>
-                  <TableHead scope="col">Computer</TableHead>
-                  <TableHead scope="col">Program</TableHead>
-                  <TableHead scope="col">Version</TableHead>
-                  <TableHead scope="col">Matches</TableHead>
+                  <TableHead scope="col">{t('Computer')}</TableHead>
+                  <TableHead scope="col">{t('Program')}</TableHead>
+                  <TableHead scope="col">{t('Version')}</TableHead>
+                  <TableHead scope="col">{t('Matches')}</TableHead>
                 </TableRow>
               </TableHeader>
               <TableBody>
@@ -130,7 +130,7 @@ export function UnwantedSoftwarePage() {
               </TableBody>
             </Table>
             {findings.data?.truncated && (
-              <p className="text-muted-foreground text-sm">Only the first findings are shown. Narrow the list.</p>
+              <p className="text-muted-foreground text-sm">{t('Only the first findings are shown. Narrow the list.')}</p>
             )}
           </>
         )}
@@ -150,20 +150,20 @@ function AddForm({ onAdded }: { onAdded: () => void }) {
     event.preventDefault();
     const p = pattern.trim();
     if (p.length < 2) {
-      setError('Enter at least 2 characters of the program name.');
+      setError(t('Enter at least 2 characters of the program name.'));
       return;
     }
     setBusy(true);
     setError(null);
     try {
       await api.addUnwantedSoftware(p, note.trim() || null);
-      toast('success', `"${p}" added to the list.`);
+      toast('success', t('"{pattern}" added to the list.', { pattern: p }));
       setPattern('');
       setNote('');
       onAdded();
     } catch (failure) {
       setError(failure instanceof ApiError && failure.code === 'already_exists'
-        ? 'This name is already listed.'
+        ? t('This name is already listed.')
         : describeError(failure));
     } finally {
       setBusy(false);
@@ -171,19 +171,19 @@ function AddForm({ onAdded }: { onAdded: () => void }) {
   }
 
   return (
-    <Card as="form" className="mt-5 flex flex-wrap items-end gap-2" onSubmit={onSubmit} aria-label="Add a program"
+    <Card as="form" className="mt-5 flex flex-wrap items-end gap-2" onSubmit={onSubmit} aria-label={t('Add a program')}
       noValidate>
       <label className="flex flex-col gap-1.5 text-sm font-medium">
-        Program name contains
+        {t('Program name contains')}
         <Input className="w-64" value={pattern} onChange={(e) => setPattern(e.target.value)} maxLength={100}
           disabled={busy} />
       </label>
       <label className="flex flex-col gap-1.5 text-sm font-medium">
-        Note (optional)
+        {t('Note (optional)')}
         <Input className="w-72" value={note} onChange={(e) => setNote(e.target.value)} maxLength={200}
           disabled={busy} />
       </label>
-      <Button type="submit" disabled={busy}>{busy ? 'Adding…' : 'Add to list'}</Button>
+      <Button type="submit" disabled={busy}>{busy ? t('Adding…') : t('Add to list')}</Button>
       {error && <FormError className="basis-full">{error}</FormError>}
     </Card>
   );

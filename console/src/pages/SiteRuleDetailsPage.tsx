@@ -16,6 +16,7 @@ import { Card, CardHeader } from '../components/ui/card';
 import { Checkbox } from '../components/ui/checkbox';
 import { Breadcrumb, PageActions, PageHeader } from '../components/ui/page-header';
 import { Textarea } from '../components/ui/textarea';
+import { locale, t } from '../i18n';
 
 const lines = (text: string) => text.split('\n').map((l) => l.trim()).filter((l) => l !== '');
 
@@ -26,19 +27,21 @@ export function entryProblem(failure: unknown, domains: string[], pages: string[
   if (m) {
     const list = m[1] === 'domains' ? domains : pages;
     const value = list[Number(m[2]) - 1];
-    if (value === undefined) return `Too many ${m[1]}: at most 1000 sites in one rule set.`;
+    if (value === undefined) return m[1] === 'domains'
+      ? t('Too many domains: at most 1000 sites in one rule set.')
+      : t('Too many pages: at most 1000 sites in one rule set.');
     return m[1] === 'domains'
-      ? `Line ${m[2]} of domains is not a domain: “${value}”. Write it like youtube.com.`
-      : `Line ${m[2]} of pages is not a page address: “${value}”. Write it like youtube.com/watch?v=… .`;
+      ? t('Line {line} of domains is not a domain: “{value}”. Write it like youtube.com.', { line: m[2] ?? '', value })
+      : t('Line {line} of pages is not a page address: “{value}”. Write it like youtube.com/watch?v=… .', { line: m[2] ?? '', value });
   }
-  if (failure.field === 'entries') return 'Add at least one domain or page before publishing.';
-  if (failure.field === 'domains' || failure.field === 'pages') return 'At most 1000 sites in one rule set.';
+  if (failure.field === 'entries') return t('Add at least one domain or page before publishing.');
+  if (failure.field === 'domains' || failure.field === 'pages') return t('At most 1000 sites in one rule set.');
   return null;
 }
 
 function verificationText(failure: unknown): string | null {
   return failure instanceof ApiError && failure.code === 'verification_required'
-    ? 'Publishing needs a sign-in within the last 5 minutes. Sign in again and retry. Nothing was published.'
+    ? t('Publishing needs a sign-in within the last 5 minutes. Sign in again and retry. Nothing was published.')
     : null;
 }
 
@@ -71,9 +74,9 @@ export function SiteRuleDetailsPage() {
     setPages(s.draft.pages.join('\n'));
   }
 
-  if (set.loading && !s) return <Loading label="Loading rule set" />;
+  if (set.loading && !s) return <Loading label={t('Loading rule set')} />;
   if (set.error) return <ErrorState message={describeError(set.error)} onRetry={set.reload} />;
-  if (!s) return <ErrorState title="Rule set not found" message="This rule set does not exist." />;
+  if (!s) return <ErrorState title={t('Rule set not found')} message={t('This rule set does not exist.')} />;
 
   const archived = s.archivedAt !== null;
   const editable = manage && !archived;
@@ -88,10 +91,10 @@ export function SiteRuleDetailsPage() {
     try {
       // The answer holds the draft in the form the server saved (lower case, no scheme, repeats once).
       set.replace(await api.changeSiteRules(rules.id, { mode, domains: d, pages: p, revision: rules.revision }));
-      toast('success', 'Draft saved.');
+      toast('success', t('Draft saved.'));
     } catch (failure) {
       setError(failure instanceof ApiError && failure.code === 'old_revision'
-        ? 'Someone else changed this rule set. Reload the page to see their change.'
+        ? t('Someone else changed this rule set. Reload the page to see their change.')
         : entryProblem(failure, d, p) ?? describeError(failure));
     } finally {
       setBusy(false);
@@ -103,7 +106,7 @@ export function SiteRuleDetailsPage() {
     setError(null);
     try {
       const done = await api.publishSiteRules(rules.id, rules.revision);
-      toast('success', `Version ${done.version} published.`);
+      toast('success', t('Version {version} published.', { version: done.version }));
       set.reload();
     } catch (failure) {
       setError(verificationText(failure) ?? entryProblem(failure, rules.draft.domains, rules.draft.pages)
@@ -118,13 +121,13 @@ export function SiteRuleDetailsPage() {
     setError(null);
     try {
       await api.archiveSiteRules(rules.id);
-      toast('success', `Rule set ${rules.name} archived.`);
+      toast('success', t('Rule set {name} archived.', { name: rules.name }));
       navigate('/site-rules', { replace: true });
     } catch (failure) {
       setError(failure instanceof ApiError && failure.field === 'rooms'
-        ? 'Rooms use this rule set. Take them off first.'
+        ? t('Rooms use this rule set. Take them off first.')
         : failure instanceof ApiError && failure.field === 'lessons'
-          ? 'Lessons use this rule set. Change the timetables of their rooms first.'
+          ? t('Lessons use this rule set. Change the timetables of their rooms first.')
           : describeError(failure));
       setBusy(false);
     }
@@ -132,22 +135,22 @@ export function SiteRuleDetailsPage() {
 
   return (
     <section aria-labelledby="site-rule-title">
-      <Breadcrumb><Link to="/site-rules">Website rules</Link> / {s.name}</Breadcrumb>
+      <Breadcrumb><Link to="/site-rules">{t('Website rules')}</Link> / {s.name}</Breadcrumb>
       <PageHeader>
         <div>
           <h1 id="site-rule-title">{s.name}</h1>
           <p className="text-muted-foreground">
-            {archived ? 'Archived · ' : ''}
-            {s.currentVersion ? `Version ${s.currentVersion} published` : 'Not published yet'}
-            {!archived && s.currentVersion && !s.draft.published ? ' · the draft has unpublished changes' : ''}
+            {archived ? t('Archived') + ' · ' : ''}
+            {s.currentVersion ? t('Version {version} published', { version: s.currentVersion }) : t('Not published yet')}
+            {!archived && s.currentVersion && !s.draft.published ? ' · ' + t('the draft has unpublished changes') : ''}
           </p>
         </div>
         {editable && (
           <PageActions>
             <Button disabled={busy || dirty || s.draft.published}
-              onClick={() => publish(s)}>Publish draft</Button>
+              onClick={() => publish(s)}>{t('Publish draft')}</Button>
             <Button variant="destructive" disabled={busy} onClick={() => archive(s)}>
-              Archive
+              {t('Archive')}
             </Button>
           </PageActions>
         )}
@@ -155,81 +158,87 @@ export function SiteRuleDetailsPage() {
       {error && <FormError>{error}</FormError>}
 
       <Card as="section" className="mt-5" aria-labelledby="draft-title">
-        <h2 id="draft-title">Draft</h2>
+        <h2 id="draft-title">{t('Draft')}</h2>
         <fieldset disabled={!editable || busy}>
-          <legend>Mode</legend>
+          <legend>{t('Mode')}</legend>
           {(['block', 'allow_only'] as const).map((m) => (
             <label key={m} className="inline-flex items-center gap-2 text-sm">
               <Checkbox type="radio" name="mode" value={m} checked={mode === m} onChange={() => setMode(m)} />
-              {MODE_LABEL[m]}
+              {t(MODE_LABEL[m])}
             </label>
           ))}
         </fieldset>
         <p className="text-muted-foreground">
           {mode === 'block'
-            ? 'Every site opens except the ones listed.'
-            : 'Only the listed sites open; everything else is closed. The list cannot be published empty.'}
+            ? t('Every site opens except the ones listed.')
+            : t('Only the listed sites open; everything else is closed. The list cannot be published empty.')}
         </p>
         <label className="my-3 flex flex-col gap-1.5 text-sm font-medium">
-          Domains, one per line (a domain also covers its subdomains)
+          {t('Domains, one per line (a domain also covers its subdomains)')}
           <Textarea rows={8} value={domains} onChange={(e) => setDomains(e.target.value)} disabled={!editable || busy}
             placeholder="youtube.com" spellCheck={false} />
         </label>
         <label className="my-3 flex flex-col gap-1.5 text-sm font-medium">
-          Pages, one address per line
+          {t('Pages, one address per line')}
           <Textarea rows={4} value={pages} onChange={(e) => setPages(e.target.value)} disabled={!editable || busy}
             placeholder="youtube.com/watch?v=…" spellCheck={false} />
         </label>
         {editable && (
           <PageActions>
             <Button variant="outline" disabled={busy || !dirty} onClick={() => save(s)}>
-              {busy ? 'Saving…' : 'Save draft'}
+              {busy ? t('Saving…') : t('Save draft')}
             </Button>
           </PageActions>
         )}
-        <p className="text-muted-foreground">Last changed by {s.draft.changedBy}, {new Date(s.draft.changedAt).toLocaleString()}.</p>
+        <p className="text-muted-foreground">{t('Last changed by {name}, {time}.', { name: s.draft.changedBy, time: new Date(s.draft.changedAt).toLocaleString(locale()) })}</p>
       </Card>
 
       <Card as="section" className="mt-5" aria-labelledby="rooms-title">
         <CardHeader>
-          <h2 id="rooms-title">Rooms</h2>
+          <h2 id="rooms-title">{t('Rooms')}</h2>
           {editable && (
             <Button variant="outline" disabled={!s.currentVersion} onClick={() => setRooms(true)}
-              title={s.currentVersion ? undefined : 'Publish a version first'}>Choose rooms…</Button>
+              title={s.currentVersion ? undefined : t('Publish a version first')}>{t('Choose rooms…')}</Button>
           )}
         </CardHeader>
         {s.rooms.length === 0 ? (
-          <p className="text-muted-foreground">No room uses this rule set.</p>
+          <p className="text-muted-foreground">{t('No room uses this rule set.')}</p>
         ) : (
           <ul>{s.rooms.map((r) => <li key={r.id}><Link to={`/rooms/${r.id}`}>{r.name}</Link></li>)}</ul>
         )}
-        <p className="text-muted-foreground">The computers of these rooms follow the published version once the agent applies it.</p>
+        <p className="text-muted-foreground">{t('The computers of these rooms follow the published version once the agent applies it.')}</p>
         {(s.levels?.length ?? 0) > 0 && (
           <div className="mt-3" data-testid="rule-set-levels">
-            <p className="font-medium">Also used on</p>
+            <p className="font-medium">{t('Also used on')}</p>
             <ul>
               {s.levels!.map((l, i) => (
                 <li key={i}>
-                  {LEVEL_LABEL[l.level]}{l.level === 'organization' ? '' : ` ${l.name}`}
-                  {l.priority !== null ? ` (priority ${l.priority})` : ''}
+                  {t(LEVEL_LABEL[l.level])}{l.level === 'organization' ? '' : ` ${l.name}`}
+                  {l.priority !== null ? ' ' + t('(priority {priority})', { priority: l.priority }) : ''}
                 </li>
               ))}
             </ul>
-            <Link to="/site-rule-levels">Where website rules apply</Link>
+            <Link to="/site-rule-levels">{t('Where website rules apply')}</Link>
           </div>
         )}
       </Card>
 
       <Card as="section" className="mt-5" aria-labelledby="versions-title">
-        <h2 id="versions-title">Versions</h2>
+        <h2 id="versions-title">{t('Versions')}</h2>
         {s.versions.length === 0 ? (
-          <p className="text-muted-foreground">Nothing published yet.</p>
+          <p className="text-muted-foreground">{t('Nothing published yet.')}</p>
         ) : (
           <ul>
             {s.versions.map((v) => (
               <li key={v.version}>
-                Version {v.version}: {MODE_LABEL[v.mode]}, {v.domains.length} domain(s), {v.pages.length} page(s) —
-                {' '}{v.publishedBy.name}, {new Date(v.publishedAt).toLocaleString()}
+                {t('Version {version}: {mode}, {domains} domain(s), {pages} page(s) — {name}, {time}', {
+                  version: v.version,
+                  mode: t(MODE_LABEL[v.mode]),
+                  domains: v.domains.length,
+                  pages: v.pages.length,
+                  name: v.publishedBy.name,
+                  time: new Date(v.publishedAt).toLocaleString(locale()),
+                })}
               </li>
             ))}
           </ul>
@@ -265,8 +274,8 @@ function RoomsDialog({ rules, onClose, onDone }: { rules: SiteRules; onClose: ()
     try {
       const done = await api.assignSiteRules(rules.id, [...chosen]);
       toast('success', done.movedFromOtherSets.length > 0
-        ? `Rooms saved. Moved from another rule set: ${done.movedFromOtherSets.map((r) => r.name).join(', ')}.`
-        : 'Rooms saved.');
+        ? t('Rooms saved. Moved from another rule set: {rooms}.', { rooms: done.movedFromOtherSets.map((r) => r.name).join(', ') })
+        : t('Rooms saved.'));
       onDone();
       onClose();
     } catch (failure) {
@@ -276,13 +285,13 @@ function RoomsDialog({ rules, onClose, onDone }: { rules: SiteRules; onClose: ()
   }
 
   return (
-    <Dialog title="Choose rooms" onClose={onClose} busy={busy}>
+    <Dialog title={t('Choose rooms')} onClose={onClose} busy={busy}>
       {branches.loading && !branches.data ? (
-        <Loading label="Loading rooms" />
+        <Loading label={t('Loading rooms')} />
       ) : branches.error ? (
         <ErrorState message={describeError(branches.error)} onRetry={branches.reload} />
       ) : (branches.data?.items.flatMap((b) => b.rooms).length ?? 0) === 0 ? (
-        <p>No rooms yet. Create rooms first.</p>
+        <p>{t('No rooms yet. Create rooms first.')}</p>
       ) : (
         branches.data?.items.filter((b) => b.rooms.length > 0).map((b) => (
           <fieldset key={b.id}>
@@ -292,8 +301,8 @@ function RoomsDialog({ rules, onClose, onDone }: { rules: SiteRules; onClose: ()
               return (
                 <label key={r.id} className="inline-flex items-center gap-2 text-sm">
                   <Checkbox type="checkbox" checked={chosen.has(r.id)} onChange={(e) => toggle(r.id, e.target.checked)} />
-                  {r.name}{other && !chosen.has(r.id) ? ` (uses ${other})` : ''}
-                  {other && chosen.has(r.id) ? ` (moves from ${other})` : ''}
+                  {r.name}{other && !chosen.has(r.id) ? ' ' + t('(uses {name})', { name: other }) : ''}
+                  {other && chosen.has(r.id) ? ' ' + t('(moves from {name})', { name: other }) : ''}
                 </label>
               );
             })}
@@ -302,9 +311,9 @@ function RoomsDialog({ rules, onClose, onDone }: { rules: SiteRules; onClose: ()
       )}
       {error && <FormError>{error}</FormError>}
       <div className="mt-6 flex flex-wrap justify-end gap-2">
-        <Button variant="outline" onClick={onClose} disabled={busy} data-autofocus>Cancel</Button>
+        <Button variant="outline" onClick={onClose} disabled={busy} data-autofocus>{t('Cancel')}</Button>
         <Button onClick={onSave} disabled={busy}>
-          {busy ? 'Saving…' : 'Save rooms'}
+          {busy ? t('Saving…') : t('Save rooms')}
         </Button>
       </div>
     </Dialog>
