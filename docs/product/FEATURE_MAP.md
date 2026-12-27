@@ -282,7 +282,7 @@ whether tasks are signed.
 | 11.7 | Remote screen viewing | 🔴 | Not now: no screen content (D-166, D-202); release 2 |
 | 11.8 | Remote assistance | 🔴 | Not now (D-202); release 2 |
 | 11.9 | Remote desktop | 🔴 | Not now (D-202); release 2 |
-| 11.10 | Remote file transfer | 🔴 | Release 2 (D-203) |
+| 11.10 | Remote file transfer | 🟢 | Files page: an admin uploads a file (at most 128 MiB) and sends it to a computer, room, branch or the whole organization (D-269). Only server → computer. Each computer gets a signed task with the file's name, size and SHA-256; the agent refuses another file and saves it in the fixed ClassGuard folder (Public Documents\ClassGuard on Windows, /srv/classguard/files on Linux), replacing a file of the same name, and never runs it. Per computer status and audit as for software deployment. Not run on a real Windows computer yet |
 | 11.11 | Remote troubleshooting | 🟢 | Read-only checks: network interfaces, DNS and connection to the server, disks; output shown on the device page (D-200) |
 
 ## 12. Notifications & Alerts

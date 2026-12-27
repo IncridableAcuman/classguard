@@ -44,11 +44,13 @@ import uz.classguard.platform.api.RouteRules;
  * <ul>
  * <li>{@code GET /api/v1/software-packages} ({@code device.read}): the packages and the part size.</li>
  * <li>{@code POST /api/v1/software-packages} {@code {name, version, fileName, silent?, programName?, size}}
- * ({@code device.manage}, fresh verification): starts an upload, 201; 409 {@code name_used}.
+ * ({@code device.manage}, fresh verification): starts an upload, 201; 409 {@code name_used}. With
+ * {@code purpose: "file"} (D-269) only {@code fileName} and {@code size}: a plain file for the ClassGuard folder.
  * {@code PUT .../{id}/parts/{part}} {@code {data}} (base64, 512 KiB); {@code POST .../{id}/completion} (409
  * {@code parts_missing}, {@code not_msi}, {@code not_exe}, {@code state_conflict}); {@code DELETE .../{id}} archives
  * a ready package or deletes an unfinished upload.</li>
- * <li>{@code POST /api/v1/software-deployments} {@code {kind, packageId?, programName?, level, targetId?}}
+ * <li>{@code POST /api/v1/software-deployments} {@code {kind, packageId?, programName?, level, targetId?}}, kind
+ * {@code install}, {@code uninstall} or {@code file} (D-269, a plain file)
  * ({@code device.manage}, fresh verification): install or uninstall on a computer, room, branch or the organization;
  * 201 {@code {batchId, tasks, skipped}}; 409 {@code device_not_active} when no computer is usable.
  * {@code GET /api/v1/software-deployments?packageId=} and {@code GET /api/v1/software-deployments/{batch}}
@@ -60,7 +62,8 @@ import uz.classguard.platform.api.RouteRules;
 @RestController
 class SoftwareController {
 
-    record StartBody(String name, String version, String fileName, String silent, String programName, Long size) {
+    record StartBody(String purpose, String name, String version, String fileName, String silent, String programName,
+            Long size) {
     }
 
     record PartBody(String data) {
@@ -94,6 +97,13 @@ class SoftwareController {
             HttpServletRequest request) {
         if (body == null) {
             return DeviceAnswers.malformed();
+        }
+        if (body.purpose() != null && !"installer".equals(body.purpose()) && !"file".equals(body.purpose())) {
+            return DeviceAnswers.invalid("purpose");
+        }
+        if ("file".equals(body.purpose())) {
+            return answer(packages.startFile(principal, body.fileName(), body.size(), RequestNumber.current(),
+                    request.getRemoteAddr()), HttpStatus.CREATED);
         }
         return answer(packages.start(principal, body.name(), body.version(), body.fileName(), body.silent(),
                 body.programName(), body.size(), RequestNumber.current(), request.getRemoteAddr()),

@@ -41,8 +41,9 @@ const (
 // Kinds are the task kinds the agent knows.
 // inventory (D-239) sends the inventory report at once (FR-INV-001 "on request").
 // install and uninstall (D-258) install a signed package or remove a program by name.
+// file (D-269) writes a signed file into the ClassGuard folder.
 var Kinds = []string{"lock", "restart", "shutdown", "sign_out", "diagnose", "command", "inventory", "install",
-	"uninstall"}
+	"uninstall", "file"}
 
 // SoftwareTimeout bounds one install or removal.
 const SoftwareTimeout = 30 * time.Minute
@@ -151,7 +152,7 @@ func (l *Loop) run(ctx context.Context, t client.Task) client.TaskResult {
 		l.Log.Warn("task refused", "task", t.ID, "reason", asRefusal(err))
 		return client.TaskResult{Result: "failed", Message: asRefusal(err)}
 	}
-	if t.Kind == "install" || t.Kind == "uninstall" {
+	if t.Kind == "install" || t.Kind == "uninstall" || t.Kind == "file" {
 		return l.software(ctx, t, doc)
 	}
 	if !slices.Contains(Kinds, t.Kind) {
@@ -191,6 +192,8 @@ func (l *Loop) software(ctx context.Context, t client.Task, doc *signedTask) cli
 	switch {
 	case t.Kind == "install" && doc.Package != nil:
 		text, err = l.Software.Install(runCtx, *doc.Package)
+	case t.Kind == "file" && doc.Package != nil:
+		text, err = l.Software.Place(runCtx, *doc.Package)
 	case t.Kind == "uninstall" && doc.ProgramName != "":
 		text, err = l.Software.Uninstall(runCtx, doc.ProgramName)
 	default:

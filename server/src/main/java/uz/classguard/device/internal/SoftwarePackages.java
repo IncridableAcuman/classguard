@@ -44,6 +44,8 @@ import uz.classguard.platform.api.StorageSession;
  * <li>Archiving hides a package from new deployments; tasks already created keep it.</li>
  * <li>The agent downloads a package only while its device has an open install task for it.</li>
  * </ul>
+ * <li>D-269: a package may also be a plain file ({@code fileType} {@code file}, {@link #startFile}): a device task of
+ * kind {@code file} writes it under its name into the fixed ClassGuard folder of the computer.</li>
  * {@code device.read} lists the packages. Every change writes one audit record.
  */
 public class SoftwarePackages {
@@ -59,6 +61,9 @@ public class SoftwarePackages {
             Instant archivedAt, int partsExpected, int partsStored) {
 
         public String fileName() {
+            if ("file".equals(fileType)) {
+                return name;
+            }
             String base = (name + "-" + version).replaceAll("[^A-Za-z0-9._-]+", "_");
             return base + "." + fileType;
         }
@@ -171,6 +176,49 @@ public class SoftwarePackages {
         });
     }
 
+    /** Names Windows keeps for devices; no file may have them, with or without an extension. */
+    private static final java.util.regex.Pattern RESERVED = java.util.regex.Pattern.compile(
+            "(?i)(con|prn|aux|nul|com[1-9]|lpt[1-9])(\\..*)?");
+
+    /** A file name that is safe on Windows and Linux: no folder, no reserved name, no leading dot or trailing dot. */
+    public static String safeFileName(String value) {
+        String n = text(value, 100);
+        if (n == null || n.matches(".*[\\\\/:*?\"<>|].*") || n.startsWith(".") || n.endsWith(".")
+                || n.endsWith(" ") || RESERVED.matcher(n).matches()) {
+            return null;
+        }
+        return n;
+    }
+
+    /** D-269: starts the upload of a plain file for computers; its name is the file name on the computer. */
+    public Change startFile(ConsolePrincipal actor, String fileName, Long size, String requestId, String address) {
+        OrganizationId org = organization(actor, "device.manage");
+        String n = safeFileName(fileName);
+        if (n == null) {
+            return new Change.Invalid("fileName");
+        }
+        if (size == null || size < 1 || size > MAX_SIZE) {
+            return new Change.Invalid("size");
+        }
+        storageState.refuseOrdinaryChange();
+        UUID id = UUID.randomUUID();
+        Instant now = clock.instant();
+        return storage.inOrganization(org, Access.READ_WRITE, s -> {
+            if (s.queryOne("SELECT id FROM app.software_package WHERE lower(name) = lower(?) AND file_type = 'file'"
+                    + " AND archived_at IS NULL", n).isPresent()) {
+                return (Change) new Change.Conflict("name_used");
+            }
+            s.update("INSERT INTO app.software_package (organization_id, id, name, file_type, size, state, created_at,"
+                    + " created_by_name) VALUES (?, ?, ?, 'file', ?, 'uploading', ?, ?)", org, id, n, size, now,
+                    actorName(actor));
+            TreeMap<String, String> details = new TreeMap<>();
+            details.put("type", "file");
+            details.put("size", Long.toString(size));
+            record(s, actor, requestId, address, "software.upload_started", id, n, details);
+            return new Change.Done(find(s, id).orElseThrow());
+        });
+    }
+
     /** Stores one part (base64) of a package being uploaded. */
     public Change storePart(ConsolePrincipal actor, UUID id, int part, String data) {
         OrganizationId org = organization(actor, "device.manage");
@@ -216,7 +264,9 @@ public class SoftwarePackages {
             return new Change.Conflict("state_conflict");
         }
         long size = row.get().getLong("size");
-        byte[] start = "msi".equals(row.get().getString("file_type")) ? MSI_START : EXE_START;
+        String fileType = row.get().getString("file_type");
+        // A plain file (D-269) may hold anything; the agent only writes it, never runs it.
+        byte[] start = "msi".equals(fileType) ? MSI_START : "exe".equals(fileType) ? EXE_START : new byte[0];
         MessageDigest digest = sha256();
         boolean recognized = false;
         for (int part = 0; part < parts(size); part++) {
@@ -290,7 +340,7 @@ public class SoftwarePackages {
 
     /**
      * The package for the agent of the connection: only a ready package for which its device has an open install
-     * task (waiting or delivered, not expired).
+     * or file task (waiting or delivered, not expired).
      */
     public Download forAgent(Object connectionCertificates, UUID id) {
         Optional<AgentIdentity.Claim> claim = identity.claim(connectionCertificates);
@@ -304,7 +354,7 @@ public class SoftwarePackages {
                 return (Download) new Download.Refused();
             }
             boolean open = s.queryOne("SELECT 1 FROM app.device_task WHERE device_id = ? AND package_id = ?"
-                    + " AND kind = 'install' AND state IN ('waiting', 'delivered') AND expires_at > ? LIMIT 1",
+                    + " AND kind IN ('install', 'file') AND state IN ('waiting', 'delivered') AND expires_at > ? LIMIT 1",
                     v.device(), id, now).isPresent();
             Optional<Package> pkg = find(s, id);
             if (!open || pkg.isEmpty() || !"ready".equals(pkg.get().state())) {

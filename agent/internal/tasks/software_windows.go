@@ -6,12 +6,24 @@ import (
 	"context"
 	"errors"
 	"fmt"
+	"os"
 	"os/exec"
+	"path/filepath"
 	"strings"
 
 	"golang.org/x/sys/windows"
 	"golang.org/x/sys/windows/registry"
 )
+
+// FilesDir is the folder files from the server go to (D-269): ClassGuard in the public documents, which every
+// user of the computer can open.
+func FilesDir() string {
+	public := os.Getenv("PUBLIC")
+	if public == "" {
+		public = `C:\Users\Public`
+	}
+	return filepath.Join(public, "Documents", "ClassGuard")
+}
 
 // RunProgram runs a program without a shell and answers its exit code.
 func RunProgram(ctx context.Context, program string, args ...string) (int, error) {

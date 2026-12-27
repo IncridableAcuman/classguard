@@ -9,6 +9,7 @@ import {
   PackageCheck,
   ListFilter,
   PackagePlus,
+  FileUp,
   Inbox,
   Landmark,
   CircleUser,
@@ -92,6 +93,7 @@ const SECTIONS: { title: string; items: Item[] }[] = [
       { to: '/departments', label: L('Departments'), icon: Briefcase, permission: 'device.read' },
       { to: '/groups', label: L('Groups'), icon: Users, permission: 'device.read' },
       { to: '/software', label: L('Software'), icon: PackagePlus, permission: 'device.read' },
+      { to: '/files', label: L('Files'), icon: FileUp, permission: 'device.read' },
     ],
   },
   {

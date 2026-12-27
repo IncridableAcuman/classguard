@@ -1238,3 +1238,12 @@ Windows list of installed programs, then sends the inventory. Console: Software 
 deployments with computers). Tests: DeviceTasksDatabaseTest (upload, refusal of wrong files, signed hash, download only
 with an open task, limited users, archive), database, migration, contract, architecture and route tests on a HEAD
 export; agent tasks tests; console software page and i18n. Not run on a real Windows computer. Not accepted.
+
+**2026-12-27, file transfer to computers (map 11.10, D-269).** The PO chose "server → computer only". A software
+package may now be a plain file (change file 0075: file type `file`, no version or switches, a safe file name); a
+device task of kind `file` carries its name, size and SHA-256 in the signed document. Agent: `Installer.Place`
+downloads, checks size and SHA-256 and writes the file into the ClassGuard folder (Public Documents on Windows,
+/srv/classguard/files on Linux), never running it. Console: Files page (upload, send, archive, deliveries per
+computer). Tests: DeviceTasksDatabaseTest (refused names, any content, installer and file never mixed, signed hash,
+download), database and migration tests on a HEAD export; agent tasks tests; console files and software pages and
+i18n. Not run on a real Windows computer. Not accepted.

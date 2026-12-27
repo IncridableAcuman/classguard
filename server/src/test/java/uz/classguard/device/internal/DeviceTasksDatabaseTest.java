@@ -369,6 +369,69 @@ class DeviceTasksDatabaseTest {
                 .isEqualTo(new DeviceTasks.Creation.Invalid("packageId"));
     }
 
+    @Test
+    void aFileIsSentToARoomIntoTheClassGuardFolderWithItsHashSigned() throws Exception {
+        SoftwarePackages packages = new SoftwarePackages(storage, audit, () -> false, new DeviceAgentIdentity(storage),
+                Clock.systemUTC(), 2);
+        School school = school();
+        DeviceKeyMaterial.Key k1 = keys.p256();
+        UUID pc1 = device(school, k1, "active", false, school.room());
+
+        // Only a plain file name: no folder, no reserved Windows name, no hidden or trailing-dot name.
+        for (String bad : new String[] {"../x.pdf", "a\\b.pdf", "C:x.pdf", "CON", "nul.txt", ".hidden", "x.", ""}) {
+            assertThat(packages.startFile(school.admin(), bad, 10L, "r", null))
+                    .as(bad).isEqualTo(new SoftwarePackages.Change.Invalid("fileName"));
+        }
+        assertThat(packages.startFile(school.admin(), "Dars 5.pdf", SoftwarePackages.MAX_SIZE + 1, "r", null))
+                .isEqualTo(new SoftwarePackages.Change.Invalid("size"));
+
+        // Any content is accepted: the agent writes the file, it never runs it.
+        byte[] file = "%PDF-1.7 lesson".getBytes(java.nio.charset.StandardCharsets.US_ASCII);
+        SoftwarePackages.Package started = ((SoftwarePackages.Change.Done) packages.startFile(school.admin(),
+                "Dars 5.pdf", (long) file.length, "r", null)).pkg();
+        assertThat(started.fileType()).isEqualTo("file");
+        assertThat(started.version()).isNull();
+        assertThat(started.silent()).isNull();
+        packages.storePart(school.admin(), started.id(), 0, java.util.Base64.getEncoder().encodeToString(file));
+        SoftwarePackages.Package lesson = ((SoftwarePackages.Change.Done) packages.complete(school.admin(),
+                started.id(), "r", null)).pkg();
+        assertThat(lesson.state()).isEqualTo("ready");
+        assertThat(lesson.fileName()).isEqualTo("Dars 5.pdf");
+        assertThat(packages.startFile(school.admin(), "dars 5.PDF", 3L, "r", null))
+                .isEqualTo(new SoftwarePackages.Change.Conflict("name_used"));
+
+        // A file is only sent, never installed; an installer is never sent as a file.
+        assertThat(tasks.software(school.admin(), "install", lesson.id(), null, "device", pc1, "r", null))
+                .isEqualTo(new DeviceTasks.Creation.Invalid("packageId"));
+        assertThat(tasks.software(school.admin(), "uninstall", lesson.id(), null, "device", pc1, "r", null))
+                .isEqualTo(new DeviceTasks.Creation.Invalid("packageId"));
+        byte[] exe = new byte[] {'M', 'Z', 1};
+        SoftwarePackages.Package app = upload(packages, school, "App", "app.exe", "nsis", null, exe);
+        assertThat(tasks.software(school.admin(), "file", app.id(), null, "device", pc1, "r", null))
+                .isEqualTo(new DeviceTasks.Creation.Invalid("packageId"));
+
+        DeviceTasks.Creation.Created created = (DeviceTasks.Creation.Created) tasks.software(school.admin(), "file",
+                lesson.id(), null, "room", school.room(), "r", null);
+        assertThat(created.tasks()).singleElement().satisfies(t -> {
+            assertThat(t.kind()).isEqualTo("file");
+            assertThat(t.expiresAt()).isEqualTo(t.createdAt().plus(DeviceTasks.SOFTWARE_LIFETIME));
+        });
+        DeviceTasks signing = new DeviceTasks(storage, audit, () -> false, new DeviceAgentIdentity(storage),
+                Clock.systemUTC(), testKey());
+        DeviceTasks.Delivery d = ((DeviceTasks.AgentAnswer.Tasks) signing.fetch(tls(k1))).tasks().get(0);
+        tools.jackson.databind.JsonNode doc = tools.jackson.databind.json.JsonMapper.builder().build()
+                .readTree(d.document());
+        assertThat(doc.get("kind").asString()).isEqualTo("file");
+        assertThat(doc.get("package").get("name").asString()).isEqualTo("Dars 5.pdf");
+        assertThat(doc.get("package").get("fileType").asString()).isEqualTo("file");
+        assertThat(doc.get("package").get("sha256").asString()).isEqualTo(lesson.sha256());
+        SoftwarePackages.Download.File download = (SoftwarePackages.Download.File) packages.forAgent(tls(k1),
+                lesson.id());
+        java.io.ByteArrayOutputStream out = new java.io.ByteArrayOutputStream();
+        packages.write(school.id(), download.pkg(), out);
+        assertThat(out.toByteArray()).isEqualTo(file);
+    }
+
     private static uz.classguard.platform.api.RulesSigningKey testKey() throws Exception {
         java.security.KeyPair pair = java.security.KeyPairGenerator.getInstance("Ed25519").generateKeyPair();
         return new uz.classguard.platform.api.RulesSigningKey() {

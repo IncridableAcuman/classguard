@@ -54,7 +54,7 @@ export function softwareProblem(failure: unknown): string {
   return describeError(failure);
 }
 
-const mib = (bytes: number) => `${(bytes / 1048576).toFixed(1)} MiB`;
+export const mib = (bytes: number) => `${(bytes / 1048576).toFixed(1)} MiB`;
 
 export function SoftwarePage() {
   const { can } = useAuth();
@@ -66,7 +66,9 @@ export function SoftwarePage() {
   const [archiving, setArchiving] = useState<SoftwarePackage | null>(null);
   const toast = useToast();
   const data = list.data;
-  const ready = data?.items.filter((p) => p.state === 'ready' && !p.archivedAt) ?? [];
+  // Plain files (D-269) have their own page.
+  const items = data?.items.filter((p) => p.fileType !== 'file') ?? [];
+  const ready = items.filter((p) => p.state === 'ready' && !p.archivedAt);
   const byId = new Map((data?.items ?? []).map((p) => [p.id, p]));
 
   async function archive(p: SoftwarePackage) {
@@ -107,17 +109,17 @@ export function SoftwarePage() {
         <>
           <Card className="mb-5" role="region" aria-labelledby="packages-title">
             <h2 id="packages-title">{t('Packages')}</h2>
-            {data.items.length === 0 ? (
+            {items.length === 0 ? (
               <EmptyState title={t('No packages')}>{t('Upload an .msi or .exe installer to deploy it.')}</EmptyState>
             ) : (
               <ul className="divide-y">
-                {data.items.map((p) => (
+                {items.map((p) => (
                   <li key={p.id} className="flex flex-wrap items-center justify-between gap-2 py-3"
                     aria-label={`${p.name} ${p.version}`}>
                     <div>
                       <div className="font-semibold">{p.name} {p.version}</div>
                       <div className="text-muted-foreground text-sm">
-                        {p.fileName} · {mib(p.size)} · {t(SILENT_LABEL[p.silent])}
+                        {p.fileName} · {mib(p.size)}{p.silent && <> · {t(SILENT_LABEL[p.silent])}</>}
                         {p.programName && <> · {t('Listed in Windows as “{name}”', { name: p.programName })}</>}
                       </div>
                       {p.sha256 && <div className="text-muted-foreground font-mono text-xs break-all">SHA-256 {p.sha256}</div>}
@@ -147,7 +149,7 @@ export function SoftwarePage() {
               </ul>
             )}
           </Card>
-          <DeploymentsCard deployments={deployments.data?.items ?? []} byId={byId}
+          <DeploymentsCard deployments={(deployments.data?.items ?? []).filter((d) => d.kind !== 'file')} byId={byId}
             error={deployments.error} onRetry={deployments.reload} />
         </>
       ) : null}
@@ -162,7 +164,7 @@ export function SoftwarePage() {
       {archiving && (
         <Dialog title={t('Archive package')} onClose={() => setArchiving(null)}>
           <p>{t('{name} {version} takes no new deployments after this. Running deployments go on.',
-            { name: archiving.name, version: archiving.version })}</p>
+            { name: archiving.name, version: archiving.version ?? '' })}</p>
           <div className="mt-6 flex justify-end gap-2">
             <Button variant="outline" onClick={() => setArchiving(null)}>{t('Cancel')}</Button>
             <Button variant="destructive" onClick={() => archive(archiving)}>{t('Archive')}</Button>
@@ -173,7 +175,7 @@ export function SoftwarePage() {
   );
 }
 
-function DeploymentsCard({ deployments, byId, error, onRetry }: {
+export function DeploymentsCard({ deployments, byId, error, onRetry }: {
   deployments: Deployment[]; byId: Map<string, SoftwarePackage>; error: unknown; onRetry: () => void;
 }) {
   const [open, setOpen] = useState<string | null>(null);
@@ -187,7 +189,8 @@ function DeploymentsCard({ deployments, byId, error, onRetry }: {
               const pkg = d.packageId ? byId.get(d.packageId) : undefined;
               const subject = d.kind === 'install'
                 ? t('Install {name}', { name: pkg ? `${pkg.name} ${pkg.version}` : '?' })
-                : t('Remove {name}', { name: d.programName ?? '?' });
+                : d.kind === 'file' ? t('Send {name}', { name: pkg?.name ?? '?' })
+                  : t('Remove {name}', { name: d.programName ?? '?' });
               return (
                 <li key={d.batchId} className="py-3" aria-label={subject}>
                   <div className="flex flex-wrap items-center justify-between gap-2">
@@ -304,7 +307,7 @@ function UploadDialog({ partSize, maxSize, onClose, onDone }: {
   );
 }
 
-function DeployDialog({ kind, pkg, packages, onClose, onDone }: {
+export function DeployDialog({ kind, pkg, packages, onClose, onDone }: {
   kind: DeployKind; pkg: SoftwarePackage | null; packages: SoftwarePackage[]; onClose: () => void; onDone: () => void;
 }) {
   const [packageId, setPackageId] = useState(pkg?.id ?? '');
@@ -321,7 +324,8 @@ function DeployDialog({ kind, pkg, packages, onClose, onDone }: {
 
   const byName = kind === 'uninstall' && !pkg;
   const title = kind === 'install' ? t('Install {name}', { name: pkg ? `${pkg.name} ${pkg.version}` : '' })
-    : t('Remove {name}', { name: pkg?.programName ?? t('a program') });
+    : kind === 'file' ? t('Send {name}', { name: pkg?.name ?? '' })
+      : t('Remove {name}', { name: pkg?.programName ?? t('a program') });
 
   async function onSubmit(event: FormEvent) {
     event.preventDefault();
@@ -402,12 +406,16 @@ function DeployDialog({ kind, pkg, packages, onClose, onDone }: {
         <p className="text-muted-foreground text-sm">
           {kind === 'install'
             ? t('Computers that are off get the task when they connect, within 7 days.')
-            : t('Only programs with a silent removal are removed; others are reported as refused.')}
+            : kind === 'file'
+              ? t('The file is saved in the ClassGuard folder (Public Documents on Windows, /srv/classguard/files on Linux) and replaces a file of the same name. Computers that are off get it within 7 days.')
+              : t('Only programs with a silent removal are removed; others are reported as refused.')}
         </p>
         {problem && <FormError>{problem}</FormError>}
         <div className="mt-6 flex flex-wrap justify-end gap-2">
           <Button variant="outline" onClick={onClose} disabled={busy}>{t('Cancel')}</Button>
-          <Button type="submit" disabled={busy}>{kind === 'install' ? t('Install') : t('Remove')}</Button>
+          <Button type="submit" disabled={busy}>
+            {kind === 'install' ? t('Install') : kind === 'file' ? t('Send') : t('Remove')}
+          </Button>
         </div>
       </form>
     </Dialog>

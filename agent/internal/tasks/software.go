@@ -9,6 +9,7 @@ import (
 	"io"
 	"os"
 	"path/filepath"
+	"regexp"
 	"strings"
 )
 
@@ -36,10 +37,11 @@ var SilentArgs = map[string][]string{
 	"quiet": {"/quiet", "/norestart"},
 }
 
-// Software installs and removes programs.
+// Software installs and removes programs, and places files (D-269).
 type Software interface {
 	Install(ctx context.Context, p Package) (string, error)
 	Uninstall(ctx context.Context, program string) (string, error)
+	Place(ctx context.Context, p Package) (string, error)
 }
 
 // Installer is the Software of this agent; Run and Remove are the system parts (Windows only).
@@ -52,6 +54,54 @@ type Installer struct {
 	Remove func(ctx context.Context, program string) (string, error)
 	// After is called after a successful change, to send the inventory at once.
 	After func(ctx context.Context) error
+	// Files is the fixed folder files from the server are written to (D-269); empty refuses file tasks.
+	Files string
+}
+
+// reserved are names Windows keeps for devices.
+var reserved = regexp.MustCompile(`(?i)^(con|prn|aux|nul|com[1-9]|lpt[1-9])(\..*)?$`)
+
+// SafeFileName reports whether name is a plain file name: no folder, no reserved name, no leading or trailing dot.
+func SafeFileName(name string) bool {
+	if name == "" || len(name) > 400 || strings.ContainsAny(name, `\/:*?"<>|`) || strings.HasPrefix(name, ".") ||
+		strings.HasSuffix(name, ".") || strings.HasSuffix(name, " ") || reserved.MatchString(name) {
+		return false
+	}
+	for _, r := range name {
+		if r < 0x20 || r == 0x7f {
+			return false
+		}
+	}
+	return true
+}
+
+// Place downloads a plain file of a signed file task and writes it under its name into the ClassGuard folder,
+// replacing a file of the same name. The file is never run (D-269).
+func (in *Installer) Place(ctx context.Context, p Package) (string, error) {
+	if in.Files == "" {
+		return "", errors.New("receiving files is not supported on this system")
+	}
+	if p.FileType != "file" || p.ID == "" || len(p.SHA256) != 64 || p.Size <= 0 {
+		return "", errors.New("refused: the signed file is not complete")
+	}
+	if !SafeFileName(p.Name) {
+		return "", errors.New("refused: not a plain file name")
+	}
+	if err := os.MkdirAll(in.Files, 0o755); err != nil {
+		return "", err
+	}
+	target := filepath.Join(in.Files, p.Name)
+	tmp := filepath.Join(in.Files, "."+strings.ToLower(p.SHA256)+".part")
+	if err := in.download(ctx, p, tmp); err != nil {
+		return "", err
+	}
+	_ = os.Chmod(tmp, 0o644)
+	_ = os.Remove(target)
+	if err := os.Rename(tmp, target); err != nil {
+		os.Remove(tmp)
+		return "", fmt.Errorf("file not written: %w", err)
+	}
+	return fmt.Sprintf("saved %s (%d bytes)", target, p.Size), nil
 }
 
 // msiSuccess are the exit codes of a successful Windows Installer run: done, done and restart started, done and

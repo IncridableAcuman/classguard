@@ -123,11 +123,17 @@ func TestAnotherFileThanTheSignedOneIsNeverRun(t *testing.T) {
 type fakeSoftware struct {
 	installed []Package
 	removed   []string
+	placed    []Package
 }
 
 func (f *fakeSoftware) Install(_ context.Context, p Package) (string, error) {
 	f.installed = append(f.installed, p)
 	return "installed", nil
+}
+
+func (f *fakeSoftware) Place(_ context.Context, p Package) (string, error) {
+	f.placed = append(f.placed, p)
+	return "saved " + p.Name, nil
 }
 
 func (f *fakeSoftware) Uninstall(_ context.Context, program string) (string, error) {
@@ -166,3 +172,67 @@ func TestTheLoopInstallsTheSignedPackageAndRemovesTheSignedProgram(t *testing.T)
 		t.Fatalf("result %+v", r)
 	}
 }
+
+func TestAFileIsWrittenIntoTheClassGuardFolderOnlyWithTheSignedHash(t *testing.T) {
+	file := []byte("%PDF lesson 5")
+	in, calls, _ := installer(t, file, 0)
+	in.Files = filepath.Join(t.TempDir(), "ClassGuard")
+	p := pkgOf(file, "file", "")
+	p.Name = "Dars 5.pdf"
+	text, err := in.Place(context.Background(), p)
+	if err != nil {
+		t.Fatal(err)
+	}
+	got, err := os.ReadFile(filepath.Join(in.Files, "Dars 5.pdf"))
+	if err != nil || !bytes.Equal(got, file) || len(*calls) != 0 || !strings.Contains(text, "Dars 5.pdf") {
+		t.Fatalf("got %q err %v calls %v text %q", got, err, *calls, text)
+	}
+	// The same name again replaces the file.
+	if _, err := in.Place(context.Background(), p); err != nil {
+		t.Fatal(err)
+	}
+	if left, _ := os.ReadDir(in.Files); len(left) != 1 {
+		t.Fatalf("left %v", left)
+	}
+	// Another file than the signed one, a folder in the name or an installer package are refused.
+	swapped, _, _ := installer(t, []byte("%PDF other text"), 0)
+	swapped.Files = in.Files
+	if _, err := swapped.Place(context.Background(), p); err == nil || !strings.Contains(err.Error(), "not the signed") {
+		t.Fatalf("err %v", err)
+	}
+	for _, name := range []string{"../x.pdf", `..\x.pdf`, "C:x", "CON", "nul.txt", ".x", "x.", ""} {
+		bad := p
+		bad.Name = name
+		if _, err := in.Place(context.Background(), bad); err == nil {
+			t.Fatalf("name %q accepted", name)
+		}
+	}
+	exe := pkgOf(file, "exe", "quiet")
+	if _, err := in.Place(context.Background(), exe); err == nil {
+		t.Fatal("an installer must not be placed as a file")
+	}
+	none := &Installer{Dir: t.TempDir()}
+	if _, err := none.Place(context.Background(), p); err == nil {
+		t.Fatal("no folder must refuse")
+	}
+}
+
+func TestTheLoopPlacesTheSignedFile(t *testing.T) {
+	future := time.Now().Add(7 * 24 * time.Hour)
+	task := client.Task{ID: "f1", Kind: "file", ExpiresInSeconds: 600}
+	task.Signed = signWith(testPrivate, map[string]any{"purpose": "device-task", "format": 1, "taskId": "f1",
+		"deviceId": testDevice, "kind": "file", "expiresAt": future.UTC().Format(time.RFC3339),
+		"package": map[string]any{"id": "p-2", "name": "Dars.pdf", "version": nil, "fileType": "file",
+			"silent": nil, "size": 5, "sha256": strings.Repeat("b", 64)}})
+	src := &fakeSource{tasks: []client.Task{task}, unsigned: true}
+	soft := &fakeSoftware{}
+	l := loop(t, src, &fakeRunner{})
+	l.Software = soft
+	if err := l.Once(context.Background()); err != nil {
+		t.Fatal(err)
+	}
+	if len(soft.placed) != 1 || soft.placed[0].Name != "Dars.pdf" || src.results["f1"][0].Message != "saved Dars.pdf" {
+		t.Fatalf("placed %+v results %+v", soft.placed, src.results["f1"])
+	}
+}
+

@@ -54,7 +54,8 @@ public class DeviceTasks {
     public static final Duration LIFETIME = Duration.ofMinutes(15);
     /** D-258: install and uninstall tasks wait 7 days for a computer that is off. */
     public static final Duration SOFTWARE_LIFETIME = Duration.ofDays(7);
-    public static final Set<String> SOFTWARE_KINDS = Set.of("install", "uninstall");
+    /** D-258 install and uninstall; D-269 file puts a file into the ClassGuard folder of the computer. */
+    public static final Set<String> SOFTWARE_KINDS = Set.of("install", "uninstall", "file");
     public static final Set<String> LEVELS = Set.of("device", "room", "branch", "organization");
     static final int MAX_DEPLOY_DEVICES = 2000;
     /** {@code inventory} (D-239): report the inventory at once (FR-INV-001 "on request"). */
@@ -270,7 +271,7 @@ public class DeviceTasks {
         if (target == null && !"organization".equals(level)) {
             return new Creation.Invalid("targetId");
         }
-        if ("install".equals(kind) && packageId == null) {
+        if (("install".equals(kind) || "file".equals(kind)) && packageId == null) {
             return new Creation.Invalid("packageId");
         }
         String program = programName == null ? null : SoftwarePackages.text(programName, 200);
@@ -293,7 +294,11 @@ public class DeviceTasks {
                 if (!"ready".equals(found.get().state()) || found.get().archivedAt() != null) {
                     return new Creation.Invalid("packageId");
                 }
-                if ("install".equals(kind)) {
+                // A plain file is only sent, an installer only installed or removed.
+                if ("file".equals(kind) != "file".equals(found.get().fileType())) {
+                    return new Creation.Invalid("packageId");
+                }
+                if ("install".equals(kind) || "file".equals(kind)) {
                     pkg = packageId;
                 } else if (remove == null) {
                     remove = found.get().programName();

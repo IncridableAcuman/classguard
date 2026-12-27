@@ -31,6 +31,7 @@ import { ServerSettingsPage } from './pages/ServerSettingsPage';
 import { SiteRulesPage } from './pages/SiteRulesPage';
 import { SiteCategoryListsPage } from './pages/SiteCategoryListsPage';
 import { SoftwarePage } from './pages/SoftwarePage';
+import { FilesPage } from './pages/FilesPage';
 import { UnwantedSoftwarePage } from './pages/UnwantedSoftwarePage';
 import { AlertsPage } from './pages/AlertsPage';
 import { ReportsPage } from './pages/ReportsPage';
@@ -77,6 +78,7 @@ export function AppRoutes() {
         <Route path="/departments/:id" element={<RequireAuth permission="device.read"><DepartmentDetailsPage /></RequireAuth>} />
         <Route path="/site-rules" element={<RequireAuth permission="policy.read"><SiteRulesPage /></RequireAuth>} />
         <Route path="/software" element={<RequireAuth permission="device.read"><SoftwarePage /></RequireAuth>} />
+        <Route path="/files" element={<RequireAuth permission="device.read"><FilesPage /></RequireAuth>} />
         <Route path="/unwanted-software" element={<RequireAuth permission="device.read"><UnwantedSoftwarePage /></RequireAuth>} />
         <Route path="/alerts" element={<RequireAuth permission="device.read"><AlertsPage /></RequireAuth>} />
         <Route path="/reports" element={<ReportsPage />} />

@@ -4910,7 +4910,9 @@ paths:
       description: >-
         device.manage with a fresh verification. fileName ends with .msi or .exe; silent is msi for .msi files and nsis,
         inno or quiet for .exe files (fixed switches, no free arguments); programName is the name in the Windows list of
-        installed programs, for removal. size at most 128 MiB. 409 name_used for a name and version in use.
+        installed programs, for removal. size at most 128 MiB. 409 name_used for a name and version in use. D-269:
+        with purpose file only fileName (a plain file name, no folder, no reserved Windows name) and size; the file is
+        sent with deployments of kind file into the ClassGuard folder of computers.
       security:
         - userSession: []
       parameters:
@@ -4922,8 +4924,9 @@ paths:
             schema:
               type: object
               additionalProperties: false
-              required: [name, version, fileName, size]
+              required: [fileName, size]
               properties:
+                purpose: {type: string, enum: [installer, file]}
                 name: {type: string, maxLength: 100}
                 version: {type: string, maxLength: 50}
                 fileName: {type: string}
@@ -5043,7 +5046,7 @@ paths:
                       required: [batchId, kind, packageId, programName, createdAt, createdBy, states]
                       properties:
                         batchId: {type: string, format: uuid}
-                        kind: {type: string, enum: [install, uninstall]}
+                        kind: {type: string, enum: [install, uninstall, file]}
                         packageId: {type: [string, 'null'], format: uuid}
                         programName: {type: [string, 'null']}
                         createdAt: {type: string, format: date-time}
@@ -5060,7 +5063,7 @@ paths:
       summary: Install a package or remove a program on a computer, room, branch or the organization
       description: >-
         device.manage with a fresh verification. kind install needs a ready packageId; kind uninstall needs programName
-        or a packageId with a program name. level device, room or branch with targetId, or organization (only for a
+        or a packageId with a program name; kind file (D-269) needs a ready plain-file packageId. level device, room or branch with targetId, or organization (only for a
         person of the whole organization). One signed task per active computer (at most 2000), living 7 days; inactive
         computers and suspected copies are skipped. 409 device_not_active when none is left. Audit device.task_created.
       security:
@@ -5076,7 +5079,7 @@ paths:
               additionalProperties: false
               required: [kind, level]
               properties:
-                kind: {type: string, enum: [install, uninstall]}
+                kind: {type: string, enum: [install, uninstall, file]}
                 packageId: {type: string, format: uuid}
                 programName: {type: string, maxLength: 200}
                 level: {type: string, enum: [device, room, branch, organization]}
@@ -10121,8 +10124,8 @@ components:
         id: {type: string, format: uuid}
         deviceId: {type: string, format: uuid}
         batchId: {type: [string, 'null'], format: uuid}
-        kind: {type: string, enum: [lock, restart, shutdown, sign_out, diagnose, command, inventory, install, uninstall]}
-        packageId: {type: [string, 'null'], format: uuid, description: 'D-258: the package of an install task.'}
+        kind: {type: string, enum: [lock, restart, shutdown, sign_out, diagnose, command, inventory, install, uninstall, file]}
+        packageId: {type: [string, 'null'], format: uuid, description: 'D-258, D-269: the package of an install or file task.'}
         programName: {type: [string, 'null'], description: 'D-258: the program an uninstall task removes.'}
         command: {type: [string, 'null']}
         state: {type: string, enum: [waiting, delivered, succeeded, failed, cancelled, expired]}
@@ -10140,10 +10143,10 @@ components:
       properties:
         id: {type: string, format: uuid}
         name: {type: string}
-        version: {type: string}
-        fileType: {type: string, enum: [msi, exe]}
+        version: {type: [string, 'null']}
+        fileType: {type: string, enum: [msi, exe, file]}
         fileName: {type: string}
-        silent: {type: string, enum: [msi, nsis, inno, quiet]}
+        silent: {type: [string, 'null'], enum: [msi, nsis, inno, quiet, null]}
         programName: {type: [string, 'null']}
         size: {type: integer}
         sha256: {type: [string, 'null']}

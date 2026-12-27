@@ -4,15 +4,17 @@ import { partBase64 } from './agentReleases';
 /** Software deployment (map 9.7 to 9.12, D-258). */
 export type SilentKind = 'msi' | 'nsis' | 'inno' | 'quiet';
 export type DeployLevel = 'device' | 'room' | 'branch' | 'organization';
-export type DeployKind = 'install' | 'uninstall';
+/** file (D-269): a plain file into the ClassGuard folder of the computer. */
+export type DeployKind = 'install' | 'uninstall' | 'file';
 
 export interface SoftwarePackage {
   id: string;
   name: string;
-  version: string;
-  fileType: 'msi' | 'exe';
+  version: string | null;
+  fileType: 'msi' | 'exe' | 'file';
   fileName: string;
-  silent: SilentKind;
+  /** Null for a plain file (D-269), like version and programName. */
+  silent: SilentKind | null;
   programName: string | null;
   size: number;
   sha256: string | null;
@@ -62,6 +64,8 @@ export const softwareApi = {
   packages: (signal?: AbortSignal) => request<PackageList>(PACKAGES, { signal }),
   start: (body: { name: string; version: string; fileName: string; silent?: SilentKind; programName?: string; size: number }) =>
     request<SoftwarePackage>(PACKAGES, { method: 'POST', body }),
+  startFile: (fileName: string, size: number) =>
+    request<SoftwarePackage>(PACKAGES, { method: 'POST', body: { purpose: 'file', fileName, size } }),
   part: (id: string, part: number, data: string) =>
     request<void>(`${PACKAGES}/${encodeURIComponent(id)}/parts/${part}`, { method: 'PUT', body: { data } }),
   complete: (id: string) => request<SoftwarePackage>(`${PACKAGES}/${encodeURIComponent(id)}/completion`, { method: 'POST' }),
