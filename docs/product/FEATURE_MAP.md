@@ -17,7 +17,7 @@ States:
 "Not accepted" in a note: built, but not yet accepted by the Product Owner.
 
 Only the sections the Product Owner has given in this repository's sessions are listed so far: 1, 2, 3, 4, 5, 6, 7,
-8, 9, 10, 11, 12, 15, 17, 19 and 20 (added 2026-12-27). The other sections are added as they are given.
+8, 9, 10, 11, 12, 13, 15, 17, 19 and 20 (added 2026-12-27). The other sections are added as they are given.
 
 ## 1. Identity & Authentication
 
@@ -178,7 +178,7 @@ screen lock) stay assigned to groups (D-199).
 | 7.14 | Policy rollback | 🟢 | Restore an earlier version as a new version |
 | 7.15 | Policy delivery | 🟢 | `GET /agent/v1/rules`: one signed document with rules and settings, ETag (C-4, D-240) |
 | 7.16 | Policy acknowledgment | 🟢 | The agent reports the checksum of the applied rules in its heartbeat (C-6) and a result per setting; "Results on computers" on the policy page (D-240 `PROPOSED`, Windows only) |
-| 7.17 | Policy digital signatures | 🟡 | Ed25519 signature checked by the agent before applying. Missing: one server key, no key rotation |
+| 7.17 | Policy digital signatures | 🟢 | Ed25519 signature checked by the agent before applying; key change: the next key is announced in signed rules, agents keep it and report the keys they trust, the Operations page shows who is ready before the switch (D-249, not accepted) |
 | 7.18 | Offline policy cache | 🟢 | The agent keeps the last good signed document and goes on applying it without the server |
 | 7.19 | Policy compliance | 🟢 | Compliance page: computers per state, filter by branch or room. Not accepted |
 
@@ -298,6 +298,29 @@ provider.
 | 12.8 | Notification preferences | 🟢 | Kinds the organization does not raise; kinds a user does not count as new; own e-mail choice |
 | 12.9 | Notification history | 🟢 | Alerts page: open and closed alerts (closed kept 90 days); acknowledging is recorded in the audit log |
 | 12.10 | Alert escalation | 🟢 | An alert nobody acknowledged within the organization's delay (30 minutes by default) is marked escalated once; every owner gets a notice and, with e-mail on, an e-mail (D-226). One level only |
+
+## 13. Audit & Security
+
+The audit log is a hash chain per organization, anchored hourly outside the database and checked daily (FR-AUD-002).
+Built by 2026-12-26, not accepted.
+
+| № | Funksiya | Holati | Izoh |
+|---|---|---|---|
+| 13.1 | Authentication audit | 🟢 | Sign-ins, refusals, second factor, password changes and resets, sessions recorded |
+| 13.2 | User action audit | 🟢 | Every change in the console is recorded; refused access is recorded too (`access.refused`, once per user, route and reason each hour) |
+| 13.3 | Device enrollment audit | 🟢 | Enrollment codes and enrollments recorded |
+| 13.4 | Device revocation audit | 🟢 | Revoke, retirement and ownership changes recorded |
+| 13.5 | Policy change audit | 🟢 | Policy and rule set drafts, versions, restores, assignments and archives recorded |
+| 13.6 | Admin activity audit | 🟢 | Owner and Platform Operator actions recorded, the operator's in the platform log |
+| 13.7 | Security event detection | 🟢 | Security events page: counts of 15 security actions over 1 to 90 days and the newest 25 |
+| 13.8 | Audit search | 🟢 | Audit page filters: person, target, action, period |
+| 13.9 | Audit export | 🟢 | CSV export, at most 100,000 records; the export itself is recorded first |
+| 13.10 | Audit retention policy | 🟢 | Records older than one year are removed by the retention program; the chain stays verifiable |
+| 13.11 | Encryption at rest | 🟢 | Second-factor secrets and mail passwords encrypted; tokens and sessions stored only as hashes; backups encrypted (D-214). The database disk is encrypted by the host (SECURITY_ARCHITECTURE §10) |
+| 13.12 | Secure transport | 🟢 | TLS 1.3 and 1.2 only, HSTS; computers use mutual TLS with their device key |
+| 13.13 | Secret management | 🟢 | Secrets only in files with a checked owner and mode, never in settings or logs |
+| 13.14 | Certificate rotation | 🟡 | Device credentials are renewed after 30 days, the earlier key kept 7 days (FR-AGENT-004). Missing: the server's own TLS certificate is not reloaded while running; the rules signing key has no rotation (7.17) |
+| 13.15 | Security incident management | 🟢 | Security incidents page: title, severity, state, notes; opened from a security event; every change recorded (minimal version chosen by the Product Owner) |
 
 ## 15. Reports
 
