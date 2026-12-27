@@ -1,3 +1,4 @@
+import { L } from '../i18n';
 import { request } from './client';
 
 /**
@@ -46,29 +47,29 @@ export const tasksApi = {
 
 /** Labels of the kinds and catalog commands. */
 export const KIND_LABEL: Record<TaskKind, string> = {
-  lock: 'Lock',
-  restart: 'Restart',
-  shutdown: 'Shut down',
-  sign_out: 'Sign out',
-  diagnose: 'Diagnose',
-  command: 'Command',
+  lock: L('Lock'),
+  restart: L('Restart'),
+  shutdown: L('Shut down'),
+  sign_out: L('Sign out'),
+  diagnose: L('Diagnose'),
+  command: L('Command'),
 };
 
 export const COMMAND_LABEL: Record<string, string> = {
-  network_config: 'Network configuration',
-  route_table: 'Route table',
-  server_connection: 'Connection to the server',
-  disk_space: 'Disk space',
-  running_services: 'Running services',
-  flush_dns: 'Clear the DNS cache',
+  network_config: L('Network configuration'),
+  route_table: L('Route table'),
+  server_connection: L('Connection to the server'),
+  disk_space: L('Disk space'),
+  running_services: L('Running services'),
+  flush_dns: L('Clear the DNS cache'),
 };
 
 /** What the person confirms for each action. */
 export const KIND_CONSEQUENCE: Record<TaskKind, string> = {
-  lock: 'The screen locks. Open programs keep running; the user signs in again to continue.',
-  restart: 'The user sees a warning and the computer restarts 60 seconds later. Unsaved work may be lost.',
-  shutdown: 'The user sees a warning and the computer shuts down 60 seconds later. Unsaved work may be lost.',
-  sign_out: 'The signed-in user is signed out at once. Unsaved work is lost.',
-  diagnose: 'Read-only checks: network addresses, the connection to the server and the disks. Nothing changes.',
-  command: 'A fixed read-only command of the catalog. No free command or script can be run.',
+  lock: L('The screen locks. Open programs keep running; the user signs in again to continue.'),
+  restart: L('The user sees a warning and the computer restarts 60 seconds later. Unsaved work may be lost.'),
+  shutdown: L('The user sees a warning and the computer shuts down 60 seconds later. Unsaved work may be lost.'),
+  sign_out: L('The signed-in user is signed out at once. Unsaved work is lost.'),
+  diagnose: L('Read-only checks: network addresses, the connection to the server and the disks. Nothing changes.'),
+  command: L('A fixed read-only command of the catalog. No free command or script can be run.'),
 };

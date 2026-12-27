@@ -1,6 +1,7 @@
 import { createContext, useContext, useEffect } from 'react';
 import { operationsApi, type Feature, type Maintenance } from '../api/operations';
 import { dateTime } from '../format';
+import { t } from '../i18n';
 import { Alert } from './ui/alert';
 import { useLoad } from './useLoad';
 
@@ -42,8 +43,8 @@ export function MaintenanceBanner() {
   if (!maintenance) return null;
   return (
     <Alert variant="warning" className="mb-4" role="status">
-      <strong>Maintenance since {dateTime(maintenance.since)}.</strong> {maintenance.message} You can look at
-      everything, but changes are not possible until it ends.
+      <strong>{t('Maintenance since {time}.', { time: dateTime(maintenance.since) })}</strong> {maintenance.message}{' '}
+      {t('You can look at everything, but changes are not possible until it ends.')}
     </Alert>
   );
 }

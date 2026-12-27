@@ -7,6 +7,7 @@ import { useToast } from '../components/Toasts';
 import { useLoad } from '../components/useLoad';
 import { Button } from '../components/ui/button';
 import { Checkbox } from '../components/ui/checkbox';
+import { t } from '../i18n';
 
 /**
  * Map 18.11 (D-224): the product areas of one organization, each turned on or off at once. A turned-off area
@@ -25,7 +26,9 @@ export function OrganizationFeaturesDialog({ organization, onClose }: {
     setBusy(feature);
     try {
       await operationsApi.setFeature(organization.id, feature, on);
-      toast('success', `${FEATURES.find((f) => f.value === feature)?.label}: ${on ? 'on' : 'off'} for ${organization.name}.`);
+      const label = FEATURES.find((f) => f.value === feature)?.label ?? feature;
+      const vars = { feature: t(label), name: organization.name };
+      toast('success', on ? t('{feature}: on for {name}.', vars) : t('{feature}: off for {name}.', vars));
     } catch (failure) {
       toast('error', describeError(failure));
     } finally {
@@ -35,13 +38,13 @@ export function OrganizationFeaturesDialog({ organization, onClose }: {
   }
 
   return (
-    <Dialog title={`Features of ${organization.name}`} onClose={onClose} busy={busy !== null}>
+    <Dialog title={t('Features of {name}', { name: organization.name })} onClose={onClose} busy={busy !== null}>
       {load.loading && !load.data ? (
-        <Loading label="Loading features" />
+        <Loading label={t('Loading features')} />
       ) : load.error ? (
         <ErrorState message={describeError(load.error)} onRetry={load.reload} />
       ) : (
-        <ul className="space-y-3" aria-label="Features">
+        <ul className="space-y-3" aria-label={t('Features')}>
           {FEATURES.map((f) => (
             <li key={f.value}>
               <label className="flex items-start gap-3">
@@ -51,8 +54,8 @@ export function OrganizationFeaturesDialog({ organization, onClose }: {
                   onChange={(e) => toggle(f.value, e.target.checked)}
                 />
                 <span>
-                  <span className="font-medium">{f.label}</span>
-                  <span className="block text-sm text-muted-foreground">{f.hint}</span>
+                  <span className="font-medium">{t(f.label)}</span>
+                  <span className="block text-sm text-muted-foreground">{t(f.hint)}</span>
                 </span>
               </label>
             </li>
@@ -60,7 +63,7 @@ export function OrganizationFeaturesDialog({ organization, onClose }: {
         </ul>
       )}
       <div className="mt-6 flex justify-end">
-        <Button variant="outline" onClick={onClose}>Close</Button>
+        <Button variant="outline" onClick={onClose}>{t('Close')}</Button>
       </div>
     </Dialog>
   );

@@ -6,6 +6,7 @@ import { usersApi } from '../api/users';
 import { useAuth } from '../auth/AuthContext';
 import { Logo } from '../components/Logo';
 import { goToLanding } from '../lib/landing';
+import { t } from '../i18n';
 import { Alert, FormError } from '../components/ui/alert';
 import { Button } from '../components/ui/button';
 import { Field } from '../components/ui/field';
@@ -27,19 +28,19 @@ export function InitialPasswordPage() {
   async function onSubmit(event: FormEvent) {
     event.preventDefault();
     if (!current || !next) {
-      setError('Enter the one-time password and your new password.');
+      setError(t('Enter the one-time password and your new password.'));
       return;
     }
     if (next.length < 12 || next.length > 128) {
-      setError('The new password needs 12 to 128 characters.');
+      setError(t('The new password needs 12 to 128 characters.'));
       return;
     }
     if (next !== again) {
-      setError('The two new passwords differ.');
+      setError(t('The two new passwords differ.'));
       return;
     }
     if (next === current) {
-      setError('Choose a password that differs from the one-time password.');
+      setError(t('Choose a password that differs from the one-time password.'));
       return;
     }
     setBusy(true);
@@ -51,9 +52,9 @@ export function InitialPasswordPage() {
       setCurrent('');
       setError(
         failure instanceof ApiError && failure.field === 'currentPassword'
-          ? 'The one-time password is wrong.'
+          ? t('The one-time password is wrong.')
           : failure instanceof ApiError && failure.field === 'newPassword'
-            ? 'The server refused the new password: it is too short, too long, too common or equals the one-time password.'
+            ? t('The server refused the new password: it is too short, too long, too common or equals the one-time password.')
             : describeError(failure),
       );
       setBusy(false);
@@ -85,37 +86,38 @@ export function InitialPasswordPage() {
           <span className="mb-4 inline-grid size-11 place-items-center rounded-xl bg-primary/10 text-primary">
             <KeyRound className="size-5" aria-hidden="true" />
           </span>
-          <h1 className="text-2xl">Choose your own password</h1>
+          <h1 className="text-2xl">{t('Choose your own password')}</h1>
           <p className="mb-6 text-sm text-muted-foreground">
-            {me?.user.name ? `${me.user.name}, you` : 'You'} signed in with a one-time password from your administrator.
-            Set your own password to open the console.
+            {me?.user.name
+              ? t('{name}, you signed in with a one-time password from your administrator. Set your own password to open the console.', { name: me.user.name })
+              : t('You signed in with a one-time password from your administrator. Set your own password to open the console.')}
           </p>
           <Alert as="p" className="mb-4">
-            Only you will know the new password. You can change it again any time on your profile page.
+            {t('Only you will know the new password. You can change it again any time on your profile page.')}
           </Alert>
-          <form onSubmit={onSubmit} noValidate aria-label="Choose your own password">
+          <form onSubmit={onSubmit} noValidate aria-label={t('Choose your own password')}>
             <Field>
-              <span>One-time password</span>
+              <span>{t('One-time password')}</span>
               <Input type="password" autoComplete="current-password" value={current} onChange={(e) => setCurrent(e.target.value)} maxLength={128} />
             </Field>
             <Field>
-              <span>New password</span>
+              <span>{t('New password')}</span>
               <Input type="password" autoComplete="new-password" value={next} onChange={(e) => setNext(e.target.value)} maxLength={128} />
             </Field>
             <Field>
-              <span>New password again</span>
+              <span>{t('New password again')}</span>
               <Input type="password" autoComplete="new-password" value={again} onChange={(e) => setAgain(e.target.value)} maxLength={128} />
             </Field>
-            <p className="mb-4 text-xs text-muted-foreground">At least 12 characters and not a common password.</p>
+            <p className="mb-4 text-xs text-muted-foreground">{t('At least 12 characters and not a common password.')}</p>
             {error && <FormError>{error}</FormError>}
             <Button type="submit" className="h-10 w-full" disabled={busy}>
               {busy && <LoaderCircle className="animate-spin" aria-hidden="true" />}
-              {busy ? 'Saving…' : 'Save and open the console'}
+              {busy ? t('Saving…') : t('Save and open the console')}
             </Button>
           </form>
           <Button variant="ghost" className="mt-3 w-full" onClick={onSignOut} disabled={busy}>
             <LogOut aria-hidden="true" />
-            Sign out
+            {t('Sign out')}
           </Button>
         </div>
       </motion.div>
