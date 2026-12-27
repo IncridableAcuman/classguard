@@ -282,6 +282,16 @@ public class AlertMail implements uz.classguard.platform.api.OrganizationMail {
         return enabled(session);
     }
 
+    /** D-240, D-241: a security notice or an e-mail verification code of the identity module. */
+    @Override
+    public void queueMessage(StorageSession s, OrganizationId organization, String reason, String recipient,
+            String subject, String body, Instant now) {
+        if (!"security_notice".equals(reason) && !"email_verification".equals(reason)) {
+            throw new IllegalArgumentException("e-mail: unknown reason");
+        }
+        queue(s, organization, reason, recipient, subject, body, now);
+    }
+
     /** Map 15.8 (D-237): a scheduled report's e-mail; the CSV of the run is attached when it is sent. */
     @Override
     public void queueReport(StorageSession s, OrganizationId organization, String recipient, String subject,

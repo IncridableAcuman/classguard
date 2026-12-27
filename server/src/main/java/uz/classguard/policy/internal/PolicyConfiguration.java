@@ -11,6 +11,12 @@ import uz.classguard.platform.api.Storage;
 @Configuration(proxyBeanMethods = false)
 class PolicyConfiguration {
 
+    /** Results of a policy on its devices (FR-POL-004, D-240). */
+    @Bean
+    PolicyResults policyResults(Storage storage) {
+        return new PolicyResults(storage);
+    }
+
     @Bean
     Policies policies(Storage storage, AuditLog audit, AuditStorageState storageState, GroupReach groups) {
         return new Policies(storage, audit, storageState, groups, Clock.systemUTC());

@@ -67,6 +67,25 @@ type Loop struct {
 
 	mu     sync.Mutex
 	events []client.Event
+
+	current sync.Mutex // guards shared, the verified rules for other parts (device settings, D-240)
+	shared  struct {
+		doc      *rules.Document
+		checksum string
+	}
+}
+
+// Current gives the verified rules and their checksum, or nil before any (the device settings read them, D-240).
+func (l *Loop) Current() (*rules.Document, string) {
+	l.current.Lock()
+	defer l.current.Unlock()
+	return l.shared.doc, l.shared.checksum
+}
+
+func (l *Loop) share() {
+	l.current.Lock()
+	defer l.current.Unlock()
+	l.shared.doc, l.shared.checksum = l.doc, l.signed.Checksum
 }
 
 // Refresh asks for the rules at the next step (the heartbeat answered policyChanged), at most every MinRefetch.
@@ -113,6 +132,7 @@ func (l *Loop) Run(ctx context.Context) {
 	}
 	if s, d, err := rules.Load(l.Dir, l.Key, l.Device); err == nil {
 		l.signed, l.doc = s, d
+		l.share()
 		l.Log.Info("rules loaded", "checksum", short(s.Checksum), "issuedAt", d.IssuedAt)
 	} else if !errors.Is(err, os.ErrNotExist) {
 		l.Log.Warn("kept rules refused", "error", err)
@@ -226,6 +246,7 @@ func (l *Loop) fetch(ctx context.Context) {
 		l.Log.Warn("rules not kept on disk", "error", err)
 	}
 	l.signed, l.doc = s, d
+	l.share()
 	l.Log.Info("new rules", "checksum", short(s.Checksum), "room", roomName(d))
 }
 

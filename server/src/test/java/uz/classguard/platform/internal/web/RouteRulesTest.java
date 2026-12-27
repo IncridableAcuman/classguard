@@ -156,6 +156,9 @@ class RouteRulesTest {
             Map.entry("POST /api/v1/me/factor/recovery-codes", "SESSION+V"),
             Map.entry("POST /api/v1/users/{id}/factor-reset", "user.manage+V"),
             // D-182: security notices.
+            Map.entry("GET /api/v1/me/email-verification", "SESSION"),
+            Map.entry("POST /api/v1/me/email-verification", "SESSION"),
+            Map.entry("POST /api/v1/me/email-verification/confirm", "SESSION"),
             Map.entry("GET /api/v1/me/notices", "SESSION"),
             // Map section 14 (D-209 to D-212): the dashboard; each section checks its own permission.
             Map.entry("GET /api/v1/dashboard", "SESSION"),
@@ -177,6 +180,7 @@ class RouteRulesTest {
             Map.entry("GET /api/v1/devices/{id}/events", "device.read"),
             Map.entry("GET /api/v1/devices/{id}/inventory", "device.read"),
             Map.entry("GET /api/v1/devices/{id}/software", "device.read"),
+            Map.entry("GET /api/v1/devices/{id}/setting-results", "device.read"),
             Map.entry("GET /api/v1/alerts", "device.read"),
             Map.entry("POST /api/v1/alerts/{id}/acknowledge", "device.manage"),
             Map.entry("GET /api/v1/alert-settings", "device.read"),
@@ -277,6 +281,7 @@ class RouteRulesTest {
             Map.entry("PUT /api/v1/timetable-settings", "policy.manage+W"),
             Map.entry("GET /api/v1/policies", "policy.read+W"),
             Map.entry("GET /api/v1/policies/{id}", "policy.read+W"),
+            Map.entry("GET /api/v1/policies/{id}/results", "policy.read+W"),
             Map.entry("POST /api/v1/policies", "policy.manage+W"),
             Map.entry("PATCH /api/v1/policies/{id}", "policy.manage+W"),
             Map.entry("DELETE /api/v1/policies/{id}", "policy.manage+W"),
@@ -303,6 +308,7 @@ class RouteRulesTest {
             // Map section 11 (D-200, D-201): typed device tasks, fetched and answered by the agent of the device key.
             Map.entry("GET /agent/v1/tasks", "DEVICE_KEY"),
             Map.entry("POST /agent/v1/tasks/{id}/result", "DEVICE_KEY"),
+            Map.entry("POST /agent/v1/policy-results", "DEVICE_KEY"),
             Map.entry("GET /api/v1/devices/{id}/tasks", "device.read"),
             Map.entry("POST /api/v1/devices/{id}/tasks", "device.manage+V"),
             Map.entry("POST /api/v1/devices/{id}/inventory-request", "device.manage"),

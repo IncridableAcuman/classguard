@@ -267,6 +267,58 @@ paths:
         '429': {$ref: '#/components/responses/Error'}
         '503':
           $ref: '#/components/responses/Error'
+  /agent/v1/policy-results:
+    post:
+      tags: [agent]
+      operationId: reportPolicyResults
+      summary: Results of the managed device settings (FR-POL-004, FR-POL-005, D-240)
+      description: >-
+        Agent TLS name with the device key; an active device that is not a suspected copy. Up to 10 results per request,
+        each for one setting of the signed document whose checksum policyChecksum names. applied only after the state
+        was read again; failed needs a reason; released means management ended and the original value is back (the
+        stored result is removed). An older result than the stored one changes nothing. Changes go to the device history.
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              type: object
+              additionalProperties: false
+              required: [policyChecksum, results]
+              properties:
+                policyChecksum: {type: string, pattern: '^[0-9a-f]{64}$'}
+                results:
+                  type: array
+                  minItems: 1
+                  maxItems: 10
+                  items:
+                    type: object
+                    additionalProperties: false
+                    required: [setting, result, time]
+                    properties:
+                      setting: {type: string, enum: [firewall, screenLockMinutes]}
+                      result: {type: string, enum: [applied, failed, not_supported, pending, released]}
+                      reason: {type: [string, 'null'], minLength: 1, maxLength: 500}
+                      policyId: {type: [string, 'null'], format: uuid}
+                      policyVersion: {type: [integer, 'null'], minimum: 1}
+                      time: {type: string, format: date-time}
+      responses:
+        '200':
+          description: Stored; changed counts the results that changed.
+          content:
+            application/json:
+              schema:
+                type: object
+                additionalProperties: false
+                required: [changed]
+                properties:
+                  changed: {type: integer}
+        '400': {$ref: '#/components/responses/Error'}
+        '401': {$ref: '#/components/responses/Error'}
+        '403': {$ref: '#/components/responses/Error'}
+        '409': {$ref: '#/components/responses/Error'}
+        '422': {$ref: '#/components/responses/Error'}
+        '503': {$ref: '#/components/responses/Error'}
   /agent/v1/tasks/{id}/result:
     post:
       tags: [agent]
@@ -3149,6 +3201,47 @@ paths:
         '403': {$ref: '#/components/responses/Error'}
         '404': {$ref: '#/components/responses/Error'}
         '429': {$ref: '#/components/responses/Error'}
+  /api/v1/devices/{id}/setting-results:
+    get:
+      tags: [devices]
+      operationId: getDeviceSettingResults
+      summary: The latest result per managed setting of a device (FR-POL-004, D-240)
+      description: >-
+        device.read; a device out of the reader's room reach is 404 like a foreign one. checksum is the signed document
+        the result belongs to; policyId and policyVersion name the first source policy (D-152).
+      security:
+        - userSession: []
+      parameters:
+        - {name: id, in: path, required: true, schema: {type: string, format: uuid}}
+      responses:
+        '200':
+          description: The results.
+          content:
+            application/json:
+              schema:
+                type: object
+                additionalProperties: false
+                required: [items]
+                properties:
+                  items:
+                    type: array
+                    items:
+                      type: object
+                      additionalProperties: false
+                      required: [setting, result, reason, checksum, policyId, policyVersion, time, receivedAt]
+                      properties:
+                        setting: {type: string, enum: [firewall, screenLockMinutes]}
+                        result: {type: string, enum: [applied, failed, not_supported, pending]}
+                        reason: {type: [string, 'null']}
+                        checksum: {type: string}
+                        policyId: {type: [string, 'null'], format: uuid}
+                        policyVersion: {type: [integer, 'null']}
+                        time: {type: string, format: date-time}
+                        receivedAt: {type: string, format: date-time}
+        '401': {$ref: '#/components/responses/Error'}
+        '403': {$ref: '#/components/responses/Error'}
+        '404': {$ref: '#/components/responses/Error'}
+        '503': {$ref: '#/components/responses/Error'}
   /api/v1/devices/{id}/software:
     get:
       tags: [devices]
@@ -4634,6 +4727,53 @@ paths:
         '401': {$ref: '#/components/responses/Error'}
         '403': {$ref: '#/components/responses/Error'}
         '409': {$ref: '#/components/responses/Error'}
+        '422': {$ref: '#/components/responses/Error'}
+        '503': {$ref: '#/components/responses/Error'}
+  /api/v1/policies/{id}/results:
+    get:
+      tags: [policies]
+      operationId: listPolicyResults
+      summary: Results of a policy on its devices (FR-POL-004, D-240, D-153)
+      description: >-
+        policy.read (whole organization). Every active device that is not a suspected copy in a group the policy is
+        assigned to, with each setting the current published version manages and the latest result the agent reported
+        for it; none yet is pending. version is the policy version the result names (compare with currentVersion).
+        Pages of 100.
+      security:
+        - userSession: []
+      parameters:
+        - {name: id, in: path, required: true, schema: {type: string, format: uuid}}
+        - {name: result, in: query, required: false, schema: {type: string, enum: [applied, failed, not_supported, pending]}}
+        - {name: cursor, in: query, required: false, schema: {type: string}}
+      responses:
+        '200':
+          description: One page of results.
+          content:
+            application/json:
+              schema:
+                type: object
+                additionalProperties: false
+                required: [currentVersion, items, nextCursor]
+                properties:
+                  currentVersion: {type: integer}
+                  nextCursor: {type: [string, 'null']}
+                  items:
+                    type: array
+                    items:
+                      type: object
+                      additionalProperties: false
+                      required: [deviceId, deviceName, setting, result, reason, version, time]
+                      properties:
+                        deviceId: {type: string, format: uuid}
+                        deviceName: {type: string}
+                        setting: {type: string, enum: [firewall, screenLockMinutes]}
+                        result: {type: string, enum: [applied, failed, not_supported, pending]}
+                        reason: {type: [string, 'null']}
+                        version: {type: [integer, 'null']}
+                        time: {type: [string, 'null'], format: date-time}
+        '401': {$ref: '#/components/responses/Error'}
+        '403': {$ref: '#/components/responses/Error'}
+        '404': {$ref: '#/components/responses/Error'}
         '422': {$ref: '#/components/responses/Error'}
         '503': {$ref: '#/components/responses/Error'}
   /api/v1/policies/{id}:

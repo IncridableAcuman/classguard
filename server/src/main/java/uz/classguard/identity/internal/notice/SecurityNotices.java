@@ -31,6 +31,10 @@ public final class SecurityNotices {
     public static final String RECOVERY_CODE_USED = "recovery_code_used";
     public static final String SESSIONS_ENDED = "sessions_ended";
 
+    /** The kinds that are also e-mailed (D-240). */
+    static final java.util.Set<String> EMAILED = java.util.Set.of(UNUSUAL_SIGN_IN, PASSWORD_CHANGED, FACTOR_RESET,
+            RECOVERY_CODE_USED, SESSIONS_ENDED);
+
     public record Notice(UUID id, String kind, Map<String, Object> details, Instant createdAt, Instant readAt) {
     }
 
@@ -52,9 +56,12 @@ public final class SecurityNotices {
     public static void add(StorageSession s, OrganizationId organization, Collection<UUID> users, String kind,
             Map<String, String> details, Instant now) {
         String json = json(details);
+        // D-240: notices of a security kind are also e-mailed (SecurityNoticeMail); others (alert escalation) are not.
+        String email = EMAILED.contains(kind) ? "pending" : "none";
         for (UUID user : new LinkedHashSet<>(users)) {
-            s.update("INSERT INTO app.user_notice (organization_id, id, user_id, kind, details, created_at)"
-                    + " VALUES (?, ?, ?, ?, ?::jsonb, ?)", organization, UUID.randomUUID(), user, kind, json, now);
+            s.update("INSERT INTO app.user_notice (organization_id, id, user_id, kind, details, created_at,"
+                    + " email_state) VALUES (?, ?, ?, ?, ?::jsonb, ?, ?)", organization, UUID.randomUUID(), user, kind,
+                    json, now, email);
         }
     }
 
@@ -137,7 +144,7 @@ public final class SecurityNotices {
     }
 
     @SuppressWarnings("unchecked")
-    private static Map<String, Object> parse(String json) {
+    static Map<String, Object> parse(String json) {
         try {
             return READER.readValue(json, LinkedHashMap.class);
         } catch (tools.jackson.core.JacksonException e) {

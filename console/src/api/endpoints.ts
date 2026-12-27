@@ -1,5 +1,8 @@
 import { request } from './client';
 import type {
+  DeviceSettingResult,
+  PolicyResults,
+  SettingResult,
   Compliance,
   Dashboard,
   DashboardDay,
@@ -254,6 +257,13 @@ export const api = {
     request<RoomLive>(`/api/v1/rooms/${encodeURIComponent(roomId)}/live`, { signal }),
   effectiveRules: (deviceId: string, signal?: AbortSignal) =>
     request<EffectiveRules>(`/api/v1/devices/${encodeURIComponent(deviceId)}/effective-rules`, { signal }),
+  deviceSettingResults: (deviceId: string, signal?: AbortSignal) =>
+    request<{ items: DeviceSettingResult[] }>(`/api/v1/devices/${encodeURIComponent(deviceId)}/setting-results`, { signal }),
+  policyResults: (id: string, result: SettingResult | null, cursor?: string | null, signal?: AbortSignal) =>
+    request<PolicyResults>(`/api/v1/policies/${encodeURIComponent(id)}/results`, {
+      query: { result: result ?? undefined, cursor: cursor ?? undefined },
+      signal,
+    }),
   timetableSettings: (signal?: AbortSignal) => request<TimetableSettings>('/api/v1/timetable-settings', { signal }),
   changeTimetableSettings: (timeZone: string, revision: number) =>
     request<TimetableSettings>('/api/v1/timetable-settings', { method: 'PUT', body: { timeZone, revision } }),

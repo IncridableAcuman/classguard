@@ -149,7 +149,6 @@ function ProtectionPart({ protection: p }: { protection: DeviceProtection | null
           <p className="text-muted-foreground">{t('Reported {time}', { time: dateTime(p.receivedAt) })}</p>
         </>
       )}
-      <p className="text-muted-foreground">{t('Policy results are not collected yet.')}</p>
     </div>
   );
 }

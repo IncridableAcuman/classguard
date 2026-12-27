@@ -364,3 +364,26 @@ func (c *Client) SendMetrics(ctx context.Context, m Metrics) error {
 	}
 	return c.send(ctx, http.MethodPut, "/agent/v1/metrics", m, &out)
 }
+
+// PolicyResult is the result of one managed device setting (FR-POL-004, D-240).
+type PolicyResult struct {
+	Setting       string    `json:"setting"`
+	Result        string    `json:"result"` // applied, failed, not_supported, pending or released
+	Reason        string    `json:"reason,omitempty"`
+	PolicyID      *string   `json:"policyId,omitempty"`
+	PolicyVersion *int      `json:"policyVersion,omitempty"`
+	Time          time.Time `json:"time"`
+}
+
+// SendPolicyResults sends up to 10 results for the signed rules with the given checksum
+// (POST /agent/v1/policy-results).
+func (c *Client) SendPolicyResults(ctx context.Context, checksum string, results []PolicyResult) error {
+	body := struct {
+		PolicyChecksum string         `json:"policyChecksum"`
+		Results        []PolicyResult `json:"results"`
+	}{checksum, results}
+	var out struct {
+		Changed int `json:"changed"`
+	}
+	return c.post(ctx, "/agent/v1/policy-results", body, &out)
+}

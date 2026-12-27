@@ -280,7 +280,49 @@ export interface EffectiveRules {
     outsideLessons: string | null;
     lessons: { weekday: number; start: string; end: string; ruleSet: string }[];
     ruleSets: Record<string, { name: string; mode: SiteRuleMode; domains: string[]; pages: string[] }>;
+    /** D-240: the managed device settings with their winning value and source policies (sorted by name). */
+    settings?: Partial<Record<ManagedSetting, EffectiveSetting>>;
   };
+}
+
+/** A device setting a policy manages (D-240). */
+export type ManagedSetting = 'firewall' | 'screenLockMinutes';
+
+export interface EffectiveSetting {
+  value: boolean | number;
+  sources: { policyId: string; name: string; version: number }[];
+}
+
+/** SRS result terms (D-153). */
+export type SettingResult = 'applied' | 'failed' | 'not_supported' | 'pending';
+
+/** The latest result of one managed setting on a device (FR-POL-004). */
+export interface DeviceSettingResult {
+  setting: ManagedSetting;
+  result: SettingResult;
+  reason: string | null;
+  checksum: string;
+  policyId: string | null;
+  policyVersion: number | null;
+  time: string;
+  receivedAt: string;
+}
+
+/** One row of a policy's results: a device, a setting and its latest result (FR-POL-004). */
+export interface PolicyResult {
+  deviceId: string;
+  deviceName: string;
+  setting: ManagedSetting;
+  result: SettingResult;
+  reason: string | null;
+  version: number | null;
+  time: string | null;
+}
+
+export interface PolicyResults {
+  currentVersion: number;
+  items: PolicyResult[];
+  nextCursor: string | null;
 }
 
 /** How far a computer's applied rules are (C-6). */

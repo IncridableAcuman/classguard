@@ -19,6 +19,8 @@ class PolicyRoutes implements RouteRules {
         return List.of(
                 RouteRule.permission("GET", "/api/v1/policies", "policy.read").wholeOrganization(),
                 RouteRule.permission("GET", "/api/v1/policies/{id}", "policy.read").wholeOrganization(),
+                // FR-POL-004 (D-240): the results of the policy on its devices.
+                RouteRule.permission("GET", "/api/v1/policies/{id}/results", "policy.read").wholeOrganization(),
                 RouteRule.permission("POST", "/api/v1/policies", "policy.manage").wholeOrganization(),
                 RouteRule.permission("PATCH", "/api/v1/policies/{id}", "policy.manage").wholeOrganization(),
                 RouteRule.permission("DELETE", "/api/v1/policies/{id}", "policy.manage").wholeOrganization(),

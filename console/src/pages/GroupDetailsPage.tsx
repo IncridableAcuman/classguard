@@ -274,7 +274,7 @@ function AssignedPolicies({ group }: { group: Group }) {
             })}
           </ul>
           <p className="text-muted-foreground text-xs">
-            {t('Assigned means the devices of this group are meant to receive these policies. No device has received or applied them yet: delivery needs the ClassGuard agent.')}
+            {t('The active computers of this group receive the current version of these policies with their signed rules; the results are on each policy and computer page.')}
           </p>
         </>
       )}

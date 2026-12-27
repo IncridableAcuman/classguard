@@ -437,4 +437,35 @@ class RuleLevelsDatabaseTest {
                 s -> EffectiveSettings.of(s, other));
         assertThat(none).isEmpty();
     }
+
+    /** FR-POL-004, D-240: per eligible device and managed setting the latest result; none yet is pending. */
+    @Test
+    void policyResultsListEligibleDevicesWithTheirLatestResult() {
+        OrganizationId a = organization();
+        UUID group = group(a);
+        UUID first = device(a, null);
+        UUID second = device(a, null);
+        member(a, group, first);
+        member(a, group, second);
+        UUID policy = policy(a, "Lab " + first, true, null, group, false);
+        sql("UPDATE app.device SET name = 'A-1' WHERE id = '" + first + "'; UPDATE app.device SET name = 'B-2'"
+                + " WHERE id = '" + second + "';"
+                + " INSERT INTO app.device_setting_result (organization_id, device_id, setting, result, reason,"
+                + " rules_checksum, policy_id, policy_version, reported_at, received_at) VALUES ('" + a.value()
+                + "', '" + first + "', 'firewall', 'failed', 'failed: remote access would be blocked', '"
+                + "a".repeat(64) + "', '" + policy + "', 2, now(), now());");
+        ConsolePrincipal reader = new ConsolePrincipal(a, UUID.randomUUID(), "Admin", UUID.randomUUID(),
+                Set.of("policy.read"), Instant.now().plusSeconds(600), Instant.now());
+        PolicyResults results = new PolicyResults(storage);
+        PolicyResults.Page page = results.list(reader, policy, null, null).orElseThrow();
+        assertThat(page.currentVersion()).isEqualTo(2);
+        assertThat(page.items()).extracting(PolicyResults.Item::deviceName, PolicyResults.Item::setting,
+                PolicyResults.Item::result, PolicyResults.Item::version).containsExactly(
+                        org.assertj.core.groups.Tuple.tuple("A-1", "firewall", "failed", 2),
+                        org.assertj.core.groups.Tuple.tuple("B-2", "firewall", "pending", null));
+        assertThat(results.list(reader, policy, "pending", null).orElseThrow().items())
+                .extracting(PolicyResults.Item::deviceId).containsExactly(second);
+        assertThatThrownBy(() -> results.list(reader, policy, "nope", null)).isInstanceOf(PolicyInvalid.class);
+        assertThat(results.list(reader, UUID.randomUUID(), null, null)).isEmpty();
+    }
 }

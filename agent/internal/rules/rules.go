@@ -56,6 +56,20 @@ type Room struct {
 	Name string `json:"name"`
 }
 
+// Source is a policy version that gives a setting its value (D-152).
+type Source struct {
+	PolicyID string `json:"policyId"`
+	Name     string `json:"name"`
+	Version  int    `json:"version"`
+}
+
+// Setting is one managed device setting: its value (true for firewall, minutes for screenLockMinutes) and its
+// source policies, sorted by name.
+type Setting struct {
+	Value   json.RawMessage `json:"value"`
+	Sources []Source        `json:"sources"`
+}
+
 // Document is the verified content.
 type Document struct {
 	Format         int                `json:"format"`
@@ -68,6 +82,9 @@ type Document struct {
 	OutsideLessons *string            `json:"outsideLessons"`
 	Lessons        []Lesson           `json:"lessons"`
 	RuleSets       map[string]RuleSet `json:"ruleSets"`
+	// Settings are the managed device settings (D-240): firewall and screenLockMinutes, each absent while no policy
+	// manages it. Older servers send none.
+	Settings map[string]Setting `json:"settings"`
 
 	location *time.Location
 }

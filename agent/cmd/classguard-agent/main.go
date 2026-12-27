@@ -40,6 +40,7 @@ import (
 	"uz.classguard/agent/internal/metrics"
 	"uz.classguard/agent/internal/renew"
 	"uz.classguard/agent/internal/rules"
+	"uz.classguard/agent/internal/settings"
 	"uz.classguard/agent/internal/state"
 	"uz.classguard/agent/internal/sysinfo"
 	"uz.classguard/agent/internal/tasks"
@@ -291,6 +292,7 @@ type agent struct {
 	metrics   *metrics.Loop
 	tasks     *tasks.Loop
 	renew     *renew.Renewer
+	settings  *settings.Loop
 }
 
 func (a *agent) Run(ctx context.Context) {
@@ -309,6 +311,9 @@ func (a *agent) Run(ctx context.Context) {
 	}
 	if a.renew != nil {
 		wg.Go(func() { a.renew.Run(ctx) })
+	}
+	if a.settings != nil {
+		wg.Go(func() { a.settings.Run(ctx) })
 	}
 	a.beat.Run(ctx)
 	wg.Wait()
@@ -361,6 +366,9 @@ func prepare(dir string, log *slog.Logger) (*agent, error) {
 	a.metrics = &metrics.Loop{Sender: c, Read: sysinfo.ReadCounters, Log: log.With("part", "metrics")}
 	if a.rules != nil {
 		a.metrics.RulesFailing = a.rules.Failing
+		// Managed device settings of the signed rules (FR-POL-005, D-240): firewall and screen lock.
+		a.settings = &settings.Loop{System: settings.Default(), Sender: c, Rules: a.rules.Current, Dir: dir,
+			Log: log.With("part", "settings")}
 	}
 	// Remote actions of map section 11 (D-200, D-201): typed tasks only, never a free command.
 	a.tasks = &tasks.Loop{Source: c, Runner: &tasks.System{Server: s.Server, Address: s.Address, Version: Version,

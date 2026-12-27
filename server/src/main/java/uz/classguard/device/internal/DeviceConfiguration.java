@@ -73,6 +73,12 @@ class DeviceConfiguration {
         return new DeviceHeartbeat(storage, audit, storageState, rules);
     }
 
+    /** Results of the managed device settings (FR-POL-004, FR-POL-005, D-240). */
+    @Bean
+    DeviceSettingResults deviceSettingResults(Storage storage, uz.classguard.device.api.AgentIdentity identity) {
+        return new DeviceSettingResults(storage, identity);
+    }
+
     /** Hardware and system inventory (FR-INV-001, device map 5.12 to 5.14). */
     @Bean
     DeviceInventory deviceInventory(Storage storage, uz.classguard.device.api.AgentIdentity identity) {

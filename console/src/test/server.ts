@@ -22,6 +22,12 @@ const DEFAULTS: Record<string, Answer> = {
   'GET /api/v1/me/factor': { status: 200, body: { registered: true, confirmedAt: '2026-12-20T09:00:00Z', recoveryCodesLeft: 10 } },
 };
 
+/** Defaults for any id: no setting results yet (FR-POL-004, D-240). */
+const PATTERN_DEFAULTS: [RegExp, Answer][] = [
+  [/^GET \/api\/v1\/devices\/[^/]+\/setting-results$/, { status: 200, body: { items: [] } }],
+  [/^GET \/api\/v1\/policies\/[^/]+\/results$/, { status: 200, body: { currentVersion: 1, items: [], nextCursor: null } }],
+];
+
 export function fakeServer(handlers: Record<string, Handler | Answer>) {
   const calls: Call[] = [];
   const fetchMock = vi.fn(async (input: RequestInfo | URL, init?: RequestInit) => {
@@ -34,7 +40,8 @@ export function fakeServer(handlers: Record<string, Handler | Answer>) {
       body: init?.body ? JSON.parse(String(init.body)) : undefined,
     };
     calls.push(call);
-    const handler = handlers[`${method} ${url.pathname}`] ?? DEFAULTS[`${method} ${url.pathname}`];
+    const key = `${method} ${url.pathname}`;
+    const handler = handlers[key] ?? DEFAULTS[key] ?? PATTERN_DEFAULTS.find(([pattern]) => pattern.test(key))?.[1];
     if (!handler) throw new Error(`unexpected request ${method} ${url.pathname}${url.search}`);
     const answer = typeof handler === 'function' ? await handler(call) : handler;
     return new Response(answer.body === undefined ? null : JSON.stringify(answer.body), {

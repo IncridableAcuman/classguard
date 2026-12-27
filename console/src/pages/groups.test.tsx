@@ -137,7 +137,7 @@ describe('group details', () => {
     const card = await screen.findByRole('region', { name: 'Assigned policies' });
     expect(await within(card).findByRole('link', { name: 'Lab policy' })).toHaveAttribute('href', '/policies/p-2');
     expect(within(card).getByText('Version 2')).toBeInTheDocument();
-    expect(within(card).getByText(/No device has received or applied them yet/)).toBeInTheDocument();
+    expect(within(card).getByText(/receive the current version of these policies/)).toBeInTheDocument();
   });
 
   it('shows the names without links and without asking the policy list when policy.read is missing', async () => {

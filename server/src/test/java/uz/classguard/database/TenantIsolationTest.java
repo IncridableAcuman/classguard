@@ -95,6 +95,10 @@ class TenantIsolationTest {
                     + " INSERT INTO app.device_inventory (organization_id, device_id, collected_at, received_at,"
                     + " confirmed_at, model, unknown) SELECT " + id + ", d.id, now(), now(), now(), 'Seed model', '{}'"
                     + " FROM app.device d WHERE d.organization_id = " + id + ";"
+                    // Setting result (0057, D-240) of the seed device.
+                    + " INSERT INTO app.device_setting_result (organization_id, device_id, setting, result,"
+                    + " rules_checksum, reported_at, received_at) SELECT " + id + ", d.id, 'firewall', 'applied', '"
+                    + "a".repeat(64) + "', now(), now() FROM app.device d WHERE d.organization_id = " + id + ";"
                     // Installed software (0035, FR-INV-001 AC-07.2) of the seed device.
                     + " INSERT INTO app.device_software (organization_id, device_id, name, version) SELECT " + id
                     + ", d.id, 'Seed program', '1.0' FROM app.device d WHERE d.organization_id = " + id + ";"

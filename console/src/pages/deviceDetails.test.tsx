@@ -30,6 +30,39 @@ function serve(device: DeviceDetails | (() => unknown), permissions = IT_ADMIN, 
 }
 
 describe('device details', () => {
+  it('shows the managed settings, their source policies and the result on the computer (D-240, D-152)', async () => {
+    serve(details(), IT_ADMIN, {
+      'GET /api/v1/devices/d-1/effective-rules': { status: 200, body: { checksum: 'c'.repeat(64), keyId: 'k', signed: true, content: {
+        room: null, timeZone: 'Asia/Tashkent', outsideLessons: null, lessons: [], ruleSets: {},
+        settings: {
+          firewall: { value: true, sources: [{ policyId: 'p-1', name: 'Alpha', version: 2 }, { policyId: 'p-2', name: 'Zeta', version: 1 }] },
+          screenLockMinutes: { value: 5, sources: [{ policyId: 'p-1', name: 'Alpha', version: 2 }] },
+        },
+      } } },
+      'GET /api/v1/devices/d-1/setting-results': { status: 200, body: { items: [
+        { setting: 'firewall', result: 'failed', reason: 'failed: remote access would be blocked (sshd)', checksum: 'c'.repeat(64), policyId: 'p-1', policyVersion: 2, time: '2026-12-27T09:00:00Z', receivedAt: '2026-12-27T09:00:01Z' },
+        { setting: 'screenLockMinutes', result: 'applied', reason: null, checksum: 'b'.repeat(64), policyId: 'p-1', policyVersion: 1, time: '2026-12-27T08:00:00Z', receivedAt: '2026-12-27T08:00:01Z' },
+      ] } },
+    });
+    renderAt('/devices/d-1');
+    const card = await screen.findByRole('region', { name: 'Device settings from policies' });
+    const firewall = await within(card).findByTestId('setting-firewall');
+    expect(within(firewall).getAllByRole('link').map((l) => l.textContent)).toEqual(['Alpha', 'Zeta']);
+    expect(within(firewall).getByText('Failed')).toBeInTheDocument();
+    expect(within(firewall).getByText('failed: remote access would be blocked (sshd)')).toBeInTheDocument();
+    const lock = within(card).getByTestId('setting-screenLockMinutes');
+    expect(within(lock).getByText('After 5 min')).toBeInTheDocument();
+    expect(within(lock).getByText('Applied')).toBeInTheDocument();
+    expect(within(lock).getByText(/For older rules/)).toBeInTheDocument();
+  });
+
+  it('says when no policy manages a setting of the computer', async () => {
+    serve(details());
+    renderAt('/devices/d-1');
+    const card = await screen.findByRole('region', { name: 'Device settings from policies' });
+    expect(await within(card).findByText('No policy manages a setting of this computer.')).toBeInTheDocument();
+  });
+
   it('shows identity, lifecycle, ownership, groups and honest "not reported" states', async () => {
     serve(details({ groups: [{ id: 'g-1', name: 'Room 101' }] }));
     renderAt('/devices/d-1');

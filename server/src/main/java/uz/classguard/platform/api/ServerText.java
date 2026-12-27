@@ -87,6 +87,64 @@ public final class ServerText {
     }
 
     static {
+        // Security notice e-mails (map 1.17, D-240); the sentences are those of the console's notice bell.
+        text("ClassGuard: security notice", "ClassGuard: xavfsizlik bildirishnomasi",
+                "ClassGuard: уведомление безопасности");
+        text("Unusual sign-in of {email} from a new browser ({browser}) and a new network ({network}).",
+                "{email} hisobiga yangi brauzer ({browser}) va yangi tarmoqdan ({network}) g'ayrioddiy kirish.",
+                "Необычный вход в учётную запись {email} из нового браузера ({browser}) и новой сети ({network}).");
+        text("Unusual sign-in of {email} from a new browser and a new network ({network}).",
+                "{email} hisobiga yangi brauzer va yangi tarmoqdan ({network}) g'ayrioddiy kirish.",
+                "Необычный вход в учётную запись {email} из нового браузера и новой сети ({network}).");
+        text("Unusual sign-in from a new browser and a new network ({network}).",
+                "Yangi brauzer va yangi tarmoqdan ({network}) g'ayrioddiy kirish.",
+                "Необычный вход из нового браузера и новой сети ({network}).");
+        text("Your password was reset.", "Parolingiz tiklandi.", "Ваш пароль сброшен.");
+        text("Your password was changed.", "Parolingiz o'zgartirildi.", "Ваш пароль изменён.");
+        text("Your second factor was reset by {by}. You set up a new one at sign-in.",
+                "Ikkinchi bosqichingiz {by} tomonidan bekor qilindi. Kirishda yangisini sozlaysiz.",
+                "Ваш второй фактор сбросил(а) {by}. Настройте новый при входе.");
+        text("Your second factor was reset. You set up a new one at sign-in.",
+                "Ikkinchi bosqichingiz bekor qilindi. Kirishda yangisini sozlaysiz.",
+                "Ваш второй фактор сброшен. Настройте новый при входе.");
+        text("A recovery code was used to sign in.", "Kirish uchun tiklash kodi ishlatildi.",
+                "Для входа использован код восстановления.");
+        text("A recovery code was used to sign in. {count} codes are left.",
+                "Kirish uchun tiklash kodi ishlatildi. {count} ta kod qoldi.",
+                "Для входа использован код восстановления. Остался {count} код.|Для входа использован код"
+                        + " восстановления. Осталось {count} кода.|Для входа использован код восстановления."
+                        + " Осталось {count} кодов.");
+        text("All your sessions were ended by {by}.", "Barcha seanslaringiz {by} tomonidan tugatildi.",
+                "Все ваши сеансы завершил(а) {by}.");
+        text("All your sessions were ended.", "Barcha seanslaringiz tugatildi.", "Все ваши сеансы завершены.");
+        text("There is a new security notice in the ClassGuard console.",
+                "ClassGuard konsolida yangi xavfsizlik bildirishnomasi bor.",
+                "В консоли ClassGuard новое уведомление безопасности.");
+        text("If this was not you, sign in to the ClassGuard console and change your password, or tell an owner of"
+                + " your organization.",
+                "Agar bu siz bo'lmasangiz, ClassGuard konsoliga kiring va parolingizni o'zgartiring yoki tashkilotingiz"
+                        + " egasiga xabar bering.",
+                "Если это были не вы, войдите в консоль ClassGuard и смените пароль или сообщите владельцу вашей"
+                        + " организации.");
+        text("You get this e-mail because ClassGuard sends the security notices of your account to your address. The"
+                + " same notice is in the console (the bell at the top).",
+                "Bu xat sizga ClassGuard hisobingizning xavfsizlik bildirishnomalarini manzilingizga yuborgani uchun"
+                        + " keldi. Xuddi shu bildirishnoma konsolda ham bor (yuqoridagi qo'ng'iroqcha).",
+                "Вы получили это письмо, потому что ClassGuard отправляет уведомления безопасности вашей учётной"
+                        + " записи на ваш адрес. То же уведомление есть в консоли (колокольчик вверху).");
+        // E-mail verification (map 1.16, D-241)
+        text("ClassGuard: your confirmation code", "ClassGuard: tasdiqlash kodingiz",
+                "ClassGuard: ваш код подтверждения");
+        text("Your code to confirm this e-mail address in ClassGuard: {code}",
+                "ClassGuard'da ushbu e-pochta manzilini tasdiqlash kodingiz: {code}",
+                "Ваш код для подтверждения этого адреса электронной почты в ClassGuard: {code}");
+        text("The code is valid for 15 minutes. Enter it in the ClassGuard console where you asked for it. If you did"
+                + " not sign in to ClassGuard, ignore this e-mail and tell an owner of your organization.",
+                "Kod 15 daqiqa amal qiladi. Uni so'ragan joyingizda, ClassGuard konsolida kiriting. Agar siz"
+                        + " ClassGuard'ga kirmagan bo'lsangiz, bu xatga e'tibor bermang va tashkilotingiz egasiga xabar"
+                        + " bering.",
+                "Код действует 15 минут. Введите его в консоли ClassGuard там, где вы его запросили. Если вы не входили"
+                        + " в ClassGuard, не обращайте внимания на это письмо и сообщите владельцу вашей организации.");
         // Alert e-mails (map 12.7, D-225, D-226)
         text("ClassGuard alert: {line}", "ClassGuard ogohlantirishi: {line}", "Оповещение ClassGuard: {line}");
         text("ClassGuard: {count} new alerts", "ClassGuard: {count} ta yangi ogohlantirish",

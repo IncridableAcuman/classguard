@@ -23,6 +23,7 @@ import { Table, TableBody, TableCell, TableHead, TableHeader, TableRow } from '.
 import { Circle, CircleCheck, CircleDashed } from 'lucide-react';
 import { cn } from '../lib/utils';
 import { L, t } from '../i18n';
+import { PolicyResultsCard } from './PolicyResultsParts';
 
 const STEP_TONE: Record<string, string> = {
   done: 'border-success/25 bg-success/5',
@@ -90,6 +91,8 @@ export function PolicyDetailsPage() {
         <AssignmentsCard policy={p} manage={manage} onChange={() => setOpen('assign')} />
       </div>
 
+      {p.state === 'active' && p.currentVersion !== null && <PolicyResultsCard policyId={p.id} />}
+
       <Card as="section" className="mt-5" aria-labelledby="versions-title">
         <h2 id="versions-title">{t('Versions')}</h2>
         {p.versions.length === 0 ? (
@@ -155,10 +158,11 @@ export function PolicyDetailsPage() {
 }
 
 /**
- * The stages kept apart on purpose: created, published, assigned, delivered, applied. Delivery and results need the
- * agent (FR-POL-003, FR-POL-004; B-11), so the console never shows them as reached.
+ * The stages kept apart on purpose: created, published, assigned, delivered, applied. The current version travels in
+ * each computer's signed rules (FR-POL-003, D-240); the results on computers are listed in their own card.
  */
 function StatusCard({ policy }: { policy: Policy }) {
+  const deliverable = policy.state === 'active' && policy.currentVersion !== null && policy.groups.length > 0;
   const steps: { label: string; state: 'done' | 'open' | 'unavailable'; text: string }[] = [
     { label: L('Created'), state: 'done', text: dateTime(policy.createdAt) },
     {
@@ -175,8 +179,16 @@ function StatusCard({ policy }: { policy: Policy }) {
           ? t('{count} group', { count: 1 })
           : t('{count} groups', { count: policy.groups.length }),
     },
-    { label: L('Delivered to devices'), state: 'unavailable', text: t('Not available: needs the ClassGuard agent') },
-    { label: L('Applied by devices'), state: 'unavailable', text: t('Not available: results come only from agents') },
+    {
+      label: L('Delivered to devices'),
+      state: deliverable ? 'done' : 'open',
+      text: deliverable ? t('With the signed rules of each computer') : t('Needs a published version and a group'),
+    },
+    {
+      label: L('Applied by devices'),
+      state: deliverable ? 'done' : 'open',
+      text: deliverable ? t('See the results on computers below') : t('No computer gets it yet'),
+    },
   ];
   return (
     <Card as="section" className="mt-5" aria-labelledby="status-title">
@@ -199,7 +211,7 @@ function StatusCard({ policy }: { policy: Policy }) {
         ))}
       </ol>
       <p className="text-muted-foreground text-xs">
-        {t('Assigning decides which devices are meant to receive the policy. No device has received or applied it: the agent that delivers policies and reports results is not available yet (blocker B-11).')}
+        {t('The current version goes to the computers of the assigned groups with their signed rules; each computer reports per setting whether it applied it (D-240).')}
       </p>
     </Card>
   );

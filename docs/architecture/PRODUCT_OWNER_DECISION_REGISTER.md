@@ -704,6 +704,17 @@ Asked on 2026-12-27 after the map 20 server gaps: should policy delivery (FR-POL
 | D-152 | Source of an effective setting when several policies give the winning value | **Variant A: name all of them, sorted by name** (with their versions). Computed on the server from the current published versions (FR-POL-003/1) | — | `DECIDED` |
 | D-153 | Delivery states the console shows | **Only the SRS terms**: created, published, assigned; eligible = an active device that is not a suspected copy in an assigned group (a label, not a stored state); delivered = the checksum the heartbeat reports equals the current one; per setting pending, applied, failed, not supported (FR-POL-004/005). No "queued" and no "acknowledged" | — | `DECIDED` |
 
+### 1.54 Answer of 2026-12-27: security e-mail and e-mail verification (map 1.16, 1.17)
+
+Asked on 2026-12-27 when the Product Owner sent map section 1 (identity). Answers "Console + e-mail (Recommended)"
+and "Code at first sign-in (Recommended)". D-240 lifts "only inside the console" of D-182 for security notices;
+D-241 replaces "e-mail verification is the acceptance of the invitation link" of D-182, which D-232 had left empty.
+
+| ID | Question | Decision | Conditions | Status |
+|---|---|---|---|---|
+| D-240 | Are security notices also e-mailed? | **Yes, through the organization's own e-mail (D-225)**: every security notice (unusual sign-in, password changed or reset, second factor reset, recovery code used, sessions ended by an owner) is also queued as an e-mail to the address of the user it is for, in the organization's language (D-236), when the organization's e-mail is set up and on | No secret, code, token or link in the e-mail; the console notice and the audit record stay; no e-mail when e-mail is off or not set up | `APPROVED` |
+| D-241 | How is the e-mail address of an account verified? | **A 6-digit code at the first sign-in**: when the organization's e-mail is on, a user whose address is not verified gets a code by e-mail after signing in and enters it in the console; the account is then verified. Without e-mail the account stays "not verified", is shown so, and works | The code lives 15 minutes, 5 wrong entries end it, a new one at most every minute; stored only as a hash; a changed address is not verified again until its code is entered | `APPROVED` |
+
 ## 2. Not decided
 
 | ID | Question | Recommendation or answer | Latest point | Status |
@@ -774,3 +785,12 @@ Asked on 2026-12-27 after the map 20 server gaps: should policy delivery (FR-POL
 The first version of this list contained D-01 to D-19 with older recommendations. D-20 to D-34 came from `docs/requirements/PHASE_02_PRODUCT_OWNER_DECISIONS.md`. D-35 to D-60 were added on 2026-12-24. The sentence about the 90 days stood in the row of D-42 before the Product Owner had confirmed it; it was moved to D-51. D-60 was `OPEN` in §2 until the Product Owner answered it; D-61 to D-66 were added with the same answer. The answers to K-1 to K-5 and the open questions D-67 and D-68 followed later on the same day, then the answers to K-12 to K-17 and the open question D-69. Version 1 of D-52 stays unchanged in §1.2. Still on 2026-12-24, the answers to F-1 to F-7 of the final gate report followed as D-70 to D-76 (§1.4), and the open points K-6 to K-11 and K-18 to K-21 were added to §2 (E-5). Then the second answer followed (§1.5): D-75 version 2, D-77 for K-21, and the conditions of D-70, D-72, D-73, D-76; K-22 and K-23 were added to §2. On 2026-12-25, the eleventh answer (§1.13) added D-117 to D-124 for the closure of M1 part 3; D-33, D-72, D-80, D-98 and D-116 were not rewritten, the new rows state what changes.
 
 On 2026-12-26 the M4-1 answer, which two sessions had entered twice (§1.24 and §1.25, differing only on PA-11), was joined into one canonical §1.24; §1.25 now holds the Product Owner's answer on PA-11, D-162 (suspended organization), D-163 (no audit record for a repeat) and D-164 (server-side acceptance of M4-1). The classroom answer (education first) was entered on another branch as D-162 to D-165 and renumbered to D-165 to D-168 (§1.26) when it was merged into `main`. The Windows agent answer (W1 to W6) decided D-28 and D-157 and added D-169 to D-172 (§1.27). W7, W8 and W11 added D-173 and D-174 and decided D-161 (§1.28). W12 added D-175 (§1.29): the end-to-end check runs on the Product Owner's own Windows computer, after DK-A. W9, W10 and W13 added D-176 (room enrollment code, an exception to D-155), D-177 (MSI, signing) and D-178 (no agent self-update in C-5) (§1.30). The LAN test answer added D-179 (agent network port, D-81 changed for it only) and D-180 (database in the existing 5432 cluster) (§1.31). The authorization answer added D-185 to D-188 (§1.33; SRS §5 changed, custom roles moved from RELEASE 2). The organization structure answer added D-189 to D-192 (§1.34).
+
+### 1.55 Answer of 2026-12-27: a user's activity for delegated administrators (map 4.10)
+
+Asked on 2026-12-27 when the Product Owner sent map section 4: the Activity tab of a user reads the audit log, which
+D-186 keeps for the whole organization and `audit.read`, so a limited administrator could not see it. Answer "A".
+
+| ID | Question | Decision | Conditions | Status |
+|---|---|---|---|---|
+| D-242 | Who sees the activity of a user (map 4.10)? | **Whoever may manage the user** (D-187): a holder of `user.manage` sees the audit records whose actor is a user it manages, also without `audit.read` and with a limited scope; a holder of `audit.read` with the whole organization keeps the full audit log | Only records with that user as actor; read-only, newest first, pages of at most 50; reading is recorded like any audit reading (once per reader and hour); a user outside the reader's reach answers 404; details of the records are not shown | `APPROVED` |

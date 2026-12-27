@@ -224,7 +224,11 @@ class At019CustomerRecordsTest {
             "INSERT INTO app.group_site_rules (organization_id, group_id, rule_set_id, priority, assigned_at)"
                     + " VALUES (?, gen_random_uuid(), gen_random_uuid(), 1, " + NOW + ")",
             "INSERT INTO app.device_site_rules (organization_id, device_id, rule_set_id, assigned_at)"
-                    + " VALUES (?, gen_random_uuid(), gen_random_uuid(), " + NOW + ")");
+                    + " VALUES (?, gen_random_uuid(), gen_random_uuid(), " + NOW + ")",
+            // Policy results (0057, D-240).
+            "INSERT INTO app.device_setting_result (organization_id, device_id, setting, result, rules_checksum,"
+                    + " reported_at, received_at) VALUES (?, gen_random_uuid(), 'firewall', 'applied', '"
+                    + "a".repeat(64) + "', " + NOW + ", " + NOW + ")");
 
     /** Platform tables: closed in an organization context (§3). */
     private static final List<String> PLATFORM_TABLES = List.of("app.operator_account", "app.operator_session",
@@ -308,7 +312,8 @@ class At019CustomerRecordsTest {
                 + " + (SELECT count(*) FROM app.floor) + (SELECT count(*) FROM app.department)"
                 + " + (SELECT count(*) FROM app.department_member) + (SELECT count(*) FROM app.department_room)"
                 + " + (SELECT count(*) FROM app.organization_site_rules) + (SELECT count(*) FROM app.branch_site_rules)"
-                + " + (SELECT count(*) FROM app.group_site_rules) + (SELECT count(*) FROM app.device_site_rules);"))
+                + " + (SELECT count(*) FROM app.group_site_rules) + (SELECT count(*) FROM app.device_site_rules)"
+                + " + (SELECT count(*) FROM app.device_setting_result);"))
                 .isEqualTo("0");
     }
 

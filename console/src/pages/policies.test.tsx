@@ -116,10 +116,47 @@ describe('policy details', () => {
     const status = await screen.findByRole('region', { name: 'Where this policy stands' });
     expect(within(status).getByText('Version 2')).toBeInTheDocument();
     expect(within(status).getByText('1 group')).toBeInTheDocument();
-    expect(within(status).getByText(/Not available: needs the ClassGuard agent/)).toBeInTheDocument();
-    expect(within(status).getByText(/Not available: results come only from agents/)).toBeInTheDocument();
-    expect(within(status).getByText(/No device has received or applied it/)).toBeInTheDocument();
+    expect(within(status).getByText('With the signed rules of each computer')).toBeInTheDocument();
+    expect(within(status).getByText('See the results on computers below')).toBeInTheDocument();
     expect(screen.queryByText(/delivered successfully|applied successfully/i)).not.toBeInTheDocument();
+  });
+
+  it('says delivery waits while no group is assigned', async () => {
+    policyServer(published());
+    renderAt('/policies/p-1');
+    const status = await screen.findByRole('region', { name: 'Where this policy stands' });
+    expect(within(status).getByText('Needs a published version and a group')).toBeInTheDocument();
+    expect(within(status).getByText('No computer gets it yet')).toBeInTheDocument();
+  });
+
+  it('lists the results on computers with the SRS terms and filters them (FR-POL-004, D-153)', async () => {
+    const server = policyServer(published({ groups: [{ id: 'g-1', name: 'Room 101' }] }), {
+      'GET /api/v1/policies/p-1/results': (call) => ({
+        status: 200,
+        body: {
+          currentVersion: 2,
+          nextCursor: null,
+          items: call.query.get('result') === 'failed'
+            ? [{ deviceId: 'd-1', deviceName: 'PC-01', setting: 'firewall', result: 'failed', reason: 'failed: remote access would be blocked (sshd)', version: 2, time: '2026-12-27T09:00:00Z' }]
+            : [
+                { deviceId: 'd-1', deviceName: 'PC-01', setting: 'firewall', result: 'failed', reason: 'failed: remote access would be blocked (sshd)', version: 2, time: '2026-12-27T09:00:00Z' },
+                { deviceId: 'd-2', deviceName: 'PC-02', setting: 'screenLockMinutes', result: 'applied', reason: null, version: 1, time: '2026-12-27T08:00:00Z' },
+                { deviceId: 'd-3', deviceName: 'PC-03', setting: 'firewall', result: 'pending', reason: null, version: null, time: null },
+              ],
+        },
+      }),
+    });
+    renderAt('/policies/p-1');
+    const card = await screen.findByRole('region', { name: 'Results on computers' });
+    expect(await within(card).findByRole('link', { name: 'PC-01' })).toHaveAttribute('href', '/devices/d-1');
+    expect(within(card).getByText('failed: remote access would be blocked (sshd)')).toBeInTheDocument();
+    const table = within(card).getByRole('table');
+    expect(within(table).getByText('Applied')).toBeInTheDocument();
+    expect(within(table).getByText('Pending')).toBeInTheDocument();
+    expect(within(card).getByText(/not the current version yet/)).toBeInTheDocument();
+    await userEvent.selectOptions(within(card).getByLabelText('Result'), 'failed');
+    await waitFor(() => expect(within(card).queryByText('PC-02')).not.toBeInTheDocument());
+    expect(server.callsTo('GET /api/v1/policies/p-1/results').at(-1)?.query.get('result')).toBe('failed');
   });
 
   it('shows versions newest first with author, time and what changed', async () => {
