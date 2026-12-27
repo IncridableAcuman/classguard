@@ -16,8 +16,8 @@ States:
 
 "Not accepted" in a note: built, but not yet accepted by the Product Owner.
 
-Only the sections the Product Owner has given in this repository's sessions are listed so far: 1, 2, 3, 4, 6, 15, 17, 19
-and 20 (added 2026-12-27). The other sections are added as they are given.
+Only the sections the Product Owner has given in this repository's sessions are listed so far: 1, 2, 3, 4, 6, 7, 15, 17,
+19 and 20 (added 2026-12-27). The other sections are added as they are given.
 
 ## 1. Identity & Authentication
 
@@ -124,6 +124,35 @@ Server bilan qurilmalar o‘rtasidagi asosiy aloqa qatlami.
 | 6.13 | Secure communication | 🟢 | TLS 1.2+ with the server's CA only, client certificate, rules signed with Ed25519 and checked by the agent (D-178) |
 | 6.14 | Agent logs | 🟡 | `agent.log` in the data directory (1 MB, one older file kept); not readable from the console |
 | 6.15 | Agent uninstall protection | 🔴 | Only Windows administrator rights; MSI change is off. No password or server approval for removal |
+
+## 7. Policy Management
+
+Markaziy boshqaruv va qoidalarni qurilmalarga tarqatish.
+
+Levels, priority and compliance (7.5 to 7.12, 7.19) are built for website rule sets; generic policies (firewall,
+screen lock) stay assigned to groups (D-199).
+
+| № | Funksiya | Holati | Izoh |
+|---|---|---|---|
+| 7.1 | Policy creation | 🟢 | Policies and Website rules pages: new policy or rule set as a draft; rule sets can start from a ready-made list |
+| 7.2 | Policy editing | 🟢 | The draft is edited and published as a new version; every change is recorded |
+| 7.3 | Policy deletion | 🟢 | Archive; refused while any level still uses the rule set |
+| 7.4 | Policy assignment | 🟢 | Policies to groups; rule sets to the organization, a branch, a room, a group or one computer |
+| 7.5 | Organization policies | 🟢 | Rule levels page: the organization's rule set (D-196). Not accepted |
+| 7.6 | Branch policies | 🟢 | Rule levels page: a rule set per branch (D-196). Not accepted |
+| 7.7 | Room policies | 🟢 | Room page and rule set page: rooms of a rule set (C-2) |
+| 7.8 | Group policies | 🟢 | A rule set per static group with a priority 1 to 100 (D-197). Not accepted |
+| 7.9 | Device-specific policies | 🟢 | Computer exception on the device page; it also wins during lessons (D-198). Not accepted |
+| 7.10 | Policy inheritance | 🟢 | Nearest level wins: computer, group, room, branch, organization; "Rules come from" on the device page explains why (D-196). Not accepted |
+| 7.11 | Policy priority | 🟢 | Group priorities are unique in the organization: a priority in use is refused (D-197). Not accepted |
+| 7.12 | Policy conflict resolution | 🟢 | A level replaces farther ones completely; lessons win over levels except a computer exception (D-196, D-198); for settings the stricter value wins (D-240). Not accepted |
+| 7.13 | Policy versioning | 🟢 | Numbered versions with who published them and what changed |
+| 7.14 | Policy rollback | 🟢 | Restore an earlier version as a new version |
+| 7.15 | Policy delivery | 🟢 | `GET /agent/v1/rules`: one signed document with rules and settings, ETag (C-4, D-240) |
+| 7.16 | Policy acknowledgment | 🟢 | The agent reports the checksum of the applied rules in its heartbeat (C-6) and a result per setting; "Results on computers" on the policy page (D-240 `PROPOSED`, Windows only) |
+| 7.17 | Policy digital signatures | 🟡 | Ed25519 signature checked by the agent before applying. Missing: one server key, no key rotation |
+| 7.18 | Offline policy cache | 🟢 | The agent keeps the last good signed document and goes on applying it without the server |
+| 7.19 | Policy compliance | 🟢 | Compliance page: computers per state, filter by branch or room. Not accepted |
 
 ## 15. Reports
 
