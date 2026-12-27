@@ -187,7 +187,8 @@ screen lock) stay assigned to groups (D-199).
 Guardo'dagi asosiy imkoniyatlardan biri.
 
 Rules are applied through the managed policies of Chrome, Edge and Firefox; other browsers are stopped while a rule set
-is active (D-172). No visited or blocked site is collected (D-166, D-210).
+is active (D-172). An optional DNS filter in the agent adds blocking at DNS level (D-261). No visited or blocked site
+is collected: only the number of blocked lookups per rule set and day (D-166, D-210, D-262).
 
 | № | Funksiya | Holati | Izoh |
 |---|---|---|---|
@@ -203,9 +204,9 @@ is active (D-172). No visited or blocked site is collected (D-166, D-210).
 | 8.10 | Gambling website restrictions | 🟡 | Ready-made list "gambling". Missing: as 8.7 |
 | 8.11 | Schedule-based filtering | 🟢 | Room timetables: a rule set per lesson, applied on the computer's clock (C-3, D-198) |
 | 8.12 | Group-based filtering | 🟢 | Rule sets on the organization, a branch, a room, a group or one computer (D-196, D-197). Not accepted |
-| 8.13 | DNS filtering | 🔴 | Not built: browser policies were chosen instead (D-172) |
-| 8.14 | Filtering event logs | 🔴 | Not built: browsers do not tell the agent which address they blocked, and browsing stays private (D-166, WEB-06). Events that are logged: browsers stopped, rules refused |
-| 8.15 | Filtering reports | 🟡 | Dashboard web filtering figures from the settings only: rule sets, lists, assignments, computers following them (D-210). Missing: reports of blocked sites (8.14) |
+| 8.13 | DNS filtering | 🟡 | Switch "Also block at DNS level" on the Website rules page (D-261, not accepted): the agent answers on 127.0.0.1 and becomes the computer's first DNS server, "no such site" for the domains of the active "block" rule set, everything else passed to the computer's own servers; original settings put back when off, on stop and after a crash. Windows (netsh) and Linux (resolv.conf). Missing: a run on a real Windows computer (D-175); pages and "allow only" stay with the browsers |
+| 8.14 | Filtering event logs | 🟡 | Counts instead of a log (D-262, not accepted): the DNS filter counts blocked lookups per rule set and day, the agent sends the totals (`PUT /agent/v1/web-blocks`), kept 180 days. No site, time or account is collected (D-166). Events that are logged: browsers stopped, rules refused. Missing: counts of blocks made by the browsers themselves (they report none) |
+| 8.15 | Filtering reports | 🟡 | "Blocked sites" on the Website rules page: totals per day, rule set and room for 7, 30 or 90 days, limited readers see their rooms (D-262, not accepted); dashboard figures from the settings (D-210). Missing: blocked counts in the dashboard and in the report files |
 | 8.16 | Policy synchronization | 🟢 | Signed rules with ETag; the heartbeat says when rules changed and the agent reports the applied checksum (C-4 to C-6) |
 
 ## 9. Application Management

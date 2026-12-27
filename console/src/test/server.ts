@@ -25,6 +25,9 @@ const DEFAULTS: Record<string, Answer> = {
   // Map 6.4: no Windows installer uploaded, unless a test names one.
   'GET /api/v1/agent-installer': { status: 404, body: { code: 'not_found', message: 'not_found', field: null, requestId: 'r-1' } },
   'GET /api/v1/agent-installers': { status: 200, body: { items: [], partSize: 2 } },
+  // Map 8.13, 8.14 (D-261, D-262): the DNS filter is off and nothing was blocked, unless a test says so.
+  'GET /api/v1/web-filter-settings': { status: 200, body: { dnsFilter: false, revision: 0, changedAt: null, changedByName: null } },
+  'GET /api/v1/web-blocks': { status: 200, body: { days: 7, dnsFilter: false, total: 0, devices: 0, byDay: [], byRuleSet: [], byRoom: [] } },
 };
 
 /** Defaults for any id: no setting results yet (FR-POL-004, D-240). */

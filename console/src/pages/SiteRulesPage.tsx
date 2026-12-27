@@ -16,6 +16,7 @@ import { Input } from '../components/ui/input';
 import { NativeSelect } from '../components/ui/native-select';
 import { PageHeader } from '../components/ui/page-header';
 import { L, t } from '../i18n';
+import { BlockStatsCard, DnsFilterCard } from './WebFilterCards';
 
 export const MODE_LABEL: Record<SiteRuleMode, string> = {
   block: L('Block listed sites'),
@@ -40,6 +41,8 @@ export function SiteRulesPage() {
         </div>
       </PageHeader>
       <TimeZoneCard manage={manage} />
+      <DnsFilterCard manage={manage} />
+      <BlockStatsCard />
       {manage && <CreateForm />}
       {list.loading && !list.data ? (
         <Loading label={t('Loading website rules')} />
