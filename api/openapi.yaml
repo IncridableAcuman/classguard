@@ -1565,7 +1565,9 @@ paths:
       description: >-
         user.manage and a verification within 5 minutes. Factor and recovery codes are removed, every
         session and known browser of the user ends; the user registers again at the next sign-in. The
-        own account gives 409; an unknown, foreign or unreachable user 404.
+        own account gives 409; an unknown, foreign or unreachable user 404. Within 7 days of a password
+        reset the factor reset waits 24 hours (FR-IAM-009/4): 202 with effectiveAt; the user and every
+        owner are told and may stop it. 409 reset_waiting when another reset already waits.
       security:
         - userSession: []
       parameters:
@@ -1586,6 +1588,16 @@ paths:
       responses:
         '204':
           description: Reset and recorded.
+        '202':
+          description: The reset waits until effectiveAt (FR-IAM-009/4).
+          content:
+            application/json:
+              schema:
+                type: object
+                additionalProperties: false
+                required: [effectiveAt]
+                properties:
+                  effectiveAt: {type: string, format: date-time}
         '401': {$ref: '#/components/responses/Error'}
         '403': {$ref: '#/components/responses/Error'}
         '404': {$ref: '#/components/responses/Error'}
@@ -1910,6 +1922,62 @@ paths:
         '403': {$ref: '#/components/responses/Error'}
         '404': {$ref: '#/components/responses/Error'}
         '503': {$ref: '#/components/responses/Error'}
+  /api/v1/users/{id}/pending-reset:
+    get:
+      tags: [user]
+      operationId: pendingResetOfUser
+      summary: The waiting second reset of a user (FR-IAM-009/4)
+      description: >-
+        For the user concerned or anyone who may manage the user (D-187); others get 404. pending is
+        null when no reset waits. Never contains the one-time password or its hash.
+      security:
+        - userSession: []
+      parameters:
+        - {name: id, in: path, required: true, schema: {type: string}}
+      responses:
+        '200':
+          description: The waiting reset, or null.
+          content:
+            application/json:
+              schema:
+                type: object
+                additionalProperties: false
+                required: [pending]
+                properties:
+                  pending:
+                    oneOf:
+                      - type: 'null'
+                      - type: object
+                        additionalProperties: false
+                        required: [id, kind, requestedAt, effectiveAt, requestedByName]
+                        properties:
+                          id: {type: string, format: uuid}
+                          kind: {type: string, enum: [password, factor]}
+                          requestedAt: {type: string, format: date-time}
+                          effectiveAt: {type: string, format: date-time}
+                          requestedByName: {type: [string, 'null']}
+        '401': {$ref: '#/components/responses/Error'}
+        '404': {$ref: '#/components/responses/Error'}
+        '503': {$ref: '#/components/responses/Error'}
+    delete:
+      tags: [user]
+      operationId: stopPendingResetOfUser
+      summary: Stop the waiting second reset of a user (FR-IAM-009/4)
+      description: >-
+        The user concerned or anyone who may manage the user; audited (user.pending_reset_stopped) and the
+        user and every owner are told. 409 not_waiting when none waits or it has already taken effect.
+      security:
+        - userSession: []
+      parameters:
+        - $ref: '#/components/parameters/Origin'
+        - {name: id, in: path, required: true, schema: {type: string}}
+      responses:
+        '204': {description: Stopped.}
+        '401': {$ref: '#/components/responses/Error'}
+        '403': {$ref: '#/components/responses/Error'}
+        '404': {$ref: '#/components/responses/Error'}
+        '409': {$ref: '#/components/responses/Error'}
+        '503': {$ref: '#/components/responses/Error'}
   /api/v1/users/{id}/password-reset:
     post:
       tags: [users]
@@ -1942,10 +2010,17 @@ paths:
               schema:
                 type: object
                 additionalProperties: false
-                required: [userId, temporaryPassword]
+                required: [userId, temporaryPassword, effectiveAt]
                 properties:
                   userId: {type: string, format: uuid}
                   temporaryPassword: {type: string}
+                  effectiveAt:
+                    type: [string, 'null']
+                    format: date-time
+                    description: >-
+                      null when the password works at once; else the time it starts to work, because the
+                      second factor was reset within 7 days (FR-IAM-009/4). 409 reset_waiting when another
+                      reset of the account already waits.
         '400': {$ref: '#/components/responses/Error'}
         '401': {$ref: '#/components/responses/Error'}
         '403': {$ref: '#/components/responses/Error'}

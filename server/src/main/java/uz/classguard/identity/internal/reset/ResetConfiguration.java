@@ -18,10 +18,20 @@ class ResetConfiguration {
         return new SecondFactorResetCheck(factors, Clock.systemUTC());
     }
 
+    /** FR-IAM-009/4: the second of a password and a factor reset within 7 days waits 24 hours. */
+    @Bean(destroyMethod = "close")
+    PendingResets pendingResets(Storage storage, AuditLog audit,
+            uz.classguard.identity.internal.signin.SecondFactors factors) {
+        return PendingResets.started(storage, audit, factors,
+                uz.classguard.identity.internal.users.UserReach::manageable, Clock.systemUTC());
+    }
+
+    /** Reaches only users the actor may manage (D-187). */
     @Bean
     PasswordResets passwordResets(Storage storage, AuditLog audit, PasswordHashing hashing, PasswordGate gate,
-            ResetFactorCheck factor, AuditStorageState storageState) {
-        return new PasswordResets(storage, audit, hashing, gate, factor, storageState, Clock.systemUTC());
+            ResetFactorCheck factor, AuditStorageState storageState, PendingResets pending) {
+        return new PasswordResets(storage, audit, hashing, gate, factor, storageState, Clock.systemUTC(),
+                uz.classguard.identity.internal.users.UserReach::manageable, pending::delayPassword);
     }
 
     @Bean

@@ -102,7 +102,9 @@ class PasswordResetsTest {
         verify(session).update(contains("password_change_required = true"), values.capture());
         String hash = (String) values.getValue()[0];
         assertThat(new PasswordHashing().matches(temporary, hash)).isTrue();
-        assertThat(values.getValue()[1]).isEqualTo(target);
+        // FR-IAM-009/4: the time of the reset is kept for a later factor reset.
+        assertThat(values.getValue()[1]).isEqualTo(NOW);
+        assertThat(values.getValue()[2]).isEqualTo(target);
         verify(session).update(contains("SET state = 'replaced'"), eq(NOW), eq(target));
         verify(session).update(contains("UPDATE app.user_session"), eq(NOW), eq(target));
         verify(session).update(contains("UPDATE app.user_known_browser"), eq(NOW), eq(target));

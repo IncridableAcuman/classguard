@@ -188,6 +188,10 @@ class At019CustomerRecordsTest {
                     + " VALUES (?, gen_random_uuid(), gen_random_uuid(), chr(36) || 'argon2id' || chr(36), " + NOW + ")",
             "INSERT INTO app.user_notice (organization_id, id, user_id, kind, details, created_at)"
                     + " VALUES (?, gen_random_uuid(), gen_random_uuid(), 'unusual_sign_in', '{}', " + NOW + ")",
+            // Waiting second reset (0061, FR-IAM-009/4).
+            "INSERT INTO app.pending_reset (organization_id, id, user_id, kind, requested_by, requested_at,"
+                    + " effective_at) VALUES (?, gen_random_uuid(), gen_random_uuid(), 'factor', gen_random_uuid(), "
+                    + NOW + ", " + NOW + " + interval '24 hours')",
             // E-mail verification (0058, D-243).
             "INSERT INTO app.email_verification (organization_id, user_id, code_hash, sent_at, expires_at)"
                     + " VALUES (?, gen_random_uuid(), '" + "a".repeat(64) + "', " + NOW + ", " + NOW

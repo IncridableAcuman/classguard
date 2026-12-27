@@ -62,6 +62,8 @@ public final class SecondFactorReset {
 
     /** Thrown by a {@link Delay} when another reset of the account already waits. */
     public static final class Waiting extends RuntimeException {
+        private static final long serialVersionUID = 1L;
+
         public Waiting() {
             super("a reset already waits", null, false, false);
         }

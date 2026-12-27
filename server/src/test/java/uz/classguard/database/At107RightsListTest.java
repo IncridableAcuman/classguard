@@ -79,6 +79,7 @@ class At107RightsListTest {
                         "app.siem_setting " + ORG,
                         "app.email_message " + ORG,
                         "app.email_verification " + ORG,
+                        "app.pending_reset " + ORG,
                         "app.report_schedule " + ORG,
                         "app.report_run " + ORG,
                         "app.organization_daily_statistic " + ORG,
@@ -191,6 +192,7 @@ class At107RightsListTest {
                         "app.siem_setting classguard_app INSERT,SELECT",
                         "app.email_message classguard_app DELETE,INSERT,SELECT",
                         "app.email_verification classguard_app DELETE,INSERT,SELECT",
+                        "app.pending_reset classguard_app INSERT,SELECT",
                         // Map section 15 (0041): report schedules and their stored runs.
                         "app.report_schedule classguard_app DELETE,INSERT,SELECT",
                         "app.report_run classguard_app DELETE,INSERT,SELECT",
@@ -338,6 +340,7 @@ class At107RightsListTest {
                                 + "password_key_id,password_sealed,port,revision,security,username",
                         "app.email_message classguard_app UPDATE attempts,failure,finished_at,next_attempt_at,state",
                         "app.email_verification classguard_app UPDATE failures",
+                        "app.pending_reset classguard_app UPDATE finished_at,finished_by_name,password_hash,state",
                         "app.api_token classguard_app UPDATE last_used_at,revoked_at,revoked_by_name",
                         "app.webhook_endpoint classguard_app UPDATE changed_at,enabled,events,failures_in_row,"
                                 + "last_failure,last_failure_at,last_success_at,name,revision,secret_version,url",
@@ -398,7 +401,7 @@ class At107RightsListTest {
                         "app.sign_in_failure classguard_app UPDATE state",
                         "app.sign_in_serial classguard_app UPDATE singleton",
                         "app.telemetry_hour classguard_app UPDATE count",
-                        "app.user_account classguard_app UPDATE custom_role_id,disabled_at,email_verified_at,factor_reset_at,job_title,name,password_change_required,password_hash,revision,role,scope,state,work_phone",
+                        "app.user_account classguard_app UPDATE custom_role_id,disabled_at,email_verified_at,factor_reset_at,job_title,name,password_change_required,password_hash,password_reset_at,revision,role,scope,state,work_phone",
                         "app.custom_role classguard_app UPDATE name,permissions,revision",
                         "app.user_known_browser classguard_app UPDATE end_reason,ended_at",
                         "app.user_session classguard_app UPDATE end_reason,ended_at,last_activity_at,"

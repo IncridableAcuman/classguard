@@ -171,19 +171,23 @@ public final class PendingResets implements AutoCloseable {
 
     // ---------------------------------------------------------------- seeing and stopping
 
-    /** The waiting reset of a user, for the user or anyone who may manage the user; empty also for no access. */
-    public Optional<Pending> waiting(ConsolePrincipal actor, UUID user) {
+    /**
+     * The waiting reset of a user, for the user or anyone who may manage the user: empty when the actor may not see
+     * the user (answered like an unknown one), else the reset or null when none waits.
+     */
+    public Optional<Optional<Pending>> waiting(ConsolePrincipal actor, UUID user) {
         if (actor.organization() == null) {
             return Optional.empty();
         }
         return storage.inOrganization(actor.organization(), Access.READ_ONLY, s -> {
-            if (!allowed(s, actor, user)) {
-                return Optional.<Pending>empty();
+            if (s.queryOne("SELECT 1 AS one FROM app.user_account WHERE id = ?", user).isEmpty()
+                    || !allowed(s, actor, user)) {
+                return Optional.<Optional<Pending>>empty();
             }
-            return s.queryOne("SELECT id, kind, requested_at, effective_at, requested_by_name FROM app.pending_reset"
-                    + " WHERE user_id = ? AND state = 'waiting'", user).map(r -> new Pending(r.getUuid("id"),
-                            r.getString("kind"), r.getInstant("requested_at"), r.getInstant("effective_at"),
-                            r.getString("requested_by_name")));
+            return Optional.of(s.queryOne("SELECT id, kind, requested_at, effective_at, requested_by_name"
+                    + " FROM app.pending_reset WHERE user_id = ? AND state = 'waiting'", user).map(r -> new Pending(
+                            r.getUuid("id"), r.getString("kind"), r.getInstant("requested_at"),
+                            r.getInstant("effective_at"), r.getString("requested_by_name"))));
         });
     }
 

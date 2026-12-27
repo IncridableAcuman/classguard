@@ -162,6 +162,9 @@ class RouteRulesTest {
             Map.entry("POST /api/v1/me/factor/recovery-codes", "SESSION+V"),
             Map.entry("POST /api/v1/users/{id}/factor-reset", "user.manage+V"),
             // D-182: security notices.
+            // FR-IAM-009/4: a waiting second reset, for the user concerned or user.manage.
+            Map.entry("GET /api/v1/users/{id}/pending-reset", "SESSION"),
+            Map.entry("DELETE /api/v1/users/{id}/pending-reset", "SESSION"),
             Map.entry("GET /api/v1/me/email-verification", "SESSION"),
             Map.entry("POST /api/v1/me/email-verification", "SESSION"),
             Map.entry("POST /api/v1/me/email-verification/confirm", "SESSION"),

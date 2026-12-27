@@ -172,6 +172,12 @@ class FactorController {
             case SecondFactorReset.Result.OwnAccount o -> ResponseEntity.status(HttpStatus.CONFLICT).body(
                     new ApiError("state_conflict", "The own second factor cannot be reset here.", null,
                             RequestNumber.current()));
+            // FR-IAM-009/4: the password was reset within 7 days; the factor reset waits.
+            case SecondFactorReset.Result.Delayed d -> ResponseEntity.accepted()
+                    .body(Map.of("effectiveAt", d.effectiveAt().toString()));
+            case SecondFactorReset.Result.ResetWaiting w -> ResponseEntity.status(HttpStatus.CONFLICT).body(
+                    new ApiError("reset_waiting", "Another reset of this account waits; stop it or wait until it"
+                            + " takes effect.", null, RequestNumber.current()));
         };
     }
 

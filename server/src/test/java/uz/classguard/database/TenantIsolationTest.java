@@ -142,6 +142,10 @@ class TenantIsolationTest {
                     + " INSERT INTO app.email_message (organization_id, id, reason, recipient, subject, body,"
                     + " created_at, state, next_attempt_at) VALUES (" + id + ", gen_random_uuid(), 'test',"
                     + " 'u@example.org', 'S', 'B', now(), 'queued', now());"
+                    // Waiting second reset (0061, FR-IAM-009/4) of a user of the organization.
+                    + " INSERT INTO app.pending_reset (organization_id, id, user_id, kind, requested_by,"
+                    + " requested_at, effective_at) SELECT organization_id, gen_random_uuid(), id, 'factor', id, now(),"
+                    + " now() + interval '24 hours' FROM app.user_account WHERE organization_id = " + id + " LIMIT 1;"
                     // E-mail verification (0058, D-243): a code of a user of the organization.
                     + " INSERT INTO app.email_verification (organization_id, user_id, code_hash, sent_at, expires_at)"
                     + " SELECT organization_id, id, repeat('a', 64), now(), now() + interval '15 minutes'"

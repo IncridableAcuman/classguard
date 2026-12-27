@@ -123,6 +123,8 @@ class PasswordResetController {
                 Map<String, Object> answer = new LinkedHashMap<>();
                 answer.put("userId", started.user().toString());
                 answer.put("temporaryPassword", started.temporaryPassword());
+                // FR-IAM-009/4: null when it works at once, else the time it starts to work.
+                answer.put("effectiveAt", started.effectiveAt() == null ? null : started.effectiveAt().toString());
                 yield ResponseEntity.status(HttpStatus.CREATED).header(HttpHeaders.CACHE_CONTROL, "no-store")
                         .body(answer);
             }
@@ -131,6 +133,8 @@ class PasswordResetController {
             case PasswordResets.Start.NotFound n -> error(HttpStatus.NOT_FOUND, "not_found", "Not found.", null);
             case PasswordResets.Start.OwnAccount o -> error(HttpStatus.CONFLICT, "state_conflict",
                     "The own password cannot be reset here.", null);
+            case PasswordResets.Start.ResetWaiting w -> error(HttpStatus.CONFLICT, "reset_waiting",
+                    "Another reset of this account waits; stop it or wait until it takes effect.", null);
         };
     }
 
