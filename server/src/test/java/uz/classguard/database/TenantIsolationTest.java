@@ -146,6 +146,11 @@ class TenantIsolationTest {
                     + " INSERT INTO app.pending_reset (organization_id, id, user_id, kind, requested_by,"
                     + " requested_at, effective_at) SELECT organization_id, gen_random_uuid(), id, 'factor', id, now(),"
                     + " now() + interval '24 hours' FROM app.user_account WHERE organization_id = " + id + " LIMIT 1;"
+                    // Access recovery by the Platform Operator (0062, D-247) for a user of the organization.
+                    + " INSERT INTO app.access_recovery (organization_id, id, user_id, lost, code_hash, contact,"
+                    + " contact_note, started_by, started_at, wait_hours, wait_from, checked_at) SELECT organization_id,"
+                    + " gen_random_uuid(), id, 'password', 'h', 'phone', 'called', id, now(), 24, now(), now()"
+                    + " FROM app.user_account WHERE organization_id = " + id + " LIMIT 1;"
                     // E-mail verification (0058, D-243): a code of a user of the organization.
                     + " INSERT INTO app.email_verification (organization_id, user_id, code_hash, sent_at, expires_at)"
                     + " SELECT organization_id, id, repeat('a', 64), now(), now() + interval '15 minutes'"
