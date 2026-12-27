@@ -13,6 +13,12 @@
   over it keeps the device and its key (the launcher then prefers it to an older self-updated version, map 6.10). Removing it stops and removes the service and the
   browser policies; the data folder with the device key stays, so a reinstallation is the same device.
   ROOMCODE is hidden from the installer log (MsiHiddenProperties, HideTarget).
+
+  Removal of an enrolled computer needs the one-time removal code from the device page of the console (map 6.15,
+  D-267); without it, or with a wrong or expired code, the removal is rolled back and the agent keeps running:
+    msiexec /x ClassGuardAgent.msi /qn REMOVALCODE=XXXX-XXXX-XXXX
+  The "Uninstall" button of Windows settings is hidden (ARPNOREMOVE): it cannot ask for the code. REMOVALCODE is
+  hidden from the installer log like ROOMCODE.
 -->
 <Wix xmlns="http://schemas.microsoft.com/wix/2006/wi">
   <Product Id="*" Name="ClassGuard Agent" Language="1033" Version="$(var.Version)" Manufacturer="ClassGuard"
@@ -24,8 +30,10 @@
     <Property Id="SERVER" Value="$(var.Server)" />
     <Property Id="ROOMCODE" />
     <Property Id="ADDRESS" />
-    <Property Id="MsiHiddenProperties" Value="ROOMCODE" />
+    <Property Id="REMOVALCODE" />
+    <Property Id="MsiHiddenProperties" Value="ROOMCODE;REMOVALCODE" />
     <Property Id="ARPNOMODIFY" Value="1" />
+    <Property Id="ARPNOREMOVE" Value="1" />
 
     <Upgrade Id="3e0b6a3c-5d7e-4c1e-9a44-6f2f1d8b9c21">
       <UpgradeVersion Minimum="0.0.1" Maximum="$(var.Version)" IncludeMinimum="yes" IncludeMaximum="no"
@@ -64,13 +72,19 @@
                   ExeCommand="stop" />
     <CustomAction Id="SetupAgent" FileKey="AgentExe" Execute="deferred" Impersonate="no" Return="check" HideTarget="yes"
                   ExeCommand="setup -server &quot;[SERVER]&quot; -room-code &quot;[ROOMCODE]&quot; -address &quot;[ADDRESS]&quot;" />
-    <CustomAction Id="RemoveAgent" FileKey="AgentExe" Execute="deferred" Impersonate="no" Return="ignore"
-                  ExeCommand="uninstall" />
+    <!-- Refuses without the removal code (D-267): Return="check" rolls the whole removal back. -->
+    <CustomAction Id="RemoveAgent" FileKey="AgentExe" Execute="deferred" Impersonate="no" Return="check" HideTarget="yes"
+                  ExeCommand="uninstall -code &quot;[REMOVALCODE]&quot;" />
 
     <InstallExecuteSequence>
       <RemoveExistingProducts After="InstallFinalize" />
-      <Custom Action="StopService" Before="InstallFiles">Installed OR OLDERFOUND</Custom>
-      <Custom Action="RemoveAgent" Before="RemoveFiles">REMOVE~="ALL" AND NOT UPGRADINGPRODUCTCODE</Custom>
+      <!-- After=, never Before=: wixl numbers a Before= action 1, 2, ..., ahead of InstallInitialize, where a deferred
+           action fails (error 2762) and the whole package with it. StopService runs on a repair and in the newer package
+           of an upgrade, never on a removal: RemoveAgent stops the service only once the code is accepted, and the older
+           package, removed after the newer one started the service (RemoveExistingProducts after InstallFinalize, the
+           same component GUIDs keep the files), must leave it running. -->
+      <Custom Action="StopService" After="InstallInitialize">(Installed AND NOT REMOVE~="ALL") OR OLDERFOUND</Custom>
+      <Custom Action="RemoveAgent" After="ProcessComponents">REMOVE~="ALL" AND NOT UPGRADINGPRODUCTCODE</Custom>
       <Custom Action="SetupAgent" After="InstallFiles">NOT REMOVE~="ALL"</Custom>
     </InstallExecuteSequence>
   </Product>

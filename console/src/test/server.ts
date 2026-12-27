@@ -36,6 +36,8 @@ const PATTERN_DEFAULTS: [RegExp, Answer][] = [
   // FR-IAM-009/4: no second reset waits.
   [/^GET \/api\/v1\/users\/[^/]+\/pending-reset$/, { status: 200, body: { pending: null } }],
   [/^GET \/api\/v1\/devices\/[^/]+\/setting-results$/, { status: 200, body: { items: [] } }],
+  // Map 6.15 (D-267): no removal code open.
+  [/^GET \/api\/v1\/devices\/[^/]+\/removal-code$/, { status: 200, body: { open: false, expiresAt: null, createdAt: null, createdByName: null } }],
   [/^GET \/api\/v1\/policies\/[^/]+\/results$/, { status: 200, body: { currentVersion: 1, items: [], nextCursor: null } }],
 ];
 

@@ -1,10 +1,16 @@
 #!/bin/sh
-# Removal ends the rules with the agent: the browser policies it wrote and its service go (as the MSI does).
+# Removal ends the rules with the agent: the browser policies it wrote and its service go (as the MSI does). An
+# enrolled computer is removed only with the one-time removal code from the device page of the console (map 6.15,
+# D-267): sudo CLASSGUARD_REMOVAL_CODE=XXXX-XXXX-XXXX apt remove classguard-agent. Without it, or with a wrong or
+# expired code, this script fails and the package and the running agent stay.
 # An upgrade only stops the service; postinst starts the new version.
 set -e
 case "$1" in
     remove|deconfigure)
-        /opt/classguard/classguard-agent uninstall || true ;;
+        if ! printf '%s\n' "${CLASSGUARD_REMOVAL_CODE:-}" | /opt/classguard/classguard-agent uninstall -code-file -; then
+            echo "ClassGuard Agent was not removed. Run: sudo CLASSGUARD_REMOVAL_CODE=<removal code from the console> apt remove classguard-agent" >&2
+            exit 1
+        fi ;;
     upgrade|failed-upgrade)
         systemctl stop classguard-agent.service 2>/dev/null || true ;;
 esac

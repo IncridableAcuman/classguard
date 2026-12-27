@@ -179,6 +179,8 @@ type BeatAnswer struct {
 	Tasks           []json.RawMessage `json:"tasks"`
 	PolicyChanged   bool              `json:"policyChanged"`
 	Update          *UpdateOffer      `json:"update,omitempty"` // map 6.10: a release for this computer
+	// RemovalPermit allows removing the agent with a removal code (map 6.15, D-267); signed like a task.
+	RemovalPermit *SignedTask `json:"removalPermit,omitempty"`
 }
 
 // Renewal is the body of POST /agent/v1/credential (FR-AGENT-004).

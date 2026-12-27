@@ -43,6 +43,7 @@ import (
 	"uz.classguard/agent/internal/enforce"
 	"uz.classguard/agent/internal/inventory"
 	"uz.classguard/agent/internal/metrics"
+	"uz.classguard/agent/internal/removal"
 	"uz.classguard/agent/internal/renew"
 	"uz.classguard/agent/internal/rules"
 	"uz.classguard/agent/internal/settings"
@@ -81,6 +82,10 @@ func main() {
 		// Before a new version replaces the program (the MSI runs it).
 		err = winsvc.Stop()
 	case "uninstall":
+		// Map 6.15 (D-267): an enrolled computer is removed only with the removal code from the console.
+		if err = allowRemoval(os.Args[2:]); err != nil {
+			break
+		}
 		// The rules end with the agent: the browser policies it wrote are removed.
 		if _, e := enforce.Default().Apply(enforce.Build(nil)); e != nil {
 			fmt.Fprintln(os.Stderr, "classguard-agent: browser policies not removed:", e)
@@ -489,6 +494,7 @@ func prepare(dir string, log *slog.Logger) (*agent, error) {
 		Keys: func() (rules.Keys, error) { return rules.LoadKeys(dir) }}
 	a.beat = &beat.Loop{Sender: c, Log: log, Refused: a.renew.Refused, Answered: func(answer client.BeatAnswer) {
 		a.renew.Accepted()
+		keepRemovalPermit(dir, answer.RemovalPermit, s.DeviceID, log)
 		if answer.PolicyChanged && a.rules != nil {
 			a.rules.Refresh()
 		}
@@ -639,6 +645,49 @@ func setup(args []string) error {
 	return winsvc.Setup(exe, dir)
 }
 
+// allowRemoval checks the removal code (-code CODE or -code-file FILE|-) against the permit the server sent this
+// computer (map 6.15, D-267). A computer that is not enrolled needs no code.
+func allowRemoval(args []string) error {
+	fs := flag.NewFlagSet("uninstall", flag.ContinueOnError)
+	dir := fs.String("data", state.DefaultDir, "data directory")
+	code := fs.String("code", "", "removal code from the device page of the console")
+	codeFile := fs.String("code-file", "", `file with the removal code, or "-" for standard input`)
+	if err := fs.Parse(args); err != nil {
+		return err
+	}
+	if _, err := os.Stat(*dir); errors.Is(err, os.ErrNotExist) {
+		return nil // never enrolled here
+	}
+	if err := state.Prepare(*dir); err != nil {
+		return fmt.Errorf("data directory: %w", err)
+	}
+	defer closeDir(*dir)
+	s, err := state.Load(*dir)
+	if errors.Is(err, state.ErrNotEnrolled) {
+		return nil
+	}
+	if err != nil {
+		return fmt.Errorf("state: %w", err)
+	}
+	value := *code
+	if *codeFile != "" {
+		if value, err = readToken(*codeFile); err != nil {
+			return err
+		}
+	}
+	if strings.TrimSpace(value) == "" {
+		return errors.New("removal needs the removal code from the device page of the console (-code)")
+	}
+	keys, err := rules.LoadKeys(*dir)
+	if err != nil {
+		return fmt.Errorf("removal refused: no rules key to check the code: %w", err)
+	}
+	if err := removal.Check(*dir, keys, s.DeviceID, value, time.Now()); err != nil {
+		return fmt.Errorf("removal refused: %w", err)
+	}
+	return nil
+}
+
 func closeDir(dir string) {
 	if err := state.Close(dir); err != nil {
 		fmt.Fprintln(os.Stderr, "classguard-agent: could not close the data directory:", err)
@@ -683,4 +732,21 @@ func (r releases) ReleasePackage(ctx context.Context, id string, w io.Writer, li
 
 func (r releases) SendUpdateResult(ctx context.Context, id string, res update.Result) error {
 	return r.c.SendUpdateResult(ctx, id, client.UpdateResult{Result: res.Result, Reason: res.Reason, Version: res.Version})
+}
+
+// keepRemovalPermit keeps the removal permit of a heartbeat answer on disk, or removes the kept one when the answer
+// has none (map 6.15, D-267).
+func keepRemovalPermit(dir string, p *client.SignedTask, deviceID string, log *slog.Logger) {
+	var signed *removal.Signed
+	if p != nil {
+		signed = &removal.Signed{Document: p.Document, Signature: p.Signature, KeyID: p.KeyID}
+	}
+	keys, err := rules.LoadKeys(dir)
+	if err != nil && signed != nil {
+		log.Warn("removal permit not kept: no rules key", "error", err)
+		return
+	}
+	if err := removal.Keep(dir, signed, keys, deviceID); err != nil {
+		log.Warn("removal permit not kept", "error", err)
+	}
 }

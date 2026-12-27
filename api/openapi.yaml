@@ -178,6 +178,20 @@ paths:
                     properties:
                       releaseId: {type: string, format: uuid}
                       version: {type: string}
+                  removalPermit:
+                    type: object
+                    additionalProperties: false
+                    required: [document, signature, keyId]
+                    description: >-
+                      Map 6.15 (D-267): while a removal code of the device is open. document is the base64 of the
+                      exact signed JSON {purpose: removal-permit, format: 1, deviceId, codeHash (SHA-256 hex of
+                      "<device id>:<code>" with the code in capitals without dashes), issuedAt, expiresAt}; signature
+                      the Ed25519 signature with the rules key keyId. The agent keeps it and lets itself be removed
+                      only with that code until expiresAt; an answer without it removes the kept permit.
+                    properties:
+                      document: {type: string, contentEncoding: base64}
+                      signature: {type: string, contentEncoding: base64}
+                      keyId: {type: string}
         '400': {$ref: '#/components/responses/Error'}
         '401': {$ref: '#/components/responses/Error'}
         '403': {$ref: '#/components/responses/Error'}
@@ -5210,6 +5224,78 @@ paths:
         '403': {$ref: '#/components/responses/Error'}
         '404': {$ref: '#/components/responses/Error'}
         '409': {$ref: '#/components/responses/Error'}
+        '503': {$ref: '#/components/responses/Error'}
+  /api/v1/devices/{id}/removal-code:
+    parameters:
+      - {name: id, in: path, required: true, schema: {type: string, format: uuid}}
+    get:
+      tags: [devices]
+      operationId: getDeviceRemovalCode
+      summary: Whether a removal code of the agent is open (map 6.15, D-267)
+      description: device.manage and a scope that reaches the device (404 otherwise). Never the code itself.
+      security:
+        - userSession: []
+      responses:
+        '200':
+          description: The state.
+          content:
+            application/json:
+              schema:
+                type: object
+                additionalProperties: false
+                required: [open, expiresAt, createdAt, createdByName]
+                properties:
+                  open: {type: boolean}
+                  expiresAt: {type: [string, 'null'], format: date-time}
+                  createdAt: {type: [string, 'null'], format: date-time}
+                  createdByName: {type: [string, 'null']}
+        '401': {$ref: '#/components/responses/Error'}
+        '403': {$ref: '#/components/responses/Error'}
+        '404': {$ref: '#/components/responses/Error'}
+    post:
+      tags: [devices]
+      operationId: createDeviceRemovalCode
+      summary: Create the one-time code that allows removing the agent (map 6.15, D-267); audit device.removal_code_created
+      description: >-
+        device.manage and V. Twelve characters A-Z and 2-7 (60 random bits), shown as XXXX-XXXX-XXXX only in this
+        answer (Cache-Control no-store) and stored as the SHA-256 of "<device id>:<code>"; open for 24 hours; a new
+        code replaces the earlier one. The computer gets a signed permit with its next heartbeat; removal then needs
+        msiexec /x <msi> REMOVALCODE=<code> on Windows or sudo CLASSGUARD_REMOVAL_CODE=<code> apt remove
+        classguard-agent on Linux. 409 state_conflict for a revoked or retired device; 409 rules_key_missing while
+        the server has no rules signing key.
+      security:
+        - userSession: []
+      responses:
+        '201':
+          description: The code, shown once.
+          headers:
+            Cache-Control: {schema: {type: string, const: no-store}}
+          content:
+            application/json:
+              schema:
+                type: object
+                additionalProperties: false
+                required: [code, expiresAt]
+                properties:
+                  code: {type: string, pattern: '^[A-Z2-7]{4}-[A-Z2-7]{4}-[A-Z2-7]{4}$'}
+                  expiresAt: {type: string, format: date-time}
+        '401': {$ref: '#/components/responses/Error'}
+        '403': {$ref: '#/components/responses/Error'}
+        '404': {$ref: '#/components/responses/Error'}
+        '409': {$ref: '#/components/responses/Error'}
+        '503': {$ref: '#/components/responses/Error'}
+    delete:
+      tags: [devices]
+      operationId: cancelDeviceRemovalCode
+      summary: Cancel an open removal code; audit device.removal_code_cancelled
+      description: device.manage. The computer drops its permit with the next heartbeat. Without an open code nothing changes.
+      security:
+        - userSession: []
+      responses:
+        '204': {description: Cancelled.}
+        '401': {$ref: '#/components/responses/Error'}
+        '403': {$ref: '#/components/responses/Error'}
+        '404': {$ref: '#/components/responses/Error'}
         '503': {$ref: '#/components/responses/Error'}
   /api/v1/devices/{id}/revoke:
     post:

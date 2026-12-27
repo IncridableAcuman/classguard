@@ -15,6 +15,7 @@ import org.springframework.web.bind.annotation.RequestBody;
 import org.springframework.web.bind.annotation.RestController;
 import uz.classguard.device.internal.AgentReleases;
 import uz.classguard.device.internal.DeviceHeartbeat;
+import uz.classguard.device.internal.DeviceRemovalCodes;
 import uz.classguard.platform.api.ApiError;
 import uz.classguard.platform.api.DeviceKeys;
 import uz.classguard.platform.api.RequestNumber;
@@ -22,8 +23,9 @@ import uz.classguard.platform.api.RequestNumber;
 /**
  * {@code POST /agent/v1/heartbeat} (SRS §6.3, FR-MON-001; C-5a). The device is known only from the key of the TLS
  * connection. Answers: 200 {@code serverTime}, {@code intervalSeconds}, {@code tasks} (empty until FR-AGENT-006),
- * {@code policyChanged} (false until C-4); 401 {@code credential_refused}, always the same body; 403
- * {@code organization_suspended}; 422 {@code invalid_value} with the field; 400 {@code malformed}.
+ * {@code policyChanged} (false until C-4), {@code removalPermit} while a removal code is open (map 6.15, D-267);
+ * 401 {@code credential_refused}, always the same body; 403 {@code organization_suspended}; 422
+ * {@code invalid_value} with the field; 400 {@code malformed}.
  */
 @RestController
 class AgentHeartbeatController {
@@ -43,10 +45,12 @@ class AgentHeartbeatController {
 
     private final DeviceHeartbeat heartbeat;
     private final AgentReleases releases;
+    private final DeviceRemovalCodes removalCodes;
 
-    AgentHeartbeatController(DeviceHeartbeat heartbeat, AgentReleases releases) {
+    AgentHeartbeatController(DeviceHeartbeat heartbeat, AgentReleases releases, DeviceRemovalCodes removalCodes) {
         this.heartbeat = heartbeat;
         this.releases = releases;
+        this.removalCodes = removalCodes;
     }
 
     @PostMapping(path = "/agent/v1/heartbeat", consumes = MediaType.APPLICATION_JSON_VALUE,
@@ -74,6 +78,9 @@ class AgentHeartbeatController {
                 if (!a.suspectedCopy()) {
                     releases.offer(a.deviceId(), body.platform(), body.agentVersion()).ifPresent(offer -> answer.put(
                             "update", Map.of("releaseId", offer.releaseId().toString(), "version", offer.version())));
+                }
+                if (a.removal() != null) {
+                    removalCodes.permit(a.deviceId(), a.removal()).ifPresent(p -> answer.put("removalPermit", p));
                 }
                 yield ResponseEntity.ok().cacheControl(CacheControl.noStore()).body(answer);
             }

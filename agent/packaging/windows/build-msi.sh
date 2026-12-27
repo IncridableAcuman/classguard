@@ -77,10 +77,13 @@ cp "$ca" "$stage/server-ca.pem"
 cp "$rules_key" "$stage/rules-key.pem"
 "$wixl" --arch x64 -D Version="$version" -D Server="$server" -D Stage="$stage" -o "$out" "$here/classguard-agent.wxs"
 # wixl ignores HideTarget: set msidbCustomActionTypeHideTarget (8192) on SetupAgent, whose command line carries the
-# room code, so that it never reaches an installer log (3090 = exe in a file, deferred, as LocalSystem).
+# room code (and on RemoveAgent below), so that it never reaches an installer log (3090 = exe in a file, deferred, as LocalSystem).
 msibuild="${MSIBUILD:-$(dirname "$(command -v "$wixl")")/msibuild}"
 msiinfo="${MSIINFO:-$(dirname "$(command -v "$wixl")")/msiinfo}"
-"$msibuild" "$out" -q "UPDATE CustomAction SET Type = 11282 WHERE Action = 'SetupAgent' AND Type = 3090"
-"$msiinfo" export "$out" CustomAction | grep -q $'^SetupAgent\t11282\t' \
-    || { echo "SetupAgent is not hidden from the installer log" >&2; rm -f "$out"; exit 1; }
+# RemoveAgent carries the removal code (map 6.15, D-267) the same way.
+for action in SetupAgent RemoveAgent; do
+    "$msibuild" "$out" -q "UPDATE CustomAction SET Type = 11282 WHERE Action = '$action' AND Type = 3090"
+    "$msiinfo" export "$out" CustomAction | grep -q "^$action"$'\t11282\t' \
+        || { echo "$action is not hidden from the installer log" >&2; rm -f "$out"; exit 1; }
+done
 echo "built $out (version $version, server $server, update keys: ${update_key:+primary}${reserve_key:+ reserve}${no_update:+none}; not signed)"

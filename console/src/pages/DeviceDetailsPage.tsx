@@ -26,6 +26,7 @@ import { InventorySection } from './InventorySection';
 import { MetricsSection } from './MetricsSection';
 import { SoftwareSection } from './SoftwareSection';
 import { RemoteActionsSection } from './RemoteActionsSection';
+import { RemovalCodeSection } from './RemovalCodeSection';
 import { useFeature } from '../components/ServiceState';
 import { Alert } from '../components/ui/alert';
 import { Badge } from '../components/ui/badge';
@@ -245,6 +246,9 @@ export function DeviceDetailsPage() {
       {remoteActions && (
         <RemoteActionsSection deviceId={d.id} deviceName={d.name} manage={can('device.manage')}
           active={d.state === 'active' && !d.suspectedCopy} />
+      )}
+      {manage && d.state !== 'revoked' && d.state !== 'retired' && (
+        <RemovalCodeSection deviceId={d.id} canCreate={manage} />
       )}
       <DeviceHistory deviceId={d.id} version={historyVersion} />
       {can('policy.read') && <EffectiveRulesSection deviceId={d.id} />}

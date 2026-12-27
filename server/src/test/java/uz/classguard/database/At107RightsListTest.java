@@ -343,7 +343,8 @@ class At107RightsListTest {
                         // FR-DEV-003 (0038): the heartbeat counter, start identifier and the copy mark.
                         "app.device classguard_app UPDATE activated_at,agent_version,applied_rules_at,"
                                 + "applied_rules_checksum,heartbeat_counter,heartbeat_start_id,last_seen_at,os_version,"
-                                + "ownership,removal_confirmed,retired_at,retirement_requested_at,revision,revoked_at,"
+                                + "ownership,removal_code_created_at,removal_code_created_by,removal_code_expires_at,"
+                                + "removal_code_hash,removal_confirmed,retired_at,retirement_requested_at,revision,revoked_at,"
                                 + "session_account,session_account_admin,state,suspected_copy,tags",
                         "app.device_credential classguard_app UPDATE end_reason,ended_at,first_used_at",
                         // FR-INV-001 (0031): the latest inventory of a device.

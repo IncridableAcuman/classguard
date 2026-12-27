@@ -104,11 +104,16 @@ public class DeviceHeartbeat {
          * and whether it is a suspected copy (which gets no agent update either, map 6.10).
          */
         record Accepted(UUID deviceId, Instant serverTime, Duration interval, boolean activated, boolean policyChanged,
-                boolean suspectedCopy) implements Outcome {
+                boolean suspectedCopy, DeviceRemovalCodes.Open removal) implements Outcome {
 
             public Accepted(UUID deviceId, Instant serverTime, Duration interval, boolean activated,
                     boolean policyChanged) {
-                this(deviceId, serverTime, interval, activated, policyChanged, false);
+                this(deviceId, serverTime, interval, activated, policyChanged, false, null);
+            }
+
+            public Accepted(UUID deviceId, Instant serverTime, Duration interval, boolean activated,
+                    boolean policyChanged, boolean suspectedCopy) {
+                this(deviceId, serverTime, interval, activated, policyChanged, suspectedCopy, null);
             }
         }
 
@@ -179,8 +184,8 @@ public class DeviceHeartbeat {
         if (!"active".equals(organizationState)) {
             return new Outcome.Suspended();
         }
-        Optional<Row> locked = s.queryOne("SELECT name, state, suspected_copy, heartbeat_counter FROM app.device"
-                + " WHERE id = ? FOR UPDATE", device);
+        Optional<Row> locked = s.queryOne("SELECT name, state, suspected_copy, heartbeat_counter,"
+                + " removal_code_hash, removal_code_expires_at FROM app.device WHERE id = ? FOR UPDATE", device);
         if (locked.isEmpty() || !LIVE.contains(locked.get().getString("state"))) {
             return new Outcome.Refused();
         }
@@ -248,7 +253,11 @@ public class DeviceHeartbeat {
         // A suspected copy gets no new policy (FR-DEV-003 alternative flow).
         boolean changed = !copy && rules.current(s, organization, device)
                 .map(current -> !current.equals(beat.policyChecksum())).orElse(false);
-        return new Outcome.Accepted(device, now, INTERVAL, activate, changed, copy);
+        // Map 6.15 (D-267): an open removal code reaches the agent with every answer until it expires or is cancelled.
+        Instant removalEnds = locked.get().getInstant("removal_code_expires_at");
+        DeviceRemovalCodes.Open removal = removalEnds != null && removalEnds.isAfter(now)
+                ? new DeviceRemovalCodes.Open(locked.get().getString("removal_code_hash"), removalEnds) : null;
+        return new Outcome.Accepted(device, now, INTERVAL, activate, changed, copy, removal);
     }
 
     /** FR-DEV-003 main flow 3 and 4: the mark, its history entry and its audit record. */
