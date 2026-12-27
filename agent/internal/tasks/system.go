@@ -23,6 +23,8 @@ type System struct {
 	Server  string
 	Address string
 	Version string
+	// Inventory sends the inventory report now (task kind inventory); nil fails such a task.
+	Inventory func(ctx context.Context) error
 	// run is replaced in tests.
 	run func(ctx context.Context, program string, args ...string) (string, error)
 }
@@ -40,6 +42,14 @@ func (s *System) Run(ctx context.Context, kind, command string) (string, error) 
 		return "", s.signOut(ctx)
 	case "diagnose":
 		return s.diagnose(ctx), nil
+	case "inventory":
+		if s.Inventory == nil {
+			return "", errors.New("inventory reporting is not running")
+		}
+		if err := s.Inventory(ctx); err != nil {
+			return "", fmt.Errorf("inventory not sent: %w", err)
+		}
+		return "", nil
 	case "command":
 		if command == "disk_space" {
 			return s.disks(ctx)

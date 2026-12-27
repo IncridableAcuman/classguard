@@ -687,6 +687,14 @@ Built on 2026-12-27. Not yet accepted by the Product Owner.
 |---|---|---|---|---|
 | D-238 | How are the device export (FR-ADM-003) and the device counts of the organizations list built? | **`GET /api/v1/device-export`** (`data.export`, and `device.read` in the handler) writes every device the list filters find, within the reader's reach (D-186), in the list's order, as CSV (UTF-8 with byte order mark; id, name, system, system version, state, connection, last seen, agent version, ownership, branch, room); formula-like values get an apostrophe (AC-14.3); no devices give the heading line; recorded as `device.exported` with the filters and the row count in the same transaction. The Devices page has "Export CSV" with the current filters. The operator's organizations list shows the devices that are not retired, counted in each organization's own context like the operations view (D-222) | At most 50,000 devices per file, more is 422 `export_too_large` (as the audit export); one transaction per listed organization for the counts (a page is at most 50) | `PROPOSED` |
 
+### 1.52 Map 20: protection state, missing updates and inventory on request
+
+Built on 2026-12-27 (change file 0056). Not yet accepted by the Product Owner.
+
+| ID | Question | Decision | Conditions | Status |
+|---|---|---|---|---|
+| D-239 | How are basic health (FR-INV-002), missing OS updates (FR-INV-004) and the inventory on request (FR-INV-001) built? | **As an optional `protection` part of the inventory report and a new task kind `inventory`.** The agent reads disk encryption, firewall and screen lock as on, off or unknown with a reason, and the number of missing system updates with the time of the search; a false "on" is never reported. Windows: BitLocker `ProtectionStatus` of the system drive, `Enabled` of all three firewall profiles (on only when all are on), screen lock on only when the machine inactivity policy locks it, otherwise unknown "can be changed by the user"; updates by a Windows Update search (nothing downloaded or installed). Linux: a `crypt` layer under the root file system; ufw, firewalld or an empty nftables ruleset; screen lock unknown; `apt-get -s upgrade` or `dnf check-update`. The update search runs at most every 20 hours. The server stores the latest state (absent keeps it) and writes "protection received" or "protection changed: firewall on → off" into the device history (not the audit log, SRS §7.4). `POST /api/v1/devices/{id}/inventory-request` (`device.manage`, no fresh verification as in SRS §6.3) creates the task; the agent sends its report at once. The device page shows the state and "Collect inventory now" | Values come from the device and may be false; macOS reports every part unknown; readings use numbers and booleans, never translated texts; not tested on a real Windows computer yet (D-175) | `PROPOSED` |
+
 ## 2. Not decided
 
 | ID | Question | Recommendation or answer | Latest point | Status |

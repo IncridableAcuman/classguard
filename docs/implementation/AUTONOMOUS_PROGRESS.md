@@ -1021,3 +1021,7 @@ Not accepted by the Product Owner.
 
 2026-12-27. Device list export as CSV (`GET /api/v1/device-export`, FR-ADM-003) with the console button, and real device counts in the operator's organizations list. Checks: DeviceExportTest, DeviceExportControllerTest, OrganizationAdministrationTest, OrganizationControllerTest, RouteRulesTest, OpenApiContract, architecture and DeviceRoomsDatabaseTest (native PostgreSQL 18, row rules) pass; console devices test 12/12. Next: inventory on request (FR-INV-001, FR-AGENT-006), basic health (FR-INV-002), missing OS updates (FR-INV-004), policy results (FR-POL-004), which need the agent too. Not accepted (D-238 `PROPOSED`).
 
+## Map section 20: server gaps, part 2 (D-239)
+
+2026-12-27. Protection state (disk encryption, firewall, screen lock), missing OS updates and inventory on request, across change file 0056, server, Go agent and console. The server files went into the owner snapshot 2596650; this commit adds the agent, the console and the notes. Checks: DeviceInventoryTest, DeviceInventoryDatabaseTest (native PostgreSQL 18), DeviceTask tests, MigrationProgramTest, At107RightsListTest, RouteRulesTest, OpenApiContract, architecture, TimeZoneIndependentChecks pass; agent `go test ./...` and `go vet` pass, Windows build and test compilation pass; console deviceDetails 29/29 and the whole suite 291 tests (8 timeouts under parallel load pass when run alone). Not checked on a real Windows computer. Next: policy results (FR-POL-004). Not accepted (D-239 `PROPOSED`).
+

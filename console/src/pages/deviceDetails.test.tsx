@@ -303,6 +303,37 @@ describe('device details', () => {
     expect(screen.getByTestId('inventory-times')).toHaveTextContent(/computer clock/);
   });
 
+  it('shows the protection state, unknown parts with their reason, and asks for an inventory now (FR-INV-002, FR-INV-004, D-239)', async () => {
+    const server = serve(details(), IT_ADMIN, {
+      'GET /api/v1/devices/d-1/inventory': { status: 200, body: { inventory: {
+        collectedAt: '2026-12-26T09:00:00Z', receivedAt: '2026-12-26T09:00:05Z', confirmedAt: '2026-12-26T10:00:00Z',
+        hostName: 'PC-12', manufacturer: null, model: null, serialNumber: null, processor: null, processorCores: null,
+        memoryBytes: null, diskBytes: null, diskFreeBytes: null, systemName: null, systemVersion: null, systemBuild: null,
+        architecture: null, unknown: {},
+        protection: { receivedAt: '2026-12-26T09:00:05Z', diskEncryption: 'on', firewall: 'off', screenLock: null,
+          updatesMissing: 4, updatesCheckedAt: '2026-12-26T08:00:00Z', unknown: { screenLock: 'can be changed by the user' } },
+      } } },
+      'POST /api/v1/devices/d-1/inventory-request': { status: 201, body: { taskId: 't-1' } },
+    });
+    renderAt('/devices/d-1');
+    const protection = await screen.findByTestId('protection');
+    expect(protection).toHaveTextContent(/Disk encryption\s*On/);
+    expect(protection).toHaveTextContent(/Firewall\s*Off/);
+    expect(within(protection).getByText('Unknown (can be changed by the user)')).toBeInTheDocument();
+    expect(protection).toHaveTextContent(/Missing system updates\s*4/);
+    const user = userEvent.setup();
+    await user.click(screen.getByRole('button', { name: /Collect inventory now/ }));
+    expect(await screen.findByText(/Inventory requested/)).toBeInTheDocument();
+    expect(server.callsTo('POST /api/v1/devices/d-1/inventory-request')).toHaveLength(1);
+  });
+
+  it('offers no inventory request to a reader', async () => {
+    serve(details(), READ_ONLY);
+    renderAt('/devices/d-1');
+    await screen.findByRole('heading', { name: 'Lab-PC-01' });
+    expect(screen.queryByRole('button', { name: /Collect inventory now/ })).not.toBeInTheDocument();
+  });
+
   it('lists the installed software and narrows it by a search (FR-INV-001 AC-07.2)', async () => {
     serve(details(), IT_ADMIN, {
       'GET /api/v1/unwanted-software': { status: 200, body: { items: [
