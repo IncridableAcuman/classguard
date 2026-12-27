@@ -16,8 +16,8 @@ set -euo pipefail
 ROOT="$(cd "$(dirname "${BASH_SOURCE[0]}")/../.." && pwd)"
 DIR="${CLASSGUARD_LOCAL_DIR:-$HOME/.local/share/classguard-local}"
 PG="${CLASSGUARD_PG_BIN:-/usr/lib/postgresql/18/bin}"
-PGPORT=55450
-PORT=8443
+PGPORT="${CLASSGUARD_LOCAL_PGPORT:-55450}"
+PORT="${CLASSGUARD_LOCAL_PORT:-8443}"
 AGENT_NAME=agent.classguard.local
 DIST="$ROOT/server/build/insecure-test-dist"
 CONSOLE="$ROOT/console/dist"

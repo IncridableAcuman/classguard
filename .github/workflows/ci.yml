@@ -73,7 +73,7 @@ jobs:
     strategy:
       fail-fast: false
       matrix:
-        module: [agent, backup]
+        module: [agent, backup, qa]
     defaults:
       run:
         working-directory: ${{ matrix.module }}
