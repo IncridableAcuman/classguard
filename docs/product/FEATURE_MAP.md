@@ -16,7 +16,7 @@ States:
 
 "Not accepted" in a note: built, but not yet accepted by the Product Owner.
 
-Only the sections the Product Owner has given in this repository's sessions are listed so far: 1, 3, 4, 15, 17, 19
+Only the sections the Product Owner has given in this repository's sessions are listed so far: 1, 2, 3, 4, 6, 15, 17, 19
 and 20 (added 2026-12-27). The other sections are added as they are given.
 
 ## 1. Identity & Authentication
@@ -102,6 +102,28 @@ Tashkilot ichidagi xodimlar, o‘qituvchilar va operatorlarni boshqarish.
 | 4.10 | User activity history | 🟢 | "Activity" tab of the Manage dialog: the user's audit records (needs the audit permission) |
 | 4.11 | User profile | 🟢 | Profile page: own account and scope, e-mail confirmation, job title and work phone, password, second factor and recovery codes, sessions |
 | 4.12 | Employee directory | 🟢 | Directory page: the organization's active people with role, department, scope and work details; search, department and branch filters (D-193 to D-195). Not accepted |
+
+## 6. Agent Management
+
+Server bilan qurilmalar o‘rtasidagi asosiy aloqa qatlami.
+
+| № | Funksiya | Holati | Izoh |
+|---|---|---|---|
+| 6.1 | Linux agent | 🟡 | The Go agent runs on Linux: enrollment, heartbeat, inventory, metrics, tasks. Website rules and device settings are applied on Windows only (D-240); no Linux package or systemd service |
+| 6.2 | Windows agent | 🟡 | Service ClassGuardAgent under LocalSystem; website rules in Chrome, Edge, Firefox; firewall and screen lock (D-240). Built and vetted for Windows, not yet run on a real Windows computer |
+| 6.3 | macOS agent | 🔴 | Deferred until after the pilot (D-09) |
+| 6.4 | Agent installation | 🟡 | Windows MSI (`agent/packaging/windows`): `setup` enrolls with a room code, installs and starts the service. No Linux installer |
+| 6.5 | Agent enrollment client | 🟢 | `classguard-agent enroll` with an enrollment token or a room code; `POST /agent/v1/enroll` |
+| 6.6 | Device authentication | 🟢 | Device key and certificate on every request (mutual TLS); the key protected with DPAPI on Windows (D-171); key renewal and the earlier-key fallback (FR-AGENT-004, D-217); copied devices quarantined (FR-DEV-003) |
+| 6.7 | Heartbeat | 🟢 | Every 30 s with system version, agent version and the signed-in account (D-157, D-173, D-174); online and offline in the console |
+| 6.8 | Agent configuration | 🟢 | Signed rules document: website rules, timetable, device settings (D-240); kept on disk and used offline |
+| 6.9 | Agent health monitoring | 🟢 | 5-minute metrics and health rules (D-207): restarts, rules not applied, no metrics, offline; Monitoring page and device alerts |
+| 6.10 | Agent self-update | 🔴 | D-178: none in C-5, a new version is installed with the MSI again; self-update (with a reserve key) before the pilot ends |
+| 6.11 | Agent version management | 🟡 | The version is reported and shown per computer and counted on the dashboard; no target or minimum version |
+| 6.12 | Agent recovery | 🟢 | The Windows service restarts after a failure; rules from disk after a restart; the earlier key brings back a device after a database restore (D-217) |
+| 6.13 | Secure communication | 🟢 | TLS 1.2+ with the server's CA only, client certificate, rules signed with Ed25519 and checked by the agent (D-178) |
+| 6.14 | Agent logs | 🟡 | `agent.log` in the data directory (1 MB, one older file kept); not readable from the console |
+| 6.15 | Agent uninstall protection | 🔴 | Only Windows administrator rights; MSI change is off. No password or server approval for removal |
 
 ## 15. Reports
 
