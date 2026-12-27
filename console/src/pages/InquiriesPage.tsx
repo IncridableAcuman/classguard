@@ -5,6 +5,7 @@ import { useLoad } from '../components/useLoad';
 import { EmptyState, ErrorState, Loading } from '../components/States';
 import { Pager } from '../components/Pager';
 import { useToast } from '../components/Toasts';
+import { L, locale, t } from '../i18n';
 import { Badge } from '../components/ui/badge';
 import { Card } from '../components/ui/card';
 import { NativeSelect } from '../components/ui/native-select';
@@ -12,12 +13,16 @@ import { PageHeader } from '../components/ui/page-header';
 import { Table, TableBody, TableCell, TableHead, TableHeader, TableRow } from '../components/ui/table';
 
 const STATES: { value: InquiryState; label: string }[] = [
-  { value: 'new', label: 'New' },
-  { value: 'contacted', label: 'Contacted' },
-  { value: 'closed', label: 'Closed' },
+  { value: 'new', label: L('New') },
+  { value: 'contacted', label: L('Contacted') },
+  { value: 'closed', label: L('Closed') },
 ];
-const LANGUAGE: Record<Inquiry['language'], string> = { uz: 'Uzbek', ru: 'Russian', en: 'English' };
-const when = new Intl.DateTimeFormat('en-GB', { dateStyle: 'medium', timeStyle: 'short' });
+const LANGUAGE: Record<Inquiry['language'], string> = { uz: L('Uzbek'), ru: L('Russian'), en: L('English') };
+
+function stateLabel(state: InquiryState): string {
+  const label = STATES.find((s) => s.value === state)?.label;
+  return label ? t(label) : state;
+}
 
 /**
  * Inquiries from the contact form of the landing page, for the Platform Operator (org.manage): newest first, filtered
@@ -34,40 +39,40 @@ export function InquiriesPage() {
     <section aria-labelledby="inquiries-title">
       <PageHeader>
         <div>
-          <h1 id="inquiries-title">Inquiries</h1>
+          <h1 id="inquiries-title">{t('Inquiries')}</h1>
           <p className="text-muted-foreground">
-            Requests sent with the contact form of the landing page.
-            {list.data ? ` ${list.data.open} new.` : ''}
+            {t('Requests sent with the contact form of the landing page.')}
+            {list.data ? ` ${t('{count} new.', { count: list.data.open })}` : ''}
           </p>
         </div>
         <label className="flex items-center gap-2 text-sm">
-          <span>Show</span>
+          <span>{t('Show')}</span>
           <NativeSelect
-            aria-label="Show inquiries"
+            aria-label={t('Show inquiries')}
             value={filter}
             onChange={(e) => { setFilter(e.target.value as InquiryState | ''); setCursors([undefined]); }}
           >
-            <option value="">All</option>
-            {STATES.map((s) => <option key={s.value} value={s.value}>{s.label}</option>)}
+            <option value="">{t('All')}</option>
+            {STATES.map((s) => <option key={s.value} value={s.value}>{t(s.label)}</option>)}
           </NativeSelect>
         </label>
       </PageHeader>
       {list.loading && !list.data ? (
-        <Loading label="Loading inquiries" />
+        <Loading label={t('Loading inquiries')} />
       ) : list.error ? (
         <ErrorState message={describeError(list.error)} onRetry={list.reload} />
       ) : items.length === 0 ? (
-        <EmptyState title="No inquiries">Inquiries sent from the landing page appear here.</EmptyState>
+        <EmptyState title={t('No inquiries')}>{t('Inquiries sent from the landing page appear here.')}</EmptyState>
       ) : (
         <Card>
           <Table data-testid="inquiries">
             <TableHeader>
               <TableRow>
-                <TableHead scope="col">Received</TableHead>
-                <TableHead scope="col">Contact</TableHead>
-                <TableHead scope="col">Organization</TableHead>
-                <TableHead scope="col">Message</TableHead>
-                <TableHead scope="col">State</TableHead>
+                <TableHead scope="col">{t('Received')}</TableHead>
+                <TableHead scope="col">{t('Contact')}</TableHead>
+                <TableHead scope="col">{t('Organization')}</TableHead>
+                <TableHead scope="col">{t('Message')}</TableHead>
+                <TableHead scope="col">{t('State')}</TableHead>
               </TableRow>
             </TableHeader>
             <TableBody>
@@ -95,10 +100,10 @@ function InquiryRow({ inquiry, onChanged }: { inquiry: Inquiry; onChanged: () =>
     setBusy(true);
     try {
       await inquiriesApi.change(inquiry.id, state, inquiry.revision);
-      toast('success', `${inquiry.name}: ${STATES.find((s) => s.value === state)?.label}.`);
+      toast('success', `${inquiry.name}: ${stateLabel(state)}.`);
     } catch (failure) {
       toast('error', failure instanceof ApiError && failure.code === 'revision_conflict'
-        ? 'Someone else changed this inquiry. The list is reloaded.'
+        ? t('Someone else changed this inquiry. The list is reloaded.')
         : describeError(failure));
     } finally {
       setBusy(false);
@@ -109,8 +114,8 @@ function InquiryRow({ inquiry, onChanged }: { inquiry: Inquiry; onChanged: () =>
   return (
     <TableRow>
       <TableCell className="whitespace-nowrap align-top">
-        {when.format(new Date(inquiry.createdAt))}
-        <div className="text-xs text-muted-foreground">{LANGUAGE[inquiry.language]}</div>
+        {new Date(inquiry.createdAt).toLocaleString(locale(), { dateStyle: 'medium', timeStyle: 'short' })}
+        <div className="text-xs text-muted-foreground">{LANGUAGE[inquiry.language] ? t(LANGUAGE[inquiry.language]) : inquiry.language}</div>
       </TableCell>
       <TableCell className="align-top">
         <div className="font-medium">{inquiry.name}</div>
@@ -120,7 +125,7 @@ function InquiryRow({ inquiry, onChanged }: { inquiry: Inquiry; onChanged: () =>
       </TableCell>
       <TableCell className="align-top">
         {inquiry.organization ?? <span className="text-muted-foreground">—</span>}
-        {inquiry.computers != null && <div className="text-xs text-muted-foreground">{inquiry.computers} computers</div>}
+        {inquiry.computers != null && <div className="text-xs text-muted-foreground">{t('{count} computers', { count: inquiry.computers })}</div>}
       </TableCell>
       <TableCell className="max-w-md align-top whitespace-pre-line">
         {inquiry.message ?? <span className="text-muted-foreground">—</span>}
@@ -128,18 +133,18 @@ function InquiryRow({ inquiry, onChanged }: { inquiry: Inquiry; onChanged: () =>
       <TableCell className="align-top">
         <div className="flex flex-col items-start gap-2">
           <Badge variant={inquiry.state === 'new' ? 'warning' : inquiry.state === 'contacted' ? 'info' : 'success'}>
-            {STATES.find((s) => s.value === inquiry.state)?.label}
+            {stateLabel(inquiry.state)}
           </Badge>
           <NativeSelect
-            aria-label={`State of the inquiry of ${inquiry.name}`}
+            aria-label={t('State of the inquiry of {name}', { name: inquiry.name })}
             value={inquiry.state}
             disabled={busy}
             onChange={(e) => change(e.target.value as InquiryState)}
           >
-            {STATES.map((s) => <option key={s.value} value={s.value}>{s.label}</option>)}
+            {STATES.map((s) => <option key={s.value} value={s.value}>{t(s.label)}</option>)}
           </NativeSelect>
           {inquiry.changedByName && (
-            <span className="text-xs text-muted-foreground">by {inquiry.changedByName}</span>
+            <span className="text-xs text-muted-foreground">{t('by {name}', { name: inquiry.changedByName })}</span>
           )}
         </div>
       </TableCell>

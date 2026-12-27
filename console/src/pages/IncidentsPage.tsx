@@ -5,6 +5,7 @@ import { incidentsApi, type IncidentSeverity, type IncidentState } from '../api/
 import { useLoad } from '../components/useLoad';
 import { EmptyState, ErrorState, Loading } from '../components/States';
 import { dateTime } from '../format';
+import { L, t } from '../i18n';
 import { FormError } from '../components/ui/alert';
 import { Badge } from '../components/ui/badge';
 import { Button } from '../components/ui/button';
@@ -15,23 +16,33 @@ import { NativeSelect } from '../components/ui/native-select';
 import { PageHeader } from '../components/ui/page-header';
 import { Table, TableBody, TableCell, TableHead, TableHeader, TableRow } from '../components/ui/table';
 import { Textarea } from '../components/ui/textarea';
-import { SECURITY_LABELS } from './SecurityPage';
+import { securityLabel } from './SecurityPage';
 
 export const INCIDENT_STATES: { value: IncidentState; label: string }[] = [
-  { value: 'open', label: 'Open' },
-  { value: 'investigating', label: 'Investigating' },
-  { value: 'closed', label: 'Closed' },
+  { value: 'open', label: L('Open') },
+  { value: 'investigating', label: L('Investigating') },
+  { value: 'closed', label: L('Closed') },
 ];
 export const SEVERITIES: { value: IncidentSeverity; label: string }[] = [
-  { value: 'low', label: 'Low' },
-  { value: 'medium', label: 'Medium' },
-  { value: 'high', label: 'High' },
+  { value: 'low', label: L('Low') },
+  { value: 'medium', label: L('Medium') },
+  { value: 'high', label: L('High') },
 ];
+
+export function stateLabel(state: IncidentState): string {
+  const label = INCIDENT_STATES.find((s) => s.value === state)?.label;
+  return label ? t(label) : state;
+}
+
+export function severityLabel(severity: IncidentSeverity): string {
+  const label = SEVERITIES.find((s) => s.value === severity)?.label;
+  return label ? t(label) : severity;
+}
 
 export function StateBadge({ state }: { state: IncidentState }) {
   return (
     <Badge variant={state === 'open' ? 'warning' : state === 'investigating' ? 'info' : 'success'}>
-      {INCIDENT_STATES.find((s) => s.value === state)?.label ?? state}
+      {stateLabel(state)}
     </Badge>
   );
 }
@@ -39,13 +50,13 @@ export function StateBadge({ state }: { state: IncidentState }) {
 export function SeverityBadge({ severity }: { severity: IncidentSeverity }) {
   return (
     <Badge variant={severity === 'high' ? 'danger' : severity === 'medium' ? 'warning' : 'neutral'}>
-      {SEVERITIES.find((s) => s.value === severity)?.label ?? severity}
+      {severityLabel(severity)}
     </Badge>
   );
 }
 
 export function eventLabel(action: string | null): string {
-  return action ? SECURITY_LABELS[action]?.label ?? action : '';
+  return action ? securityLabel(action) : '';
 }
 
 type Filter = IncidentState | 'unresolved' | '';
@@ -66,22 +77,22 @@ export function IncidentsPage() {
     <section aria-labelledby="incidents-title">
       <PageHeader>
         <div>
-          <h1 id="incidents-title">Security incidents</h1>
+          <h1 id="incidents-title">{t('Security incidents')}</h1>
           <p className="text-muted-foreground">
-            Suspicious events that someone looks into, with their state and notes.
-            {list.data ? ` ${list.data.unresolved} unresolved.` : ''}
+            {t('Suspicious events that someone looks into, with their state and notes.')}
+            {list.data ? ` ${t('{count} unresolved.', { count: list.data.unresolved })}` : ''}
           </p>
         </div>
         <div className="flex flex-wrap items-center gap-2">
           <label className="flex items-center gap-2 text-sm">
-            <span>Show</span>
-            <NativeSelect aria-label="Show incidents" value={filter} onChange={(e) => setFilter(e.target.value as Filter)}>
-              <option value="unresolved">Unresolved</option>
-              <option value="">All</option>
-              {INCIDENT_STATES.map((s) => <option key={s.value} value={s.value}>{s.label}</option>)}
+            <span>{t('Show')}</span>
+            <NativeSelect aria-label={t('Show incidents')} value={filter} onChange={(e) => setFilter(e.target.value as Filter)}>
+              <option value="unresolved">{t('Unresolved')}</option>
+              <option value="">{t('All')}</option>
+              {INCIDENT_STATES.map((s) => <option key={s.value} value={s.value}>{t(s.label)}</option>)}
             </NativeSelect>
           </label>
-          {!opening && <Button onClick={() => setOpening(true)}>Open incident</Button>}
+          {!opening && <Button onClick={() => setOpening(true)}>{t('Open incident')}</Button>}
         </div>
       </PageHeader>
       {opening && (
@@ -92,23 +103,23 @@ export function IncidentsPage() {
         />
       )}
       {list.loading && !list.data ? (
-        <Loading label="Loading incidents" />
+        <Loading label={t('Loading incidents')} />
       ) : list.error ? (
         <ErrorState message={describeError(list.error)} onRetry={list.reload} />
       ) : items.length === 0 ? (
-        <EmptyState title="No incidents">
-          {filter === 'unresolved' ? 'Nothing is waiting to be handled.' : 'No incident matches.'}
+        <EmptyState title={t('No incidents')}>
+          {filter === 'unresolved' ? t('Nothing is waiting to be handled.') : t('No incident matches.')}
         </EmptyState>
       ) : (
         <Card>
           <Table data-testid="incidents">
             <TableHeader>
               <TableRow>
-                <TableHead scope="col">Opened</TableHead>
-                <TableHead scope="col">Incident</TableHead>
-                <TableHead scope="col">Severity</TableHead>
-                <TableHead scope="col">State</TableHead>
-                <TableHead scope="col">Last change</TableHead>
+                <TableHead scope="col">{t('Opened')}</TableHead>
+                <TableHead scope="col">{t('Incident')}</TableHead>
+                <TableHead scope="col">{t('Severity')}</TableHead>
+                <TableHead scope="col">{t('State')}</TableHead>
+                <TableHead scope="col">{t('Last change')}</TableHead>
               </TableRow>
             </TableHeader>
             <TableBody>
@@ -118,13 +129,13 @@ export function IncidentsPage() {
                   <TableCell>
                     <Link to={`/incidents/${i.id}`}>{i.title}</Link>
                     {i.sourceAction && (
-                      <div className="text-xs text-muted-foreground">From: {eventLabel(i.sourceAction)}</div>
+                      <div className="text-xs text-muted-foreground">{t('From: {event}', { event: eventLabel(i.sourceAction) })}</div>
                     )}
                   </TableCell>
                   <TableCell><SeverityBadge severity={i.severity} /></TableCell>
                   <TableCell><StateBadge state={i.state} /></TableCell>
                   <TableCell className="text-sm text-muted-foreground">
-                    {dateTime(i.changedAt)} by {i.changedByName}
+                    {t('{time} by {name}', { time: dateTime(i.changedAt), name: i.changedByName })}
                   </TableCell>
                 </TableRow>
               ))}
@@ -151,7 +162,7 @@ function OpenIncidentForm({ sourceEventId, initialTitle, onCancel }: {
   async function submit(e: FormEvent) {
     e.preventDefault();
     if (!title.trim()) {
-      setError('Give the incident a title.');
+      setError(t('Give the incident a title.'));
       return;
     }
     setBusy(true);
@@ -168,27 +179,27 @@ function OpenIncidentForm({ sourceEventId, initialTitle, onCancel }: {
 
   return (
     <Card className="mb-5">
-      <form onSubmit={submit} aria-label="Open incident">
-        <h2>Open incident</h2>
-        {sourceEventId && <p className="text-sm text-muted-foreground">Opened from a security event.</p>}
+      <form onSubmit={submit} aria-label={t('Open incident')}>
+        <h2>{t('Open incident')}</h2>
+        {sourceEventId && <p className="text-sm text-muted-foreground">{t('Opened from a security event.')}</p>}
         <Field>
-          <span>Title</span>
+          <span>{t('Title')}</span>
           <Input value={title} maxLength={200} onChange={(e) => setTitle(e.target.value)} />
         </Field>
         <Field>
-          <span>Severity</span>
+          <span>{t('Severity')}</span>
           <NativeSelect value={severity} onChange={(e) => setSeverity(e.target.value as IncidentSeverity)}>
-            {SEVERITIES.map((s) => <option key={s.value} value={s.value}>{s.label}</option>)}
+            {SEVERITIES.map((s) => <option key={s.value} value={s.value}>{t(s.label)}</option>)}
           </NativeSelect>
         </Field>
         <Field>
-          <span>Description</span>
+          <span>{t('Description')}</span>
           <Textarea value={description} maxLength={4000} onChange={(e) => setDescription(e.target.value)} />
         </Field>
         {error && <FormError>{error}</FormError>}
         <div className="flex gap-2">
-          <Button type="submit" disabled={busy}>Open</Button>
-          <Button type="button" variant="outline" onClick={onCancel}>Cancel</Button>
+          <Button type="submit" disabled={busy}>{t('Open')}</Button>
+          <Button type="button" variant="outline" onClick={onCancel}>{t('Cancel')}</Button>
         </div>
       </form>
     </Card>

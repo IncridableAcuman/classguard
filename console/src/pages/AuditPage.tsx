@@ -9,6 +9,7 @@ import { useLoad } from '../components/useLoad';
 import { EmptyState, ErrorState, Loading } from '../components/States';
 import { Pager } from '../components/Pager';
 import { dateTime } from '../format';
+import { L, t } from '../i18n';
 import { Badge } from '../components/ui/badge';
 import { Button } from '../components/ui/button';
 import { Card } from '../components/ui/card';
@@ -19,28 +20,28 @@ import { Table, TableBody, TableCell, TableHead, TableHeader, TableRow } from '.
 
 /** Actions people look for most; any other action can still be typed. */
 const ACTIONS: [string, string][] = [
-  ['signin.succeeded', 'Signed in'],
-  ['signin.failed', 'Sign-in failed'],
-  ['signout.completed', 'Signed out'],
-  ['user.invited', 'User invited'],
-  ['user.changed', 'User changed'],
-  ['user.disabled', 'User disabled'],
-  ['device.enrolled', 'Computer enrolled'],
-  ['device.activated', 'Computer activated'],
-  ['device.revoked', 'Computer revoked'],
-  ['room.changed', 'Room changed'],
-  ['branch.created', 'Branch created'],
-  ['building.created', 'Building created'],
-  ['department.changed', 'Department changed'],
-  ['siterules.version_published', 'Website rules published'],
-  ['policy.version_published', 'Policy published'],
-  ['organization.suspended', 'Organization suspended'],
-  ['organization.reactivated', 'Organization reactivated'],
-  ['access.refused', 'Access refused'],
-  ['access.unusual_sign_in', 'Unusual sign-in'],
-  ['device.suspected_copy', 'Suspected copy'],
-  ['audit.exported', 'Audit log exported'],
-  ['audit.records_removed', 'Records older than one year removed'],
+  ['signin.succeeded', L('Signed in')],
+  ['signin.failed', L('Sign-in failed')],
+  ['signout.completed', L('Signed out')],
+  ['user.invited', L('User invited')],
+  ['user.changed', L('User changed')],
+  ['user.disabled', L('User disabled')],
+  ['device.enrolled', L('Computer enrolled')],
+  ['device.activated', L('Computer activated')],
+  ['device.revoked', L('Computer revoked')],
+  ['room.changed', L('Room changed')],
+  ['branch.created', L('Branch created')],
+  ['building.created', L('Building created')],
+  ['department.changed', L('Department changed')],
+  ['siterules.version_published', L('Website rules published')],
+  ['policy.version_published', L('Policy published')],
+  ['organization.suspended', L('Organization suspended')],
+  ['organization.reactivated', L('Organization reactivated')],
+  ['access.refused', L('Access refused')],
+  ['access.unusual_sign_in', L('Unusual sign-in')],
+  ['device.suspected_copy', L('Suspected copy')],
+  ['audit.exported', L('Audit log exported')],
+  ['audit.records_removed', L('Records older than one year removed')],
 ];
 
 interface Filter { from?: string; to?: string; action?: string }
@@ -75,16 +76,16 @@ export function AuditPage() {
     <section aria-labelledby="audit-page-title">
       <PageHeader>
         <div>
-          <h1 id="audit-page-title">Audit log</h1>
+          <h1 id="audit-page-title">{t('Audit log')}</h1>
           <p className="text-muted-foreground">
-            Every change and sign-in in the organization, newest first. Records cannot be changed or deleted; after one year they are removed automatically.
+            {t('Every change and sign-in in the organization, newest first. Records cannot be changed or deleted; after one year they are removed automatically.')}
           </p>
         </div>
         <div className="flex gap-2">
-          <Button variant="outline" asChild><Link to="/security">Security events</Link></Button>
+          <Button variant="outline" asChild><Link to="/security">{t('Security events')}</Link></Button>
           {can('data.export') && (
             <Button variant="outline" onClick={exportCsv} disabled={exporting}>
-              {exporting ? 'Exporting…' : 'Export CSV'}
+              {exporting ? t('Exporting…') : t('Export CSV')}
             </Button>
           )}
         </div>
@@ -93,24 +94,24 @@ export function AuditPage() {
       {can('organization.manage') && <AuditChainCard />}
       <FilterForm onApply={(f) => { setFilter(f); setCursors([undefined]); }} />
       {events.loading && !events.data ? (
-        <Loading label="Loading audit records" />
+        <Loading label={t('Loading audit records')} />
       ) : events.error ? (
         <ErrorState message={describeError(events.error)} onRetry={events.reload} />
       ) : items.length === 0 ? (
-        <EmptyState title="No audit records">
-          {filter.from || filter.to || filter.action ? 'Nothing matches the filter.' : null}
+        <EmptyState title={t('No audit records')}>
+          {filter.from || filter.to || filter.action ? t('Nothing matches the filter.') : null}
         </EmptyState>
       ) : (
         <Card>
           <Table>
             <TableHeader>
               <TableRow>
-                <TableHead scope="col">Time</TableHead>
-                <TableHead scope="col">Action</TableHead>
-                <TableHead scope="col">Who</TableHead>
-                <TableHead scope="col">What</TableHead>
-                <TableHead scope="col">Result</TableHead>
-                <TableHead scope="col">Address</TableHead>
+                <TableHead scope="col">{t('Time')}</TableHead>
+                <TableHead scope="col">{t('Action')}</TableHead>
+                <TableHead scope="col">{t('Who')}</TableHead>
+                <TableHead scope="col">{t('What')}</TableHead>
+                <TableHead scope="col">{t('Result')}</TableHead>
+                <TableHead scope="col">{t('Address')}</TableHead>
               </TableRow>
             </TableHeader>
             <TableBody>
@@ -136,7 +137,7 @@ function Row({ event: e }: { event: AuditEvent }) {
     <TableRow>
       <TableCell className="whitespace-nowrap">{dateTime(e.time)}</TableCell>
       <TableCell>
-        {label ?? <span className="font-mono text-xs break-all">{e.action}</span>}
+        {label ? t(label) : <span className="font-mono text-xs break-all">{e.action}</span>}
         {label && <div className="font-mono text-xs text-muted-foreground">{e.action}</div>}
       </TableCell>
       <TableCell>{e.actor.name ?? e.actor.kind ?? '—'}</TableCell>
@@ -161,11 +162,11 @@ function FilterForm({ onApply }: { onApply: (filter: Filter) => void }) {
   function onSubmit(event: FormEvent) {
     event.preventDefault();
     if (from && to && from > to) {
-      setProblem('The start date is after the end date.');
+      setProblem(t('The start date is after the end date.'));
       return;
     }
     if (action && !/^[a-z0-9_.]{1,100}$/.test(action)) {
-      setProblem('An action looks like device.revoked: small letters, digits, dots and underscores.');
+      setProblem(t('An action looks like device.revoked: small letters, digits, dots and underscores.'));
       return;
     }
     setProblem(null);
@@ -179,26 +180,26 @@ function FilterForm({ onApply }: { onApply: (filter: Filter) => void }) {
 
   return (
     <Card as="form" className="mb-5 grid gap-x-4 sm:grid-cols-4 sm:items-end" onSubmit={onSubmit} noValidate
-      aria-label="Filter audit records">
+      aria-label={t('Filter audit records')}>
       <Field>
-        <span>From</span>
+        <span>{t('From')}</span>
         <Input type="date" value={from} onChange={(e) => setFrom(e.target.value)} />
       </Field>
       <Field>
-        <span>To</span>
+        <span>{t('To')}</span>
         <Input type="date" value={to} onChange={(e) => setTo(e.target.value)} />
       </Field>
       <Field>
-        <span>Action</span>
-        <Input list="audit-actions" value={action} placeholder="All actions" onChange={(e) => setAction(e.target.value.trim())} />
+        <span>{t('Action')}</span>
+        <Input list="audit-actions" value={action} placeholder={t('All actions')} onChange={(e) => setAction(e.target.value.trim())} />
       </Field>
       <datalist id="audit-actions">
-        {ACTIONS.map(([code, label]) => <option key={code} value={code}>{label}</option>)}
+        {ACTIONS.map(([code, label]) => <option key={code} value={code}>{t(label)}</option>)}
       </datalist>
       <div className="mb-4 flex gap-2">
-        <Button type="submit">Apply</Button>
+        <Button type="submit">{t('Apply')}</Button>
         <Button variant="outline" onClick={() => { setFrom(''); setTo(''); setAction(''); setProblem(null); onApply({}); }}>
-          Clear
+          {t('Clear')}
         </Button>
       </div>
       {problem && <p role="alert" className="text-sm text-destructive sm:col-span-4">{problem}</p>}

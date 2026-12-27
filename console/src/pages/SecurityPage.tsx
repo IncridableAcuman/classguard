@@ -5,6 +5,7 @@ import { describeError } from '../api/client';
 import { useLoad } from '../components/useLoad';
 import { EmptyState, ErrorState, Loading } from '../components/States';
 import { dateTime } from '../format';
+import { L, t } from '../i18n';
 import { Badge } from '../components/ui/badge';
 import { Button } from '../components/ui/button';
 import { Card } from '../components/ui/card';
@@ -13,25 +14,31 @@ import { Table, TableBody, TableCell, TableHead, TableHeader, TableRow } from '.
 
 /** Security actions in the order of GET /api/v1/security-events, with what they mean for an administrator. */
 export const SECURITY_LABELS: Record<string, { label: string; hint: string }> = {
-  'signin.failed': { label: 'Failed sign-ins', hint: 'Wrong password for an existing account' },
-  'signin.factor_failed': { label: 'Failed second factor', hint: 'Correct password, wrong code' },
-  'signin.wait_started': { label: 'Sign-in waits', hint: 'Too many failures: an account or address must wait' },
-  'signin.verification_failed': { label: 'Failed verifications', hint: 'Wrong code before a sensitive action' },
-  'access.unusual_sign_in': { label: 'Unusual sign-ins', hint: 'New browser and new network' },
-  'access.known_browser_ended': { label: 'Known browsers ended', hint: 'Ended early, for example after a password change' },
-  'access.refused': { label: 'Refused access', hint: 'A user asked for something the role or scope does not allow' },
-  'enrollment.refused': { label: 'Refused enrollments', hint: 'Wrong, used or expired token or room code' },
-  'device.suspected_copy': { label: 'Suspected copies', hint: 'A computer credential used by a copied system' },
-  'device.revoked': { label: 'Revoked computers', hint: 'Trust in a computer ended' },
-  'user.factor_reset': { label: 'Second factor resets', hint: 'An owner reset a user’s second factor' },
-  'user.password_reset': { label: 'One-time passwords reissued', hint: 'An administrator gave a user a new one-time password' },
-  'user.password_reset_started': { label: 'Password resets started', hint: 'An owner started a reset' },
-  'user.password_reset_completed': { label: 'Password resets completed', hint: 'A user set a new password by a reset' },
-  'user.sessions_ended': { label: 'Sessions ended', hint: 'Sessions ended by an owner or by the user' },
-  'user.disabled': { label: 'Users disabled', hint: 'An account can no longer sign in' },
+  'signin.failed': { label: L('Failed sign-ins'), hint: L('Wrong password for an existing account') },
+  'signin.factor_failed': { label: L('Failed second factor'), hint: L('Correct password, wrong code') },
+  'signin.wait_started': { label: L('Sign-in waits'), hint: L('Too many failures: an account or address must wait') },
+  'signin.verification_failed': { label: L('Failed verifications'), hint: L('Wrong code before a sensitive action') },
+  'access.unusual_sign_in': { label: L('Unusual sign-ins'), hint: L('New browser and new network') },
+  'access.known_browser_ended': { label: L('Known browsers ended'), hint: L('Ended early, for example after a password change') },
+  'access.refused': { label: L('Refused access'), hint: L('A user asked for something the role or scope does not allow') },
+  'enrollment.refused': { label: L('Refused enrollments'), hint: L('Wrong, used or expired token or room code') },
+  'device.suspected_copy': { label: L('Suspected copies'), hint: L('A computer credential used by a copied system') },
+  'device.revoked': { label: L('Revoked computers'), hint: L('Trust in a computer ended') },
+  'user.factor_reset': { label: L('Second factor resets'), hint: L('An owner reset a user’s second factor') },
+  'user.password_reset': { label: L('One-time passwords reissued'), hint: L('An administrator gave a user a new one-time password') },
+  'user.password_reset_started': { label: L('Password resets started'), hint: L('An owner started a reset') },
+  'user.password_reset_completed': { label: L('Password resets completed'), hint: L('A user set a new password by a reset') },
+  'user.sessions_ended': { label: L('Sessions ended'), hint: L('Sessions ended by an owner or by the user') },
+  'user.disabled': { label: L('Users disabled'), hint: L('An account can no longer sign in') },
 };
 
 const PERIODS = [1, 7, 30, 90];
+
+/** The translated name of a security action, or the action code when it has none. */
+export function securityLabel(action: string): string {
+  const meta = SECURITY_LABELS[action];
+  return meta ? t(meta.label) : action;
+}
 
 /**
  * Security events of the organization (device map 13.7): how often each security-relevant event happened in the
@@ -47,22 +54,22 @@ export function SecurityPage() {
     <section aria-labelledby="security-page-title">
       <PageHeader>
         <div>
-          <h1 id="security-page-title">Security events</h1>
+          <h1 id="security-page-title">{t('Security events')}</h1>
           <p className="text-muted-foreground">
-            Sign-in failures, refused access, suspicious computers and account resets, from the audit log.
+            {t('Sign-in failures, refused access, suspicious computers and account resets, from the audit log.')}
           </p>
         </div>
-        <div className="flex flex-wrap gap-2" role="group" aria-label="Period">
+        <div className="flex flex-wrap gap-2" role="group" aria-label={t('Period')}>
           {PERIODS.map((p) => (
             <Button key={p} variant={p === days ? 'default' : 'outline'} aria-pressed={p === days}
               onClick={() => setDays(p)}>
-              {p === 1 ? '24 hours' : `${p} days`}
+              {p === 1 ? t('24 hours') : t('{count} days', { count: p })}
             </Button>
           ))}
         </div>
       </PageHeader>
       {load.loading && !data ? (
-        <Loading label="Loading security events" />
+        <Loading label={t('Loading security events')} />
       ) : load.error ? (
         <ErrorState message={describeError(load.error)} onRetry={load.reload} />
       ) : data ? (
@@ -72,35 +79,35 @@ export function SecurityPage() {
               const meta = SECURITY_LABELS[action];
               return (
                 <Card key={action} className={count > 0 ? 'border-warning' : undefined}>
-                  <div className="text-2xl font-semibold" aria-label={`${meta?.label ?? action}: ${count}`}>{count}</div>
-                  <div className="font-medium">{meta?.label ?? action}</div>
-                  {meta && <div className="text-xs text-muted-foreground">{meta.hint}</div>}
+                  <div className="text-2xl font-semibold" aria-label={`${securityLabel(action)}: ${count}`}>{count}</div>
+                  <div className="font-medium">{securityLabel(action)}</div>
+                  {meta && <div className="text-xs text-muted-foreground">{t(meta.hint)}</div>}
                 </Card>
               );
             })}
           </div>
           {data.recent.length === 0 ? (
-            <EmptyState title="No security events">Nothing in this period.</EmptyState>
+            <EmptyState title={t('No security events')}>{t('Nothing in this period.')}</EmptyState>
           ) : (
             <Card>
-              <h2>Newest</h2>
+              <h2>{t('Newest')}</h2>
               <Table>
                 <TableHeader>
                   <TableRow>
-                    <TableHead scope="col">Time</TableHead>
-                    <TableHead scope="col">Event</TableHead>
-                    <TableHead scope="col">Who</TableHead>
-                    <TableHead scope="col">What</TableHead>
-                    <TableHead scope="col">Result</TableHead>
-                    <TableHead scope="col">Address</TableHead>
-                    <TableHead scope="col"><span className="sr-only">Incident</span></TableHead>
+                    <TableHead scope="col">{t('Time')}</TableHead>
+                    <TableHead scope="col">{t('Event')}</TableHead>
+                    <TableHead scope="col">{t('Who')}</TableHead>
+                    <TableHead scope="col">{t('What')}</TableHead>
+                    <TableHead scope="col">{t('Result')}</TableHead>
+                    <TableHead scope="col">{t('Address')}</TableHead>
+                    <TableHead scope="col"><span className="sr-only">{t('Incident')}</span></TableHead>
                   </TableRow>
                 </TableHeader>
                 <TableBody>
                   {data.recent.map((e) => (
                     <TableRow key={e.id}>
                       <TableCell className="whitespace-nowrap">{dateTime(e.time)}</TableCell>
-                      <TableCell>{SECURITY_LABELS[e.action]?.label ?? e.action}</TableCell>
+                      <TableCell>{securityLabel(e.action)}</TableCell>
                       <TableCell>{e.actor.name ?? e.actor.kind ?? '—'}</TableCell>
                       <TableCell>
                         {e.target.kind === 'device' && e.target.id
@@ -114,10 +121,10 @@ export function SecurityPage() {
                       <TableCell>
                         <Link
                           to={`/incidents?${new URLSearchParams({ event: e.id,
-                            title: `${SECURITY_LABELS[e.action]?.label ?? e.action}: ${e.target.name ?? e.actor.name ?? ''}`.replace(/: $/, '') })}`}
-                          aria-label={`Open an incident from ${SECURITY_LABELS[e.action]?.label ?? e.action} at ${dateTime(e.time)}`}
+                            title: `${securityLabel(e.action)}: ${e.target.name ?? e.actor.name ?? ''}`.replace(/: $/, '') })}`}
+                          aria-label={t('Open an incident from {event} at {time}', { event: securityLabel(e.action), time: dateTime(e.time) })}
                           className="whitespace-nowrap text-sm">
-                          Open incident
+                          {t('Open incident')}
                         </Link>
                       </TableCell>
                     </TableRow>
@@ -127,7 +134,7 @@ export function SecurityPage() {
             </Card>
           )}
           <p className="text-muted-foreground">
-            Since {dateTime(data.since)}. <Link to="/audit">Open the full audit log</Link>.
+            {t('Since {time}.', { time: dateTime(data.since) })} <Link to="/audit">{t('Open the full audit log')}</Link>.
           </p>
         </>
       ) : null}

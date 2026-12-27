@@ -6,6 +6,7 @@ import { useLoad } from '../components/useLoad';
 import { EmptyState, ErrorState, Loading } from '../components/States';
 import { useToast } from '../components/Toasts';
 import { dateTime } from '../format';
+import { t } from '../i18n';
 import { Button } from '../components/ui/button';
 import { Card } from '../components/ui/card';
 import { Input } from '../components/ui/input';
@@ -38,7 +39,7 @@ export function ReportsPage() {
   const catalog = useLoad((signal) => api.reports(signal), []);
   const [chosen, setChosen] = useState<string>('');
 
-  if (catalog.loading && !catalog.data) return <Loading label="Loading reports" />;
+  if (catalog.loading && !catalog.data) return <Loading label={t('Loading reports')} />;
   if (catalog.error) return <ErrorState message={describeError(catalog.error)} onRetry={catalog.reload} />;
   const items = catalog.data?.items ?? [];
   const current = items.find((r) => r.id === chosen) ?? items[0];
@@ -47,18 +48,17 @@ export function ReportsPage() {
     <section aria-labelledby="reports-title">
       <PageHeader>
         <div>
-          <h1 id="reports-title">Reports</h1>
+          <h1 id="reports-title">{t('Reports')}</h1>
           <p className="text-muted-foreground">
-            Devices, the organization, user activity, security, rule compliance, applications and web filtering.
-            Each report shows only what your role and rooms allow.
+            {t('Devices, the organization, user activity, security, rule compliance, applications and web filtering. Each report shows only what your role and rooms allow.')}
           </p>
         </div>
       </PageHeader>
       {items.length === 0 ? (
-        <EmptyState title="No reports for your role">Ask an owner for a role that can read devices, rules or the audit log.</EmptyState>
+        <EmptyState title={t('No reports for your role')}>{t('Ask an owner for a role that can read devices, rules or the audit log.')}</EmptyState>
       ) : (
         <>
-          <nav className="mt-5 flex flex-wrap gap-2 print:hidden" aria-label="Reports">
+          <nav className="mt-5 flex flex-wrap gap-2 print:hidden" aria-label={t('Reports')}>
             {items.map((r) => (
               <Button key={r.id} variant={current?.id === r.id ? 'default' : 'outline'}
                 aria-pressed={current?.id === r.id} onClick={() => setChosen(r.id)}>{r.title}</Button>
@@ -83,10 +83,10 @@ function ReportView({ entry, canExport }: { entry: ReportEntry; canExport: boole
 
   function preset(days: number) {
     const f = day(-days);
-    const t = day(0);
+    const until = day(0);
     setFrom(f);
-    setTo(t);
-    setShown(period(f, t));
+    setTo(until);
+    setShown(period(f, until));
   }
 
   async function exportCsv() {
@@ -109,46 +109,46 @@ function ReportView({ entry, canExport }: { entry: ReportEntry; canExport: boole
         </div>
         <div className="flex flex-wrap items-end gap-2 print:hidden">
           {entry.periodic && (
-            <div role="group" aria-label="Quick period" className="flex gap-1">
+            <div role="group" aria-label={t('Quick period')} className="flex gap-1">
               {PRESETS.map((n) => (
-                <Button key={n} type="button" size="sm" variant="ghost" onClick={() => preset(n)}>{n} days</Button>
+                <Button key={n} type="button" size="sm" variant="ghost" onClick={() => preset(n)}>{t('{count} days', { count: n })}</Button>
               ))}
             </div>
           )}
           {entry.periodic && (
-            <form className="flex flex-wrap items-end gap-2" aria-label="Period" onSubmit={(e) => {
+            <form className="flex flex-wrap items-end gap-2" aria-label={t('Period')} onSubmit={(e) => {
               e.preventDefault();
               setShown(period(from, to));
             }}>
               <label className="flex flex-col gap-1.5 text-sm font-medium">
-                From
+                {t('From')}
                 <Input type="date" value={from} onChange={(e) => setFrom(e.target.value)} />
               </label>
               <label className="flex flex-col gap-1.5 text-sm font-medium">
-                To
+                {t('To')}
                 <Input type="date" value={to} onChange={(e) => setTo(e.target.value)} />
               </label>
-              <Button type="submit" variant="outline">Show</Button>
+              <Button type="submit" variant="outline">{t('Show')}</Button>
             </form>
           )}
           {canExport && (
-            <Button onClick={exportCsv} disabled={busy}>Export CSV</Button>
+            <Button onClick={exportCsv} disabled={busy}>{t('Export CSV')}</Button>
           )}
           <Button variant="outline" onClick={() => window.print()}>
-            <Printer aria-hidden="true" /> Print or save as PDF
+            <Printer aria-hidden="true" /> {t('Print or save as PDF')}
           </Button>
         </div>
       </div>
       {report.loading && !report.data ? (
-        <Loading label={`Building ${entry.title}`} />
+        <Loading label={t('Building {report}', { report: entry.title })} />
       ) : report.error ? (
         <ErrorState message={describeError(report.error)} onRetry={report.reload} />
       ) : report.data ? (
         <>
           <label className="mt-4 flex max-w-sm flex-col gap-1.5 text-sm font-medium print:hidden">
-            Find in this report
+            {t('Find in this report')}
             <Input type="search" value={filter} onChange={(e) => setFilter(e.target.value)}
-              placeholder="Name, room, program…" />
+              placeholder={t('Name, room, program…')} />
           </label>
           <ReportTables report={report.data} filter={filter} />
         </>
@@ -170,20 +170,22 @@ function ReportTables({ report, filter }: { report: BuiltReport; filter: string 
   return (
     <div>
       <p className="text-muted-foreground mt-3 text-sm">
-        {report.from ? `${dateTime(report.from)} – ${dateTime(report.to)}` : 'State now'} · built {dateTime(report.generatedAt)}
+        {report.from ? `${dateTime(report.from)} – ${dateTime(report.to)}` : t('State now')} · {t('built {time}', { time: dateTime(report.generatedAt) })}
       </p>
       {sections.map((s) => (
         <div key={s.title} className="mt-4 print:break-inside-avoid">
           <h3 className="font-medium">
             {s.title}{' '}
             <span className="text-muted-foreground text-sm font-normal">
-              {s.shown.length === s.rows.length ? `${s.rows.length} rows` : `${s.shown.length} of ${s.rows.length} rows`}
+              {s.shown.length === s.rows.length
+                ? t('{count} rows', { count: s.rows.length })
+                : t('{shown} of {count} rows', { shown: s.shown.length, count: s.rows.length })}
             </span>
           </h3>
           {s.rows.length === 0 ? (
-            <p className="text-muted-foreground text-sm">Nothing to show.</p>
+            <p className="text-muted-foreground text-sm">{t('Nothing to show.')}</p>
           ) : s.shown.length === 0 ? (
-            <p className="text-muted-foreground text-sm">No row contains “{filter.trim()}”.</p>
+            <p className="text-muted-foreground text-sm">{t('No row contains “{text}”.', { text: filter.trim() })}</p>
           ) : (
             <Table wrapClassName="mt-2" aria-label={s.title}>
               <TableHeader>
@@ -220,7 +222,9 @@ function Schedules({ items, canExport }: { items: ReportEntry[]; canExport: bool
     setBusy(true);
     try {
       await api.createReportSchedule(reportId, frequency);
-      toast('success', `${title(reportId)} will be built ${frequency === 'daily' ? 'every day' : 'every week'}.`);
+      toast('success', frequency === 'daily'
+        ? t('{report} will be built every day.', { report: title(reportId) })
+        : t('{report} will be built every week.', { report: title(reportId) }));
       schedules.reload();
     } catch (failure) {
       toast('error', describeError(failure));
@@ -233,7 +237,7 @@ function Schedules({ items, canExport }: { items: ReportEntry[]; canExport: bool
     setBusy(true);
     try {
       await api.removeReportSchedule(id);
-      toast('success', `Schedule of ${reportTitle} removed.`);
+      toast('success', t('Schedule of {report} removed.', { report: reportTitle }));
       schedules.reload();
     } catch (failure) {
       toast('error', describeError(failure));
@@ -252,53 +256,53 @@ function Schedules({ items, canExport }: { items: ReportEntry[]; canExport: bool
 
   return (
     <div className="mt-5 grid gap-5 lg:grid-cols-2 print:hidden">
-      <Card as="section" aria-label="Scheduled reports">
-        <h2 className="text-lg font-semibold">Scheduled reports</h2>
+      <Card as="section" aria-label={t('Scheduled reports')}>
+        <h2 className="text-lg font-semibold">{t('Scheduled reports')}</h2>
         <p className="text-muted-foreground text-sm">
-          Built automatically and kept here for 90 days. Nothing is sent by e-mail.
+          {t('Built automatically and kept here for 90 days. Nothing is sent by e-mail.')}
         </p>
-        <form className="mt-3 flex flex-wrap items-end gap-2" onSubmit={create} aria-label="New schedule">
+        <form className="mt-3 flex flex-wrap items-end gap-2" onSubmit={create} aria-label={t('New schedule')}>
           <label className="flex flex-col gap-1.5 text-sm font-medium">
-            Report
+            {t('Report')}
             <NativeSelect value={reportId} onChange={(e) => setReportId(e.target.value)} disabled={busy}>
               {items.map((r) => <option key={r.id} value={r.id}>{r.title}</option>)}
             </NativeSelect>
           </label>
           <label className="flex flex-col gap-1.5 text-sm font-medium">
-            Every
+            {t('Every')}
             <NativeSelect value={frequency} onChange={(e) => setFrequency(e.target.value as 'daily' | 'weekly')}
               disabled={busy}>
-              <option value="daily">Day (last day)</option>
-              <option value="weekly">Week (last 7 days)</option>
+              <option value="daily">{t('Day (last day)')}</option>
+              <option value="weekly">{t('Week (last 7 days)')}</option>
             </NativeSelect>
           </label>
-          <Button type="submit" disabled={busy || !reportId}>Add schedule</Button>
+          <Button type="submit" disabled={busy || !reportId}>{t('Add schedule')}</Button>
         </form>
         {schedules.error ? (
           <ErrorState message={describeError(schedules.error)} onRetry={schedules.reload} />
         ) : (schedules.data?.items.length ?? 0) === 0 ? (
-          <p className="text-muted-foreground mt-3 text-sm">No schedules yet.</p>
+          <p className="text-muted-foreground mt-3 text-sm">{t('No schedules yet.')}</p>
         ) : (
-          <Table wrapClassName="mt-3" aria-label="Schedules">
+          <Table wrapClassName="mt-3" aria-label={t('Schedules')}>
             <TableHeader>
               <TableRow>
-                <TableHead scope="col">Report</TableHead>
-                <TableHead scope="col">Every</TableHead>
-                <TableHead scope="col">Next</TableHead>
-                <TableHead scope="col">Added by</TableHead>
-                <TableHead scope="col"><span className="sr-only">Actions</span></TableHead>
+                <TableHead scope="col">{t('Report')}</TableHead>
+                <TableHead scope="col">{t('Every')}</TableHead>
+                <TableHead scope="col">{t('Next')}</TableHead>
+                <TableHead scope="col">{t('Added by')}</TableHead>
+                <TableHead scope="col"><span className="sr-only">{t('Actions')}</span></TableHead>
               </TableRow>
             </TableHeader>
             <TableBody>
               {schedules.data!.items.map((s) => (
                 <TableRow key={s.id}>
                   <TableCell>{title(s.reportId)}</TableCell>
-                  <TableCell>{s.frequency === 'daily' ? 'Day' : 'Week'}</TableCell>
+                  <TableCell>{s.frequency === 'daily' ? t('Day') : t('Week')}</TableCell>
                   <TableCell>{dateTime(s.nextRunAt)}</TableCell>
                   <TableCell>{s.createdByName}</TableCell>
                   <TableCell>
                     <Button variant="outline" size="sm" disabled={busy} onClick={() => remove(s.id, title(s.reportId))}
-                      aria-label={`Remove schedule of ${title(s.reportId)}`}>Remove</Button>
+                      aria-label={t('Remove schedule of {report}', { report: title(s.reportId) })}>{t('Remove')}</Button>
                   </TableCell>
                 </TableRow>
               ))}
@@ -306,20 +310,20 @@ function Schedules({ items, canExport }: { items: ReportEntry[]; canExport: bool
           </Table>
         )}
       </Card>
-      <Card as="section" aria-label="Built reports">
-        <h2 className="text-lg font-semibold">Built reports</h2>
+      <Card as="section" aria-label={t('Built reports')}>
+        <h2 className="text-lg font-semibold">{t('Built reports')}</h2>
         {runs.error ? (
           <ErrorState message={describeError(runs.error)} onRetry={runs.reload} />
         ) : (runs.data?.items.length ?? 0) === 0 ? (
-          <p className="text-muted-foreground mt-3 text-sm">No scheduled report has been built yet.</p>
+          <p className="text-muted-foreground mt-3 text-sm">{t('No scheduled report has been built yet.')}</p>
         ) : (
-          <Table wrapClassName="mt-3" aria-label="Runs">
+          <Table wrapClassName="mt-3" aria-label={t('Runs')}>
             <TableHeader>
               <TableRow>
-                <TableHead scope="col">Report</TableHead>
-                <TableHead scope="col">Built</TableHead>
-                <TableHead scope="col">Rows</TableHead>
-                <TableHead scope="col"><span className="sr-only">Download</span></TableHead>
+                <TableHead scope="col">{t('Report')}</TableHead>
+                <TableHead scope="col">{t('Built')}</TableHead>
+                <TableHead scope="col">{t('Rows')}</TableHead>
+                <TableHead scope="col"><span className="sr-only">{t('Download')}</span></TableHead>
               </TableRow>
             </TableHeader>
             <TableBody>
@@ -331,7 +335,7 @@ function Schedules({ items, canExport }: { items: ReportEntry[]; canExport: bool
                   <TableCell>
                     {canExport ? (
                       <Button variant="outline" size="sm" onClick={() => open(r.id)}
-                        aria-label={`Download ${r.title} of ${dateTime(r.generatedAt)}`}>CSV</Button>
+                        aria-label={t('Download {report} of {time}', { report: r.title, time: dateTime(r.generatedAt) })}>CSV</Button>
                     ) : '—'}
                   </TableCell>
                 </TableRow>
