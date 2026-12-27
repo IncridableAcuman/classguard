@@ -907,6 +907,19 @@ a text has no uz or ru entry or a placeholder differs. Not yet: OrganizationsPag
 subscription components (another session is still changing them), texts the server sends, agent messages. The
 translations were written without a native-speaker review. Checks: console 36 files, 254 tests, tsc. Not accepted.
 
+### Map 20.14 and 20.15: responsive layout and accessibility checks (2026-12-27)
+
+- 20.15: `console/src/test/accessibility.ts` runs after every console unit test (setup.ts): each control and link has a
+  name, images have alt text, ids are unique, labels and aria references point to real elements, one h1 per page, no
+  skipped heading levels. It found the error pages (not found, not permitted, load failed) without a page heading:
+  `<ErrorState page>` now renders the title as h1. Not covered: colour contrast, keyboard order, screen reader runs.
+- 20.14: `console/layout/` plus `playwright.layout.config.ts`. The built console runs in Chromium with answers faked
+  in the browser (no server), across 23 pages at 360/768/1280 px in uz/ru/en; it fails when a page scrolls sideways,
+  and it also opens and closes the phone menu. It found the dashboard print button, the profile session button and the
+  audit filter buttons too wide in Uzbek and Russian: button labels now wrap below the sm width, and card headers
+  and those button rows wrap (in the owner's snapshot e6a3f16). Result: 15/15 tests. Pages are measured in their
+  empty state only.
+- Checks: console 40 files, 274 tests, tsc on HEAD (72c8488). Not accepted.
 ### Map section 19: integration and API (D-227 to D-231, 2026-12-27)
 
 - 19.1 to 19.3, 19.9 (93b1ead): read-only API tokens for other programs (`cg_…`, at most 1 year, chosen read
