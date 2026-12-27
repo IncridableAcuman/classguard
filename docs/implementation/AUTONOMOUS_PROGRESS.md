@@ -1110,6 +1110,7 @@ those numbers).
   Subscription page shows "Pay with Payme / Click" on open invoices when the provider is configured.
 - Checks: `OnlinePaymentDatabaseTest` (3 tests: both providers end to end, cancel and timeout), the database,
   migration and architecture packages, `RouteRulesTest`, `SubscriptionDatabaseTest`, `ModuleSqlTextTest` pass on
-  native PostgreSQL 18; console `tsc` and the subscription tests pass. Committed by the owner in 077380f.
+  native PostgreSQL 18; console `tsc` and the subscription tests pass. `OpenApiContractTest` and At019 fail on HEAD
+  only because of the uncommitted e-mail verification work of another session.
 - Not tried: the Payme sandbox (test.paycom.uz) and CLICK's test environment; the CLICK formats (amount, sign_time)
   come from CLICK's open-source module, the official pages did not load. Not accepted (D-245 `PROPOSED`).
