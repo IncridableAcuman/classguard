@@ -26,11 +26,20 @@ jobs:
     steps:
       - uses: actions/checkout@v4
       - name: version of the tag
+        # The tag, the agent, the server and the console name one version, and the release has its notes
+        # (docs/release/<tag>.md); otherwise nothing is built. 0.x releases are marked as pre-releases.
         run: |
           v="${VERSION#v}"
           echo "V=$v" >> "$GITHUB_ENV"
+          fail=0
           grep -q "^var Version = \"$v\"$" agent/cmd/classguard-agent/main.go \
-            || echo "::warning::agent/cmd/classguard-agent/main.go names another version; the build sets $v"
+            || { echo "::error::agent/cmd/classguard-agent/main.go does not name $v"; fail=1; }
+          grep -q "^version = \"$v\"$" server/build.gradle.kts \
+            || { echo "::error::server/build.gradle.kts does not name $v"; fail=1; }
+          grep -q "^  \"version\": \"$v\",$" console/package.json \
+            || { echo "::error::console/package.json does not name $v"; fail=1; }
+          test -s "docs/release/$VERSION.md" || { echo "::error::docs/release/$VERSION.md is missing"; fail=1; }
+          exit $fail
       - uses: actions/setup-java@v4
         with:
           distribution: temurin
@@ -76,5 +85,7 @@ jobs:
         env:
           GH_TOKEN: ${{ github.token }}
         run: |
-          gh release create "$VERSION" out/* --draft --verify-tag --title "ClassGuard $V" \
-            --notes "Draft made by the release workflow from $GITHUB_SHA. Checks: ci.yml passed. Review the files and the SHA256SUMS, then publish."
+          pre=""
+          case "$V" in 0.*) pre="--prerelease" ;; esac
+          { cat "docs/release/$VERSION.md"; printf '\n---\nDraft made by the release workflow from %s. Checks: ci.yml passed. Review the files and the SHA256SUMS, then publish.\n' "$GITHUB_SHA"; } > notes.md
+          gh release create "$VERSION" out/* --draft $pre --verify-tag --title "ClassGuard $V" --notes-file notes.md
