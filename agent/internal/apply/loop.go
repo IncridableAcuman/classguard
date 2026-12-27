@@ -187,7 +187,7 @@ func (l *Loop) Step(ctx context.Context) {
 			l.checksum.Store(l.signed.Checksum)
 		}
 		if slices.Contains(changed, enforce.Firefox) {
-			l.stop("firefox policies changed", func(name, _ string) bool { return strings.EqualFold(name, "firefox.exe") })
+			l.stop("firefox policies changed", enforce.IsFirefox)
 		}
 	}
 	if plan != nil {

@@ -121,11 +121,23 @@ func firefoxPatterns(p *Plan) []string {
 }
 
 // OtherBrowsers are stopped while a rule set is active (D-172): their policies are not managed. Names are lower
-// case; browser.exe is Yandex Browser only when its path contains \yandex\ (the name is common).
+// case; browser.exe is Yandex Browser only when its path contains \yandex\ (the name is common). The names without
+// .exe are the Linux programs; Chromium is managed there (its policy files), so it is not stopped on Linux.
 var OtherBrowsers = []string{
 	"opera.exe", "brave.exe", "vivaldi.exe", "browser.exe", "chromium.exe", "waterfox.exe", "librewolf.exe",
 	"palemoon.exe", "seamonkey.exe", "maxthon.exe", "iexplore.exe", "ucbrowser.exe", "avastbrowser.exe",
 	"avgbrowser.exe", "torch.exe", "slimjet.exe", "thorium.exe", "floorp.exe", "zen.exe", "arc.exe",
+	"opera", "brave", "vivaldi-bin", "yandex_browser", "waterfox", "librewolf", "palemoon", "seamonkey",
+	"thorium", "floorp", "zen", "falkon", "epiphany", "midori", "qutebrowser", "min",
+}
+
+// IsFirefox: Firefox reads its policies only at start, so it is stopped after they change.
+func IsFirefox(name, _ string) bool {
+	switch strings.ToLower(name) {
+	case "firefox.exe", "firefox", "firefox-bin", "firefox-esr":
+		return true
+	}
+	return false
 }
 
 // IsOtherBrowser decides by executable name and, for browser.exe, its path.
@@ -137,10 +149,11 @@ func IsOtherBrowser(name, path string) bool {
 	return slices.Contains(OtherBrowsers, name)
 }
 
-// ErrUnsupported: browser policies are written only on Windows in this version (C-5b, D-169).
-var ErrUnsupported = errors.New("browser policies are applied only on Windows")
+// ErrUnsupported: browser policies are written only on Windows and Linux in this version.
+var ErrUnsupported = errors.New("browser policies are applied only on Windows and Linux")
 
-// System applies a policy and stops processes; the Windows implementation writes the registry.
+// System applies a policy and stops processes; the Windows implementation writes the registry, the Linux one the
+// browsers' policy files.
 type System interface {
 	// Apply writes what differs and returns the browsers whose policies changed.
 	Apply(p Policy) ([]Browser, error)

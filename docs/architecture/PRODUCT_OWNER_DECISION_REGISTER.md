@@ -856,3 +856,11 @@ The PO asked on 2026-12-27 to go on with the next section; the way below is the 
 | ID | Question | Decision | Conditions | Status |
 |---|---|---|---|---|
 | D-251 | How does an administrator read a computer's agent log (map 6.14)? | **One more read-only command of the fixed catalog (D-201)**: `agent_log` returns the last 15 000 characters of `agent.log`, starting with the end of `agent.log.1` when the current file is shorter, cut at a whole line. It is sent and shown like the other commands (device page, `device.manage`, output as plain text, kept with the task) | No new task kind and no change file; the agent reads only these two files of its data directory; the server removes control characters and keeps at most 16 000 characters, as for every command; `launcher.log` is not included; the log holds no passwords or keys (NFR-OBS-001) | `PROPOSED` (built, PO acceptance open) |
+
+### Linux agent: rules and package (map 6.1, 6.4)
+
+The PO's agent list of 2026-12-27 asks for the server's rules to be applied on Linux; the way below is the builder's default.
+
+| ID | Question | Decision | Conditions | Status |
+|---|---|---|---|---|
+| D-253 | How does the Linux agent apply website rules (map 6.1, changes D-240's "Linux reports not supported" for website rules)? | **The browsers' managed policy files, the same values as on Windows (D-172):** Chrome, Chromium and Edge read every JSON file in `/etc/opt/chrome`, `/etc/chromium`, `/etc/chromium-browser` and `/etc/opt/edge` `…/policies/managed/`, so the agent owns `classguard.json` there and removes it when no rule set is active. Firefox reads one `/etc/firefox/policies/policies.json`: the agent changes only `WebsiteFilter` and `DisablePrivateBrowsing`, keeps every other key, and leaves a file that is not valid JSON alone (reported as rules not applied). Firefox is stopped after its policies change; while a rule set is active the other browsers (Opera, Brave, Vivaldi, Yandex, …) are stopped | Files are root-owned, mode 0644, written atomically; Chromium counts as managed on Linux (not stopped as on Windows); Firefox from Flatpak and browsers in a user's home directory are not covered; not tried yet on a real school Linux computer | `PROPOSED` (built, PO acceptance open) |
