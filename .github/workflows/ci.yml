@@ -14,8 +14,10 @@ permissions:
   contents: read
 
 concurrency:
-  group: ci-${{ github.ref }}
-  cancel-in-progress: true
+  group: ci-${{ github.ref }}-${{ github.event_name == 'pull_request' && 'pr' || github.sha }}
+  # Only pull requests replace their older run: on main every pushed commit gets a complete result (several sessions
+  # push often, and cancelling there left main without any finished run).
+  cancel-in-progress: ${{ github.event_name == 'pull_request' }}
 
 jobs:
   server:
