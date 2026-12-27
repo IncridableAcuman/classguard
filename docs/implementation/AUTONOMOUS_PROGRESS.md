@@ -1113,3 +1113,21 @@ those numbers).
   native PostgreSQL 18; console `tsc` and the subscription tests pass. Committed by the owner in 077380f.
 - Not tried: the Payme sandbox (test.paycom.uz) and CLICK's test environment; the CLICK formats (amount, sign_time)
   come from CLICK's open-source module, the official pages did not load. Not accepted (D-245 `PROPOSED`).
+
+### Map 1.11: QR code of the setup key and the delayed second reset (FR-IAM-009/4, 2026-12-27)
+
+- QR: `console/src/lib/qr.ts`, an own encoder (byte mode, level M, versions 1 to 20) instead of a new dependency;
+  checked against qrcode 1.5.4 (scratch only, not a dependency) for 259 lengths and all 8 masks: 2072 matrices
+  equal; `qr.test.ts` keeps one reference matrix. Shown as SVG above the setup key on the sign-in factor step.
+- Delayed reset: 0061 (`password_reset_at`, `app.pending_reset`, job `pending_reset_apply`). A password reset
+  within 7 days of a factor reset, or the reverse, waits 24 hours: the one-time password is shown at once and works
+  from `effectiveAt`; a factor reset answers 202. One reset waits at a time (409 `reset_waiting`). The user and every
+  owner get `reset_waiting` (console and e-mail, D-244); the user or anyone who may manage the user sees it and stops
+  it (`GET/DELETE /api/v1/users/{id}/pending-reset`). Console: the user dialog and a banner for the user concerned.
+- Found and fixed: the administrator's password reset did not check reach (D-187): a limited administrator could
+  reset the password of any user of the organization, owners too. It now answers 404 like the factor reset.
+- The owner's commits 077380f, 98403a1 and 6f27ddf took this work in progress; 077380f left main not compiling
+  until c32444d. Checked on HEAD 6f27ddf: PendingResetsDatabaseTest 3/3, OpenApiContractTest, RouteRulesTest, At019,
+  At107, TenantIsolationTest, MigrationProgramTest, PasswordResetsTest, ServerTextTest; console 302/302.
+- Open: the waiting password reset keeps the user's sessions until it takes effect (only then they end). Not tried
+  in a browser or with a real authenticator app scanning the code. Nothing here is accepted.
