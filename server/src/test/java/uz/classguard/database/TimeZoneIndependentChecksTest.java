@@ -55,4 +55,21 @@ class TimeZoneIndependentChecksTest {
                 "app.operator_known_browser operator_known_browser_lifetime",
                 "app.user_known_browser user_known_browser_lifetime");
     }
+
+    @Test
+    void apiTokenAndRoomCodeLifetimesAreExactDurations() {
+        String out = database.admin("classguard", """
+                SELECT n.nspname || '.' || t.relname || ' ' || c.conname
+                  FROM pg_constraint c JOIN pg_class t ON t.oid = c.conrelid
+                  JOIN pg_namespace n ON n.oid = t.relnamespace
+                 WHERE (c.conname = 'api_token_lifetime'
+                        AND pg_get_constraintdef(c.oid) LIKE '%''8784:00:00''::interval%')
+                    OR (c.conname = 'room_enrollment_code_lifetime'
+                        AND pg_get_constraintdef(c.oid) LIKE '%''168:00:00''::interval%')
+                 ORDER BY 1;
+                """);
+        assertThat(out.strip().split("\n")).containsExactly(
+                "app.api_token api_token_lifetime",
+                "app.room_enrollment_code room_enrollment_code_lifetime");
+    }
 }

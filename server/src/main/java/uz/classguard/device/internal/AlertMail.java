@@ -279,7 +279,7 @@ public class AlertMail implements uz.classguard.platform.api.OrganizationMail {
         return enabled(session);
     }
 
-    /** Map 15.8 (D-235): a scheduled report's e-mail; the CSV of the run is attached when it is sent. */
+    /** Map 15.8 (D-237): a scheduled report's e-mail; the CSV of the run is attached when it is sent. */
     @Override
     public void queueReport(StorageSession s, OrganizationId organization, String recipient, String subject,
             String body, UUID reportRunId, Instant now) {

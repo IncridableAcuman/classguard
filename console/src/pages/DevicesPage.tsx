@@ -1,7 +1,8 @@
 import { useEffect, useState, type FormEvent } from 'react';
 import { Link, useSearchParams } from 'react-router';
 import { api } from '../api/endpoints';
-import { describeError } from '../api/client';
+import { describeError, download } from '../api/client';
+import { useAuth } from '../auth/AuthContext';
 import type { Connection, DeviceFilter, DeviceState, Os } from '../api/types';
 import { useLoad } from '../components/useLoad';
 import { useEvery } from '../components/useEvery';
@@ -28,6 +29,9 @@ export const REFRESH_MS = 30_000;
  */
 export function DevicesPage() {
   const [params, setParams] = useSearchParams();
+  const { can } = useAuth();
+  const [exporting, setExporting] = useState(false);
+  const [exportProblem, setExportProblem] = useState<string | null>(null);
   const filter: DeviceFilter = {
     search: params.get('search') ?? undefined,
     state: (params.get('state') as DeviceState | null) ?? undefined,
@@ -60,6 +64,19 @@ export function DevicesPage() {
     update('search', search.trim());
   }
 
+  // FR-ADM-003: the same filters as the list, every page; the server records the export.
+  async function exportCsv() {
+    setExporting(true);
+    setExportProblem(null);
+    try {
+      await download('/api/v1/device-export', { search: filter.search, state: filter.state, connection: filter.connection,
+        os: filter.os, groupId: filter.groupId, sort: filter.sort });
+    } catch (failure) {
+      setExportProblem(describeError(failure));
+    } finally {
+      setExporting(false);
+    }
+  }
   const filtered = !!(filter.search || filter.state || filter.connection || filter.os || filter.groupId);
   const groupName = groups.data?.items.find((g) => g.id === filter.groupId)?.name;
 
@@ -70,7 +87,13 @@ export function DevicesPage() {
           <h1 id="devices-title">{t('Devices')}</h1>
           <p className="text-muted-foreground">{t('Devices of your organization. Connection state is computed by the server.')}</p>
         </div>
+        {can('data.export') && (
+          <Button variant="outline" onClick={() => void exportCsv()} disabled={exporting}>
+            {exporting ? t('Exporting…') : t('Export CSV')}
+          </Button>
+        )}
       </PageHeader>
+      {exportProblem && <Alert variant="destructive" role="alert" className="mb-4">{exportProblem}</Alert>}
 
       <div className="mb-4 flex flex-wrap items-center gap-2 rounded-xl border bg-card/60 p-2 shadow-xs [&>label]:mb-0" role="search">
         <form onSubmit={onSearch} className="flex gap-1.5">

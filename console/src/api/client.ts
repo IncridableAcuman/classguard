@@ -173,6 +173,8 @@ export function describeError(error: unknown): string {
     case 'revision_conflict':
     case 'old_revision':
       return t('Someone else changed this in the meantime. The latest data has been loaded; check it and try again.');
+    case 'email_not_available':
+      return t('The organization\'s e-mail is not set up or is turned off. Set it up on the Alerts page.');
     case 'state_conflict':
       return t('The current state does not permit this action.');
     case 'already_exists':

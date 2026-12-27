@@ -1863,6 +1863,37 @@ paths:
         '403': {$ref: '#/components/responses/Error'}
         '422': {$ref: '#/components/responses/Error'}
         '503': {$ref: '#/components/responses/Error'}
+  /api/v1/device-export:
+    get:
+      tags: [devices]
+      operationId: exportDevices
+      summary: The filtered device list as a CSV file (FR-ADM-003)
+      description: >-
+        data.export and device.read. Same filters as the device list, without cursor and page size; the devices in the
+        reader's reach, in the list's order, at most 50,000 (more: 422 export_too_large). UTF-8 with a byte order mark;
+        columns id, name, system, system_version, state, connection, last_seen, agent_version, ownership, branch, room.
+        No devices: the heading line only. Values that start like a formula get a leading apostrophe. Every export is
+        recorded (device.exported with the filter and the number of rows).
+      security:
+        - userSession: []
+      parameters:
+        - {name: search, in: query, required: false, schema: {type: string, maxLength: 100}}
+        - {name: state, in: query, required: false, schema: {type: string, enum: [pending, active, revoked, retired]}}
+        - {name: connection, in: query, required: false, schema: {type: string, enum: [online, offline, never_connected, checking]}}
+        - {name: os, in: query, required: false, schema: {type: string, enum: [linux, windows, macos]}}
+        - {name: groupId, in: query, required: false, schema: {type: string, format: uuid}}
+        - {name: roomId, in: query, required: false, schema: {type: string, format: uuid}}
+        - {name: sort, in: query, required: false, schema: {type: string, enum: [name, lastSeen]}}
+      responses:
+        '200':
+          description: The CSV file.
+          content:
+            text/csv:
+              schema: {type: string}
+        '401': {$ref: '#/components/responses/Error'}
+        '403': {$ref: '#/components/responses/Error'}
+        '422': {$ref: '#/components/responses/Error'}
+        '503': {$ref: '#/components/responses/Error'}
   /api/v1/devices/{id}:
     get:
       tags: [devices]

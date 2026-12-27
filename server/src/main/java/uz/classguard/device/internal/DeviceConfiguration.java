@@ -16,6 +16,12 @@ class DeviceConfiguration {
         return new DeviceDirectory(storage, Clock.systemUTC());
     }
 
+    /** Export of the device list (FR-ADM-003). */
+    @Bean
+    DeviceExport deviceExport(Storage storage, AuditLog audit) {
+        return new DeviceExport(storage, audit, Clock.systemUTC());
+    }
+
     @Bean
     DeviceLifecycle deviceLifecycle(Storage storage, AuditLog audit, AuditStorageState storageState) {
         return new DeviceLifecycle(storage, audit, storageState, Clock.systemUTC());

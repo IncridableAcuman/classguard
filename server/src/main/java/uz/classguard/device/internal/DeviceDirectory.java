@@ -371,6 +371,11 @@ public class DeviceDirectory {
         throw new InvalidInput("sort");
     }
 
+    /** The cursor after {@code last}, for {@link DeviceExport}. */
+    static String cursorOf(Sort sort, Row last) {
+        return cursor(sort, last);
+    }
+
     private static String cursor(Sort sort, Row last) {
         if (sort == Sort.NAME) {
             return DeviceInput.encode("n|" + last.getString("name_key") + "|" + last.getUuid("id"));

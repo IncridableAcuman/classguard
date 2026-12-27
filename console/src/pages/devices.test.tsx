@@ -1,8 +1,9 @@
 import { screen, waitFor, within } from '@testing-library/react';
 import userEvent from '@testing-library/user-event';
-import { describe, expect, it } from 'vitest';
+import { describe, expect, it, vi } from 'vitest';
 import { renderAt } from '../test/render';
-import { device, error, fakeServer, group, me, page } from '../test/server';
+import { REFRESH_MS } from './DevicesPage';
+import { device, error, fakeServer, group, IT_ADMIN, me, page } from '../test/server';
 
 function base(devices: Parameters<typeof fakeServer>[0][string]) {
   return fakeServer({
@@ -129,5 +130,42 @@ describe('device list', () => {
     expect(await screen.findByText(/Loading devices/)).toBeInTheDocument();
     release();
     expect(await screen.findByRole('link', { name: 'Lab-PC-01' })).toBeInTheDocument();
+  });
+  it('reads the list again every 30 seconds while the page is open (FR-ADM-001/3)', async () => {
+    vi.useFakeTimers({ shouldAdvanceTime: true });
+    try {
+      const server = base(page([device()]));
+      renderAt('/devices');
+      await screen.findByText(device().name);
+      const before = server.callsTo('GET /api/v1/devices').length;
+      expect(REFRESH_MS).toBe(30_000);
+      await vi.advanceTimersByTimeAsync(REFRESH_MS);
+      await waitFor(() => expect(server.callsTo('GET /api/v1/devices').length).toBeGreaterThan(before));
+    } finally {
+      vi.useRealTimers();
+    }
+  });
+  it('exports the filtered list as CSV for a user with data.export (FR-ADM-003)', async () => {
+    const server = fakeServer({
+      'GET /api/v1/me': { status: 200, body: me([...IT_ADMIN, 'data.export']) },
+      'GET /api/v1/groups': page([group({ id: 'g-1', name: 'Room 101' })]),
+      'GET /api/v1/devices': page([device()]),
+      'GET /api/v1/device-export': { status: 200, body: 'id,name' },
+    });
+    URL.createObjectURL = vi.fn(() => 'blob:x');
+    URL.revokeObjectURL = vi.fn();
+    renderAt('/devices?state=active&os=windows');
+    const user = userEvent.setup();
+    await user.click(await screen.findByRole('button', { name: 'Export CSV' }));
+    await waitFor(() => expect(server.callsTo('GET /api/v1/device-export')).toHaveLength(1));
+    const query = server.callsTo('GET /api/v1/device-export')[0]!.query;
+    expect([query.get('state'), query.get('os'), query.get('cursor')]).toEqual(['active', 'windows', null]);
+  });
+
+  it('offers no export without data.export', async () => {
+    base(page([device()]));
+    renderAt('/devices');
+    await screen.findByText(device().name);
+    expect(screen.queryByRole('button', { name: 'Export CSV' })).not.toBeInTheDocument();
   });
 });

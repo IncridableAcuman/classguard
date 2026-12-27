@@ -79,7 +79,7 @@ final class SmtpClient {
         this.ports = ports;
     }
 
-    /** A file sent with a message (map 15.8, D-235: the CSV of a scheduled report). */
+    /** A file sent with a message (map 15.8, D-237: the CSV of a scheduled report). */
     record Attachment(String fileName, String contentType, byte[] content) {
         Attachment {
             if (fileName == null || !fileName.matches("[A-Za-z0-9._-]{1,100}")) {
