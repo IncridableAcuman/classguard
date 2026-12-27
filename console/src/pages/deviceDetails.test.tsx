@@ -177,7 +177,7 @@ describe('device details', () => {
     renderAt('/devices/d-1');
     const user = userEvent.setup();
     await user.click(await screen.findByRole('button', { name: 'Revoke…' }));
-    const dialog = await screen.findByRole('dialog', { name: 'Revoke device' });
+    const dialog = screen.getByRole('dialog', { name: 'Revoke device' });
     expect(within(dialog).getByText(/every credential of the device ends/)).toBeInTheDocument();
     await user.click(within(dialog).getByRole('button', { name: 'Revoke device' }));
     expect(within(dialog).getByRole('alert')).toHaveTextContent('Enter a reason.');
@@ -191,7 +191,7 @@ describe('device details', () => {
     renderAt('/devices/d-1');
     const user = userEvent.setup();
     await user.click(await screen.findByRole('button', { name: 'Revoke…' }));
-    const dialog = await screen.findByRole('dialog', { name: 'Revoke device' });
+    const dialog = screen.getByRole('dialog', { name: 'Revoke device' });
     await user.type(within(dialog).getByLabelText(/Reason/), 'Laptop lost');
     await user.click(within(dialog).getByRole('button', { name: 'Revoke device' }));
     expect(await within(dialog).findByText(/Second-factor verification required/)).toBeInTheDocument();
@@ -230,7 +230,7 @@ describe('device details', () => {
     renderAt('/devices/d-1');
     const user = userEvent.setup();
     await user.click(await screen.findByRole('button', { name: 'Retire…' }));
-    const dialog = await screen.findByRole('dialog', { name: 'Retire device' });
+    const dialog = screen.getByRole('dialog', { name: 'Retire device' });
     expect(within(dialog).getByText(/retired at once without contact/)).toBeInTheDocument();
     await user.type(within(dialog).getByLabelText(/Reason/), 'Disposed');
     await user.click(within(dialog).getByRole('button', { name: 'Retire device' }));
@@ -254,7 +254,7 @@ describe('device details', () => {
     renderAt('/devices/d-1');
     const user = userEvent.setup();
     await user.click(await screen.findByRole('button', { name: 'Change…' }));
-    const dialog = await screen.findByRole('dialog', { name: 'Ownership type' });
+    const dialog = screen.getByRole('dialog', { name: 'Ownership type' });
     expect(within(dialog).getByLabelText(/BYOD/)).toBeDisabled();
     expect(within(dialog).getByLabelText(/Kiosk/)).toBeDisabled();
     await user.click(within(dialog).getByRole('button', { name: 'Continue' }));
@@ -284,7 +284,7 @@ describe('device details', () => {
     renderAt('/devices/d-1');
     const user = userEvent.setup();
     await user.click(await screen.findByRole('button', { name: 'Add to group…' }));
-    const dialog = await screen.findByRole('dialog', { name: 'Add to group' });
+    const dialog = screen.getByRole('dialog', { name: 'Add to group' });
     await user.selectOptions(await within(dialog).findByLabelText('Group'), 'g-1');
     expect(await within(dialog).findByText(/Affected policies: Exam rules\./)).toBeInTheDocument();
     await user.click(within(dialog).getByRole('button', { name: 'Add' }));

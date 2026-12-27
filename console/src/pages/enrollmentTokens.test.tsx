@@ -169,7 +169,7 @@ describe('enrollment tokens page', () => {
     renderAt('/enrollment-tokens');
     const user = userEvent.setup();
     await user.click(await screen.findByRole('button', { name: /^Cancel token Room 101/ }));
-    const dialog = await screen.findByRole('dialog', { name: 'Cancel enrollment token' });
+    const dialog = screen.getByRole('dialog', { name: 'Cancel enrollment token' });
     expect(within(dialog).getByText(/never be used afterwards/)).toBeInTheDocument();
     await user.click(within(dialog).getByRole('button', { name: 'Keep token' }));
     expect(server.callsTo('DELETE /api/v1/enrollment-tokens/t-1')).toHaveLength(0);

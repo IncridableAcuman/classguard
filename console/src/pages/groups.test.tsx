@@ -104,7 +104,7 @@ describe('group details', () => {
     renderAt('/groups/g-1');
     const user = userEvent.setup();
     await user.click(await screen.findByRole('button', { name: 'Rename…' }));
-    const dialog = await screen.findByRole('dialog', { name: 'Rename group' });
+    const dialog = screen.getByRole('dialog', { name: 'Rename group' });
     const input = within(dialog).getByLabelText('Name');
     await user.clear(input);
     await user.type(input, 'Room 102');
@@ -121,7 +121,7 @@ describe('group details', () => {
     renderAt('/groups/g-1');
     const user = userEvent.setup();
     await user.click(await screen.findByRole('button', { name: 'Delete…' }));
-    const dialog = await screen.findByRole('dialog', { name: 'Delete group' });
+    const dialog = screen.getByRole('dialog', { name: 'Delete group' });
     expect(within(dialog).getByText(/devices themselves are not changed/)).toBeInTheDocument();
     await user.click(within(dialog).getByRole('button', { name: 'Delete group' }));
     await waitFor(() => expect(screen.getByTestId('location')).toHaveTextContent(/^\/groups$/));
@@ -168,7 +168,7 @@ describe('group details', () => {
     renderAt('/groups/g-1');
     const user = userEvent.setup();
     await user.click(await screen.findByRole('button', { name: 'Delete…' }));
-    const dialog = await screen.findByRole('dialog', { name: 'Delete group' });
+    const dialog = screen.getByRole('dialog', { name: 'Delete group' });
     expect(within(dialog).getByText('Lab policy')).toBeInTheDocument();
     const remove = within(dialog).getByRole('button', { name: 'Delete group' });
     expect(remove).toBeDisabled();
@@ -191,7 +191,7 @@ describe('group details', () => {
     renderAt('/groups/g-1');
     const user = userEvent.setup();
     await user.click(await screen.findByRole('button', { name: 'Delete…' }));
-    const dialog = await screen.findByRole('dialog', { name: 'Delete group' });
+    const dialog = screen.getByRole('dialog', { name: 'Delete group' });
     await user.click(within(dialog).getByRole('button', { name: 'Delete group' }));
     expect(await within(dialog).findByText(/assigned to this group in the meantime/)).toBeInTheDocument();
     expect(await within(dialog).findByText('Exam policy')).toBeInTheDocument();
@@ -209,7 +209,7 @@ describe('group details', () => {
     renderAt('/groups/g-1');
     const user = userEvent.setup();
     await user.click(await screen.findByRole('button', { name: 'Add devices…' }));
-    const dialog = await screen.findByRole('dialog', { name: 'Add devices to Room 101' });
+    const dialog = screen.getByRole('dialog', { name: 'Add devices to Room 101' });
     expect(await within(dialog).findByLabelText(/Lab-PC-02/)).toBeInTheDocument();
     expect(within(dialog).queryByLabelText(/Old-PC/)).not.toBeInTheDocument();
     await user.click(within(dialog).getByLabelText(/Lab-PC-02/));
@@ -228,7 +228,7 @@ describe('group details', () => {
     renderAt('/groups/g-1');
     const user = userEvent.setup();
     await user.click(await screen.findByRole('button', { name: 'Add devices…' }));
-    const dialog = await screen.findByRole('dialog');
+    const dialog = screen.getByRole('dialog');
     await user.click(await within(dialog).findByLabelText(/Lab-PC-02/));
     await user.click(within(dialog).getByRole('button', { name: 'Preview (1)' }));
     expect(await within(dialog).findByText(/current state does not permit/)).toBeInTheDocument();
@@ -245,7 +245,7 @@ describe('group details', () => {
     const user = userEvent.setup();
     await user.click(await screen.findByLabelText('Select Lab-PC-01'));
     await user.click(screen.getByRole('button', { name: 'Remove 1 selected…' }));
-    const dialog = await screen.findByRole('dialog', { name: 'Remove from group' });
+    const dialog = screen.getByRole('dialog', { name: 'Remove from group' });
     expect(await within(dialog).findByText(/1 device would change\. Affected policies: none/)).toBeInTheDocument();
     await user.click(within(dialog).getByRole('button', { name: 'Remove' }));
     expect(await screen.findByText('1 removed from Room 101.')).toBeInTheDocument();
@@ -263,7 +263,7 @@ describe('group details', () => {
     const user = userEvent.setup();
     await user.click(await screen.findByLabelText('Select Lab-PC-01'));
     await user.click(screen.getByRole('button', { name: 'Remove 1 selected…' }));
-    const dialog = await screen.findByRole('dialog', { name: 'Remove from group' });
+    const dialog = screen.getByRole('dialog', { name: 'Remove from group' });
     expect(await within(dialog).findByText(/no longer meant to receive Lab policy through this group/)).toBeInTheDocument();
   });
 
@@ -273,7 +273,7 @@ describe('group details', () => {
     const user = userEvent.setup();
     await user.click(await screen.findByLabelText('Select Lab-PC-01'));
     await user.click(screen.getByRole('button', { name: 'Remove 1 selected…' }));
-    const dialog = await screen.findByRole('dialog', { name: 'Remove from group' });
+    const dialog = screen.getByRole('dialog', { name: 'Remove from group' });
     await within(dialog).findByRole('alert');
     expect(within(dialog).getByRole('button', { name: 'Remove' })).toBeDisabled();
   });

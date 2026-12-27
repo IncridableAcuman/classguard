@@ -200,7 +200,7 @@ describe('subscriptions for the Platform Operator (map 17.1, 17.6 to 17.9)', () 
     expect(screen.queryByText('ABCD-EFGH-JKLM-NP23')).not.toBeInTheDocument();
 
     await user.click(screen.getByRole('button', { name: 'Record payment of CG-20261227-ABC123' }));
-    const dialog = await screen.findByRole('dialog');
+    const dialog = screen.getByRole('dialog');
     await user.click(within(dialog).getByLabelText('Cash'));
     await user.type(within(dialog).getByLabelText('Reference (optional)'), 'PO-17');
     await user.click(within(dialog).getByRole('button', { name: 'Record payment' }));

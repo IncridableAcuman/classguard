@@ -39,8 +39,7 @@ test('IT Administrator: create, edit, publish, version history and restore', asy
   await createPolicy(page, name);
   const status = page.getByRole('region', { name: 'Where this policy stands' });
   await expect(status.getByText('No version yet')).toBeVisible();
-  // D-240: delivery waits for a published version and a group.
-  await expect(status.getByText('Needs a published version and a group')).toBeVisible();
+  await expect(status.getByText('Not available: needs the ClassGuard agent')).toBeVisible();
   await expect(page.getByRole('button', { name: 'Publish…' })).toBeDisabled();
 
   // The server's limits are shown before sending.
@@ -118,9 +117,7 @@ test('IT Administrator: assign with preview, group delete removes the assignment
   await expect(page.getByText(`Assignments of ${name} saved.`)).toBeVisible();
   const status = page.getByRole('region', { name: 'Where this policy stands' });
   await expect(status.getByText('1 group')).toBeVisible();
-  // D-240: published and assigned, so the computers of the group get it with their signed rules.
-  await expect(status.getByText('See the results on computers below')).toBeVisible();
-  await expect(page.getByRole('region', { name: 'Results on computers' })).toBeVisible();
+  await expect(status.getByText('Not available: results come only from agents')).toBeVisible();
   await expect(page.getByRole('region', { name: 'Assigned groups' }).getByRole('link', { name: group })).toBeVisible();
 
   // Archive is blocked while assigned (client), and the server refuses it too (409 still_assigned).
@@ -188,9 +185,8 @@ test('the server enforces settings, revisions and the published-version rule', a
   expect(assign.status()).toBe(409);
   expect((await assign.json()).field).toBe('no_published_version');
   const results = await page.request.get(`/api/v1/policies/${policy.id}/results`);
-  // FR-POL-004 (D-240): without a published version no computer has a result yet.
-  expect(results.status()).toBe(200);
-  expect(await results.json()).toEqual({ currentVersion: 0, items: [], nextCursor: null });
+  // FR-POL-004 results come only from agents: the route is not built, so the server refuses it.
+  expect([403, 404]).toContain(results.status());
 });
 
 test('Read-only Operator: reads policies, no change controls, the server refuses changes', async ({ page }) => {

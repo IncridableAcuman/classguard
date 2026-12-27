@@ -48,7 +48,7 @@ describe('remote actions', () => {
     await screen.findByTestId('remote-empty');
     const user = userEvent.setup();
     await user.click(within(section()).getByRole('button', { name: 'Restart…' }));
-    const dialog = await screen.findByRole('dialog');
+    const dialog = screen.getByRole('dialog');
     expect(dialog).toHaveTextContent('60 seconds');
     expect(dialog).toHaveTextContent('Unsaved work may be lost');
     await user.click(within(dialog).getByRole('button', { name: 'Restart' }));
@@ -128,7 +128,7 @@ describe('remote actions', () => {
     const buttons = await screen.findByTestId('room-remote-buttons');
     expect(within(buttons).queryByRole('button', { name: /Diagnose/ })).not.toBeInTheDocument();
     await user.click(within(buttons).getByRole('button', { name: 'Shut down all…' }));
-    const dialog = await screen.findByRole('dialog');
+    const dialog = screen.getByRole('dialog');
     expect(dialog).toHaveTextContent('all computers of Room 3');
     await user.click(within(dialog).getByRole('button', { name: 'Shut down' }));
     expect(await screen.findByText('Shut down sent to 1 computers, 1 skipped.')).toBeInTheDocument();
