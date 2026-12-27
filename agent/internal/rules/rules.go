@@ -40,6 +40,10 @@ type RuleSet struct {
 	Mode    string   `json:"mode"` // block or allow_only
 	Domains []string `json:"domains"`
 	Pages   []string `json:"pages"`
+	// AppMode and Apps are the program rules (map 9.2 to 9.4, D-257): block or allow_only with program file names
+	// and folders; absent (off) on sets without them and from older servers.
+	AppMode string   `json:"appMode,omitempty"`
+	Apps    []string `json:"apps,omitempty"`
 }
 
 // Lesson is one weekly lesson: ISO weekday (1 = Monday), start and end as HH:MM in the time zone of the document.

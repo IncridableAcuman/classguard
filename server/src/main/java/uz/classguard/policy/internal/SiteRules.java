@@ -41,6 +41,11 @@ import uz.classguard.platform.api.StorageSession;
  * to this one. Only a set with a published version can be assigned (409). Assigning says that the computers of these
  * rooms are meant to follow the current version; delivery needs the agent (C-4, C-5).</li>
  * <li>Archiving needs a set without rooms (409); its history stays readable.</li>
+ * <li><b>Programs</b> (map 9.2 to 9.4, D-257): a set also has a program mode ({@code off}; {@code block}: the listed
+ * programs are stopped; {@code allow_only}: only the listed programs run in the user's session) and program entries
+ * ({@link AppEntries}). A set may block only programs and no sites (site mode {@code block} without entries); a set
+ * whose sites are "allow only" still needs a site; a program mode other than {@code off} needs a program (422
+ * {@code apps}).</li>
  * </ul>
  * Every change locks the rule set row and writes one audit record in the same transaction; changes are refused in
  * the storage state.
@@ -54,14 +59,32 @@ public class SiteRules implements RoomRules {
     public record RoomRef(UUID id, String name) {
     }
 
-    public record Content(String mode, List<String> domains, List<String> pages) {
+    public record Content(String mode, List<String> domains, List<String> pages, String appMode, List<String> apps) {
+
+        /** Website content without program rules. */
+        public Content(String mode, List<String> domains, List<String> pages) {
+            this(mode, domains, pages, AppEntries.MODE_OFF, List.of());
+        }
 
         boolean isEmpty() {
             return domains.isEmpty() && pages.isEmpty();
         }
 
+        /** Why this content cannot be published, or {@code null}: the field of 422 (D-257). */
+        String unpublishable() {
+            if (!AppEntries.MODE_OFF.equals(appMode) && apps.isEmpty()) {
+                return "apps";
+            }
+            if (isEmpty() && (MODE_ALLOW_ONLY.equals(mode) || AppEntries.MODE_OFF.equals(appMode))) {
+                return "entries";
+            }
+            return null;
+        }
+
         String describe() {
-            return mode + ", " + domains.size() + " domain(s), " + pages.size() + " page(s)";
+            String sites = mode + ", " + domains.size() + " domain(s), " + pages.size() + " page(s)";
+            return AppEntries.MODE_OFF.equals(appMode) ? sites
+                    : sites + ", programs " + appMode + " " + apps.size();
         }
     }
 
@@ -210,6 +233,12 @@ public class SiteRules implements RoomRules {
     /** Replaces name, mode and entries of the draft. */
     public Result change(ConsolePrincipal admin, UUID id, String name, String mode, List<String> domains,
             List<String> pages, Long revision, String requestId, String address) {
+        return change(admin, id, name, mode, domains, pages, null, null, revision, requestId, address);
+    }
+
+    /** Replaces name, modes and entries of the draft; {@code null} keeps a part as it is (D-257 for programs). */
+    public Result change(ConsolePrincipal admin, UUID id, String name, String mode, List<String> domains,
+            List<String> pages, String appMode, List<String> apps, Long revision, String requestId, String address) {
         OrganizationId organization = organization(admin, "policy.manage");
         if (revision == null || revision < 1) {
             throw new PolicyInvalid("revision");
@@ -218,6 +247,8 @@ public class SiteRules implements RoomRules {
         String checkedMode = mode == null ? null : mode(mode);
         List<String> checkedDomains = domains == null ? null : SiteEntries.domains(domains);
         List<String> checkedPages = pages == null ? null : SiteEntries.pages(pages);
+        String checkedAppMode = appMode == null ? null : AppEntries.mode(appMode);
+        List<String> checkedApps = apps == null ? null : AppEntries.entries(apps);
         storageState.refuseOrdinaryChange();
         Instant now = now();
         return storage.inOrganization(organization, Access.READ_WRITE, s -> {
@@ -234,7 +265,9 @@ public class SiteRules implements RoomRules {
             String newName = checkedName == null ? before.name() : checkedName;
             Content draft = new Content(checkedMode == null ? before.draft().mode() : checkedMode,
                     checkedDomains == null ? before.draft().domains() : checkedDomains,
-                    checkedPages == null ? before.draft().pages() : checkedPages);
+                    checkedPages == null ? before.draft().pages() : checkedPages,
+                    checkedAppMode == null ? before.draft().appMode() : checkedAppMode,
+                    checkedApps == null ? before.draft().apps() : checkedApps);
             if (draft.domains().size() + draft.pages().size() > SiteEntries.MAX_ENTRIES) {
                 return new Result.Invalid(draft.domains().size() > SiteEntries.MAX_ENTRIES ? "domains" : "pages");
             }
@@ -245,9 +278,11 @@ public class SiteRules implements RoomRules {
                 return new Result.Done(before);
             }
             s.update("UPDATE app.site_rule_set SET name = ?, draft_mode = ?, draft_domains = string_to_array(?, E'\\n'),"
-                    + " draft_pages = string_to_array(?, E'\\n'), draft_changed_at = ?, draft_changed_by_name = ?,"
+                    + " draft_pages = string_to_array(?, E'\\n'), draft_app_mode = ?,"
+                    + " draft_apps = string_to_array(?, E'\\n'), draft_changed_at = ?, draft_changed_by_name = ?,"
                     + " revision = ? WHERE id = ?", newName, draft.mode(), String.join("\n", draft.domains()),
-                    String.join("\n", draft.pages()), now, actorName(admin), revision + 1, id);
+                    String.join("\n", draft.pages()), draft.appMode(), String.join("\n", draft.apps()), now,
+                    actorName(admin), revision + 1, id);
             TreeMap<String, String> details = new TreeMap<>();
             if (!newName.equals(before.name())) {
                 details.put("name_before", before.name());
@@ -258,6 +293,7 @@ public class SiteRules implements RoomRules {
                 details.put("draft_after", draft.describe());
                 changes(details, "domains", before.draft().domains(), draft.domains());
                 changes(details, "pages", before.draft().pages(), draft.pages());
+                changes(details, "apps", before.draft().apps(), draft.apps());
             }
             record(s, admin, requestId, address, "siterules.changed", id, newName, details);
             return new Result.Done(load(s, id, false));
@@ -282,8 +318,9 @@ public class SiteRules implements RoomRules {
             if (before.revision() != revision) {
                 return new Result.OldRevision();
             }
-            if (before.draft().isEmpty()) {
-                return new Result.Invalid("entries");
+            String refused = before.draft().unpublishable();
+            if (refused != null) {
+                return new Result.Invalid(refused);
             }
             if (before.draftPublished()) {
                 return new Result.StateConflict("unchanged");
@@ -292,10 +329,11 @@ public class SiteRules implements RoomRules {
             long next = revision + 1;
             Content content = before.draft();
             s.update("INSERT INTO app.site_rule_version (organization_id, rule_set_id, version, mode, domains, pages,"
-                    + " published_at, published_by, published_by_name) VALUES (?, ?, ?, ?, string_to_array(?, E'\\n'),"
-                    + " string_to_array(?, E'\\n'), ?, ?, ?)", organization, id, version, content.mode(),
-                    String.join("\n", content.domains()), String.join("\n", content.pages()), now, admin.actor(),
-                    actorName(admin));
+                    + " app_mode, apps, published_at, published_by, published_by_name) VALUES (?, ?, ?, ?,"
+                    + " string_to_array(?, E'\\n'), string_to_array(?, E'\\n'), ?, string_to_array(?, E'\\n'), ?, ?, ?)",
+                    organization, id, version, content.mode(), String.join("\n", content.domains()),
+                    String.join("\n", content.pages()), content.appMode(), String.join("\n", content.apps()), now,
+                    admin.actor(), actorName(admin));
             s.update("UPDATE app.site_rule_set SET current_version = ?, revision = ? WHERE id = ?", version, next, id);
             TreeMap<String, String> details = new TreeMap<>();
             details.put("version", Integer.toString(version));
@@ -479,7 +517,8 @@ public class SiteRules implements RoomRules {
 
     private Details load(StorageSession s, UUID id, boolean lock) {
         Optional<Row> found = s.queryOne("SELECT id, name, draft_mode, array_to_string(draft_domains, E'\\n') AS domains,"
-                + " array_to_string(draft_pages, E'\\n') AS pages, draft_changed_at, draft_changed_by_name,"
+                + " array_to_string(draft_pages, E'\\n') AS pages, draft_app_mode,"
+                + " array_to_string(draft_apps, E'\\n') AS apps, draft_changed_at, draft_changed_by_name,"
                 + " current_version, created_at, archived_at, revision FROM app.site_rule_set WHERE id = ?"
                 + (lock ? " FOR UPDATE" : ""), id);
         if (found.isEmpty()) {
@@ -487,13 +526,15 @@ public class SiteRules implements RoomRules {
         }
         Row r = found.get();
         Content draft = new Content(r.getString("draft_mode"), lines(r.getString("domains")),
-                lines(r.getString("pages")));
+                lines(r.getString("pages")), r.getString("draft_app_mode"), lines(r.getString("apps")));
         List<Version> versions = new ArrayList<>();
         for (Row v : s.query("SELECT version, mode, array_to_string(domains, E'\\n') AS domains,"
-                + " array_to_string(pages, E'\\n') AS pages, published_at, published_by, published_by_name"
+                + " array_to_string(pages, E'\\n') AS pages, app_mode, array_to_string(apps, E'\\n') AS apps,"
+                + " published_at, published_by, published_by_name"
                 + " FROM app.site_rule_version WHERE rule_set_id = ? ORDER BY version DESC", id)) {
             versions.add(new Version(v.getInteger("version"), new Content(v.getString("mode"),
-                    lines(v.getString("domains")), lines(v.getString("pages"))), v.getInstant("published_at"),
+                    lines(v.getString("domains")), lines(v.getString("pages")), v.getString("app_mode"),
+                    lines(v.getString("apps"))), v.getInstant("published_at"),
                     v.getUuid("published_by"), v.getString("published_by_name")));
         }
         List<RoomRef> assigned = new ArrayList<>();

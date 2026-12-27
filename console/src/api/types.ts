@@ -205,7 +205,14 @@ export interface SiteRuleContent {
   domains: string[];
   /** Host and path, with the query, without scheme. */
   pages: string[];
+  /** Program rules (map 9.2 to 9.4, D-257); older servers send none, meaning off. */
+  appMode?: AppMode;
+  /** Program file names (steam.exe) and folders ending with \\ or / . */
+  apps?: string[];
 }
+
+/** `block`: listed programs are stopped; `allow_only`: only listed programs run in the user's session. */
+export type AppMode = 'off' | 'block' | 'allow_only';
 
 export interface RoomRef {
   id: string;

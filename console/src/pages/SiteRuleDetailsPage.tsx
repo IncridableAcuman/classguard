@@ -2,7 +2,7 @@ import { useState } from 'react';
 import { Link, useNavigate, useParams } from 'react-router';
 import { api } from '../api/endpoints';
 import { ApiError, describeError } from '../api/client';
-import type { SiteRuleMode, SiteRules } from '../api/types';
+import type { AppMode, SiteRuleMode, SiteRules } from '../api/types';
 import { useAuth } from '../auth/AuthContext';
 import { useLoad } from '../components/useLoad';
 import { ErrorState, Loading } from '../components/States';
@@ -16,7 +16,7 @@ import { Card, CardHeader } from '../components/ui/card';
 import { Checkbox } from '../components/ui/checkbox';
 import { Breadcrumb, PageActions, PageHeader } from '../components/ui/page-header';
 import { Textarea } from '../components/ui/textarea';
-import { locale, t } from '../i18n';
+import { L, locale, t } from '../i18n';
 
 const lines = (text: string) => text.split('\n').map((l) => l.trim()).filter((l) => l !== '');
 
@@ -36,6 +36,25 @@ export function entryProblem(failure: unknown, domains: string[], pages: string[
   }
   if (failure.field === 'entries') return t('Add at least one domain or page before publishing.');
   if (failure.field === 'domains' || failure.field === 'pages') return t('At most 1000 sites in one rule set.');
+  return null;
+}
+
+/** Program modes (map 9.2 to 9.4, D-257). */
+export const APP_MODE_LABEL: Record<AppMode, string> = {
+  off: L('No program rules'),
+  block: L('Block the listed programs'),
+  allow_only: L('Allow only the listed programs'),
+};
+
+/** Turns a refused program field such as `apps[2]` into a sentence that names the line (D-257). */
+export function appProblem(failure: unknown, apps: string[]): string | null {
+  if (!(failure instanceof ApiError) || failure.field === undefined || failure.field === null) return null;
+  const m = /^apps\[(\d+)\]$/.exec(failure.field);
+  if (m) {
+    return t('Line {line} of programs is not a program name or folder: “{value}”. Write it like steam.exe or C:\\Games\\.',
+      { line: m[1] ?? '', value: apps[Number(m[1]) - 1] ?? '' });
+  }
+  if (failure.field === 'apps') return t('List at least one program, and at most 200, for this program rule.');
   return null;
 }
 
@@ -59,6 +78,8 @@ export function SiteRuleDetailsPage() {
   const [mode, setMode] = useState<SiteRuleMode>('block');
   const [domains, setDomains] = useState('');
   const [pages, setPages] = useState('');
+  const [appMode, setAppMode] = useState<AppMode>('off');
+  const [apps, setApps] = useState('');
   const [busy, setBusy] = useState(false);
   const [error, setError] = useState<string | null>(null);
   const [rooms, setRooms] = useState(false);
@@ -72,6 +93,8 @@ export function SiteRuleDetailsPage() {
     setMode(s.draft.mode);
     setDomains(s.draft.domains.join('\n'));
     setPages(s.draft.pages.join('\n'));
+    setAppMode(s.draft.appMode ?? 'off');
+    setApps((s.draft.apps ?? []).join('\n'));
   }
 
   if (set.loading && !s) return <Loading label={t('Loading rule set')} />;
@@ -81,21 +104,23 @@ export function SiteRuleDetailsPage() {
   const archived = s.archivedAt !== null;
   const editable = manage && !archived;
   const dirty = mode !== s.draft.mode || lines(domains).join('\n') !== s.draft.domains.join('\n')
-    || lines(pages).join('\n') !== s.draft.pages.join('\n');
+    || lines(pages).join('\n') !== s.draft.pages.join('\n')
+    || appMode !== (s.draft.appMode ?? 'off') || lines(apps).join('\n') !== (s.draft.apps ?? []).join('\n');
 
   async function save(rules: SiteRules) {
     setBusy(true);
     setError(null);
     const d = lines(domains);
     const p = lines(pages);
+    const a = lines(apps);
     try {
       // The answer holds the draft in the form the server saved (lower case, no scheme, repeats once).
-      set.replace(await api.changeSiteRules(rules.id, { mode, domains: d, pages: p, revision: rules.revision }));
+      set.replace(await api.changeSiteRules(rules.id, { mode, domains: d, pages: p, appMode, apps: a, revision: rules.revision }));
       toast('success', t('Draft saved.'));
     } catch (failure) {
       setError(failure instanceof ApiError && failure.code === 'old_revision'
         ? t('Someone else changed this rule set. Reload the page to see their change.')
-        : entryProblem(failure, d, p) ?? describeError(failure));
+        : entryProblem(failure, d, p) ?? appProblem(failure, a) ?? describeError(failure));
     } finally {
       setBusy(false);
     }
@@ -110,7 +135,7 @@ export function SiteRuleDetailsPage() {
       set.reload();
     } catch (failure) {
       setError(verificationText(failure) ?? entryProblem(failure, rules.draft.domains, rules.draft.pages)
-        ?? describeError(failure));
+        ?? appProblem(failure, rules.draft.apps ?? []) ?? describeError(failure));
     } finally {
       setBusy(false);
     }
@@ -183,6 +208,29 @@ export function SiteRuleDetailsPage() {
           <Textarea rows={4} value={pages} onChange={(e) => setPages(e.target.value)} disabled={!editable || busy}
             placeholder="youtube.com/watch?v=…" spellCheck={false} />
         </label>
+        <fieldset disabled={!editable || busy} className="mt-4" data-testid="app-rules">
+          <legend>{t('Programs')}</legend>
+          {(['off', 'block', 'allow_only'] as const).map((m) => (
+            <label key={m} className="mr-4 inline-flex items-center gap-2 text-sm">
+              <Checkbox type="radio" name="appMode" value={m} checked={appMode === m} onChange={() => setAppMode(m)} />
+              {t(APP_MODE_LABEL[m])}
+            </label>
+          ))}
+        </fieldset>
+        <p className="text-muted-foreground">
+          {appMode === 'off'
+            ? t('Programs are not controlled by this rule set.')
+            : appMode === 'block'
+              ? t('The listed programs are closed at once when they start on a computer that follows this rule set.')
+              : t('Only the listed programs and Windows itself can run in the student’s session; every other program is closed. Linux computers support only blocking.')}
+        </p>
+        {appMode !== 'off' && (
+          <label className="my-3 flex flex-col gap-1.5 text-sm font-medium">
+            {t('Programs, one per line: a file name (steam.exe) or a folder (C:\\Games\\)')}
+            <Textarea rows={6} value={apps} onChange={(e) => setApps(e.target.value)} disabled={!editable || busy}
+              placeholder="steam.exe" spellCheck={false} aria-label={t('Programs')} />
+          </label>
+        )}
         {editable && (
           <PageActions>
             <Button variant="outline" disabled={busy || !dirty} onClick={() => save(s)}>
@@ -239,6 +287,9 @@ export function SiteRuleDetailsPage() {
                   name: v.publishedBy.name,
                   time: new Date(v.publishedAt).toLocaleString(locale()),
                 })}
+                {v.appMode && v.appMode !== 'off'
+                  ? ' · ' + t('{mode}: {count} program(s)', { mode: t(APP_MODE_LABEL[v.appMode]), count: (v.apps ?? []).length })
+                  : ''}
               </li>
             ))}
           </ul>

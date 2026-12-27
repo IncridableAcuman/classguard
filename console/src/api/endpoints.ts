@@ -55,6 +55,7 @@ import type {
   TimetableSettings,
   SiteRules,
   SiteRuleMode,
+  AppMode,
   RoomRef,
   Me,
   MemberChange,
@@ -238,7 +239,7 @@ export const api = {
     request<void>(`/api/v1/unwanted-software/${encodeURIComponent(id)}`, { method: 'DELETE' }),
   siteRuleTemplates: (signal?: AbortSignal) =>
     request<{ items: SiteRuleTemplate[] }>('/api/v1/site-rule-templates', { signal }),
-  changeSiteRules: (id: string, change: { name?: string; mode?: SiteRuleMode; domains?: string[]; pages?: string[]; revision: number }) =>
+  changeSiteRules: (id: string, change: { name?: string; mode?: SiteRuleMode; domains?: string[]; pages?: string[]; appMode?: AppMode; apps?: string[]; revision: number }) =>
     request<SiteRules>(`/api/v1/site-rules/${encodeURIComponent(id)}`, { method: 'PATCH', body: change }),
   publishSiteRules: (id: string, revision: number) =>
     request<{ version: number; revision: number }>(`/api/v1/site-rules/${encodeURIComponent(id)}/versions`, {

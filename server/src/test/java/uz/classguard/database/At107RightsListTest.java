@@ -399,7 +399,7 @@ class At107RightsListTest {
                         "app.group_site_rules classguard_app UPDATE assigned_at,priority,rule_set_id",
                         "app.device_site_rules classguard_app UPDATE assigned_at,rule_set_id",
                         "app.room_timetable classguard_app UPDATE changed_at,changed_by_name,revision",
-                        "app.site_rule_set classguard_app UPDATE archived_at,current_version,draft_changed_at,draft_changed_by_name,draft_domains,draft_mode,draft_pages,name,revision",
+                        "app.site_rule_set classguard_app UPDATE archived_at,current_version,draft_app_mode,draft_apps,draft_changed_at,draft_changed_by_name,draft_domains,draft_mode,draft_pages,name,revision",
                         "app.timetable_setting classguard_app UPDATE changed_at,changed_by_name,revision,time_zone",
                         "app.web_filter_setting classguard_app UPDATE changed_at,changed_by_name,dns_filter,revision",
                         "app.web_block_count classguard_app UPDATE count,received_at",

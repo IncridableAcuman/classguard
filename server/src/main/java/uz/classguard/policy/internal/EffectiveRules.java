@@ -347,7 +347,8 @@ public class EffectiveRules implements uz.classguard.device.api.RulesChecksum {
                     + " JOIN app.site_rule_version v ON v.organization_id = s.organization_id AND v.rule_set_id = s.id"
                     + " AND v.version = s.current_version";
             String columns = "s.id AS set_id, s.name AS set_name, v.version, v.mode, array_to_string(v.domains, E'\\n')"
-                    + " AS domains, array_to_string(v.pages, E'\\n') AS pages";
+                    + " AS domains, array_to_string(v.pages, E'\\n') AS pages, v.app_mode,"
+                    + " array_to_string(v.apps, E'\\n') AS apps";
             List<Object> found = new ArrayList<>();
             for (Row r : s.query("SELECT x.weekday, x.starts_at::text AS starts_at, x.ends_at::text AS ends_at, "
                     + columns + " FROM app.room_lesson x" + versions + " WHERE x.room_id = ?"
@@ -381,7 +382,8 @@ public class EffectiveRules implements uz.classguard.device.api.RulesChecksum {
             return ref.key();
         }
         Row r = s.queryOne("SELECT s.id AS set_id, s.name AS set_name, v.version, v.mode,"
-                + " array_to_string(v.domains, E'\\n') AS domains, array_to_string(v.pages, E'\\n') AS pages"
+                + " array_to_string(v.domains, E'\\n') AS domains, array_to_string(v.pages, E'\\n') AS pages,"
+                + " v.app_mode, array_to_string(v.apps, E'\\n') AS apps"
                 + " FROM app.site_rule_set s JOIN app.site_rule_version v ON v.organization_id = s.organization_id"
                 + " AND v.rule_set_id = s.id AND v.version = ? WHERE s.id = ?", ref.version(), ref.id())
                 .orElseThrow(() -> new IllegalStateException("effective rules: version " + ref.key() + " missing"));
@@ -395,6 +397,12 @@ public class EffectiveRules implements uz.classguard.device.api.RulesChecksum {
         set.put("mode", r.getString("mode"));
         set.put("domains", lines(r.getString("domains")));
         set.put("pages", lines(r.getString("pages")));
+        // D-257: program rules only when the set has them, so the checksum of a set without them does not change.
+        String appMode = r.getString("app_mode");
+        if (appMode != null && !AppEntries.MODE_OFF.equals(appMode)) {
+            set.put("appMode", appMode);
+            set.put("apps", lines(r.getString("apps")));
+        }
         sets.put(id, set);
         return id;
     }

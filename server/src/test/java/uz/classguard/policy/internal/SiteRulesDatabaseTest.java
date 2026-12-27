@@ -236,6 +236,50 @@ class SiteRulesDatabaseTest {
     }
 
     @Test
+    void aSetCanBlockProgramsAloneAndAProgramModeNeedsAProgram() {
+        SiteRules.Details set = create(a, "No games", "block");
+        SiteRules.Details blocking = ((SiteRules.Result.Done) rules.change(user(a, ADMIN), set.id(),
+                null, null, null, null, "block", List.of(), set.revision(), "r", "192.0.2.1")).rules();
+        // A program mode without a program is refused when publishing.
+        assertThat(rules.publish(user(a, ADMIN), set.id(), blocking.revision(), "r", "192.0.2.1"))
+                .isEqualTo(new SiteRules.Result.Invalid("apps"));
+        SiteRules.Details games = ((SiteRules.Result.Done) rules.change(user(a, ADMIN), set.id(), null, null, null,
+                null, null, List.of("Steam.exe", "C:/Games"), blocking.revision(), "r", "192.0.2.1")).rules();
+        assertThat(games.draft()).isEqualTo(new SiteRules.Content("block", List.of(), List.of(), "block",
+                List.of("steam.exe", "c:\\games\\")));
+        // Programs only, no site: publishable.
+        assertThat(rules.publish(user(a, ADMIN), set.id(), games.revision(), "r", "192.0.2.1"))
+                .isEqualTo(new SiteRules.Result.Published(1, games.revision() + 1));
+        SiteRules.Details published = rules.details(user(a, READER), set.id()).orElseThrow();
+        assertThat(published.versions().get(0).content().apps()).containsExactly("steam.exe", "c:\\games\\");
+        assertThat(published.draftPublished()).isTrue();
+
+        // Sites "allow only" still need a site even with programs.
+        SiteRules.Details lab = create(a, "Allow only programs", "allow_only");
+        SiteRules.Details labApps = ((SiteRules.Result.Done) rules.change(user(a, ADMIN), lab.id(), null, null, null,
+                null, "allow_only", List.of("word.exe"), lab.revision(), "r", "192.0.2.1")).rules();
+        assertThat(rules.publish(user(a, ADMIN), lab.id(), labApps.revision(), "r", "192.0.2.1"))
+                .isEqualTo(new SiteRules.Result.Invalid("entries"));
+
+        // Turning programs off again needs a site to publish.
+        SiteRules.Details off = ((SiteRules.Result.Done) rules.change(user(a, ADMIN), set.id(), null, null, null,
+                null, "off", List.of(), published.revision(), "r", "192.0.2.1")).rules();
+        assertThat(rules.publish(user(a, ADMIN), set.id(), off.revision(), "r", "192.0.2.1"))
+                .isEqualTo(new SiteRules.Result.Invalid("entries"));
+        assertThat(records("siterules.changed", set.id())).isEqualTo(3);
+
+        // The tables keep a program mode without programs and upper-case entries out.
+        assertThatThrownBy(() -> storage.inOrganization(a, Access.READ_WRITE, s -> s.update(
+                "UPDATE app.site_rule_set SET draft_apps = '{\"Steam.exe\"}' WHERE id = ?", set.id())))
+                .isInstanceOf(StorageException.class);
+        assertThatThrownBy(() -> storage.inOrganization(a, Access.READ_WRITE, s -> s.update(
+                "INSERT INTO app.site_rule_version (organization_id, rule_set_id, version, mode, domains, pages,"
+                        + " app_mode, apps, published_at, published_by, published_by_name)"
+                        + " VALUES (?, ?, 9, 'block', '{}', '{}', 'block', '{}', now(), ?, 'x')", a, set.id(),
+                UUID.randomUUID()))).isInstanceOf(StorageException.class);
+    }
+
+    @Test
     void theTablesRefuseEntriesTheApplicationWouldNeverWrite() {
         SiteRules.Details set = create(a, "Bounds", "block");
         for (String bad : new String[] {"'{\"Upper.example\"}'", "'{\"a b.example\"}'", "'{\"\"}'", "ARRAY[NULL]::text[]",

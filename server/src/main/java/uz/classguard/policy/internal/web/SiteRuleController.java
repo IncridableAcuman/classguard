@@ -29,7 +29,8 @@ import uz.classguard.policy.internal.SiteRules;
 
 /**
  * Website rule routes (classroom track C-2, D-165). 422 {@code invalid_value} names the field; a refused entry is
- * named as {@code domains[3]} or {@code pages[1]} (position from 1).
+ * named as {@code domains[3]}, {@code pages[1]} or {@code apps[2]} (position from 1). Program rules (map 9.2 to 9.4,
+ * D-257): {@code appMode} ({@code off}, {@code block}, {@code allow_only}) and {@code apps} in the draft and versions.
  */
 @RestController
 class SiteRuleController {
@@ -37,7 +38,8 @@ class SiteRuleController {
     record CreateBody(String name, String mode, String template) {
     }
 
-    record ChangeBody(String name, String mode, List<String> domains, List<String> pages, Long revision) {
+    record ChangeBody(String name, String mode, List<String> domains, List<String> pages, String appMode,
+            List<String> apps, Long revision) {
     }
 
     record VersionBody(Long revision) {
@@ -127,7 +129,7 @@ class SiteRuleController {
             return malformed();
         }
         return answer(rules.change(principal, set, body.name(), body.mode(), body.domains(), body.pages(),
-                body.revision(), RequestNumber.current(), request.getRemoteAddr()));
+                body.appMode(), body.apps(), body.revision(), RequestNumber.current(), request.getRemoteAddr()));
     }
 
     @PostMapping(path = "/api/v1/site-rules/{id}/versions", consumes = MediaType.APPLICATION_JSON_VALUE,
@@ -240,6 +242,8 @@ class SiteRuleController {
         item.put("mode", c.mode());
         item.put("domains", c.domains());
         item.put("pages", c.pages());
+        item.put("appMode", c.appMode());
+        item.put("apps", c.apps());
         return item;
     }
 

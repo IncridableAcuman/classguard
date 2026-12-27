@@ -1210,3 +1210,11 @@ counts and statistics (change file 0068, `PUT /agent/v1/web-blocks`, `/api/v1/we
 (12e367c). Tests: agent all packages (Windows and macOS vetted), WebBlocks unit and database tests, routes, rights,
 tenant isolation, customer records, contract and architecture tests on a HEAD export (96/96), console 5/5 new plus
 website rules and i18n. Not run on a real Windows computer (D-175). Not accepted. Next: categories (8.6, D-263).
+
+**2026-12-27, program rules (map 9.2 to 9.4, D-257).** The PO chose "block list + allow-only mode". Rule sets get
+program rules: draft and versions carry `appMode` and `apps` (change file 0069), published and signed with the set
+and following rooms, branches and lesson timetables. Agent package `apps`: every 2 seconds it closes forbidden programs
+in the user's session (Windows: process snapshot, session not 0, image path; Linux: /proc, accounts from 1000,
+block only). Console: "Programs" on the rule set page (mode, list, refused line named, versions show the program count).
+Tests: AppEntriesTest, SiteRulesDatabaseTest, EffectiveRulesDatabaseTest, database rights and migration tests; agent
+all packages; console rule set pages. Not run on Windows. Not accepted.

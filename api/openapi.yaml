@@ -719,7 +719,8 @@ paths:
         base64; signature is the Ed25519 signature of exactly those bytes with the key named by keyId, which the
         agent knows from its installation. The document holds format, organizationId, deviceId, room, timeZone,
         outsideLessons (a key of ruleSets or null), lessons (weekday 1 = Monday, start, end as HH:MM, ruleSet),
-        ruleSets ("<set id>/<version>" to name, mode, domains, pages), checksum (SHA-256 hex of the same document
+        ruleSets ("<set id>/<version>" to name, mode, domains, pages, and appMode and apps when the set has program
+        rules, D-257), checksum (SHA-256 hex of the same document
         without checksum and issuedAt) and issuedAt. The agent refuses a document with another signature or older
         than the one it applied. Polled with If-None-Match "<checksum>"; 304 while nothing changed. 503
         rules_unavailable while the server has no signing key (classguard.rules.signing-key-file). 409
@@ -6172,7 +6173,7 @@ paths:
     patch:
       tags: [policies]
       operationId: changeSiteRules
-      summary: Change name, mode or entries of the draft; a refused entry is named as domains[n] or pages[n]
+      summary: Change name, modes or entries of the draft; a refused entry is named as domains[n], pages[n] or apps[n]
       security:
         - userSession: []
       parameters:
@@ -6190,6 +6191,8 @@ paths:
                 mode: {type: string, enum: [block, allow_only]}
                 domains: {type: array, maxItems: 1000, items: {type: string, maxLength: 2008}}
                 pages: {type: array, maxItems: 1000, items: {type: string, maxLength: 2008}}
+                appMode: {type: string, enum: ['off', block, allow_only], description: 'Program rules (map 9.2 to 9.4, D-257).'}
+                apps: {type: array, maxItems: 200, items: {type: string, maxLength: 260}, description: Program file names or folders ending with their separator.}
                 revision: {type: integer, minimum: 1}
       responses:
         '200':
@@ -8855,6 +8858,8 @@ components:
         mode: {type: string, enum: [block, allow_only]}
         domains: {type: array, items: {type: string}, description: Each also covers its subdomains; lower case, ASCII form.}
         pages: {type: array, items: {type: string}, description: Host and path (with query), without scheme and fragment.}
+        appMode: {type: string, enum: ['off', block, allow_only], description: 'Program rules (map 9.2 to 9.4, D-257): block stops the listed programs; allow_only lets only them run in the user session.'}
+        apps: {type: array, items: {type: string}, description: Program file names (steam.exe) or folders ending with their separator; lower case.}
     ListedSiteRules:
       type: object
       additionalProperties: false

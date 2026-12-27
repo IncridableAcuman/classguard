@@ -109,7 +109,32 @@ describe('website rule set', () => {
     await user.click(screen.getByRole('radio', { name: 'Allow only listed sites' }));
     await user.click(screen.getByRole('button', { name: 'Save draft' }));
     expect(await screen.findByRole('alert')).toHaveTextContent('Line 2 of domains is not a domain: “not a domain”');
-    expect(server.callsTo('PATCH /api/v1/site-rules/s-1')[0]?.body).toEqual({ mode: 'allow_only', domains: ['youtube.com', 'not a domain'], pages: [], revision: 3 });
+    expect(server.callsTo('PATCH /api/v1/site-rules/s-1')[0]?.body).toEqual({ mode: 'allow_only', domains: ['youtube.com', 'not a domain'], pages: [], appMode: 'off', apps: [], revision: 3 });
+  });
+
+  it('blocks programs, names a refused program line and shows them on a version (D-257)', async () => {
+    const server = fakeServer({
+      'GET /api/v1/me': { status: 200, body: me() },
+      'GET /api/v1/site-rules/s-1': { status: 200, body: rules({
+        versions: [{ version: 1, mode: 'block', domains: [], pages: [], appMode: 'block', apps: ['steam.exe', 'roblox.exe'], publishedAt: '2026-12-26T08:00:00Z', publishedBy: { id: 'u-1', name: 'Aziza Admin' } }],
+      }) },
+      'PATCH /api/v1/site-rules/s-1': error(422, 'invalid_value', 'apps[2]'),
+    });
+    renderAt('/site-rules/s-1');
+    const user = userEvent.setup();
+    expect(await screen.findByText(/Block the listed programs: 2 program\(s\)/)).toBeInTheDocument();
+    // No program rules: no program list.
+    expect(screen.queryByRole('textbox', { name: 'Programs' })).not.toBeInTheDocument();
+    await user.click(screen.getByRole('radio', { name: 'Block the listed programs' }));
+    const box = screen.getByRole('textbox', { name: 'Programs' });
+    await user.type(box, 'Steam.exe{enter}not/valid');
+    await user.click(screen.getByRole('button', { name: 'Save draft' }));
+    expect(await screen.findByRole('alert')).toHaveTextContent('Line 2 of programs is not a program name or folder: “not/valid”');
+    expect(server.callsTo('PATCH /api/v1/site-rules/s-1')[0]?.body).toEqual({
+      mode: 'block', domains: ['games.example'], pages: [], appMode: 'block', apps: ['Steam.exe', 'not/valid'], revision: 3,
+    });
+    await user.click(screen.getByRole('radio', { name: 'Allow only the listed programs' }));
+    expect(screen.getByText(/Only the listed programs and Windows itself can run/)).toBeInTheDocument();
   });
 
   it('shows the draft in the normal form the server saved', async () => {

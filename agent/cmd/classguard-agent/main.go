@@ -35,6 +35,7 @@ import (
 	"time"
 
 	"uz.classguard/agent/internal/apply"
+	"uz.classguard/agent/internal/apps"
 	"uz.classguard/agent/internal/beat"
 	"uz.classguard/agent/internal/client"
 	"uz.classguard/agent/internal/devicekey"
@@ -366,6 +367,7 @@ type agent struct {
 	renew     *renew.Renewer
 	settings  *settings.Loop
 	dns       *dnsfilter.Loop
+	apps      *apps.Loop
 	update    *update.Installer
 	restart   atomic.Bool
 	ctx       atomic.Value // context.Context of Run, for work started by the heartbeat answer
@@ -394,6 +396,9 @@ func (a *agent) Run(ctx context.Context) {
 	}
 	if a.dns != nil {
 		wg.Go(func() { a.dns.Run(ctx) })
+	}
+	if a.apps != nil {
+		wg.Go(func() { a.apps.Run(ctx) })
 	}
 	a.beat.Run(ctx)
 	wg.Wait()
@@ -454,6 +459,8 @@ func prepare(dir string, log *slog.Logger) (*agent, error) {
 	if a.rules != nil {
 		a.metrics.RulesFailing = a.rules.Failing
 		// Managed device settings of the signed rules (FR-POL-005, D-240): firewall and screen lock.
+		// Program rules of the active rule set (map 9.2 to 9.4, D-257).
+		a.apps = &apps.Loop{Current: a.rules.Current, System: apps.Default(), Log: log.With("part", "apps")}
 		a.settings = &settings.Loop{System: settings.Default(), Sender: c, Rules: a.rules.Current, Dir: dir,
 			Log: log.With("part", "settings")}
 		// DNS filter and block counts (map 8.13, 8.14; D-261, D-262): on while the signed rules turn it on.

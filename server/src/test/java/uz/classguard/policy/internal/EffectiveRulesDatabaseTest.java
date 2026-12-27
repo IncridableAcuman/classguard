@@ -242,7 +242,19 @@ class EffectiveRulesDatabaseTest {
         EffectiveRules.Delivery.Signed next = (EffectiveRules.Delivery.Signed) deliver(key, signed.checksum());
         assertThat(next.checksum()).isNotEqualTo(signed.checksum());
         assertThat(new String(next.document(), java.nio.charset.StandardCharsets.UTF_8)).contains(lessons + "/2",
-                "\"edu.uz\"");
+                "\"edu.uz\"").doesNotContain("appMode", "\"apps\"");
+
+        // D-257: program rules of a set travel with it, signed; only sets that have them carry the fields.
+        d = rules.details(user(a, READER), lessons).orElseThrow();
+        d = ((SiteRules.Result.Done) rules.change(user(a, ADMIN), lessons, null, null, null, null, "block",
+                List.of("Steam.exe", "C:\\Games\\"), d.revision(), "r", "192.0.2.1")).rules();
+        rules.publish(user(a, ADMIN), lessons, d.revision(), "r", "192.0.2.1");
+        EffectiveRules.Delivery.Signed apps = (EffectiveRules.Delivery.Signed) deliver(key, next.checksum());
+        assertThat(signing.verifies(apps.document(), apps.signature())).isTrue();
+        String withApps = new String(apps.document(), java.nio.charset.StandardCharsets.UTF_8);
+        assertThat(withApps).contains(lessons + "/3", "\"appMode\":\"block\"",
+                "\"apps\":[\"steam.exe\",\"c:\\\\games\\\\\"]");
+        assertThat(withApps.indexOf("appMode")).isEqualTo(withApps.lastIndexOf("appMode"));
     }
 
     @Test

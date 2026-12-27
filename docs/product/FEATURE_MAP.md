@@ -214,14 +214,15 @@ is collected: only the number of blocked lookups per rule set and day (D-166, D-
 Qurilmalardagi dasturlarni nazorat qilish.
 
 The agent collects installed software on Windows (compiled and checked, not yet run on a real Windows computer) and on
-Linux. Blocking and software deployment were not chosen for now (D-168; D-18 `OPEN`, release 2).
+Linux. Program blocking is built (D-257, 2026-12-27, PO answer: block list and allow-only mode), not accepted and not
+run on a real Windows computer. Software deployment was chosen by the PO on 2026-12-27 and is not built yet.
 
 | № | Funksiya | Holati | Izoh |
 |---|---|---|---|
 | 9.1 | Installed application inventory | 🟢 | "Installed software" on the device page with a search; sent with the inventory (FR-INV-001) |
-| 9.2 | Application blocking | 🔴 | Not built: application blocking was not chosen (D-168, APP-02) |
-| 9.3 | Application allowlist | 🔴 | Not built (APP-03, D-168) |
-| 9.4 | Application blocklist | 🟡 | "Unwanted software" page: a list of names, computers that have them are found. Missing: nothing is blocked (D-168) |
+| 9.2 | Application blocking | 🟢 | Rule sets have program rules: the agent closes forbidden programs in the student's session within 2 seconds; they follow rooms, branches and lesson timetables like website rules (D-257, not accepted) |
+| 9.3 | Application allowlist | 🟢 | Program mode "allow only": only listed programs and Windows itself run; Linux supports blocking only (D-257, not accepted) |
+| 9.4 | Application blocklist | 🟢 | Program mode "block": program file names (steam.exe) or folders (C:\Games\); the "Unwanted software" page still finds computers that have them installed (D-257, not accepted) |
 | 9.5 | Application version tracking | 🟢 | Each program's version; the device history names version changes |
 | 9.6 | Unauthorized software detection | 🟢 | Computers with unwanted software listed on the Unwanted software page (APP-01). Detection only |
 | 9.7 | Software installation | 🔴 | Not built: software deployment is release 2 (D-18 `OPEN`, SWD-01) |
