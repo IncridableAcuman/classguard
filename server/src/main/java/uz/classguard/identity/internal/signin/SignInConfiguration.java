@@ -29,9 +29,9 @@ class SignInConfiguration {
         return new PasswordGate(4, Duration.ofSeconds(2), 16);
     }
 
-    @Bean
+    @Bean(destroyMethod = "close")
     StorageState storageState(Storage storage, AuditLog audit) {
-        return new StorageState(storage, audit, Clock.systemUTC());
+        return StorageState.started(storage, audit, Clock.systemUTC());
     }
 
     /** D-181 Q4: the cipher of second-factor secrets, keyed from the server key file of failed sign-ins. */
