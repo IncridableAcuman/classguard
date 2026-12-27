@@ -945,3 +945,15 @@ translations were written without a native-speaker review. Checks: console 36 fi
   39 files, 267 tests, tsc. RouteRules (2) and OpenApiContract (3) fail the same way on HEAD without these changes
   (uncommitted map 17 and D-232 work). Not tried: the pages in a browser against a running server, a real agent
   against the limit. Not accepted.
+
+### Map section 17: subscription and licensing (D-218 to D-221, 2026-12-27)
+
+- Finished the work a parallel session left uncommitted (service, change file 0049, enrollment limit and read-only
+  were already in HEAD): the routes (`SubscriptionController`), API description, tests, and the console: the owner's
+  Subscription page (state, computers, activation code, invoices, history), a banner for every member when the
+  subscription ends soon, is in grace, is read-only or the computers are full, and for the Platform Operator the
+  Subscriptions page (totals 17.9, organizations, plans 17.1) and one organization's page (apply a plan, one-time
+  activation code, invoice, recorded payment, cancel; 17.2, 17.4, 17.6 to 17.8). No online payment (D-221).
+- Checks on HEAD plus this change: SubscriptionDatabaseTest 7, enrollment tests, RouteRules, At107, architecture pass;
+  console 40 files, 273 tests, tsc. Still failing, not section 17: OpenApiContract on the D-232 parts, At019 table
+  list, TenantIsolation inquiry seed. Not accepted.

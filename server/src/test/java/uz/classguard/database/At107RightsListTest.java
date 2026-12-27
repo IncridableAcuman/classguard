@@ -109,6 +109,11 @@ class At107RightsListTest {
                         "app.service_setting " + ORG,
                         "app.organization_feature_off " + ORG,
                         "app.inquiry " + ORG,
+                        "app.subscription_plan " + ORG,
+                        "app.subscription " + ORG,
+                        "app.activation_code " + ORG,
+                        "app.invoice " + ORG,
+                        "app.subscription_event " + ORG,
                         "app.operator_account " + ORG,
                         "app.operator_known_browser " + ORG,
                         "app.operator_recovery_code " + ORG,
@@ -234,6 +239,11 @@ class At107RightsListTest {
                         "app.service_setting classguard_app SELECT",
                         "app.organization_feature_off classguard_app DELETE,INSERT,SELECT",
                         "app.inquiry classguard_app INSERT,SELECT",
+                        "app.subscription_plan classguard_app INSERT,SELECT",
+                        "app.subscription classguard_app INSERT,SELECT",
+                        "app.activation_code classguard_app INSERT,SELECT",
+                        "app.invoice classguard_app INSERT,SELECT",
+                        "app.subscription_event classguard_app INSERT,SELECT",
                         "app.operator_account classguard_app SELECT",
                         "app.operator_known_browser classguard_app DELETE,INSERT,SELECT",
                         "app.operator_session classguard_app DELETE,INSERT,SELECT",
@@ -350,6 +360,13 @@ class At107RightsListTest {
                                 + "draft_changed_by_name,draft_firewall,draft_screen_lock_minutes,name,revision",
                         "app.password_reset classguard_app UPDATE ended_at,state",
                         "app.inquiry classguard_app UPDATE changed_at,changed_by_name,revision,state",
+                        "app.subscription_plan classguard_app UPDATE archived,changed_at,changed_by_name,device_limit,"
+                                + "name,period_days,price_uzs,revision",
+                        "app.subscription classguard_app UPDATE changed_at,device_limit,ends_at,plan_id,plan_name,"
+                                + "revision,starts_at,trial",
+                        "app.activation_code classguard_app UPDATE finished_at,finished_by_name,state",
+                        "app.invoice classguard_app UPDATE finished_at,finished_by_name,paid_at,payment_method,"
+                                + "payment_reference,revision,state",
                         "app.job classguard_app UPDATE last_finished_at,last_result,last_started_at,locked_by,"
                                 + "locked_until,next_start_at,paused_at,paused_by_name",
                         "app.service_setting classguard_app UPDATE changed_at,changed_by_name,maintenance,"

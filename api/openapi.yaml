@@ -2625,6 +2625,432 @@ paths:
         '403': {$ref: '#/components/responses/Error'}
         '409': {$ref: '#/components/responses/Error'}
         '429': {$ref: '#/components/responses/Error'}
+  /api/v1/subscription:
+    get:
+      tags: [organization]
+      operationId: getOwnSubscription
+      summary: The own organization's subscription (map 17.2 to 17.5, D-218, D-220)
+      description: >-
+        Any session of an organization. state: none (no subscription, no limit), active, expiring (14 days before the end),
+        grace (7 days after it), read_only (afterwards: changes refused with 403 subscription_expired, no new computer).
+      security:
+        - userSession: []
+      responses:
+        '200':
+          description: The subscription.
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/SubscriptionStatus'
+        '401': {$ref: '#/components/responses/Error'}
+        '404': {$ref: '#/components/responses/Error'}
+  /api/v1/subscription/history:
+    get:
+      tags: [organization]
+      operationId: getOwnSubscriptionHistory
+      summary: History and invoices of the own subscription (map 17.8)
+      description: >-
+        organization.manage with the whole organization.
+      security:
+        - userSession: []
+      responses:
+        '200':
+          description: Newest first.
+          content:
+            application/json:
+              schema:
+                type: object
+                additionalProperties: false
+                required: [events, invoices]
+                properties:
+                  events: {type: array, items: {$ref: '#/components/schemas/SubscriptionEvent'}}
+                  invoices: {type: array, items: {$ref: '#/components/schemas/Invoice'}}
+        '401': {$ref: '#/components/responses/Error'}
+        '403': {$ref: '#/components/responses/Error'}
+        '404': {$ref: '#/components/responses/Error'}
+  /api/v1/subscription/activation:
+    post:
+      tags: [organization]
+      operationId: redeemActivationCode
+      summary: Enter an activation code (map 17.4, D-219)
+      description: >-
+        organization.manage with the whole organization; allowed in read-only. A wrong, used, cancelled, expired or
+        foreign code is 422 code_refused (field code); 10 tries an hour per user (429 with Retry-After). Audited.
+      security:
+        - userSession: []
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              type: object
+              additionalProperties: false
+              required: [code]
+              properties:
+                code: {type: string, maxLength: 64, description: '16 characters; case, spaces and dashes ignored.'}
+      responses:
+        '200':
+          description: The plan applies; the new state.
+          content:
+            application/json:
+              schema:
+                allOf:
+                  - $ref: '#/components/schemas/SubscriptionStatus'
+                  - type: object
+                    required: [activatedPlan]
+                    properties:
+                      activatedPlan: {type: string}
+        '400': {$ref: '#/components/responses/Error'}
+        '401': {$ref: '#/components/responses/Error'}
+        '403': {$ref: '#/components/responses/Error'}
+        '404': {$ref: '#/components/responses/Error'}
+        '422': {$ref: '#/components/responses/Error'}
+        '429': {$ref: '#/components/responses/Error'}
+  /api/v1/subscription-plans:
+    get:
+      tags: [platform]
+      operationId: listSubscriptionPlans
+      summary: Plans (map 17.1, D-218)
+      description: >-
+        org.manage (Platform Operator). Archived plans included.
+      security:
+        - operatorSession: []
+      responses:
+        '200':
+          description: Every plan.
+          content:
+            application/json:
+              schema:
+                type: object
+                additionalProperties: false
+                required: [items]
+                properties:
+                  items: {type: array, items: {$ref: '#/components/schemas/SubscriptionPlan'}}
+        '401': {$ref: '#/components/responses/Error'}
+        '403': {$ref: '#/components/responses/Error'}
+    post:
+      tags: [platform]
+      operationId: createSubscriptionPlan
+      summary: Create a plan
+      description: >-
+        org.manage with a recent verification; audited (subscription.plan_created). 409 name_used.
+      security:
+        - operatorSession: []
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              type: object
+              additionalProperties: false
+              required: [name, deviceLimit, periodDays, priceUzs]
+              properties:
+                name: {type: string, maxLength: 60}
+                deviceLimit: {type: integer, minimum: 1, maximum: 100000}
+                periodDays: {type: integer, minimum: 1, maximum: 1100}
+                priceUzs: {type: integer, minimum: 0}
+                archived: {type: boolean}
+                revision: {type: integer, description: 'Required when changing.'}
+      responses:
+        '201':
+          description: Created.
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/SubscriptionPlan'
+        '400': {$ref: '#/components/responses/Error'}
+        '401': {$ref: '#/components/responses/Error'}
+        '403': {$ref: '#/components/responses/Error'}
+        '409': {$ref: '#/components/responses/Error'}
+        '422': {$ref: '#/components/responses/Error'}
+  /api/v1/subscription-plans/{id}:
+    parameters:
+      - {name: id, in: path, required: true, schema: {type: string}}
+    put:
+      tags: [platform]
+      operationId: changeSubscriptionPlan
+      summary: Change or archive a plan
+      description: >-
+        org.manage with a recent verification; revision required (409 revision_conflict); an archived plan is no longer
+        offered, subscriptions that have it keep it. Audited.
+      security:
+        - operatorSession: []
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              type: object
+              additionalProperties: false
+              required: [name, deviceLimit, periodDays, priceUzs]
+              properties:
+                name: {type: string, maxLength: 60}
+                deviceLimit: {type: integer, minimum: 1, maximum: 100000}
+                periodDays: {type: integer, minimum: 1, maximum: 1100}
+                priceUzs: {type: integer, minimum: 0}
+                archived: {type: boolean}
+                revision: {type: integer, description: 'Required when changing.'}
+      responses:
+        '200':
+          description: Changed.
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/SubscriptionPlan'
+        '400': {$ref: '#/components/responses/Error'}
+        '401': {$ref: '#/components/responses/Error'}
+        '403': {$ref: '#/components/responses/Error'}
+        '404': {$ref: '#/components/responses/Error'}
+        '409': {$ref: '#/components/responses/Error'}
+        '422': {$ref: '#/components/responses/Error'}
+  /api/v1/subscriptions:
+    get:
+      tags: [platform]
+      operationId: getSubscriptionOverview
+      summary: Subscriptions and use of every organization (map 17.9)
+      description: >-
+        org.manage. Each organization's subscription with its computers, open invoices and payments; totals by state,
+        computers in use, paid in 30 and 365 days, open invoices. At most 1000 organizations (truncated).
+      security:
+        - operatorSession: []
+      responses:
+        '200':
+          description: The overview.
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/SubscriptionOverview'
+        '401': {$ref: '#/components/responses/Error'}
+        '403': {$ref: '#/components/responses/Error'}
+  /api/v1/organizations/{id}/subscription:
+    parameters:
+      - {name: id, in: path, required: true, schema: {type: string}}
+    get:
+      tags: [platform]
+      operationId: getOrganizationSubscription
+      summary: One organization's subscription, codes, invoices and history
+      description: >-
+        org.manage.
+      security:
+        - operatorSession: []
+      responses:
+        '200':
+          description: The detail.
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/SubscriptionDetail'
+        '401': {$ref: '#/components/responses/Error'}
+        '403': {$ref: '#/components/responses/Error'}
+        '404': {$ref: '#/components/responses/Error'}
+    post:
+      tags: [platform]
+      operationId: applySubscriptionPlan
+      summary: Apply a plan now (map 17.2, D-219)
+      description: >-
+        org.manage with a recent verification. periods 1 to 5; the same plan before its end extends from the end, otherwise
+        from now. 409 plan_archived. Audited (subscription.activated).
+      security:
+        - operatorSession: []
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              type: object
+              additionalProperties: false
+              required: [planId]
+              properties:
+                planId: {type: string, format: uuid}
+                periods: {type: integer, minimum: 1, maximum: 5}
+                note: {type: [string, 'null'], maxLength: 500}
+      responses:
+        '200':
+          description: Applied.
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/SubscriptionDetail'
+        '400': {$ref: '#/components/responses/Error'}
+        '401': {$ref: '#/components/responses/Error'}
+        '403': {$ref: '#/components/responses/Error'}
+        '404': {$ref: '#/components/responses/Error'}
+        '409': {$ref: '#/components/responses/Error'}
+        '422': {$ref: '#/components/responses/Error'}
+  /api/v1/organizations/{id}/activation-codes:
+    parameters:
+      - {name: id, in: path, required: true, schema: {type: string}}
+    post:
+      tags: [platform]
+      operationId: issueActivationCode
+      summary: Issue a one-time activation code (map 17.4, D-219)
+      description: >-
+        org.manage with a recent verification. The code is answered once (Cache-Control no-store), stored only as a hash,
+        valid 30 days. Audited.
+      security:
+        - operatorSession: []
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              type: object
+              additionalProperties: false
+              required: [planId]
+              properties:
+                planId: {type: string, format: uuid}
+                periods: {type: integer, minimum: 1, maximum: 5}
+      responses:
+        '201':
+          description: Issued.
+          content:
+            application/json:
+              schema:
+                type: object
+                additionalProperties: false
+                required: [code, issued, subscription]
+                properties:
+                  code: {type: string, description: 'XXXX-XXXX-XXXX-XXXX, shown only now.'}
+                  issued: {$ref: '#/components/schemas/ActivationCode'}
+                  subscription: {$ref: '#/components/schemas/SubscriptionDetail'}
+        '400': {$ref: '#/components/responses/Error'}
+        '401': {$ref: '#/components/responses/Error'}
+        '403': {$ref: '#/components/responses/Error'}
+        '404': {$ref: '#/components/responses/Error'}
+        '409': {$ref: '#/components/responses/Error'}
+        '422': {$ref: '#/components/responses/Error'}
+  /api/v1/organizations/{id}/activation-codes/{codeId}:
+    parameters:
+      - {name: id, in: path, required: true, schema: {type: string}}
+      - {name: codeId, in: path, required: true, schema: {type: string}}
+    delete:
+      tags: [platform]
+      operationId: cancelActivationCode
+      summary: Cancel an open activation code
+      description: >-
+        org.manage. 409 state_conflict when the code is no longer open. Audited.
+      security:
+        - operatorSession: []
+      responses:
+        '200':
+          description: Cancelled.
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/SubscriptionDetail'
+        '401': {$ref: '#/components/responses/Error'}
+        '403': {$ref: '#/components/responses/Error'}
+        '404': {$ref: '#/components/responses/Error'}
+        '409': {$ref: '#/components/responses/Error'}
+  /api/v1/organizations/{id}/invoices:
+    parameters:
+      - {name: id, in: path, required: true, schema: {type: string}}
+    post:
+      tags: [platform]
+      operationId: issueInvoice
+      summary: Issue an invoice (map 17.6, D-221)
+      description: >-
+        org.manage. amountUzs defaults to the plan price times periods. 409 plan_archived. Audited.
+      security:
+        - operatorSession: []
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              type: object
+              additionalProperties: false
+              required: [planId]
+              properties:
+                planId: {type: string, format: uuid}
+                periods: {type: integer, minimum: 1, maximum: 5}
+                amountUzs: {type: [integer, 'null'], minimum: 0}
+      responses:
+        '200':
+          description: Issued.
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/SubscriptionDetail'
+        '400': {$ref: '#/components/responses/Error'}
+        '401': {$ref: '#/components/responses/Error'}
+        '403': {$ref: '#/components/responses/Error'}
+        '404': {$ref: '#/components/responses/Error'}
+        '409': {$ref: '#/components/responses/Error'}
+        '422': {$ref: '#/components/responses/Error'}
+  /api/v1/organizations/{id}/invoices/{invoiceId}/payment:
+    parameters:
+      - {name: id, in: path, required: true, schema: {type: string}}
+      - {name: invoiceId, in: path, required: true, schema: {type: string}}
+    post:
+      tags: [platform]
+      operationId: recordInvoicePayment
+      summary: Record the payment of an invoice (map 17.7, D-221)
+      description: >-
+        org.manage with a recent verification. No online payment: the operator records bank_transfer, cash, card or other
+        with an optional reference; the invoice's plan applies. revision required. Audited.
+      security:
+        - operatorSession: []
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              type: object
+              additionalProperties: false
+              required: [method, revision]
+              properties:
+                method: {type: string, enum: [bank_transfer, cash, card, other]}
+                reference: {type: [string, 'null'], maxLength: 100}
+                revision: {type: integer}
+      responses:
+        '200':
+          description: Paid; the plan applies.
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/SubscriptionDetail'
+        '400': {$ref: '#/components/responses/Error'}
+        '401': {$ref: '#/components/responses/Error'}
+        '403': {$ref: '#/components/responses/Error'}
+        '404': {$ref: '#/components/responses/Error'}
+        '409': {$ref: '#/components/responses/Error'}
+        '422': {$ref: '#/components/responses/Error'}
+  /api/v1/organizations/{id}/invoices/{invoiceId}/cancellation:
+    parameters:
+      - {name: id, in: path, required: true, schema: {type: string}}
+      - {name: invoiceId, in: path, required: true, schema: {type: string}}
+    post:
+      tags: [platform]
+      operationId: cancelInvoice
+      summary: Cancel an open invoice
+      description: >-
+        org.manage. revision required; 409 state_conflict when it is no longer open. Audited.
+      security:
+        - operatorSession: []
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              type: object
+              additionalProperties: false
+              required: [revision]
+              properties:
+                revision: {type: integer}
+      responses:
+        '200':
+          description: Cancelled.
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/SubscriptionDetail'
+        '400': {$ref: '#/components/responses/Error'}
+        '401': {$ref: '#/components/responses/Error'}
+        '403': {$ref: '#/components/responses/Error'}
+        '404': {$ref: '#/components/responses/Error'}
+        '409': {$ref: '#/components/responses/Error'}
+        '422': {$ref: '#/components/responses/Error'}
   /api/v1/api-description:
     get:
       tags: [platform]
@@ -6502,6 +6928,123 @@ components:
         lastSentAt: {type: [string, 'null'], format: date-time}
         lastFailureAt: {type: [string, 'null'], format: date-time}
         lastFailure: {type: [string, 'null']}
+    SubscriptionStatus:
+      type: object
+      additionalProperties: false
+      required: [state, planName, trial, deviceLimit, devicesUsed, startsAt, endsAt, readOnlyFrom, daysLeft]
+      properties:
+        state: {type: string, enum: [none, active, expiring, grace, read_only]}
+        planName: {type: [string, 'null']}
+        trial: {type: boolean}
+        deviceLimit: {type: [integer, 'null']}
+        devicesUsed: {type: integer}
+        startsAt: {type: [string, 'null'], format: date-time}
+        endsAt: {type: [string, 'null'], format: date-time}
+        readOnlyFrom: {type: [string, 'null'], format: date-time}
+        daysLeft: {type: [integer, 'null']}
+    SubscriptionPlan:
+      type: object
+      additionalProperties: false
+      required: [id, name, deviceLimit, periodDays, priceUzs, archived, changedAt, changedByName, revision]
+      properties:
+        id: {type: string, format: uuid}
+        name: {type: string}
+        deviceLimit: {type: integer}
+        periodDays: {type: integer}
+        priceUzs: {type: integer}
+        archived: {type: boolean}
+        changedAt: {type: string, format: date-time}
+        changedByName: {type: string}
+        revision: {type: integer}
+    SubscriptionEvent:
+      type: object
+      additionalProperties: false
+      required: [id, occurredAt, kind, actorName, planName, deviceLimit, endsAt, amountUzs, note]
+      properties:
+        id: {type: string, format: uuid}
+        occurredAt: {type: string, format: date-time}
+        kind: {type: string, enum: [trial_started, activated, code_issued, code_cancelled, code_redeemed, invoice_issued, invoice_paid, invoice_cancelled]}
+        actorName: {type: string}
+        planName: {type: [string, 'null']}
+        deviceLimit: {type: [integer, 'null']}
+        endsAt: {type: [string, 'null'], format: date-time}
+        amountUzs: {type: [integer, 'null']}
+        note: {type: [string, 'null']}
+    ActivationCode:
+      type: object
+      additionalProperties: false
+      required: [id, planName, deviceLimit, periodDays, state, createdAt, createdByName, expiresAt, finishedAt, finishedByName]
+      properties:
+        id: {type: string, format: uuid}
+        planName: {type: string}
+        deviceLimit: {type: integer}
+        periodDays: {type: integer}
+        state: {type: string, enum: [open, redeemed, cancelled, expired]}
+        createdAt: {type: string, format: date-time}
+        createdByName: {type: string}
+        expiresAt: {type: string, format: date-time}
+        finishedAt: {type: [string, 'null'], format: date-time}
+        finishedByName: {type: [string, 'null']}
+    Invoice:
+      type: object
+      additionalProperties: false
+      required: [id, number, issuedAt, planName, deviceLimit, periodDays, periods, amountUzs, state, issuedByName, paidAt, paymentMethod, paymentReference, finishedAt, finishedByName, revision]
+      properties:
+        id: {type: string, format: uuid}
+        number: {type: string}
+        issuedAt: {type: string, format: date-time}
+        planName: {type: string}
+        deviceLimit: {type: integer}
+        periodDays: {type: integer}
+        periods: {type: integer}
+        amountUzs: {type: integer}
+        state: {type: string, enum: [issued, paid, cancelled]}
+        issuedByName: {type: string}
+        paidAt: {type: [string, 'null'], format: date-time}
+        paymentMethod: {type: [string, 'null'], enum: [bank_transfer, cash, card, other, null]}
+        paymentReference: {type: [string, 'null']}
+        finishedAt: {type: [string, 'null'], format: date-time}
+        finishedByName: {type: [string, 'null']}
+        revision: {type: integer}
+    SubscriptionDetail:
+      type: object
+      additionalProperties: false
+      required: [organizationId, name, signInName, organizationState, subscription, events, codes, invoices]
+      properties:
+        organizationId: {type: string, format: uuid}
+        name: {type: string}
+        signInName: {type: string}
+        organizationState: {type: string}
+        subscription: {$ref: '#/components/schemas/SubscriptionStatus'}
+        events: {type: array, items: {$ref: '#/components/schemas/SubscriptionEvent'}}
+        codes: {type: array, items: {$ref: '#/components/schemas/ActivationCode'}}
+        invoices: {type: array, items: {$ref: '#/components/schemas/Invoice'}}
+    SubscriptionOverview:
+      type: object
+      additionalProperties: false
+      required: [items, byState, devicesUsed, paidLast30Days, paidLast365Days, openInvoices, openInvoicesAmount, truncated]
+      properties:
+        items:
+          type: array
+          items:
+            type: object
+            additionalProperties: false
+            required: [organizationId, name, signInName, organizationState, subscription, openInvoices, paidLast365Days]
+            properties:
+              organizationId: {type: string, format: uuid}
+              name: {type: string}
+              signInName: {type: string}
+              organizationState: {type: string}
+              subscription: {$ref: '#/components/schemas/SubscriptionStatus'}
+              openInvoices: {type: integer}
+              paidLast365Days: {type: integer}
+        byState: {type: object, additionalProperties: {type: integer}}
+        devicesUsed: {type: integer}
+        paidLast30Days: {type: integer}
+        paidLast365Days: {type: integer}
+        openInvoices: {type: integer}
+        openInvoicesAmount: {type: integer}
+        truncated: {type: boolean}
     EmailSettings:
       type: object
       additionalProperties: false

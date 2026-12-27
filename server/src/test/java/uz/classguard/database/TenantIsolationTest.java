@@ -151,6 +151,16 @@ class TenantIsolationTest {
                     + " INSERT INTO app.user_dashboard (organization_id, user_id, widgets, changed_at, revision)"
                     + " SELECT " + id + ", u.id, '{devices}', now(), 1 FROM app.user_account u"
                     + " WHERE u.organization_id = " + id + " LIMIT 1;");
+            // Subscription (0049, map section 17): the trial and its event come with the organization; a code and
+            // an invoice here.
+            sql("INSERT INTO app.activation_code (organization_id, id, code_hash, plan_id, plan_name, device_limit,"
+                    + " period_days, state, created_at, created_by_name, expires_at) VALUES (" + id
+                    + ", gen_random_uuid(), encode(sha256(gen_random_uuid()::text::bytea), 'hex'), gen_random_uuid(),"
+                    + " 'P', 10, 30, 'open', now(), 'O', now() + interval '30 days');"
+                    + " INSERT INTO app.invoice (organization_id, id, number, issued_at, plan_id, plan_name,"
+                    + " device_limit, period_days, periods, amount_uzs, state, issued_by_name, revision) VALUES (" + id
+                    + ", gen_random_uuid(), 'CG-20261226-' || upper(substr(md5(random()::text), 1, 6)), now(),"
+                    + " gen_random_uuid(), 'P', 10, 30, 1, 0, 'issued', 'O', 1);");
             // Unwanted software list (0037, APP-01).
             sql("INSERT INTO app.unwanted_software (organization_id, id, pattern, created_at, created_by_name)"
                     + " VALUES (" + id + ", gen_random_uuid(), 'Seed', now(), 'Seed');");
@@ -281,6 +291,9 @@ class TenantIsolationTest {
                 + " revision) VALUES (gen_random_uuid(), 'op@example.org', 'Op', 'active',"
                 + " chr(36) || 'argon2id' || chr(36) || 'v=19', now(), now(), 1);"
                 + " INSERT INTO app.job (name, next_start_at) VALUES ('tenant_check', now()) ON CONFLICT DO NOTHING;"
+                + " INSERT INTO app.subscription_plan (id, name, device_limit, period_days, price_uzs, archived,"
+                + " created_at, changed_at, changed_by_name, revision) VALUES (gen_random_uuid(), 'Seed plan', 10,"
+                + " 30, 0, false, now(), now(), 'Op', 1);"
                 + " INSERT INTO app.operator_setup_link (id, operator_id, token_hash, created_at, expires_at, state)"
                 + " SELECT gen_random_uuid(), id, repeat('b', 64), now(), now() + interval '1 hour', 'open'"
                 + " FROM app.operator_account;"
