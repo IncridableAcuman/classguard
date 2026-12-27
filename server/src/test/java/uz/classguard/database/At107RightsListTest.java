@@ -102,6 +102,9 @@ class At107RightsListTest {
                         "app.site_rule_set " + ORG,
                         "app.site_rule_version " + ORG,
                         "app.timetable_setting " + ORG,
+                        // Map 8.13, 8.14 (change file 0068, D-261, D-262): DNS filter switch and block counts.
+                        "app.web_filter_setting " + ORG,
+                        "app.web_block_count " + ORG,
                         "app.invitation " + ORG,
                         "app.enrollment_token " + ORG,
                         "app.room_enrollment_code " + ORG,
@@ -233,6 +236,8 @@ class At107RightsListTest {
                         "app.site_rule_set classguard_app INSERT,SELECT",
                         "app.site_rule_version classguard_app INSERT,SELECT",
                         "app.timetable_setting classguard_app INSERT,SELECT",
+                        "app.web_filter_setting classguard_app INSERT,SELECT",
+                        "app.web_block_count classguard_app DELETE,INSERT,SELECT",
                         "app.device_group_member classguard_app DELETE,INSERT,SELECT",
                         "app.invitation classguard_app INSERT,SELECT",
                         // Identity completion (change file 0027, D-181 to D-184).
@@ -396,6 +401,8 @@ class At107RightsListTest {
                         "app.room_timetable classguard_app UPDATE changed_at,changed_by_name,revision",
                         "app.site_rule_set classguard_app UPDATE archived_at,current_version,draft_changed_at,draft_changed_by_name,draft_domains,draft_mode,draft_pages,name,revision",
                         "app.timetable_setting classguard_app UPDATE changed_at,changed_by_name,revision,time_zone",
+                        "app.web_filter_setting classguard_app UPDATE changed_at,changed_by_name,dns_filter,revision",
+                        "app.web_block_count classguard_app UPDATE count,received_at",
                         "app.invitation classguard_app UPDATE revision,state",
                         "app.enrollment_token classguard_app UPDATE cancelled_at,cancelled_by_name,device_id,state,used_at",
                         "app.room_enrollment_code classguard_app UPDATE cancelled_at,cancelled_by_name,last_used_at,"

@@ -334,6 +334,11 @@ class RouteRulesTest {
             Map.entry("POST /api/v1/rooms/{id}/tasks", "device.manage+V"),
             Map.entry("POST /api/v1/device-tasks/{id}/cancel", "device.manage"),
             Map.entry("PUT /agent/v1/metrics", "DEVICE_KEY"),
+            // Map 8.13 to 8.15 (D-261, D-262): DNS filter switch, block counts from the agent, their statistics.
+            Map.entry("PUT /agent/v1/web-blocks", "DEVICE_KEY"),
+            Map.entry("GET /api/v1/web-filter-settings", "policy.read"),
+            Map.entry("PUT /api/v1/web-filter-settings", "policy.manage+W"),
+            Map.entry("GET /api/v1/web-blocks", "policy.read"),
             // Map section 10 (D-205 to D-208): metrics of a device and the monitoring view.
             Map.entry("GET /api/v1/devices/{id}/metrics", "device.read"),
             Map.entry("GET /api/v1/monitoring", "device.read"),

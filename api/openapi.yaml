@@ -238,6 +238,56 @@ paths:
         '422': {$ref: '#/components/responses/Error'}
         '429': {$ref: '#/components/responses/Error'}
         '503': {$ref: '#/components/responses/Error'}
+  /agent/v1/web-blocks:
+    put:
+      tags: [agent]
+      operationId: agentWebBlocks
+      summary: Blocked lookups of the device's DNS filter per rule set and day (map 8.14, D-262)
+      description: >-
+        Only on the agent TLS name with the device key in TLS, checked like the metrics (401 credential_refused, 403
+        organization_suspended, 409 device_not_active). For each of the last 14 days of the computer's clock and each
+        rule set, the number of lookups the filter blocked that day; a day may be up to 14 days before and 1 day after
+        the server's date. Each value is the total of its day: the larger of the stored and the sent value is kept, so
+        a repeat changes nothing. Unknown rule sets are skipped. No domain, address, time of day or account is sent or
+        stored. Counts are kept 180 days.
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              type: object
+              additionalProperties: false
+              required: [counts]
+              properties:
+                counts:
+                  type: array
+                  maxItems: 500
+                  items:
+                    type: object
+                    additionalProperties: false
+                    required: [day, ruleSetId, count]
+                    properties:
+                      day: {type: string, format: date}
+                      ruleSetId: {type: string, format: uuid}
+                      count: {type: integer, format: int64, minimum: 1, maximum: 10000000}
+      responses:
+        '200':
+          description: Stored; stored is the number of counts that changed.
+          content:
+            application/json:
+              schema:
+                type: object
+                additionalProperties: false
+                required: [result, stored]
+                properties:
+                  result: {type: string, const: stored}
+                  stored: {type: integer, minimum: 0}
+        '400': {$ref: '#/components/responses/Error'}
+        '401': {$ref: '#/components/responses/Error'}
+        '403': {$ref: '#/components/responses/Error'}
+        '409': {$ref: '#/components/responses/Error'}
+        '422': {$ref: '#/components/responses/Error'}
+        '503': {$ref: '#/components/responses/Error'}
   /agent/v1/tasks:
     get:
       tags: [agent]
@@ -6559,6 +6609,118 @@ paths:
         '409': {$ref: '#/components/responses/Error'}
         '422': {$ref: '#/components/responses/Error'}
         '503': {$ref: '#/components/responses/Error'}
+  /api/v1/web-filter-settings:
+    get:
+      tags: [policies]
+      operationId: getWebFilterSettings
+      summary: Whether the agents run their DNS filter (map 8.13, D-261)
+      description: >-
+        When on, the signed rules carry dnsFilter true and every agent points its computer's DNS at its own filter,
+        which answers "no such domain" for the domains of the active rule set in block mode (pages and allow-only rule
+        sets stay with the browser policies). Off until changed; revision 0 while never changed.
+      security:
+        - userSession: []
+      responses:
+        '200':
+          description: The switch.
+          content:
+            application/json:
+              schema: {$ref: '#/components/schemas/WebFilterSettings'}
+        '401': {$ref: '#/components/responses/Error'}
+        '403': {$ref: '#/components/responses/Error'}
+        '503': {$ref: '#/components/responses/Error'}
+    put:
+      tags: [policies]
+      operationId: changeWebFilterSettings
+      summary: Turn the DNS filter on or off (whole organization, with the revision read)
+      security:
+        - userSession: []
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              type: object
+              additionalProperties: false
+              required: [dnsFilter, revision]
+              properties:
+                dnsFilter: {type: boolean}
+                revision: {type: integer, format: int64, minimum: 0}
+      responses:
+        '200':
+          description: The switch as stored; recorded as siterules.dns_filter_changed.
+          content:
+            application/json:
+              schema: {$ref: '#/components/schemas/WebFilterSettings'}
+        '400': {$ref: '#/components/responses/Error'}
+        '401': {$ref: '#/components/responses/Error'}
+        '403': {$ref: '#/components/responses/Error'}
+        '409': {$ref: '#/components/responses/Error'}
+        '422': {$ref: '#/components/responses/Error'}
+        '503': {$ref: '#/components/responses/Error'}
+  /api/v1/web-blocks:
+    get:
+      tags: [policies]
+      operationId: getWebBlocks
+      summary: Blocked lookups per day, rule set and room (map 8.14, 8.15, D-262)
+      description: >-
+        Totals of the DNS filter's counts for the last 7, 30 or 90 days of the organization's time zone, for the whole
+        organization, one branch or one room (the room a computer is in now). A reader limited to branches or rooms
+        counts only computers in rooms it reaches. No site is ever collected.
+      security:
+        - userSession: []
+      parameters:
+        - {name: days, in: query, required: false, schema: {type: integer, enum: [7, 30, 90], default: 7}}
+        - {name: branchId, in: query, required: false, schema: {type: string, format: uuid}}
+        - {name: roomId, in: query, required: false, schema: {type: string, format: uuid}}
+      responses:
+        '200':
+          description: The totals.
+          content:
+            application/json:
+              schema:
+                type: object
+                additionalProperties: false
+                required: [days, dnsFilter, total, devices, byDay, byRuleSet, byRoom]
+                properties:
+                  days: {type: integer}
+                  dnsFilter: {type: boolean}
+                  total: {type: integer, format: int64}
+                  devices: {type: integer, format: int64}
+                  byDay:
+                    type: array
+                    items:
+                      type: object
+                      additionalProperties: false
+                      required: [day, count]
+                      properties:
+                        day: {type: string, format: date}
+                        count: {type: integer, format: int64}
+                  byRuleSet:
+                    type: array
+                    items:
+                      type: object
+                      additionalProperties: false
+                      required: [id, name, count]
+                      properties:
+                        id: {type: string, format: uuid}
+                        name: {type: string}
+                        count: {type: integer, format: int64}
+                  byRoom:
+                    type: array
+                    items:
+                      type: object
+                      additionalProperties: false
+                      required: [id, name, branchId, count]
+                      properties:
+                        id: {type: [string, 'null'], format: uuid}
+                        name: {type: [string, 'null']}
+                        branchId: {type: [string, 'null'], format: uuid}
+                        count: {type: integer, format: int64}
+        '401': {$ref: '#/components/responses/Error'}
+        '403': {$ref: '#/components/responses/Error'}
+        '422': {$ref: '#/components/responses/Error'}
+        '503': {$ref: '#/components/responses/Error'}
   /api/v1/rooms/{id}/live:
     get:
       tags: [devices]
@@ -8793,6 +8955,15 @@ components:
         createdAt: {type: string, format: date-time}
         archivedAt: {type: [string, 'null'], format: date-time}
         revision: {type: integer}
+    WebFilterSettings:
+      type: object
+      additionalProperties: false
+      required: [dnsFilter, revision, changedAt, changedByName]
+      properties:
+        dnsFilter: {type: boolean}
+        revision: {type: integer, format: int64, minimum: 0}
+        changedAt: {type: [string, 'null'], format: date-time}
+        changedByName: {type: [string, 'null']}
     TimetableSettings:
       type: object
       additionalProperties: false

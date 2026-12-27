@@ -257,6 +257,12 @@ class TenantIsolationTest {
                     + " rule_set_id) SELECT " + id + ", gen_random_uuid(), t.room_id, 1, '08:30', '09:15', s.id"
                     + " FROM app.room_timetable t, app.site_rule_set s WHERE t.organization_id = " + id
                     + " AND s.organization_id = " + id + ";"
+                    // DNS filter switch and one block count of the seed device and set (0068, D-261, D-262).
+                    + " INSERT INTO app.web_filter_setting (organization_id, dns_filter, changed_at, changed_by_name,"
+                    + " revision) VALUES (" + id + ", true, now(), 'X', 1);"
+                    + " INSERT INTO app.web_block_count (organization_id, device_id, rule_set_id, day, count, received_at)"
+                    + " SELECT " + id + ", d.id, s.id, current_date, 3, now() FROM app.device d, app.site_rule_set s"
+                    + " WHERE d.organization_id = " + id + " AND s.organization_id = " + id + ";"
                     // Rule set levels (0033, map section 7): the seed set on the organization, branch, group, device.
                     + " INSERT INTO app.organization_site_rules (organization_id, rule_set_id, assigned_at) SELECT "
                     + id + ", s.id, now() FROM app.site_rule_set s WHERE s.organization_id = " + id + ";"

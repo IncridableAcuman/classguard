@@ -367,6 +367,11 @@ public class EffectiveRules implements uz.classguard.device.api.RulesChecksum {
         // D-240: the effective device settings travel in the same signed document (FR-POL-003); older agents ignore
         // the field. Absent settings are not managed.
         content.put("settings", EffectiveSettings.document(EffectiveSettings.of(s, placement.device())));
+        // Map 8.13 (D-261): the agent runs its DNS filter; only written when on, so documents without it keep their
+        // checksum.
+        if (WebBlocks.dnsFilter(s)) {
+            content.put("dnsFilter", true);
+        }
         return content;
     }
 

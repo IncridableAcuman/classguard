@@ -68,6 +68,7 @@ class EnrollmentBoundaryTest {
                 "/agent/v1/tasks",
                 "/agent/v1/tasks/{id}/result",
                 "/agent/v1/updates/{id}", "/agent/v1/updates/{id}/package", "/agent/v1/updates/{id}/result",
+                "/agent/v1/web-blocks",
                 "/api/v1/agent-installer", "/api/v1/agent-installer/file", "/api/v1/agent-installers",
                 "/api/v1/agent-installers", "/api/v1/agent-installers/{id}", "/api/v1/agent-installers/{id}/completion",
                 "/api/v1/agent-installers/{id}/parts/{part}",

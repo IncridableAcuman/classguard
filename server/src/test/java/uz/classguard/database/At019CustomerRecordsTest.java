@@ -244,7 +244,12 @@ class At019CustomerRecordsTest {
             // Policy results (0057, D-240).
             "INSERT INTO app.device_setting_result (organization_id, device_id, setting, result, rules_checksum,"
                     + " reported_at, received_at) VALUES (?, gen_random_uuid(), 'firewall', 'applied', '"
-                    + "a".repeat(64) + "', " + NOW + ", " + NOW + ")");
+                    + "a".repeat(64) + "', " + NOW + ", " + NOW + ")",
+            // DNS filter switch and block counts (0068, D-261, D-262).
+            "INSERT INTO app.web_filter_setting (organization_id, dns_filter, changed_at, changed_by_name, revision)"
+                    + " VALUES (?, true, " + NOW + ", 'X', 1)",
+            "INSERT INTO app.web_block_count (organization_id, device_id, rule_set_id, day, count, received_at)"
+                    + " VALUES (?, gen_random_uuid(), gen_random_uuid(), current_date, 1, " + NOW + ")");
 
     /** Platform tables: closed in an organization context (§3). */
     private static final List<String> PLATFORM_TABLES = List.of("app.operator_account", "app.operator_session",
@@ -333,7 +338,8 @@ class At019CustomerRecordsTest {
                 + " + (SELECT count(*) FROM app.department_member) + (SELECT count(*) FROM app.department_room)"
                 + " + (SELECT count(*) FROM app.organization_site_rules) + (SELECT count(*) FROM app.branch_site_rules)"
                 + " + (SELECT count(*) FROM app.group_site_rules) + (SELECT count(*) FROM app.device_site_rules)"
-                + " + (SELECT count(*) FROM app.device_setting_result);"))
+                + " + (SELECT count(*) FROM app.device_setting_result)"
+                + " + (SELECT count(*) FROM app.web_filter_setting) + (SELECT count(*) FROM app.web_block_count);"))
                 .isEqualTo("0");
     }
 

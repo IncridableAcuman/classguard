@@ -50,6 +50,13 @@ class PolicyConfiguration {
         return new SiteRules(storage, audit, storageState, rooms, Clock.systemUTC());
     }
 
+    /** DNS filtering and its block counts (map 8.13 to 8.15, D-261, D-262). */
+    @Bean
+    WebBlocks webBlocks(Storage storage, uz.classguard.device.api.AgentIdentity agents, AuditLog audit,
+            AuditStorageState storageState) {
+        return new WebBlocks(storage, agents, audit, storageState, Clock.systemUTC());
+    }
+
     /** The policy side of the group routes (FR-DEV-007): device defines the interface, policy implements it. */
     @Bean
     uz.classguard.device.api.GroupPolicies groupPolicies(AuditLog audit) {
