@@ -957,3 +957,16 @@ translations were written without a native-speaker review. Checks: console 36 fi
 - Checks on HEAD plus this change: SubscriptionDatabaseTest 7, enrollment tests, RouteRules, At107, architecture pass;
   console 40 files, 273 tests, tsc. Still failing, not section 17: OpenApiContract on the D-232 parts, At019 table
   list, TenantIsolation inquiry seed. Not accepted.
+
+### D-232 completed: the first owner of a new organization (2026-12-27)
+
+The last step of D-232 (in the owner's snapshot e6a3f16). Creating an organization (`POST /api/v1/organizations`) now
+needs `ownerName` and answers `ownerTemporaryPassword` instead of an invitation link: the open first-owner invitation
+is accepted inside the server (`FirstOwnerAccounts`, `UserAdministration.acceptFirstOwner`) with a one-time password
+that must be replaced at the first sign-in. A full password gate refuses before the invitation is used, so the
+server tries the same invitation three times (pauses 200 and 600 ms) before answering 503; the organization then
+exists without an owner account, and there is no route yet to issue one later. Organizations page: owner name, the
+one-time password panel, and Uzbek and Russian texts (`i18n/dict/organizations.ts`). The API description no longer
+lists invitation routes. Checks on HEAD e6a3f16: OpenApiContract 4/4 and RouteRules 9/9 pass again,
+OrganizationControllerTest 10, UserAdministrationTest 21, PasswordChange tests, architecture; console 40 files, 274
+tests, tsc. Still failing, older than this: At019 table list, TenantIsolation inquiry seed. Not accepted.
