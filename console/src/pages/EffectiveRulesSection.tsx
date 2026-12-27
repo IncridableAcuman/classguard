@@ -94,7 +94,7 @@ export function EffectiveRulesSection({ deviceId }: { deviceId: string }) {
               ? t('On the computer: not applied yet (the computer has not reported its rules).')
               : r.applied.current
                 ? t('On the computer: applied since {time}.', { time: new Date(r.applied.at).toLocaleString(locale()) })
-                : t('On the computer: older rules (checksum {checksum}); the new ones arrive with its next heartbeat.', { checksum: r.applied.checksum.slice(0, 12) })}
+                : t('On the computer: older rules (checksum {checksum}); the new ones arrive at its next contact with the server.', { checksum: r.applied.checksum.slice(0, 12) })}
           </p>
           <p className="text-muted-foreground" data-testid="rules-signature">
             {r.signed

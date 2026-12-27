@@ -28,8 +28,8 @@ const part: Part = {
     'Needs a published version and a group': "E'lon qilingan versiya va guruh kerak",
     'See the results on computers below': "Quyida kompyuterlardagi natijalarni ko'ring",
     'No computer gets it yet': 'Hali hech bir kompyuter olmaydi',
-    'The current version goes to the computers of the assigned groups with their signed rules; each computer reports per setting whether it applied it (D-240).':
-      "Joriy versiya biriktirilgan guruhlar kompyuterlariga imzolangan qoidalar bilan boradi; har bir kompyuter har bir sozlama bo'yicha uni qo'llagani haqida xabar beradi (D-240).",
+    "The current version goes to the computers of the assigned groups with their signed rules; each computer reports per setting whether it applied it.":
+      "Joriy versiya biriktirilgan guruhlar kompyuterlariga imzolangan qoidalar bilan boradi; har bir kompyuter har bir sozlama bo'yicha uni qo'llagani haqida xabar beradi.",
     'The active computers of this group receive the current version of these policies with their signed rules; the results are on each policy and computer page.':
       "Bu guruhning faol kompyuterlari ushbu siyosatlarning joriy versiyasini imzolangan qoidalar bilan oladi; natijalar har bir siyosat va kompyuter sahifasida.",
   },
@@ -59,8 +59,8 @@ const part: Part = {
     'Needs a published version and a group': 'Нужны опубликованная версия и группа',
     'See the results on computers below': 'Результаты на компьютерах — ниже',
     'No computer gets it yet': 'Пока не получает ни один компьютер',
-    'The current version goes to the computers of the assigned groups with their signed rules; each computer reports per setting whether it applied it (D-240).':
-      'Текущая версия доставляется компьютерам назначенных групп вместе с подписанными правилами; каждый компьютер сообщает по каждой настройке, применил ли он её (D-240).',
+    "The current version goes to the computers of the assigned groups with their signed rules; each computer reports per setting whether it applied it.":
+      "Текущая версия доставляется компьютерам назначенных групп вместе с подписанными правилами; каждый компьютер сообщает по каждой настройке, применил ли он её.",
     'The active computers of this group receive the current version of these policies with their signed rules; the results are on each policy and computer page.':
       'Активные компьютеры этой группы получают текущую версию этих политик с подписанными правилами; результаты — на страницах политик и компьютеров.',
   },

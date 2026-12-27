@@ -21,7 +21,7 @@ const part: Part = {
     'Total blocked': 'Jami bloklangan',
     '{total} blocked on {devices} computers': '{devices} ta kompyuterda {total} marta bloklandi',
     'Turn the DNS filter on to count blocked sites.': 'Bloklangan saytlarni sanash uchun DNS filtrni yoqing.',
-    'Blocked per day': 'Kunlar bo‘yicha bloklangan',
+    'Blocked per day': "Kunlar bo'yicha bloklangan",
     'By rule set': "Qoidalar to'plami bo'yicha",
     'By room': "Xonalar bo'yicha",
     'No room': "Xonasiz",

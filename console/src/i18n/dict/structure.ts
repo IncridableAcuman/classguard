@@ -92,7 +92,8 @@ const part: Part = {
     'Delete {name}? It has no rooms.': "{name} o'chirilsinmi? Unda xonalar yo'q.",
     'Deleting…': "O'chirilmoqda…",
     'The computer applies the current website rules.': "Kompyuter joriy sayt qoidalarini qo'llamoqda.",
-    'The computer still applies an older version; it gets the new one at its next heartbeat.': "Kompyuter hali eski versiyani qo'llamoqda; yangisini keyingi aloqa signalida oladi.",
+    "The computer still applies an older version; it gets the new one at its next contact with the server.":
+      "Kompyuter hali eski versiyani qo'llamoqda; yangisini server bilan keyingi aloqasida oladi.",
     'Not yet': "Hali yo'q",
     'The computer has not reported applied website rules yet.': "Kompyuter hali qo'llangan sayt qoidalari haqida xabar bermagan.",
     'This server has no rules signing key, so computers get no website rules.': "Bu serverda qoidalarni imzolash kaliti yo'q, shuning uchun kompyuterlar sayt qoidalarini olmaydi.",
@@ -422,7 +423,8 @@ const part: Part = {
     'Delete {name}? It has no rooms.': 'Удалить {name}? В нём нет кабинетов.',
     'Deleting…': 'Удаление…',
     'The computer applies the current website rules.': 'Компьютер применяет текущие правила для сайтов.',
-    'The computer still applies an older version; it gets the new one at its next heartbeat.': 'Компьютер ещё применяет старую версию; новую он получит при следующем сигнале связи.',
+    "The computer still applies an older version; it gets the new one at its next contact with the server.":
+      "Компьютер ещё применяет старую версию; новую он получит при следующей связи с сервером.",
     'Not yet': 'Пока нет',
     'The computer has not reported applied website rules yet.': 'Компьютер ещё не сообщил о применённых правилах для сайтов.',
     'This server has no rules signing key, so computers get no website rules.': 'На этом сервере нет ключа подписи правил, поэтому компьютеры не получают правила для сайтов.',

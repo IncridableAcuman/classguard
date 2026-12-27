@@ -11,11 +11,11 @@ const part: Part = {
       "Dasturlarning {line}-qatori dastur nomi yoki papka emas: “{value}”. steam.exe yoki C:\\Games\\ kabi yozing.",
     'List at least one program, and at most 200, for this program rule.':
       "Bu dastur qoidasi uchun kamida bitta va ko'pi bilan 200 ta dastur yozing.",
-    'Programs are not controlled by this rule set.': 'Bu qoidalar to‘plami dasturlarni nazorat qilmaydi.',
+    'Programs are not controlled by this rule set.': "Bu qoidalar to'plami dasturlarni nazorat qilmaydi.",
     'The listed programs are closed at once when they start on a computer that follows this rule set.':
-      "Ro'yxatdagi dasturlar shu qoidalar to‘plamiga bo‘ysunadigan kompyuterda ishga tushishi bilan darhol yopiladi.",
+      "Ro'yxatdagi dasturlar shu qoidalar to'plamiga bo'ysunadigan kompyuterda ishga tushishi bilan darhol yopiladi.",
     'Only the listed programs and Windows itself can run in the student’s session; every other program is closed. Linux computers support only blocking.':
-      "O‘quvchi seansida faqat ro'yxatdagi dasturlar va Windowsning o‘zi ishlaydi; boshqa har qanday dastur yopiladi. Linux kompyuterlarida faqat bloklash ishlaydi.",
+      "O'quvchi seansida faqat ro'yxatdagi dasturlar va Windowsning o'zi ishlaydi; boshqa har qanday dastur yopiladi. Linux kompyuterlarida faqat bloklash ishlaydi.",
     'Programs, one per line: a file name (steam.exe) or a folder (C:\\Games\\)':
       'Dasturlar, har qatorda bittadan: fayl nomi (steam.exe) yoki papka (C:\\Games\\)',
     '{mode}: {count} program(s)': '{mode}: {count} ta dastur',

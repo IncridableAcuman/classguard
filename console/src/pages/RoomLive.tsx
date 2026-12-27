@@ -6,7 +6,7 @@ type Variant = NonNullable<BadgeProps['variant']>;
 
 const RULES: Record<RulesState, { label: string; tone: Variant; hint: string }> = {
   current: { label: L('Applied'), tone: 'success', hint: L('The computer applies the current website rules.') },
-  outdated: { label: L('Older rules'), tone: 'warning', hint: L('The computer still applies an older version; it gets the new one at its next heartbeat.') },
+  outdated: { label: L('Older rules'), tone: 'warning', hint: L('The computer still applies an older version; it gets the new one at its next contact with the server.') },
   waiting: { label: L('Not yet'), tone: 'outline', hint: L('The computer has not reported applied website rules yet.') },
   unsigned: { label: L('Not delivered'), tone: 'neutral', hint: L('This server has no rules signing key, so computers get no website rules.') },
 };

@@ -14,7 +14,7 @@ const part: Part = {
     'Package': 'Paket',
     'No packages': "Paketlar yo'q",
     'Upload an .msi or .exe installer to deploy it.': "Tarqatish uchun .msi yoki .exe o'rnatuvchisini yuklang.",
-    'Listed in Windows as “{name}”': 'Windows ro‘yxatida “{name}”',
+    'Listed in Windows as “{name}”': "Windows ro'yxatida “{name}”",
     'Archive package': 'Paketni arxivlash',
     '{name} {version} takes no new deployments after this. Running deployments go on.':
       "Bundan keyin {name} {version} yangi tarqatishlarni qabul qilmaydi. Boshlangan tarqatishlar davom etadi.",

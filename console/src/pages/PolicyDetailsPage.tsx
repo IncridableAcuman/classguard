@@ -211,7 +211,7 @@ function StatusCard({ policy }: { policy: Policy }) {
         ))}
       </ol>
       <p className="text-muted-foreground text-xs">
-        {t('The current version goes to the computers of the assigned groups with their signed rules; each computer reports per setting whether it applied it (D-240).')}
+        {t('The current version goes to the computers of the assigned groups with their signed rules; each computer reports per setting whether it applied it.')}
       </p>
     </Card>
   );

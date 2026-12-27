@@ -54,7 +54,8 @@ const part: Part = {
     "Retire…": "Foydalanishdan chiqarish…",
     "Revoke…": "Bekor qilish…",
     "Suspected copy.": "Nusxa ko'chirilgan bo'lishi mumkin.",
-    "The heartbeat counter of this device went back: two computers may use its credential, or a snapshot of the system was restored. ClassGuard cannot tell which computer is the real one, so it sends this device no new rules and no tasks. Revoke it and enroll the real computer again.": "Bu qurilmaning heartbeat hisoblagichi orqaga ketdi: uning kalitidan ikki kompyuter foydalanayotgan bo'lishi yoki tizim nusxasi tiklangan bo'lishi mumkin. ClassGuard qaysi kompyuter haqiqiy ekanini aniqlay olmaydi, shuning uchun bu qurilmaga yangi qoidalar va vazifalar yubormaydi. Uni bekor qiling va haqiqiy kompyuterni qayta ro'yxatdan o'tkazing.",
+    "The counter this device sends with each contact went back: two computers may use its credential, or a snapshot of the system was restored. ClassGuard cannot tell which computer is the real one, so it sends this device no new rules and no tasks. Revoke it and enroll the real computer again.":
+      "Bu qurilma har bir aloqada yuboradigan hisoblagich orqaga ketdi: uning kalitidan ikki kompyuter foydalanayotgan bo'lishi yoki tizim nusxasi tiklangan bo'lishi mumkin. ClassGuard qaysi kompyuter haqiqiy ekanini aniqlay olmaydi, shuning uchun bu qurilmaga yangi qoidalar va vazifalar yubormaydi. Uni bekor qiling va haqiqiy kompyuterni qayta ro'yxatdan o'tkazing.",
     "Possible earlier device:": "Avvalgi qurilma bo'lishi mumkin:",
     open: "ochish",
     "Possibly enrolled before.": "Avval ro'yxatdan o'tgan bo'lishi mumkin.",
@@ -62,7 +63,8 @@ const part: Part = {
     "open the earlier record": "avvalgi yozuvni ochish",
     "This is a hint only (hardware facts can be faked); nothing was taken over from it. Revoke or retire the old record if the computer was enrolled again.": "Bu faqat taxmin (uskuna ma'lumotlarini soxtalashtirish mumkin); undan hech narsa olinmadi. Kompyuter qayta ro'yxatdan o'tgan bo'lsa, eski yozuvni bekor qiling yoki foydalanishdan chiqaring.",
     "Enrolled, waiting for the first contact.": "Ro'yxatdan o'tdi, birinchi aloqa kutilmoqda.",
-    "This device enrolled with an enrollment token. It becomes active with its first heartbeat, which the server does not accept yet (D-157); until then it receives no policy and no task.": "Bu qurilma ro'yxatga olish tokeni bilan ro'yxatdan o'tdi. U birinchi heartbeat signali bilan faol bo'ladi, lekin server uni hozircha qabul qilmaydi (D-157); shu paytgacha unga siyosat ham, vazifa ham yuborilmaydi.",
+    "This device enrolled with an enrollment token. It becomes active at its first contact with the server; until then it receives no policy and no task.":
+      "Bu qurilma ro'yxatga olish tokeni bilan ro'yxatdan o'tdi. U server bilan birinchi aloqasida faol bo'ladi; shu paytgacha unga siyosat ham, vazifa ham yuborilmaydi.",
     Identity: "Identifikatsiya",
     "Not in a room": "Xonada emas",
     "Device ID": "Qurilma ID",
@@ -71,7 +73,8 @@ const part: Part = {
     "Signed in now": "Hozir tizimda",
     "An administrator account can stop the agent. Students should use standard accounts.": "Administrator hisobi agentni to'xtata oladi. O'quvchilar oddiy hisoblardan foydalanishi kerak.",
     "Nobody reported": "Ma'lumot kelmagan",
-    "Online means a heartbeat within the last 90 seconds of server time.": "Onlayn — server vaqti bo'yicha so'nggi 90 soniya ichida heartbeat signali kelgan.",
+    "Online means a contact with the server within the last 90 seconds of server time.":
+      "Onlayn — server vaqti bo'yicha so'nggi 90 soniya ichida server bilan aloqa bo'lgan.",
     Lifecycle: "Hayot sikli",
     Activated: "Faollashtirilgan",
     "Removal confirmed": "O'chirish tasdiqlangan",
@@ -458,7 +461,8 @@ const part: Part = {
     "Retire…": "Вывести из эксплуатации…",
     "Revoke…": "Отозвать…",
     "Suspected copy.": "Подозрение на копию.",
-    "The heartbeat counter of this device went back: two computers may use its credential, or a snapshot of the system was restored. ClassGuard cannot tell which computer is the real one, so it sends this device no new rules and no tasks. Revoke it and enroll the real computer again.": "Счётчик сигналов heartbeat этого устройства пошёл назад: возможно, его учётные данные используют два компьютера или была восстановлена копия системы. ClassGuard не может определить, какой компьютер настоящий, поэтому не отправляет этому устройству новых правил и задач. Отзовите его и зарегистрируйте настоящий компьютер заново.",
+    "The counter this device sends with each contact went back: two computers may use its credential, or a snapshot of the system was restored. ClassGuard cannot tell which computer is the real one, so it sends this device no new rules and no tasks. Revoke it and enroll the real computer again.":
+      "Счётчик, который это устройство передаёт при каждой связи, пошёл назад: возможно, его учётные данные используют два компьютера или была восстановлена копия системы. ClassGuard не может определить, какой компьютер настоящий, поэтому не отправляет этому устройству новых правил и задач. Отзовите его и зарегистрируйте настоящий компьютер заново.",
     "Possible earlier device:": "Возможно, прежнее устройство:",
     open: "открыть",
     "Possibly enrolled before.": "Возможно, уже регистрировалось.",
@@ -466,7 +470,8 @@ const part: Part = {
     "open the earlier record": "открыть прежнюю запись",
     "This is a hint only (hardware facts can be faked); nothing was taken over from it. Revoke or retire the old record if the computer was enrolled again.": "Это лишь подсказка (данные об оборудовании можно подделать); из неё ничего не перенесено. Если компьютер зарегистрирован заново, отзовите старую запись или выведите её из эксплуатации.",
     "Enrolled, waiting for the first contact.": "Зарегистрировано, ожидается первое обращение.",
-    "This device enrolled with an enrollment token. It becomes active with its first heartbeat, which the server does not accept yet (D-157); until then it receives no policy and no task.": "Это устройство зарегистрировано с токеном регистрации. Оно станет активным с первым сигналом heartbeat, который сервер пока не принимает (D-157); до этого оно не получает ни политик, ни задач.",
+    "This device enrolled with an enrollment token. It becomes active at its first contact with the server; until then it receives no policy and no task.":
+      "Это устройство зарегистрировано с токеном регистрации. Оно станет активным при первой связи с сервером; до этого оно не получает ни политик, ни задач.",
     Identity: "Идентификация",
     "Not in a room": "Не в кабинете",
     "Device ID": "ID устройства",
@@ -475,7 +480,8 @@ const part: Part = {
     "Signed in now": "Сейчас в системе",
     "An administrator account can stop the agent. Students should use standard accounts.": "Учётная запись администратора может остановить агента. Ученикам следует работать под обычными учётными записями.",
     "Nobody reported": "Нет данных о входе",
-    "Online means a heartbeat within the last 90 seconds of server time.": "«Онлайн» означает сигнал heartbeat за последние 90 секунд по времени сервера.",
+    "Online means a contact with the server within the last 90 seconds of server time.":
+      "«Онлайн» означает связь с сервером за последние 90 секунд по времени сервера.",
     Lifecycle: "Жизненный цикл",
     Activated: "Активировано",
     "Removal confirmed": "Удаление подтверждено",

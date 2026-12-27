@@ -12,7 +12,7 @@ const part: Part = {
     'Loading the server log': 'Server jurnali yuklanmoqda',
     '{kept} of at most {capacity} lines kept since {since}. Older lines and lines from before the last start are only in the log on the host.':
       "{since} dan beri ko'pi bilan {capacity} tadan {kept} ta qator saqlangan. Eskiroq qatorlar va oxirgi ishga tushishdan oldingilari faqat hostdagi jurnalda.",
-    'No line matches the filter.': 'Filtrga mos qator yo\u2018q.',
+    'No line matches the filter.': "Filtrga mos qator yo'q.",
     'Log lines': 'Jurnal qatorlari',
     'Older lines': 'Eskiroq qatorlar',
     'Show only this request': "Faqat shu so'rovni ko'rsatish",

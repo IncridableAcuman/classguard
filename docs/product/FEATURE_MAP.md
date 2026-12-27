@@ -446,8 +446,8 @@ were not tried in a browser against a running server.
 | 20.12 | Reports UI | 🟢 | Reports, schedules, e-mail recipients (D-237, not accepted) |
 | 20.13 | Audit log UI | 🟢 | Audit log narrowed by person and target, security events, incidents (D-235, not accepted) |
 | 20.14 | Responsive design | 🟢 | Layout test at 360/768/1280 px in uz/ru/en, 23 pages (not accepted) |
-| 20.15 | Accessibility | 🟢 | Check after every console test; contrast and focus test (not accepted); no screen reader run |
-| 20.16 | Uzbek / Russian / English localization | 🟢 | Every page in uz/ru/en; server texts in the organization's language (D-236, not accepted); no native review |
+| 20.15 | Accessibility | 🟢 | Check after every console test; contrast and focus test; screen reader check in Chromium's accessibility tree, 23 pages in uz/ru/en: a title per page, landmarks, focus on the new page's heading, closed phone menu out of reach, refusals read out (D-274, not accepted); no run with a real screen reader yet (NVDA steps in `docs/product/CONSOLE_REVIEW.md`) |
+| 20.16 | Uzbek / Russian / English localization | 🟢 | Every page in uz/ru/en; server texts in the organization's language (D-236); wording test: one Uzbek apostrophe, a glossary of key terms, no developer words in user texts; a review sheet for native reviewers (D-274, not accepted); no native review yet |
 
 ## 21. QA, Testing & Release Engineering
 

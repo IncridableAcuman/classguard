@@ -1,7 +1,8 @@
-import { useEffect, useState, type ComponentType } from 'react';
+import { useEffect, useRef, useState, type ComponentType, type KeyboardEvent } from 'react';
 import { NavLink, Outlet, useLocation, useNavigate } from 'react-router';
 import { AnimatePresence, motion } from 'framer-motion';
 import { NoticeBell } from './NoticeBell';
+import { useFocusOnPageChange, useWideScreen } from './PageAnnouncer';
 import { AlertIndicator } from './AlertIndicator';
 import {
   Briefcase,
@@ -162,6 +163,27 @@ export function Layout() {
 
   useEffect(() => setMenuOpen(false), [location.pathname]);
 
+  // Map 20.15: focus follows a page change; on a phone the closed menu is out of reach of Tab and screen readers,
+  // the opened one takes focus, and Escape or its close button closes it and returns focus to the menu button.
+  const mainRef = useRef<HTMLElement>(null);
+  const openMenuButton = useRef<HTMLButtonElement>(null);
+  const closeMenuButton = useRef<HTMLButtonElement>(null);
+  const wide = useWideScreen();
+  useFocusOnPageChange(mainRef);
+  useEffect(() => {
+    if (menuOpen && !wide) closeMenuButton.current?.focus();
+  }, [menuOpen, wide]);
+  function closeMenu() {
+    setMenuOpen(false);
+    openMenuButton.current?.focus();
+  }
+  function onMenuKeyDown(event: KeyboardEvent) {
+    if (event.key === 'Escape' && menuOpen && !wide) {
+      event.stopPropagation();
+      closeMenu();
+    }
+  }
+
   /** After signing out the visitor lands on the public landing page; it leads back to the console. */
   async function onSignOut() {
     try {
@@ -211,6 +233,9 @@ export function Layout() {
           'fixed inset-y-0 left-0 z-40 flex w-68 flex-col border-r border-sidebar-border bg-sidebar transition-transform duration-300 ease-out lg:sticky lg:top-0 lg:h-screen lg:translate-x-0',
           menuOpen ? 'translate-x-0 shadow-2xl' : '-translate-x-full',
         )}
+        id="console-menu"
+        inert={!wide && !menuOpen}
+        onKeyDown={onMenuKeyDown}
       >
         <div className="flex h-16 items-center justify-between px-5">
           <Logo />
@@ -219,7 +244,8 @@ export function Layout() {
             size="icon"
             className="size-8 lg:hidden"
             aria-label={t('Close menu')}
-            onClick={() => setMenuOpen(false)}
+            ref={closeMenuButton}
+            onClick={closeMenu}
           >
             <X aria-hidden="true" />
           </Button>
@@ -325,6 +351,8 @@ export function Layout() {
             className="size-8 lg:hidden"
             aria-label={t('Open menu')}
             aria-expanded={menuOpen}
+            aria-controls="console-menu"
+            ref={openMenuButton}
             onClick={() => setMenuOpen(true)}
           >
             <Menu aria-hidden="true" />
@@ -352,7 +380,7 @@ export function Layout() {
           </div>
         </header>
 
-        <main id="main" className="w-full max-w-[1400px] flex-1 px-4 py-6 outline-none sm:px-8 sm:py-8" tabIndex={-1}>
+        <main id="main" ref={mainRef} className="w-full max-w-[1400px] flex-1 px-4 py-6 outline-none sm:px-8 sm:py-8" tabIndex={-1}>
           <motion.div
             key={location.pathname}
             initial={{ opacity: 0, y: 8 }}

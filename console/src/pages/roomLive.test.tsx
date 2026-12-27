@@ -42,7 +42,7 @@ describe('live status of a room', () => {
     const second = screen.getByRole('link', { name: 'Lab-PC-02' }).closest('tr')!;
     expect(within(second).getByText('PC13\\teacher')).toBeInTheDocument();
     expect(within(second).getByText('Administrator')).toBeInTheDocument();
-    expect(within(second).getByText('Older rules')).toHaveAttribute('title', expect.stringContaining('next heartbeat'));
+    expect(within(second).getByText('Older rules')).toHaveAttribute('title', expect.stringContaining('next contact with the server'));
   });
 
   it('says nobody is signed in, rules not yet applied or not delivered', async () => {

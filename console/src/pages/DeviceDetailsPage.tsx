@@ -103,7 +103,7 @@ export function DeviceDetailsPage() {
       {d.suspectedCopy && (
         <Alert variant="warning" role="alert" data-testid="suspected-copy">
           <strong>{t('Suspected copy.')}</strong>{' '}
-          {t('The heartbeat counter of this device went back: two computers may use its credential, or a snapshot of the system was restored. ClassGuard cannot tell which computer is the real one, so it sends this device no new rules and no tasks. Revoke it and enroll the real computer again.')}
+          {t('The counter this device sends with each contact went back: two computers may use its credential, or a snapshot of the system was restored. ClassGuard cannot tell which computer is the real one, so it sends this device no new rules and no tasks. Revoke it and enroll the real computer again.')}
           {d.possibleEarlierDevice && (
             <> {t('Possible earlier device:')} <Link to={`/devices/${d.possibleEarlierDevice}`}>{t('open')}</Link>.</>
           )}
@@ -121,7 +121,7 @@ export function DeviceDetailsPage() {
       {d.state === 'pending' && (
         <Alert role="note">
           <strong>{t('Enrolled, waiting for the first contact.')}</strong>{' '}
-          {t('This device enrolled with an enrollment token. It becomes active with its first heartbeat, which the server does not accept yet (D-157); until then it receives no policy and no task.')}
+          {t('This device enrolled with an enrollment token. It becomes active at its first contact with the server; until then it receives no policy and no task.')}
         </Alert>
       )}
 
@@ -167,7 +167,7 @@ export function DeviceDetailsPage() {
               )}
             </dd>
           </dl>
-          <p className="text-muted-foreground text-xs">{t('Online means a heartbeat within the last 90 seconds of server time.')}</p>
+          <p className="text-muted-foreground text-xs">{t('Online means a contact with the server within the last 90 seconds of server time.')}</p>
         </Card>
         <Card>
           <h2>{t('Lifecycle')}</h2>

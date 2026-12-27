@@ -178,7 +178,7 @@ export function DevicesPage() {
       </div>
       {filter.state === 'pending' && (
         <Alert as="p" role="note">
-          {t('Pending devices have enrolled with a token and wait for their first contact. A device becomes active with its first heartbeat, which the server does not accept yet (D-157): until then every enrolled device stays pending.')}
+          {t('Pending devices have enrolled with a token and wait for their first contact with the server; at that contact they become active.')}
         </Alert>
       )}
       {filter.groupId && (

@@ -24,7 +24,8 @@ const part: Part = {
     "Last seen (newest)": "Oxirgi faollik (yangilari avval)",
     "Pending enrollment": "Ro'yxatga olish kutilmoqda",
     "Clear filters": "Filtrlarni tozalash",
-    "Pending devices have enrolled with a token and wait for their first contact. A device becomes active with its first heartbeat, which the server does not accept yet (D-157): until then every enrolled device stays pending.": "Kutilayotgan qurilmalar token bilan ro'yxatdan o'tgan va birinchi aloqani kutmoqda. Qurilma birinchi heartbeat signali bilan faol bo'ladi, lekin server uni hozircha qabul qilmaydi (D-157): shu paytgacha ro'yxatga olingan har bir qurilma kutish holatida qoladi.",
+    "Pending devices have enrolled with a token and wait for their first contact with the server; at that contact they become active.":
+      "Kutilayotgan qurilmalar token bilan ro'yxatdan o'tgan va server bilan birinchi aloqani kutmoqda; shu aloqada ular faol bo'ladi.",
     "Showing members of group": "Guruh a'zolari ko'rsatilmoqda:",
     "Loading devices": "Qurilmalar yuklanmoqda",
     "No pending devices": "Kutilayotgan qurilmalar yo'q",
@@ -184,7 +185,8 @@ const part: Part = {
     "Exception rule set of this computer": "Bu kompyuterning istisno qoidalar to'plami",
     "On the computer: not applied yet (the computer has not reported its rules).": "Kompyuterda: hali qo'llanmagan (kompyuter o'z qoidalarini ma'lum qilmagan).",
     "On the computer: applied since {time}.": "Kompyuterda: {time} dan beri qo'llangan.",
-    "On the computer: older rules (checksum {checksum}); the new ones arrive with its next heartbeat.": "Kompyuterda: eski qoidalar (nazorat yig'indisi {checksum}); yangilari keyingi heartbeat signali bilan keladi.",
+    "On the computer: older rules (checksum {checksum}); the new ones arrive at its next contact with the server.":
+      "Kompyuterda: eski qoidalar (nazorat yig'indisi {checksum}); yangilari server bilan keyingi aloqada keladi.",
     "Signed with key {key} · checksum {checksum}": "{key} kaliti bilan imzolangan · nazorat yig'indisi {checksum}",
     "Not signed: this server has no signing key yet, so computers do not receive rules · checksum {checksum}": "Imzolanmagan: bu serverda hali imzo kaliti yo'q, shuning uchun kompyuterlar qoidalarni olmaydi · nazorat yig'indisi {checksum}",
     "{name} (version {version}, {mode}, {domains} domain(s), {pages} page(s))": "{name} (versiya {version}, {mode}, {domains} ta domen, {pages} ta sahifa)",
@@ -369,7 +371,8 @@ const part: Part = {
     "Last seen (newest)": "Последняя активность (сначала новые)",
     "Pending enrollment": "Ожидают регистрации",
     "Clear filters": "Сбросить фильтры",
-    "Pending devices have enrolled with a token and wait for their first contact. A device becomes active with its first heartbeat, which the server does not accept yet (D-157): until then every enrolled device stays pending.": "Ожидающие устройства зарегистрированы с токеном и ждут первого обращения. Устройство становится активным с первым сигналом heartbeat, который сервер пока не принимает (D-157): до этого каждое зарегистрированное устройство остаётся в ожидании.",
+    "Pending devices have enrolled with a token and wait for their first contact with the server; at that contact they become active.":
+      "Ожидающие устройства зарегистрированы с токеном и ждут первой связи с сервером; при ней они становятся активными.",
     "Showing members of group": "Показаны участники группы",
     "Loading devices": "Загрузка устройств",
     "No pending devices": "Нет ожидающих устройств",
@@ -529,7 +532,8 @@ const part: Part = {
     "Exception rule set of this computer": "Набор правил-исключений этого компьютера",
     "On the computer: not applied yet (the computer has not reported its rules).": "На компьютере: ещё не применены (компьютер не сообщил о своих правилах).",
     "On the computer: applied since {time}.": "На компьютере: применены с {time}.",
-    "On the computer: older rules (checksum {checksum}); the new ones arrive with its next heartbeat.": "На компьютере: старые правила (контрольная сумма {checksum}); новые придут со следующим сигналом heartbeat.",
+    "On the computer: older rules (checksum {checksum}); the new ones arrive at its next contact with the server.":
+      "На компьютере: старые правила (контрольная сумма {checksum}); новые придут при следующей связи с сервером.",
     "Signed with key {key} · checksum {checksum}": "Подписано ключом {key} · контрольная сумма {checksum}",
     "Not signed: this server has no signing key yet, so computers do not receive rules · checksum {checksum}": "Не подписано: у сервера ещё нет ключа подписи, поэтому компьютеры не получают правила · контрольная сумма {checksum}",
     "{name} (version {version}, {mode}, {domains} domain(s), {pages} page(s))": "{name} (версия {version}, {mode}, доменов: {domains}, страниц: {pages})",
