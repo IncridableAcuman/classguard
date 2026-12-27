@@ -178,7 +178,7 @@ screen lock) stay assigned to groups (D-199).
 | 7.14 | Policy rollback | 🟢 | Restore an earlier version as a new version |
 | 7.15 | Policy delivery | 🟢 | `GET /agent/v1/rules`: one signed document with rules and settings, ETag (C-4, D-240) |
 | 7.16 | Policy acknowledgment | 🟢 | The agent reports the checksum of the applied rules in its heartbeat (C-6) and a result per setting; "Results on computers" on the policy page (D-240 `PROPOSED`, Windows only) |
-| 7.17 | Policy digital signatures | 🟢 | Ed25519 signature checked by the agent before applying; key change: the next key is announced in signed rules, agents keep it and report the keys they trust, the Operations page shows who is ready before the switch (D-249, not accepted) |
+| 7.17 | Policy digital signatures | 🟡 | Ed25519 signature checked by the agent before applying. Missing: one server key, no key rotation |
 | 7.18 | Offline policy cache | 🟢 | The agent keeps the last good signed document and goes on applying it without the server |
 | 7.19 | Policy compliance | 🟢 | Compliance page: computers per state, filter by branch or room. Not accepted |
 
