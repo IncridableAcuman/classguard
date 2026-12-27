@@ -268,7 +268,7 @@ paths:
                       properties:
                         id: {type: string, format: uuid}
                         kind: {type: string, enum: [lock, restart, shutdown, sign_out, diagnose, command, inventory]}
-                        command: {type: [string, 'null'], enum: [network_config, route_table, server_connection, disk_space, running_services, flush_dns, null]}
+                        command: {type: [string, 'null'], enum: [network_config, route_table, server_connection, disk_space, running_services, flush_dns, agent_log, null]}
                         expiresInSeconds: {type: integer, minimum: 1}
                   serverTime: {type: string, format: date-time}
         '401':
@@ -8927,7 +8927,7 @@ components:
       required: [kind]
       properties:
         kind: {type: string, enum: [lock, restart, shutdown, sign_out, diagnose, command, inventory]}
-        command: {type: [string, 'null'], enum: [network_config, route_table, server_connection, disk_space, running_services, flush_dns, null]}
+        command: {type: [string, 'null'], enum: [network_config, route_table, server_connection, disk_space, running_services, flush_dns, agent_log, null]}
     DeviceTask:
       type: object
       additionalProperties: false

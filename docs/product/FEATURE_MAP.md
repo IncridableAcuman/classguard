@@ -150,7 +150,7 @@ Server bilan qurilmalar o‘rtasidagi asosiy aloqa qatlami.
 | 6.11 | Agent version management | 🔵 | FR-AGENT-009: operator page Agent releases: update keys, signed releases per system, stages 5% → 25% (after 24 h) → 100%, auto-stop, stop and one repeat with a reason, counts only, no-answer confirmation, versions in use; no forced minimum version |
 | 6.12 | Agent recovery | 🟢 | The Windows service restarts after a failure; rules from disk after a restart; the earlier key brings back a device after a database restore (D-217) |
 | 6.13 | Secure communication | 🟢 | TLS 1.2+ with the server's CA only, client certificate, rules signed with Ed25519 and checked by the agent (D-178) |
-| 6.14 | Agent logs | 🟡 | `agent.log` in the data directory (1 MB, one older file kept); not readable from the console |
+| 6.14 | Agent logs | 🟢 | `agent.log` in the data directory (1 MB, one older file kept); "Agent log (last lines)" among the read-only commands of the device page returns its last 15 000 characters (D-251, not accepted) |
 | 6.15 | Agent uninstall protection | 🔴 | Only Windows administrator rights; MSI change is off. No password or server approval for removal |
 
 ## 7. Policy Management

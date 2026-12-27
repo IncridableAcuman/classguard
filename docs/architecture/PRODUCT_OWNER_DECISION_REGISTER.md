@@ -848,3 +848,11 @@ The PO asked on 2026-12-27 ("20.2 ni qil"). The way below is the builder's defau
 | ID | Question | Decision | Conditions | Status |
 |---|---|---|---|---|
 | D-250 | How does the dashboard show one branch or room, and where do its numbers lead (map 20.2)? | **A branch or room in the address of the dashboard** (`?branchId=` or `?roomId=`, a room wins over its branch, as on the monitoring page): the device widgets, compliance and the computers following rule sets count only computers in rooms of that place; the CSV of a widget uses the same place and its record names it (`branch_id`, `room_id`). **Numbers are links** to the list they count with the same place: computers by state, connection and system to the device list (which now also filters by `branchId`), alerts to the alerts page, unwanted software to its page, compliance and its branch bars to the compliance page of that branch | A computer without a room belongs to no branch; departments and groups cross branches, so they show 0 for a place; rule sets, assignments, timetable totals and the daily history stay those of the whole organization (the page says so); a limited reader still counts only what it reaches, also when it names another place; the place picker is shown with `device.read` | `PROPOSED` (built, PO acceptance open) |
+
+### Agent log from the console (map 6.14)
+
+The PO asked on 2026-12-27 to go on with the next section; the way below is the builder's default.
+
+| ID | Question | Decision | Conditions | Status |
+|---|---|---|---|---|
+| D-251 | How does an administrator read a computer's agent log (map 6.14)? | **One more read-only command of the fixed catalog (D-201)**: `agent_log` returns the last 15 000 characters of `agent.log`, starting with the end of `agent.log.1` when the current file is shorter, cut at a whole line. It is sent and shown like the other commands (device page, `device.manage`, output as plain text, kept with the task) | No new task kind and no change file; the agent reads only these two files of its data directory; the server removes control characters and keeps at most 16 000 characters, as for every command; `launcher.log` is not included; the log holds no passwords or keys (NFR-OBS-001) | `PROPOSED` (built, PO acceptance open) |
