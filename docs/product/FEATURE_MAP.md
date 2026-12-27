@@ -17,7 +17,7 @@ States:
 "Not accepted" in a note: built, but not yet accepted by the Product Owner.
 
 Only the sections the Product Owner has given in this repository's sessions are listed so far: 1, 2, 3, 4, 5, 6, 7,
-8, 9, 10, 15, 17, 19 and 20 (added 2026-12-27). The other sections are added as they are given.
+8, 9, 10, 11, 15, 17, 19 and 20 (added 2026-12-27). The other sections are added as they are given.
 
 ## 1. Identity & Authentication
 
@@ -252,6 +252,33 @@ collection was not run on a real Windows computer.
 | 10.11 | Telemetry retention | 🟢 | 5-minute samples 7 days, hourly averages and highs 90 days, older removed automatically (D-206) |
 | 10.12 | Historical metrics | 🟢 | Device page charts for 24 hours, 7 days or 90 days, with a table view (D-208) |
 | 10.13 | Monitoring dashboard | 🟢 | Monitoring page; problems also become alerts on the Alerts page (map 12) |
+
+## 11. Remote Device Management
+
+Masofadan qurilmalarni boshqarish.
+
+Muhim xavfsizlik talabi: masofaviy buyruqlar ixtiyoriy shell bajarish shaklida qurilmasligi kerak. Har bir amal
+oldindan belgilangan, ruxsat bilan himoyalangan va audit qilinadigan bo‘lishi lozim.
+
+How the requirement is met (D-200, D-201): only typed tasks from a fixed list; each runs a fixed program with fixed
+arguments, never through a shell, with no free text from the console. Each task needs `device.manage` and a fresh
+verification, stays in the user's scope (D-186), expires after 15 minutes, runs once, is delivered only to the agent
+with the device key, and is recorded in the audit log. Built on 2026-12-26, not accepted; not run on a real Windows
+computer. Open: tasks are not signed (they arrive over the agent's TLS connection with the device key).
+
+| № | Funksiya | Holati | Izoh |
+|---|---|---|---|
+| 11.1 | Remote lock | 🟢 | "Remote actions" on the device page, or for the whole room (D-200) |
+| 11.2 | Remote restart | 🟢 | One computer or the whole room; the person at the computer gets a 60-second warning (D-200) |
+| 11.3 | Remote shutdown | 🟢 | One computer or the whole room; 60-second warning (D-200) |
+| 11.4 | Remote logout | 🟢 | Signs out the user at the computer; one computer or the whole room (D-200) |
+| 11.5 | Remote configuration | 🔴 | No separate task: policies and rule sets already reach the computers (D-204) |
+| 11.6 | Remote command execution | 🟢 | Fixed list of read-only commands: network configuration, route table, connection to the server, disk space, running services, flushing the DNS cache; no free command or script (D-201) |
+| 11.7 | Remote screen viewing | 🔴 | Not now: no screen content (D-166, D-202); release 2 |
+| 11.8 | Remote assistance | 🔴 | Not now (D-202); release 2 |
+| 11.9 | Remote desktop | 🔴 | Not now (D-202); release 2 |
+| 11.10 | Remote file transfer | 🔴 | Release 2 (D-203) |
+| 11.11 | Remote troubleshooting | 🟢 | Read-only checks: network interfaces, DNS and connection to the server, disks; output shown on the device page (D-200) |
 
 ## 15. Reports
 
