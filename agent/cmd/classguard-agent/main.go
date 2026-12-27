@@ -354,17 +354,13 @@ func prepare(dir string, log *slog.Logger) (*agent, error) {
 	// FR-AGENT-004: renew the device credential when it is older than 30 days.
 	a.renew = &renew.Renewer{Dir: dir, Protector: protector, Server: c, Device: s.DeviceID, Current: key,
 		Protection: protector.Kind(), Log: log.With("part", "renew").Info}
-	// Protection state (FR-INV-002, FR-INV-004, D-239): read with every report, updates searched every 20 hours.
-	state := &sysinfo.Protector{}
-	a.inventory = &inventory.Loop{Sender: c, Collect: sysinfo.CollectInventory, Protect: state.Collect,
-		Log: log.With("part", "inventory")}
+	a.inventory = &inventory.Loop{Sender: c, Collect: sysinfo.CollectInventory, Log: log.With("part", "inventory")}
 	a.metrics = &metrics.Loop{Sender: c, Read: sysinfo.ReadCounters, Log: log.With("part", "metrics")}
 	if a.rules != nil {
 		a.metrics.RulesFailing = a.rules.Failing
 	}
 	// Remote actions of map section 11 (D-200, D-201): typed tasks only, never a free command.
-	a.tasks = &tasks.Loop{Source: c, Runner: &tasks.System{Server: s.Server, Address: s.Address, Version: Version,
-		Inventory: a.inventory.Report},
+	a.tasks = &tasks.Loop{Source: c, Runner: &tasks.System{Server: s.Server, Address: s.Address, Version: Version},
 		Dir: dir, Log: log.With("part", "tasks")}
 	a.beat = &beat.Loop{Sender: c, Log: log, Refused: a.renew.Refused, Answered: func(answer client.BeatAnswer) {
 		a.renew.Accepted()

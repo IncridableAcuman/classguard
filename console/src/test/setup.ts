@@ -1,13 +1,8 @@
 import '@testing-library/jest-dom/vitest';
 import { afterEach, expect } from 'vitest';
-import { cleanup, configure } from '@testing-library/react';
+import { cleanup } from '@testing-library/react';
 import { MotionGlobalConfig } from 'framer-motion';
 import { accessibilityProblems } from './accessibility';
-
-// findBy… and waitFor wait up to 5 s instead of 1 s: on a busy machine (other test runs, a server build) a page
-// may take longer than a second to show its data, which made page tests fail at random. A page that never shows
-// it still fails, only later.
-configure({ asyncUtilTimeout: 5000 });
 
 // Animations finish at once in tests, so what a test reads is the final state of the page.
 MotionGlobalConfig.skipAnimations = true;

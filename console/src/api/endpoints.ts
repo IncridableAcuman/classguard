@@ -88,9 +88,6 @@ export const api = {
     request<Page<DeviceEvent>>(`/api/v1/devices/${encodeURIComponent(id)}/events`, { query, signal }),
   deviceInventory: (id: string, signal?: AbortSignal) =>
     request<{ inventory: DeviceInventory | null }>(`/api/v1/devices/${encodeURIComponent(id)}/inventory`, { signal }),
-  /** FR-INV-001 on request (D-239): a task of kind inventory; the agent reports within minutes while online. */
-  requestInventory: (id: string) =>
-    request<{ taskId: string }>(`/api/v1/devices/${encodeURIComponent(id)}/inventory-request`, { method: 'POST' }),
   deviceMetrics: (id: string, range: MetricRange, signal?: AbortSignal) =>
     request<DeviceMetricSeries>(`/api/v1/devices/${encodeURIComponent(id)}/metrics`, { query: { range }, signal }),
   dashboard: (signal?: AbortSignal) => request<Dashboard>('/api/v1/dashboard', { signal }),

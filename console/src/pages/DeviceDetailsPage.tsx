@@ -215,7 +215,7 @@ export function DeviceDetailsPage() {
             </ul>
           )}
         </Card>
-        <InventorySection deviceId={d.id} canRequest={manage && d.state === 'active' && !d.suspectedCopy} />
+        <InventorySection deviceId={d.id} />
       </div>
 
       {d.state === 'active' && <MetricsSection deviceId={d.id} />}

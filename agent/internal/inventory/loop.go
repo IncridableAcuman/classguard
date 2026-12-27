@@ -12,7 +12,6 @@ import (
 	"log/slog"
 	"math/rand/v2"
 	"net/http"
-	"sync"
 	"time"
 
 	"uz.classguard/agent/internal/client"
@@ -35,18 +34,15 @@ type Sender interface {
 	SendInventory(ctx context.Context, inv client.Inventory) (string, error)
 }
 
-// Loop reports until its context ends. Report may also be called by a task (kind inventory, FR-INV-001 "on request").
+// Loop reports until its context ends.
 type Loop struct {
 	Sender  Sender
 	Collect func() sysinfo.Inventory
-	// Protect reads the protection state (FR-INV-002, FR-INV-004); nil sends none.
-	Protect func(ctx context.Context) sysinfo.Protection
 	Log     *slog.Logger
 	// Now and Wait are replaced in tests.
 	Now  func() time.Time
 	Wait func(ctx context.Context, d time.Duration) bool
 
-	mu       sync.Mutex
 	accepted [32]byte // checksum of the facts of the last stored report; zero before
 }
 
@@ -81,20 +77,9 @@ func (l *Loop) Run(ctx context.Context) {
 
 // Report collects and sends once: "unchanged" when the facts equal the last stored ones, otherwise everything.
 func (l *Loop) Report(ctx context.Context) error {
-	l.mu.Lock()
-	defer l.mu.Unlock()
 	inv := l.Collect()
-	var protection *sysinfo.Protection
-	if l.Protect != nil {
-		p := l.Protect(ctx)
-		protection = &p
-	}
-	sum := checksum(inv, protection)
-	nowFn := l.Now
-	if nowFn == nil {
-		nowFn = time.Now
-	}
-	now := nowFn().UTC().Truncate(time.Second)
+	sum := checksum(inv)
+	now := l.Now().UTC().Truncate(time.Second)
 	if sum == l.accepted {
 		_, err := l.Sender.SendInventory(ctx, client.Inventory{CollectedAt: now, Unchanged: true})
 		var e *client.Error
@@ -103,9 +88,7 @@ func (l *Loop) Report(ctx context.Context) error {
 		}
 		l.accepted = [32]byte{}
 	}
-	b := body(inv, now)
-	b.Protection = protectionBody(protection, now)
-	if _, err := l.Sender.SendInventory(ctx, b); err != nil {
+	if _, err := l.Sender.SendInventory(ctx, body(inv, now)); err != nil {
 		return err
 	}
 	l.accepted = sum
@@ -133,28 +116,8 @@ func body(inv sysinfo.Inventory, at time.Time) client.Inventory {
 	return b
 }
 
-func protectionBody(p *sysinfo.Protection, now time.Time) *client.Protection {
-	if p == nil {
-		return nil
-	}
-	b := &client.Protection{DiskEncryption: p.DiskEncryption, Firewall: p.Firewall, ScreenLock: p.ScreenLock,
-		Unknown: p.Unknown}
-	if p.UpdatesMissing != nil {
-		n := *p.UpdatesMissing
-		at := p.UpdatesCheckedAt
-		if at.After(now) { // the server refuses a search time after the collection time
-			at = now
-		}
-		b.UpdatesMissing, b.UpdatesCheckedAt = &n, &at
-	}
-	return b
-}
-
-func checksum(inv sysinfo.Inventory, p *sysinfo.Protection) [32]byte {
-	data, _ := json.Marshal(struct { // plain values: no error
-		Inventory  sysinfo.Inventory
-		Protection *sysinfo.Protection
-	}{inv, p})
+func checksum(inv sysinfo.Inventory) [32]byte {
+	data, _ := json.Marshal(inv) // a struct of plain values: no error
 	return sha256.Sum256(data)
 }
 

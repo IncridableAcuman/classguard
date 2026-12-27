@@ -349,21 +349,6 @@ export interface DeviceInventory {
   systemBuild: string | null;
   architecture: string | null;
   unknown: Record<string, string>;
-  /** FR-INV-002, FR-INV-004 (D-239): null before the agent reported one; a null part is unknown. */
-  protection?: DeviceProtection | null;
-}
-
-export type OnOff = 'on' | 'off';
-
-export interface DeviceProtection {
-  receivedAt: string;
-  diskEncryption: OnOff | null;
-  firewall: OnOff | null;
-  screenLock: OnOff | null;
-  updatesMissing: number | null;
-  updatesCheckedAt: string | null;
-  /** Reasons by part: diskEncryption, firewall, screenLock, updates. */
-  unknown: Record<string, string>;
 }
 
 /** GET /api/v1/devices/{id}/software (FR-INV-001 AC-07.2): the installed programs the agent reported. */

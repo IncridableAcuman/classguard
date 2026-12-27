@@ -258,18 +258,6 @@ type Inventory struct {
 	Unknown        map[string]string `json:"unknown,omitempty"`
 	// Software is the installed programs; nil leaves the stored list as it is (not read this time).
 	Software *[]Program `json:"software,omitempty"`
-	// Protection is the protection state (FR-INV-002, FR-INV-004); nil leaves the stored state as it is.
-	Protection *Protection `json:"protection,omitempty"`
-}
-
-// Protection is the protection part of an inventory report; an empty state is unknown (absent).
-type Protection struct {
-	DiskEncryption   string            `json:"diskEncryption,omitempty"`
-	Firewall         string            `json:"firewall,omitempty"`
-	ScreenLock       string            `json:"screenLock,omitempty"`
-	UpdatesMissing   *int              `json:"updatesMissing,omitempty"`
-	UpdatesCheckedAt *time.Time        `json:"updatesCheckedAt,omitempty"`
-	Unknown          map[string]string `json:"unknown,omitempty"`
 }
 
 // Program is one installed program of an inventory report.

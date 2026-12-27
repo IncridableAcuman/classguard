@@ -98,8 +98,7 @@ describe('reports', () => {
     await screen.findByRole('cell', { name: 'signin.failed' });
     const before = server.callsTo('GET /api/v1/reports/security').length;
     await user.click(within(screen.getByRole('group', { name: 'Quick period' })).getByRole('button', { name: '7 days' }));
-    await vi.waitFor(() => expect(server.callsTo('GET /api/v1/reports/security').length).toBe(before + 1),
-      { timeout: 5000 });
+    await vi.waitFor(() => expect(server.callsTo('GET /api/v1/reports/security').length).toBe(before + 1));
     const last = server.callsTo('GET /api/v1/reports/security').at(-1)!;
     const days = (Date.parse(last.query.get('to')!) - Date.parse(last.query.get('from')!)) / 86_400_000;
     expect(days).toBe(8);
