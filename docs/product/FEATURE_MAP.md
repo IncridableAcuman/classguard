@@ -45,6 +45,25 @@ Maqsad: foydalanuvchi hisoblarini to‘liq va xavfsiz boshqarish.
 | 1.16 | Email verification | 🟢 | A 6-digit code at the first sign-in when the organization's e-mail is on; shown on the Users page (D-243) |
 | 1.17 | Security notifications | 🟢 | Notices in the console (D-182), also e-mailed through the organization's e-mail (D-244) |
 
+## 2. Authorization & Access Control
+
+Kim nimani ko‘rishi va bajarishini belgilash.
+
+| № | Funksiya | Holati | Izoh |
+|---|---|---|---|
+| 2.1 | Role-Based Access Control | 🟢 | Every route names its permission; the console hides what the role lacks (SRS §5, FR-IAM-007) |
+| 2.2 | Permission management | 🟢 | Roles page: a matrix of the permissions of every role, built-in and custom (D-185) |
+| 2.3 | Role assignment | 🟢 | Users page: role at creation and later, last owner kept (FR-ORG-003) |
+| 2.4 | Granular permissions | 🟢 | Nine organization permissions (`user.manage` … `data.export`) combined freely in custom roles (D-185) |
+| 2.5 | Organization-level permissions | 🟢 | Scope "whole organization"; organization-wide routes answer `scope_insufficient` to limited users (D-186) |
+| 2.6 | Branch-level permissions | 🟢 | Scope of up to 12 branches per user (D-186); AccessScopeDatabaseTest |
+| 2.7 | Room-level permissions | 🟢 | Scope of up to 12 rooms per user (D-186) |
+| 2.8 | Device-level permissions | 🟢 | A computer is reached through its room; computers in no room are hidden from limited users (D-186) |
+| 2.9 | Admin / Operator / Viewer roles | 🟢 | Built-in roles owner, IT administrator, read-only (D-185) |
+| 2.10 | Custom roles | 🟢 | Roles page: create, change, delete; at most 50; a role in use cannot be deleted (D-185) |
+| 2.11 | Permission inheritance | 🟢 | A branch brings its rooms, also later ones; a managing permission brings its reading one (D-188) |
+| 2.12 | Delegated administration | 🟢 | A limited `user.manage` holder manages only users within its permissions and scope (D-187) |
+
 ## 3. Organization Management
 
 Tashkilotlar va ularning ichki tuzilmasini boshqarish.
