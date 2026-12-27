@@ -21,7 +21,7 @@ HERE="$(cd "$(dirname "${BASH_SOURCE[0]}")" && pwd)"
 ROOT="$HERE/../.."
 DIST="$ROOT/server/build/insecure-test-dist"
 CONSOLE="$ROOT/console/dist"
-for f in ca.crt database.crt database.key console.crt console.key agent.crt agent.key app-db failure-key agent-address; do
+for f in ca.crt database.crt database.key console.crt console.key agent.crt agent.key app-db failure-key rules.key agent-address; do
     [ -s "$SRC/$f" ] || { echo "$SRC/$f missing: run prepare-certificates.sh first" >&2; exit 1; }
 done
 [ -f "$DIST/classguard-insecure-test.jar" ] || { echo "build first: (cd server && ./gradlew installInsecureTest)" >&2; exit 1; }
@@ -48,7 +48,7 @@ chown -R root:"$USER_NAME" /opt/classguard/server/console
 find /opt/classguard/server/console -type d -exec chmod 750 {} + -o -type f -exec chmod 640 {} +
 
 install -d -o "$USER_NAME" -g "$USER_NAME" -m 700 /etc/classguard/server
-for f in ca.crt console.crt console.key agent.crt agent.key app-db failure-key; do
+for f in ca.crt console.crt console.key agent.crt agent.key app-db failure-key rules.key; do
     install -o "$USER_NAME" -g "$USER_NAME" -m 600 "$SRC/$f" "/etc/classguard/server/$f"
 done
 

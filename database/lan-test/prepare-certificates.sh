@@ -34,6 +34,11 @@ secret() { [ -s "$1" ] || head -c 32 /dev/urandom | base64 | tr -d '/+=\n' > "$1
 secret app-db
 secret migration-db
 secret failure-key
+# The rules signing key (map 7.x, D-256, D-267): without it the server signs no rules, tasks or removal permits.
+if [ ! -s rules.key ]; then
+    openssl genpkey -algorithm ed25519 -out rules.key 2>/dev/null
+    openssl pkey -in rules.key -pubout -out rules-public.pem
+fi
 printf '%s\n%s\n' "$AGENT_NAME" "$AGENT_IP" > agent-address
 chmod 600 ./*
 echo "prepared in $DIR: ca.crt (copy it to the Windows computer), database, console and agent certificates, secrets"

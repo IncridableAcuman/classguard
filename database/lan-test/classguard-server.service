@@ -20,6 +20,7 @@ ExecStart=/usr/bin/java -Xmx512m -cp /opt/classguard/server/classguard-insecure-
     --classguard.database.application.password-file=/etc/classguard/server/app-db \
     --classguard.database.ca-certificate-file=/etc/classguard/server/ca.crt \
     --classguard.sign-in.failure-key-file=/etc/classguard/server/failure-key \
+    --classguard.rules.signing-key-file=/etc/classguard/server/rules.key \
     --classguard.agent.server-name=@AGENT_NAME@ \
     --classguard.agent.certificate-file=/etc/classguard/server/agent.crt \
     --classguard.agent.private-key-file=/etc/classguard/server/agent.key \
