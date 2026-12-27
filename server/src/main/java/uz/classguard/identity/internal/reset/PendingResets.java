@@ -37,7 +37,9 @@ import uz.classguard.platform.api.StorageSession;
  * <li>A password reset within 7 days of a factor reset, or a factor reset within 7 days of a password reset, is kept
  * as waiting (a password reset with the hash of its one-time password, shown once at once); audited
  * ({@code user.password_reset_waiting}, {@code user.factor_reset_waiting}); the user and every active owner get the
- * notice {@code reset_waiting}. At most one reset waits per account: another one is refused (409).</li>
+ * notice {@code reset_waiting}. At most one reset waits per account: another one is refused (409). A waiting
+ * password reset ends the user's sessions at once (Product Owner, 2026-12-27); a waiting factor reset ends nothing
+ * before it takes effect.</li>
  * <li>The user, or anyone who may manage the user (D-187), sees it and may stop it ({@code user.pending_reset_stopped},
  * notice {@code reset_stopped}); once applied, it can no longer be stopped (409).</li>
  * <li>The job {@code pending_reset_apply} (every minute, one server at a time) applies due resets with the same
@@ -159,6 +161,11 @@ public final class PendingResets implements AutoCloseable {
         }
         if ("password".equals(kind)) {
             details.put("one_time_password", "issued");
+            // PO 2026-12-27: a waiting password reset ends the user's sessions at once, so the user signs in again
+            // and sees the waiting reset; the password itself changes only when the reset takes effect.
+            int sessions = s.update("UPDATE app.user_session SET ended_at = greatest(?, started_at),"
+                    + " end_reason = 'password_reset' WHERE user_id = ? AND ended_at IS NULL", now, user);
+            details.put("sessions_ended", Integer.toString(sessions));
         }
         audit.recordInOrganization(s, new AuditRecord(uz.classguard.platform.api.RequestNumber.current(),
                 ActorKind.USER, owner.actor(), owner.actorName(), null, "user." + kind + "_reset_waiting",

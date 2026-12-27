@@ -186,12 +186,17 @@ class PendingResetsDatabaseTest {
         Setup x = setup("pending-password");
         sql("UPDATE app.user_account SET factor_reset_at = now() - interval '2 days' WHERE id = '" + x.user() + "';");
         String before = passwordHash(x);
+        session(x);
         PasswordResets.Start started = x.passwords().start(x.actor(), x.user(), "forgot", "r", null);
         assertThat(started).isInstanceOfSatisfying(PasswordResets.Start.Started.class, s -> {
             assertThat(s.effectiveAt()).isEqualTo(now.get().plus(PendingResets.WAIT));
             assertThat(s.temporaryPassword()).isNotBlank();
         });
         assertThat(passwordHash(x)).isEqualTo(before);
+        // The sessions end at once (PO 2026-12-27); the password changes only when the reset takes effect.
+        assertThat(openSessions(x)).isEqualTo("0");
+        assertThat(sql("SELECT details->>'sessions_ended' FROM audit.organization_record WHERE organization_id = '"
+                + x.org().value() + "' AND action = 'user.password_reset_waiting';")).isEqualTo("1");
         assertThat(sql("SELECT password_hash IS NOT NULL FROM app.pending_reset WHERE user_id = '" + x.user() + "';"))
                 .isEqualTo("t");
 

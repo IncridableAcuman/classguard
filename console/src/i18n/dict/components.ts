@@ -72,8 +72,8 @@ const part: Part = {
     // Delayed second reset (FR-IAM-009/4)
     'The second factor reset of {name} waits until {time}, because the password was reset in the last 7 days.':
       "{name} ikkinchi bosqichini bekor qilish {time} gacha kutadi, chunki parol so'nggi 7 kunda tiklangan.",
-    'This password works only from {time}: the second factor was reset in the last 7 days, so the reset waits 24 hours and the user and every owner can stop it. Their sessions continue until then.':
-      "Bu parol faqat {time} dan ishlaydi: ikkinchi bosqich so'nggi 7 kunda bekor qilingan, shuning uchun tiklash 24 soat kutadi va foydalanuvchi hamda har bir ega uni to'xtata oladi. Ungacha seanslari davom etadi.",
+    'This password works only from {time}: the second factor was reset in the last 7 days, so the reset waits 24 hours and the user and every owner can stop it. Their sessions ended now.':
+      "Bu parol faqat {time} dan ishlaydi: ikkinchi bosqich so'nggi 7 kunda bekor qilingan, shuning uchun tiklash 24 soat kutadi va foydalanuvchi hamda har bir ega uni to'xtata oladi. Seanslari hozir tugatildi.",
     'The waiting reset is stopped.': "Kutilayotgan tiklash to'xtatildi.",
     'An administrator': 'Administrator',
     '{by} reset your password soon after your second factor. The new password works from {time}. If you did not ask for this, stop it now.':
@@ -233,8 +233,8 @@ const part: Part = {
     // Delayed second reset (FR-IAM-009/4)
     'The second factor reset of {name} waits until {time}, because the password was reset in the last 7 days.':
       'Сброс второго фактора {name} ждёт до {time}, потому что пароль сбрасывали за последние 7 дней.',
-    'This password works only from {time}: the second factor was reset in the last 7 days, so the reset waits 24 hours and the user and every owner can stop it. Their sessions continue until then.':
-      'Этот пароль начнёт действовать только с {time}: второй фактор сбрасывали за последние 7 дней, поэтому сброс ждёт 24 часа, и пользователь и каждый владелец могут его остановить. До этого сеансы продолжаются.',
+    'This password works only from {time}: the second factor was reset in the last 7 days, so the reset waits 24 hours and the user and every owner can stop it. Their sessions ended now.':
+      'Этот пароль начнёт действовать только с {time}: второй фактор сбрасывали за последние 7 дней, поэтому сброс ждёт 24 часа, и пользователь и каждый владелец могут его остановить. Сеансы пользователя уже завершены.',
     'The waiting reset is stopped.': 'Ожидающий сброс остановлен.',
     'An administrator': 'Администратор',
     '{by} reset your password soon after your second factor. The new password works from {time}. If you did not ask for this, stop it now.':

@@ -770,7 +770,7 @@ function ManageDialog({
                   email={user.email}
                   password={resetPassword}
                   note={resetEffectiveAt
-                    ? t('This password works only from {time}: the second factor was reset in the last 7 days, so the reset waits 24 hours and the user and every owner can stop it. Their sessions continue until then.', { time: dateTime(resetEffectiveAt) })
+                    ? t('This password works only from {time}: the second factor was reset in the last 7 days, so the reset waits 24 hours and the user and every owner can stop it. Their sessions ended now.', { time: dateTime(resetEffectiveAt) })
                     : t('Their sessions ended. Give this to the person privately; at the next sign-in they choose their own password.')}
                 />
               </div>
