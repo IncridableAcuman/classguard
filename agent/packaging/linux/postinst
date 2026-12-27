@@ -1,0 +1,24 @@
+#!/bin/sh
+# Enrolls with CLASSGUARD_ROOM_CODE when it is given, keeps an enrolled computer's device and key on an upgrade,
+# and otherwise tells how to enroll. A failed enrollment leaves the package installed (run classguard-enroll again).
+set -e
+case "$1" in
+    configure) ;;
+    *) exit 0 ;;
+esac
+dir=/opt/classguard
+if [ -f /var/lib/classguard/state.json ]; then
+    # Upgrade or reinstall: the device and its key stay; a new rules key is taken over (D-178).
+    "$dir/classguard-agent" setup -server "$(cat "$dir/server")" || echo "classguard-agent: setup failed; see journalctl -u classguard-agent" >&2
+elif [ -n "${CLASSGUARD_ROOM_CODE:-}" ]; then
+    if [ -n "${CLASSGUARD_ADDRESS:-}" ]; then
+        printf '%s\n' "$CLASSGUARD_ROOM_CODE" | /usr/sbin/classguard-enroll --address "$CLASSGUARD_ADDRESS" || failed=1
+    else
+        printf '%s\n' "$CLASSGUARD_ROOM_CODE" | /usr/sbin/classguard-enroll || failed=1
+    fi
+    [ -z "${failed:-}" ] || echo "classguard-agent: enrollment failed; run: sudo classguard-enroll <room code>" >&2
+else
+    echo "ClassGuard Agent installed. Enroll this computer with the room code from the console:"
+    echo "    sudo classguard-enroll <room code>"
+fi
+exit 0

@@ -1,0 +1,11 @@
+#!/bin/sh
+# Removal ends the rules with the agent: the browser policies it wrote and its service go (as the MSI does).
+# An upgrade only stops the service; postinst starts the new version.
+set -e
+case "$1" in
+    remove|deconfigure)
+        /opt/classguard/classguard-agent uninstall || true ;;
+    upgrade|failed-upgrade)
+        systemctl stop classguard-agent.service 2>/dev/null || true ;;
+esac
+exit 0

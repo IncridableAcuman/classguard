@@ -1,0 +1,18 @@
+#!/bin/sh
+# Enrolls this computer in its room with the room code shown in the console (map 6.4, D-176) and starts the agent.
+#   sudo classguard-enroll XXXX-XXXX-XXXX-XXXX-XXXX-XXXX-XXXX-XXXX [--address host:port] [--name NAME]
+# Without a code argument the code is read from standard input; it is never put on a command line of the agent.
+set -eu
+dir=/opt/classguard
+[ "$(id -u)" = 0 ] || { echo "classguard-enroll: run it as root (sudo)" >&2; exit 1; }
+code=""
+case "${1:-}" in
+    ""|-*) ;;
+    *) code="$1"; shift ;;
+esac
+if [ -z "$code" ]; then
+    if [ -t 0 ]; then printf 'Room code: ' >&2; fi
+    IFS= read -r code || true
+fi
+[ -n "$code" ] || { echo "classguard-enroll: no room code" >&2; exit 2; }
+printf '%s\n' "$code" | "$dir/classguard-agent" setup -server "$(cat "$dir/server")" -room-code-file - "$@"

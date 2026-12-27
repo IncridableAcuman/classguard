@@ -1,0 +1,13 @@
+[Unit]
+Description=ClassGuard Agent
+Wants=network-online.target
+After=network-online.target
+
+[Service]
+ExecStart=/opt/classguard/classguard-agent launch -data /var/lib/classguard
+Restart=always
+RestartSec=5
+TimeoutStopSec=30
+
+[Install]
+WantedBy=multi-user.target

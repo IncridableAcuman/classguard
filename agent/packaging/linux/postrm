@@ -1,0 +1,10 @@
+#!/bin/sh
+# Purge removes the device key and state; after it the computer must be enrolled again.
+set -e
+if [ "$1" = purge ]; then
+    rm -rf /var/lib/classguard
+fi
+if [ -d /run/systemd/system ]; then
+    systemctl daemon-reload || true
+fi
+exit 0
