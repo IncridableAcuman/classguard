@@ -166,7 +166,7 @@ class SessionLifecycleRouteTest {
                 .contains("\"name\":\"User Name\",\"email\":\"user@example.org\"")
                 .contains("\"role\":\"owner\"")
                 .contains("\"permissions\":[\"audit.read\",\"data.export\",\"device.enroll\",\"device.manage\","
-                        + "\"device.read\",\"group.manage\",\"policy.manage\",\"policy.read\",\"user.manage\"]")
+                        + "\"device.read\",\"group.manage\",\"organization.manage\",\"policy.manage\",\"policy.read\",\"user.manage\"]")
                 .contains("\"sessionEndsAt\":\"").contains("\"notices\":[]");
     }
 

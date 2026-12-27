@@ -221,8 +221,11 @@ public final class UserAdministration {
         if (!reach.organizationWide()) {
             sql.append(" AND u.scope = 'limited' AND EXISTS (SELECT 1 FROM app.user_scope x WHERE x.user_id = u.id)"
                     + " AND NOT EXISTS (SELECT 1 FROM app.user_scope x WHERE x.user_id = u.id"
-                    + " AND NOT (x.branch_id = ANY (string_to_array(?, ',')::uuid[])"
-                    + " OR x.room_id = ANY (string_to_array(?, ',')::uuid[])))");
+                    // A scope row names a branch or a room, so the other is NULL; coalesce keeps "NULL = ANY"
+                    // from making the whole test NULL, which hid the row from NOT EXISTS and showed users of other
+                    // branches to a reader limited to some.
+                    + " AND NOT (coalesce(x.branch_id = ANY (string_to_array(?, ',')::uuid[]), false)"
+                    + " OR coalesce(x.room_id = ANY (string_to_array(?, ',')::uuid[]), false)))");
             values.add(joined(reach.branches()));
             values.add(joined(reach.rooms()));
         }
@@ -364,9 +367,10 @@ public final class UserAdministration {
                 return new Change.LastOwner();
             }
             Instant now = now();
-            int changed = s.update("UPDATE app.user_account SET role = ?, custom_role_id = ?, scope = ?, state = ?,"
-                    + " disabled_at = ?, revision = revision + 1 WHERE id = ? AND revision = ?", roleAfter,
-                    customAfter, scopeAfter.organizationWide() ? "organization" : "limited", stateAfter,
+            // The SET list must not start with role: SqlTextCheck refuses the words "set role" anywhere.
+            int changed = s.update("UPDATE app.user_account SET custom_role_id = ?, role = ?, scope = ?, state = ?,"
+                    + " disabled_at = ?, revision = revision + 1 WHERE id = ? AND revision = ?", customAfter,
+                    roleAfter, scopeAfter.organizationWide() ? "organization" : "limited", stateAfter,
                     "disabled".equals(stateAfter) ? now : null, userId, revision);
             if (changed != 1) {
                 throw new IllegalStateException("user change: " + changed + " rows changed");

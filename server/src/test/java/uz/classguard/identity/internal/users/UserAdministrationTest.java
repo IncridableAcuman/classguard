@@ -126,7 +126,7 @@ class UserAdministrationTest {
         UserAdministration.UserView view = ((UserAdministration.Change.Changed) result).user();
         assertThat(view.state()).isEqualTo("disabled");
         assertThat(view.revision()).isEqualTo(4);
-        verify(session).update(contains("UPDATE app.user_account"), eq("owner"), eq(null), eq("organization"),
+        verify(session).update(contains("UPDATE app.user_account"), eq(null), eq("owner"), eq("organization"),
                 eq("disabled"), eq(NOW), eq(target), eq(3L));
         verify(session).update(contains("UPDATE app.user_session"), eq(NOW), eq("account_changed"), eq(target));
         ArgumentCaptor<AuditRecord> record = ArgumentCaptor.forClass(AuditRecord.class);
@@ -144,7 +144,7 @@ class UserAdministrationTest {
         when(session.update(anyString(), any(Object[].class))).thenReturn(1);
         UserAdministration.Change result = users.change(owner, target, "read_only_operator", null, 1L, "r", null);
         assertThat(((UserAdministration.Change.Changed) result).user().role()).isEqualTo("read_only_operator");
-        verify(session).update(contains("UPDATE app.user_account"), eq("read_only"), eq(null), eq("organization"),
+        verify(session).update(contains("UPDATE app.user_account"), eq(null), eq("read_only"), eq("organization"),
                 eq("active"), eq(null), eq(target), eq(1L));
         ArgumentCaptor<AuditRecord> record = ArgumentCaptor.forClass(AuditRecord.class);
         verify(audit).recordInOrganization(eq(session), record.capture());

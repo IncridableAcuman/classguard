@@ -195,14 +195,17 @@ class AccessScopeDatabaseTest {
         assertThat(rooms.deleteRoom(p, school.roomA1(), "r", null)).isInstanceOf(DeviceRooms.Result.NotFound.class);
         assertThat(rooms.createRoom(p, school.branchA(), "A9", "r", null))
                 .isInstanceOf(DeviceRooms.Result.NotFound.class);
-        assertThat(rooms.renameRoom(p, school.roomA1(), "A1 new", 1L, "r", null))
+        // Adding devices revised the room (8b38862), so the change names the revision the reader sees.
+        long revision = rooms.room(p, school.roomA1()).orElseThrow().revision();
+        assertThat(rooms.renameRoom(p, school.roomA1(), "A1 new", revision, "r", null))
                 .isInstanceOf(DeviceRooms.Result.RoomDone.class);
     }
 
     @Test
     void delegatedAdministrationStaysWithinTheActorsPermissionsAndScope() {
         School school = school();
-        UUID manager = customRole(school, "Branch manager", List.of("user.manage", "device.manage"));
+        // D-187: a manager covers only users whose permissions it holds; read-only users hold policy.read too.
+        UUID manager = customRole(school, "Branch manager", List.of("user.manage", "device.manage", "policy.read"));
         UUID admin = account(school.id(), "admin@x.test", "custom", manager, "limited");
         scopeRow(school.id(), admin, school.branchA(), null);
         UUID inA = account(school.id(), "in-a@x.test", "read_only", null, "limited");
