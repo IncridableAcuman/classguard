@@ -13,6 +13,7 @@ import (
 	"time"
 
 	"uz.classguard/agent/internal/client"
+	"uz.classguard/agent/internal/rules"
 )
 
 type fakeSource struct {
@@ -20,9 +21,23 @@ type fakeSource struct {
 	err     error
 	results map[string][]client.TaskResult
 	refuse  error
+	// unsigned leaves the tasks without the server's signature (D-254); otherwise each is signed with testKey.
+	unsigned bool
 }
 
-func (f *fakeSource) Tasks(context.Context) ([]client.Task, error) { return f.tasks, f.err }
+func (f *fakeSource) Tasks(context.Context) ([]client.Task, error) {
+	if f.unsigned {
+		return f.tasks, f.err
+	}
+	out := make([]client.Task, len(f.tasks))
+	for i, t := range f.tasks {
+		if t.Signed == nil {
+			t.Signed = sign(t, testDevice, time.Now().Add(15*time.Minute))
+		}
+		out[i] = t
+	}
+	return out, f.err
+}
 
 func (f *fakeSource) SendTaskResult(_ context.Context, id string, r client.TaskResult) error {
 	if f.refuse != nil {
@@ -48,7 +63,7 @@ func (f *fakeRunner) Run(_ context.Context, kind, command string) (string, error
 
 func loop(t *testing.T, s Source, r Runner) *Loop {
 	return &Loop{Source: s, Runner: r, Dir: t.TempDir(), Log: slog.New(slog.NewTextHandler(io.Discard, nil)),
-		Now: time.Now}
+		Now: time.Now, Device: testDevice, Keys: func() (rules.Keys, error) { return rules.Single(testPublic), nil }}
 }
 
 func TestEachTaskRunsOnceAndItsResultIsReported(t *testing.T) {

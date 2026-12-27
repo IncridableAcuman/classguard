@@ -105,7 +105,11 @@ class DeviceTaskControllerTest {
         when(tasks.list(admin, device)).thenReturn(Optional.of(List.of(task(id, device, "diagnose", "expired"))));
         mvc.perform(get("/api/v1/devices/" + device + "/tasks")).andExpect(status().isOk())
                 .andExpect(jsonPath("$.items[0].state").value("expired"))
-                .andExpect(jsonPath("$.catalog[0]").value("network_config"));
+                .andExpect(jsonPath("$.catalog[0]").value("network_config"))
+                .andExpect(jsonPath("$.signingKeyId").doesNotExist());
+        when(tasks.signingKeyId()).thenReturn("0123456789abcdef");
+        mvc.perform(get("/api/v1/devices/" + device + "/tasks")).andExpect(status().isOk())
+                .andExpect(jsonPath("$.signingKeyId").value("0123456789abcdef"));
         when(tasks.list(admin, device)).thenReturn(Optional.empty());
         mvc.perform(get("/api/v1/devices/" + device + "/tasks")).andExpect(status().isNotFound());
         when(tasks.cancel(eq(admin), eq(id), any(), any())).thenReturn(new DeviceTasks.Cancellation.NotWaiting());
@@ -121,11 +125,17 @@ class DeviceTaskControllerTest {
     void agentRoutesAnswer() throws Exception {
         UUID id = UUID.randomUUID();
         when(tasks.fetch(any())).thenReturn(new DeviceTasks.AgentAnswer.Tasks(List.of(
-                new DeviceTasks.Delivery(id, "command", "flush_dns", 840))));
+                new DeviceTasks.Delivery(id, "command", "flush_dns", 840, new byte[] {'{', '}'}, new byte[] {1, 2},
+                        "0123456789abcdef"),
+                new DeviceTasks.Delivery(id, "lock", null, 840, null, null, null))));
         mvc.perform(get("/agent/v1/tasks")).andExpect(status().isOk())
                 .andExpect(jsonPath("$.tasks[0].id").value(id.toString()))
                 .andExpect(jsonPath("$.tasks[0].command").value("flush_dns"))
-                .andExpect(jsonPath("$.tasks[0].expiresInSeconds").value(840));
+                .andExpect(jsonPath("$.tasks[0].expiresInSeconds").value(840))
+                .andExpect(jsonPath("$.tasks[0].signed.document").value("e30="))
+                .andExpect(jsonPath("$.tasks[0].signed.signature").value("AQI="))
+                .andExpect(jsonPath("$.tasks[0].signed.keyId").value("0123456789abcdef"))
+                .andExpect(jsonPath("$.tasks[1].signed").doesNotExist());
         when(tasks.fetch(any())).thenReturn(new DeviceTasks.AgentAnswer.Refused());
         mvc.perform(get("/agent/v1/tasks")).andExpect(status().isUnauthorized())
                 .andExpect(jsonPath("$.code").value("credential_refused"));

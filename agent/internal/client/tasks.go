@@ -12,6 +12,15 @@ type Task struct {
 	Kind             string `json:"kind"`
 	Command          string `json:"command"`
 	ExpiresInSeconds int64  `json:"expiresInSeconds"`
+	// Signed is the server's signature of the task (D-254); nil from a server without a signing key.
+	Signed *SignedTask `json:"signed"`
+}
+
+// SignedTask is the signed document of a task: its exact bytes in base64, the Ed25519 signature and the key id.
+type SignedTask struct {
+	Document  string `json:"document"`
+	Signature string `json:"signature"`
+	KeyID     string `json:"keyId"`
 }
 
 // TaskResult is the one final result of a task.

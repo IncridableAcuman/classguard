@@ -46,7 +46,8 @@ function actionName(kind: TaskKind, command: string | null) {
  * Remote actions of one device (map 11.1 to 11.4, 11.6, 11.11; D-200, D-201): lock, sign out, restart and shut down
  * with a warning to the user, read-only diagnostics, and the fixed command catalog. Sending needs device.manage and a
  * fresh second-factor verification, which the console asks for when the server requires it. The agent fetches a task
- * within about 20 seconds; one that no agent fetched within 15 minutes expires.
+ * within about 20 seconds; one that no agent fetched within 15 minutes expires. Every task is signed by the server and
+ * checked by the agent (D-254); without a signing key the section says that computers refuse the actions.
  */
 export function RemoteActionsSection({ deviceId, deviceName, active, manage }: {
   deviceId: string;
@@ -81,6 +82,17 @@ export function RemoteActionsSection({ deviceId, deviceName, active, manage }: {
           {t('Refresh')}
         </Button>
       </CardHeader>
+      {load.data && (
+        load.data.signingKeyId ? (
+          <p className="text-muted-foreground mb-3 text-sm" data-testid="remote-signed">
+            {t('Every action is signed by the server (key {key}); the computer runs it only when the signature, the computer and the action match.', { key: load.data.signingKeyId })}
+          </p>
+        ) : (
+          <Alert variant="warning" className="mb-3" data-testid="remote-unsigned">
+            {t('This server has no signing key: computers refuse remote actions until the server administrator sets the rules signing key.')}
+          </Alert>
+        )
+      )}
       {manage && (
         active ? (
           <div className="flex flex-col gap-3" data-testid="remote-buttons">

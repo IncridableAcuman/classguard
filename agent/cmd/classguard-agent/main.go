@@ -452,7 +452,9 @@ func prepare(dir string, log *slog.Logger) (*agent, error) {
 	// Remote actions of map section 11 (D-200, D-201): typed tasks only, never a free command.
 	a.tasks = &tasks.Loop{Source: c, Runner: &tasks.System{Server: s.Server, Address: s.Address, Version: Version,
 		Inventory: a.inventory.Report, LogDir: dir},
-		Dir: dir, Log: log.With("part", "tasks")}
+		Dir: dir, Log: log.With("part", "tasks"), Device: s.DeviceID,
+		// D-254: tasks run only when signed with the rules key of this installation for this device.
+		Keys: func() (rules.Keys, error) { return rules.LoadKeys(dir) }}
 	a.beat = &beat.Loop{Sender: c, Log: log, Refused: a.renew.Refused, Answered: func(answer client.BeatAnswer) {
 		a.renew.Accepted()
 		if answer.PolicyChanged && a.rules != nil {

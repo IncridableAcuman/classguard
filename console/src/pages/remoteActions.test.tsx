@@ -36,6 +36,24 @@ function section() {
 }
 
 describe('remote actions', () => {
+  it('says that actions are signed, or that computers refuse them without a signing key (D-254)', async () => {
+    serve([], IT_ADMIN, details(), {
+      'GET /api/v1/devices/d-1/tasks': { status: 200, body: { items: [], catalog: CATALOG, signingKeyId: '0123456789abcdef' } },
+    });
+    renderAt('/devices/d-1');
+    expect(await screen.findByTestId('remote-signed')).toHaveTextContent('signed by the server (key 0123456789abcdef)');
+    expect(screen.queryByTestId('remote-unsigned')).not.toBeInTheDocument();
+  });
+
+  it('warns when the server signs no actions', async () => {
+    serve([], READ_ONLY, details(), {
+      'GET /api/v1/devices/d-1/tasks': { status: 200, body: { items: [], catalog: CATALOG, signingKeyId: null } },
+    });
+    renderAt('/devices/d-1');
+    expect(await screen.findByTestId('remote-unsigned')).toHaveTextContent('computers refuse remote actions');
+    expect(screen.queryByTestId('remote-signed')).not.toBeInTheDocument();
+  });
+
   it('sends a restart after a confirmation that warns about unsaved work', async () => {
     const items: DeviceTask[] = [];
     const s = serve(items, IT_ADMIN, details(), {

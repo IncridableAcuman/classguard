@@ -248,7 +248,10 @@ paths:
         409 device_not_active for a device that is not active or a suspected copy). The waiting and delivered tasks
         that have not expired, at most 20, oldest first; waiting ones become delivered. Delivering a task again is
         harmless: the agent runs each identity once. Kinds lock, restart, shutdown, sign_out, diagnose, command (with
-        one name of the fixed catalog, D-201); there is no free command or script (FR-AGENT-006/3).
+        one name of the fixed catalog, D-201); there is no free command or script (FR-AGENT-006/3). D-254: signed
+        holds the task document (base64 of the exact bytes: purpose device-task, format 1, taskId, deviceId, kind,
+        command, issuedAt, expiresAt), its Ed25519 signature with the rules signing key and the key id; null while the
+        server has no signing key, and current agents run only signed tasks for their own device.
       responses:
         '200':
           description: The open tasks.
@@ -270,6 +273,14 @@ paths:
                         kind: {type: string, enum: [lock, restart, shutdown, sign_out, diagnose, command, inventory]}
                         command: {type: [string, 'null'], enum: [network_config, route_table, server_connection, disk_space, running_services, flush_dns, agent_log, null]}
                         expiresInSeconds: {type: integer, minimum: 1}
+                        signed:
+                          type: [object, 'null']
+                          additionalProperties: false
+                          required: [document, signature, keyId]
+                          properties:
+                            document: {type: string, format: byte}
+                            signature: {type: string, format: byte}
+                            keyId: {type: string, pattern: '^[0-9a-f]{16}$'}
                   serverTime: {type: string, format: date-time}
         '401':
           $ref: '#/components/responses/Error'
@@ -4428,7 +4439,7 @@ paths:
       tags: [devices]
       operationId: listDeviceTasks
       summary: The last remote actions of a device (map section 11)
-      description: device.read; 404 for a foreign or unreached device (D-186). The last 50 tasks, newest first, and the command catalog.
+      description: device.read; 404 for a foreign or unreached device (D-186). The last 50 tasks, newest first, the command catalog, and signingKeyId, the key that signs tasks, or null while tasks go unsigned (D-254).
       security:
         - userSession: []
       parameters:
@@ -4453,6 +4464,7 @@ paths:
                   catalog:
                     type: array
                     items: {type: string}
+                  signingKeyId: {type: [string, 'null'], pattern: '^[0-9a-f]{16}$'}
         '401':
           $ref: '#/components/responses/Error'
         '403':

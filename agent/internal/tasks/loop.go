@@ -1,7 +1,8 @@
 // Package tasks runs typed device tasks (map section 11, D-200, D-201; FR-AGENT-006): every 20 seconds it fetches the
 // device's open tasks, runs each identity once and reports one result. Kinds are lock, restart, shutdown, sign_out,
 // diagnose and command with one name of the fixed catalog; anything else is refused and reported as failed. There is
-// no way to run a free command or script: the runner knows only fixed programs with fixed arguments.
+// no way to run a free command or script: the runner knows only fixed programs with fixed arguments. Every task must be
+// signed by the server with the rules key for this device (D-254, signed.go); the signed values are the ones run.
 //
 // A journal in the state directory keeps the identities already started with their result until the server has
 // accepted it, so a task is never run twice, also across a restart of the agent or of the computer: an entry written
@@ -21,6 +22,7 @@ import (
 	"time"
 
 	"uz.classguard/agent/internal/client"
+	"uz.classguard/agent/internal/rules"
 )
 
 const (
@@ -41,8 +43,9 @@ const (
 var Kinds = []string{"lock", "restart", "shutdown", "sign_out", "diagnose", "command", "inventory"}
 
 // Catalog is the fixed list of read-only commands (D-201).
+// agent_log (map 6.14, D-251) returns the last lines of the agent's own log.
 var Catalog = []string{"network_config", "route_table", "server_connection", "disk_space", "running_services",
-	"flush_dns"}
+	"flush_dns", "agent_log"}
 
 // Source fetches tasks and takes results (client.Client).
 type Source interface {
@@ -61,6 +64,10 @@ type Loop struct {
 	Runner Runner
 	Dir    string
 	Log    *slog.Logger
+	// Keys are the trusted rules keys that check the task signatures (D-254), read again for each task so a key
+	// change (D-249) is followed; Device is this computer's device id. Without them every task is refused.
+	Keys   func() (rules.Keys, error)
+	Device string
 	// Now and Wait are replaced in tests.
 	Now  func() time.Time
 	Wait func(ctx context.Context, d time.Duration) bool
@@ -122,7 +129,7 @@ func (l *Loop) Once(ctx context.Context) error {
 			continue
 		}
 		j[t.ID].Result = l.run(ctx, t)
-		l.Log.Info("task done", "task", t.ID, "kind", t.Kind, "command", t.Command, "result", j[t.ID].Result.Result)
+		l.Log.Info("task done", "task", t.ID, "result", j[t.ID].Result.Result, "message", j[t.ID].Result.Message)
 		if err := l.save(j); err != nil {
 			l.Log.Warn("task journal not written", "error", err)
 		}
@@ -132,6 +139,11 @@ func (l *Loop) Once(ctx context.Context) error {
 }
 
 func (l *Loop) run(ctx context.Context, t client.Task) client.TaskResult {
+	t, err := l.verify(t)
+	if err != nil {
+		l.Log.Warn("task refused", "task", t.ID, "reason", asRefusal(err))
+		return client.TaskResult{Result: "failed", Message: asRefusal(err)}
+	}
 	if !slices.Contains(Kinds, t.Kind) {
 		return client.TaskResult{Result: "failed", Message: "refused: unknown task kind"}
 	}

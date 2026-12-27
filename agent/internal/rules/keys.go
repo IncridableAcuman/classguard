@@ -82,6 +82,12 @@ func (k Keys) forID(id string) (ed25519.PublicKey, bool) {
 	}
 }
 
+// ForID is the trusted key that must have signed a document of this key id (D-249); signed device tasks (D-254) are
+// checked with it as rules are.
+func (k Keys) ForID(id string) (ed25519.PublicKey, bool) {
+	return k.forID(id)
+}
+
 // Settle keeps what a verified document says about the keys and answers the keys from now on: a document signed by
 // the next key makes it the current key; a document that announces a next key stores it. Files are replaced as a
 // whole, so a crash leaves either the old or the new state, and both still verify the kept rules.

@@ -176,6 +176,75 @@ class DeviceTasksDatabaseTest {
     }
 
     @Test
+    void aDeliveredTaskIsSignedForItsDeviceWithTheRulesKey() throws Exception {
+        java.security.KeyPair pair = java.security.KeyPairGenerator.getInstance("Ed25519").generateKeyPair();
+        uz.classguard.platform.api.RulesSigningKey key = new uz.classguard.platform.api.RulesSigningKey() {
+            @Override
+            public boolean available() {
+                return true;
+            }
+
+            @Override
+            public String keyId() {
+                return "0123456789abcdef";
+            }
+
+            @Override
+            public byte[] publicKey() {
+                byte[] e = pair.getPublic().getEncoded();
+                return java.util.Arrays.copyOfRange(e, 12, e.length);
+            }
+
+            @Override
+            public byte[] sign(byte[] data) {
+                try {
+                    java.security.Signature s = java.security.Signature.getInstance("Ed25519");
+                    s.initSign(pair.getPrivate());
+                    s.update(data);
+                    return s.sign();
+                } catch (java.security.GeneralSecurityException e) {
+                    throw new IllegalStateException(e);
+                }
+            }
+        };
+        DeviceTasks signing = new DeviceTasks(storage, audit, () -> false, new DeviceAgentIdentity(storage),
+                Clock.systemUTC(), key);
+        assertThat(signing.signingKeyId()).isEqualTo("0123456789abcdef");
+        assertThat(tasks.signingKeyId()).isNull();
+
+        School school = school();
+        DeviceKeyMaterial.Key deviceKey = keys.p256();
+        UUID pc = device(school, deviceKey, "active", false, school.room());
+        DeviceTasks.Task task = ((DeviceTasks.Creation.Created) signing.forDevice(school.admin(), pc, "command",
+                "disk_space", "r1", "192.0.2.1")).tasks().get(0);
+
+        DeviceTasks.Delivery d = ((DeviceTasks.AgentAnswer.Tasks) signing.fetch(tls(deviceKey))).tasks().get(0);
+        assertThat(d.keyId()).isEqualTo("0123456789abcdef");
+        java.security.Signature verify = java.security.Signature.getInstance("Ed25519");
+        verify.initVerify(pair.getPublic());
+        verify.update(d.document());
+        assertThat(verify.verify(d.signature())).isTrue();
+        tools.jackson.databind.JsonNode doc = tools.jackson.databind.json.JsonMapper.builder().build()
+                .readTree(d.document());
+        assertThat(doc.get("purpose").asString()).isEqualTo("device-task");
+        assertThat(doc.get("format").asInt()).isEqualTo(1);
+        assertThat(doc.get("taskId").asString()).isEqualTo(task.id().toString());
+        assertThat(doc.get("deviceId").asString()).isEqualTo(pc.toString());
+        assertThat(doc.get("kind").asString()).isEqualTo("command");
+        assertThat(doc.get("command").asString()).isEqualTo("disk_space");
+        assertThat(Instant.parse(doc.get("expiresAt").asString()))
+                .isEqualTo(task.expiresAt().truncatedTo(java.time.temporal.ChronoUnit.SECONDS));
+        assertThat(Instant.parse(doc.get("issuedAt").asString()))
+                .isEqualTo(task.createdAt().truncatedTo(java.time.temporal.ChronoUnit.SECONDS));
+
+        // Without a key the same task goes unsigned (current agents refuse it).
+        DeviceTasks.Delivery unsigned = ((DeviceTasks.AgentAnswer.Tasks) tasks.fetch(tls(deviceKey))).tasks().get(0);
+        assertThat(unsigned.document()).isNull();
+        assertThat(unsigned.signature()).isNull();
+        assertThat(unsigned.keyId()).isNull();
+    }
+
+    @Test
     void aRoomGetsOneTaskPerActiveDeviceAndInactiveOrCopiedOnesAreSkipped() {
         School school = school();
         DeviceKeyMaterial.Key k1 = keys.p256();

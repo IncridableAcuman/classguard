@@ -2,6 +2,8 @@ package uz.classguard.device.internal.web;
 
 import jakarta.servlet.http.HttpServletRequest;
 import java.time.Instant;
+import java.util.Base64;
+import java.util.HashMap;
 import java.util.LinkedHashMap;
 import java.util.List;
 import java.util.Map;
@@ -34,10 +36,12 @@ import uz.classguard.platform.api.RequestNumber;
  * <li>{@code POST /api/v1/devices/{id}/inventory-request} (FR-INV-001, D-239; {@code device.manage} without a fresh
  * verification, SRS §6.3): a task of kind {@code inventory}; 201 {@code {taskId}}, 404, 409 {@code device_not_active}.
  * The agent reports within a few minutes while online; the inventory card then shows the new collection time.</li>
- * <li>{@code GET /api/v1/devices/{id}/tasks}: the last 50 tasks with results; {@code POST
+ * <li>{@code GET /api/v1/devices/{id}/tasks}: the last 50 tasks with results and {@code signingKeyId}, the key that
+ * signs tasks or {@code null} while tasks go unsigned (D-254); {@code POST
  * /api/v1/device-tasks/{id}/cancel}: 200, 404, 409 {@code state_conflict} when it is no longer waiting.</li>
  * <li>{@code GET /agent/v1/tasks}, {@code POST /agent/v1/tasks/{id}/result} {@code {result, message?, output?}}: on the
- * agent name with the device key; 401 {@code credential_refused}, 403 {@code organization_suspended}, 409
+ * agent name with the device key; each task carries {@code signed {document, signature, keyId}} (D-254) or
+ * {@code signed: null} without a signing key; 401 {@code credential_refused}, 403 {@code organization_suspended}, 409
  * {@code device_not_active}, 404 for a task the device does not have open.</li>
  * </ul>
  */
@@ -110,9 +114,13 @@ class DeviceTaskController {
         if (device == null) {
             return DeviceAnswers.notFound();
         }
-        return tasks.list(principal, device).<ResponseEntity<?>>map(list -> ResponseEntity.ok(Map.of("items",
-                list.stream().map(DeviceTaskController::task).toList(), "catalog", DeviceTasks.CATALOG)))
-                .orElseGet(DeviceAnswers::notFound);
+        return tasks.list(principal, device).<ResponseEntity<?>>map(list -> {
+            Map<String, Object> body = new HashMap<>();
+            body.put("items", list.stream().map(DeviceTaskController::task).toList());
+            body.put("catalog", DeviceTasks.CATALOG);
+            body.put("signingKeyId", tasks.signingKeyId());
+            return ResponseEntity.ok(body);
+        }).orElseGet(DeviceAnswers::notFound);
     }
 
     @PostMapping(path = "/api/v1/device-tasks/{id}/cancel", produces = MediaType.APPLICATION_JSON_VALUE)
@@ -180,6 +188,15 @@ class DeviceTaskController {
                     m.put("kind", d.kind());
                     m.put("command", d.command());
                     m.put("expiresInSeconds", d.expiresInSeconds());
+                    if (d.document() == null) {
+                        m.put("signed", null);
+                    } else {
+                        Map<String, Object> signed = new LinkedHashMap<>();
+                        signed.put("document", Base64.getEncoder().encodeToString(d.document()));
+                        signed.put("signature", Base64.getEncoder().encodeToString(d.signature()));
+                        signed.put("keyId", d.keyId());
+                        m.put("signed", signed);
+                    }
                     return m;
                 }).toList();
                 Map<String, Object> body = new LinkedHashMap<>();

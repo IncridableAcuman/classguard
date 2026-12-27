@@ -5,11 +5,14 @@ import java.time.Duration;
 import java.time.Instant;
 import java.time.temporal.ChronoUnit;
 import java.util.ArrayList;
+import java.util.LinkedHashMap;
 import java.util.List;
+import java.util.Map;
 import java.util.Optional;
 import java.util.Set;
 import java.util.TreeMap;
 import java.util.UUID;
+import tools.jackson.databind.json.JsonMapper;
 import uz.classguard.audit.api.ActorKind;
 import uz.classguard.audit.api.AuditLog;
 import uz.classguard.audit.api.AuditRecord;
@@ -20,6 +23,7 @@ import uz.classguard.platform.api.AuditStorageState;
 import uz.classguard.platform.api.ConsoleAuthentication.ConsolePrincipal;
 import uz.classguard.platform.api.OrganizationId;
 import uz.classguard.platform.api.Row;
+import uz.classguard.platform.api.RulesSigningKey;
 import uz.classguard.platform.api.Storage;
 import uz.classguard.platform.api.StorageSession;
 
@@ -39,6 +43,10 @@ import uz.classguard.platform.api.StorageSession;
  * a repeated report of a finished task changes nothing, a report for a task of another device is not found.</li>
  * <li>A task has 15 minutes ({@link #LIFETIME}); after that an unfinished task is shown as expired and no longer
  * delivered. There is no task type, field or value that runs a free command or script (FR-AGENT-006/3).</li>
+ * <li><b>Signed tasks</b> (map 11, D-254): each delivered task carries a document signed with the rules signing key
+ * ({@link RulesSigningKey}, Ed25519; key change of D-249 included): {@code purpose = "device-task"}, format, task id,
+ * device id, kind, command, issue and expiry time. The agent runs only the signed values, and only for its own device
+ * and the task id it was given; without a key the server delivers tasks unsigned and current agents refuse them.</li>
  * </ul>
  */
 public class DeviceTasks {
@@ -65,9 +73,19 @@ public class DeviceTasks {
             String message, String output) {
     }
 
-    /** One task as the agent gets it. */
-    public record Delivery(UUID id, String kind, String command, long expiresInSeconds) {
+    /**
+     * One task as the agent gets it; {@code document} (the exact signed bytes), {@code signature} and {@code keyId}
+     * are {@code null} while the server has no signing key (D-254).
+     */
+    public record Delivery(UUID id, String kind, String command, long expiresInSeconds, byte[] document,
+            byte[] signature, String keyId) {
     }
+
+    /** D-254: the value of {@code purpose} in a signed task, so a task document is never taken for rules. */
+    public static final String SIGNED_PURPOSE = "device-task";
+    /** D-254: the format of the signed task document. */
+    public static final int SIGNED_FORMAT = 1;
+    private static final JsonMapper JSON = JsonMapper.builder().build();
 
     public sealed interface Creation {
         record Created(List<Task> tasks, int skipped) implements Creation {
@@ -131,9 +149,16 @@ public class DeviceTasks {
     private final AuditStorageState storageState;
     private final AgentIdentity identity;
     private final Clock clock;
+    private final RulesSigningKey key;
 
     public DeviceTasks(Storage storage, AuditLog audit, AuditStorageState storageState, AgentIdentity identity,
             Clock clock) {
+        this(storage, audit, storageState, identity, clock, RulesSigningKey.NONE);
+    }
+
+    public DeviceTasks(Storage storage, AuditLog audit, AuditStorageState storageState, AgentIdentity identity,
+            Clock clock, RulesSigningKey key) {
+        this.key = key;
         this.storage = storage;
         this.audit = audit;
         this.storageState = storageState;
@@ -274,7 +299,7 @@ public class DeviceTasks {
                         return new AgentAnswer.NotActive();
                     }
                     Instant now = now();
-                    List<Row> open = s.query("SELECT id, kind, command, state, expires_at FROM app.device_task"
+                    List<Row> open = s.query("SELECT id, kind, command, state, created_at, expires_at FROM app.device_task"
                             + " WHERE device_id = ? AND state IN ('waiting', 'delivered') AND expires_at > ?"
                             + " ORDER BY created_at, id LIMIT 20 FOR UPDATE", v.device(), now);
                     List<Delivery> tasks = new ArrayList<>();
@@ -284,7 +309,7 @@ public class DeviceTasks {
                                     now, r.getUuid("id"));
                         }
                         long left = Math.max(1, Duration.between(now, r.getInstant("expires_at")).toSeconds());
-                        tasks.add(new Delivery(r.getUuid("id"), r.getString("kind"), r.getString("command"), left));
+                        tasks.add(delivery(v.device(), r, left));
                     }
                     return new AgentAnswer.Tasks(List.copyOf(tasks));
                 }
@@ -424,6 +449,32 @@ public class DeviceTasks {
 
     private static String shortName(String name) {
         return name != null && name.length() > 200 ? name.substring(0, 200) : name;
+    }
+
+    /** The task for the agent, signed when the server has a key (D-254). */
+    private Delivery delivery(UUID device, Row r, long left) {
+        UUID id = r.getUuid("id");
+        String kind = r.getString("kind");
+        String command = r.getString("command");
+        if (!key.available()) {
+            return new Delivery(id, kind, command, left, null, null, null);
+        }
+        Map<String, Object> document = new LinkedHashMap<>();
+        document.put("purpose", SIGNED_PURPOSE);
+        document.put("format", SIGNED_FORMAT);
+        document.put("taskId", id.toString());
+        document.put("deviceId", device.toString());
+        document.put("kind", kind);
+        document.put("command", command);
+        document.put("issuedAt", r.getInstant("created_at").truncatedTo(ChronoUnit.SECONDS).toString());
+        document.put("expiresAt", r.getInstant("expires_at").truncatedTo(ChronoUnit.SECONDS).toString());
+        byte[] bytes = JSON.writeValueAsBytes(document);
+        return new Delivery(id, kind, command, left, bytes, key.sign(bytes), key.keyId());
+    }
+
+    /** The id of the key that signs tasks now, or {@code null} when tasks go unsigned (D-254). */
+    public String signingKeyId() {
+        return key.available() ? key.keyId() : null;
     }
 
     private Instant now() {

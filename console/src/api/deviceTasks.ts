@@ -28,7 +28,7 @@ export interface DeviceTask {
 
 export const tasksApi = {
   list: (deviceId: string, signal?: AbortSignal) =>
-    request<{ items: DeviceTask[]; catalog: string[] }>(`/api/v1/devices/${encodeURIComponent(deviceId)}/tasks`, {
+    request<{ items: DeviceTask[]; catalog: string[]; signingKeyId?: string | null }>(`/api/v1/devices/${encodeURIComponent(deviceId)}/tasks`, {
       signal,
     }),
   create: (deviceId: string, kind: TaskKind, command?: string) =>
