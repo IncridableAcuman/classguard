@@ -117,7 +117,11 @@ sudo rm /etc/systemd/system/classguard-server.service && sudo systemctl daemon-r
 sudo -u postgres psql -p 5432 -c "ALTER SYSTEM RESET ssl_cert_file" -c "ALTER SYSTEM RESET ssl_key_file"
 sudo cp -p /etc/postgresql/18/main/pg_hba.conf.before-classguard /etc/postgresql/18/main/pg_hba.conf
 sudo -u postgres psql -p 5432 -c "SELECT pg_reload_conf()"
-sudo ufw delete allow from <Windows address> to 10.100.14.37 port 8444 proto tcp   # only if ufw was active
+# only if ufw was active: both rules install.sh added (the deny rule too, or port 8444 stays refused later)
+sudo ufw delete allow from <Windows address or network> to 10.100.14.37 port 8444 proto tcp
+sudo ufw delete deny to 10.100.14.37 port 8444 proto tcp
 ```
 
 The database `classguard_lan` and the user `classguard-server` may stay for the next test.
+To remove them too: `sudo -u postgres psql -p 5432 -c "DROP DATABASE classguard_lan"`, `sudo userdel classguard-server`,
+`sudo rm -r /opt/classguard/server /etc/classguard/server /etc/postgresql/18/main/classguard-tls`.
