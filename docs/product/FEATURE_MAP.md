@@ -65,7 +65,7 @@ Kelajakda ClassGuard tijoriy mahsulot sifatida sotilishi uchun.
 | 17.4 | License activation | 🟢 | One-time activation codes entered by the Owner (not accepted) |
 | 17.5 | License expiration | 🟢 | Banner when it ends soon, grace, then read-only (D-220, not accepted) |
 | 17.6 | Billing management | 🟢 | Invoices created and cancelled by the operator (not accepted) |
-| 17.7 | Payment integration | 🟡 | Payments are recorded by the operator; no online payment provider (D-221) |
+| 17.7 | Payment integration | 🟢 | Payme and Click pay issued invoices online; the operator still records bank transfers and cash (D-245) |
 | 17.8 | Subscription history | 🟢 | History on the Owner's and the operator's pages (not accepted) |
 | 17.9 | Usage statistics | 🟢 | Totals on the operator's Subscriptions page (not accepted) |
 

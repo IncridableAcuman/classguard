@@ -1,7 +1,7 @@
 import { useState, type FormEvent } from 'react';
 import { ApiError, describeError } from '../api/client';
 import {
-  EVENT_LABEL, METHOD_LABEL, som, subscriptionApi, type Invoice, type SubscriptionEvent,
+  EVENT_LABEL, METHOD_LABEL, som, subscriptionApi, type Invoice, type PaymentProvider, type SubscriptionEvent,
 } from '../api/subscriptions';
 import { useAuth } from '../auth/AuthContext';
 import { EmptyState, ErrorState, Loading } from '../components/States';
@@ -9,7 +9,8 @@ import { SubscriptionStatusCard } from '../components/SubscriptionStatusCard';
 import { useToast } from '../components/Toasts';
 import { useLoad } from '../components/useLoad';
 import { dateTime } from '../format';
-import { L, t } from '../i18n';
+import * as navigate from '../lib/navigate';
+import { L, language, t } from '../i18n';
 import { FormError } from '../components/ui/alert';
 import { Badge } from '../components/ui/badge';
 import { Button } from '../components/ui/button';
@@ -34,6 +35,8 @@ export function SubscriptionPage() {
   const owner = can('organization.manage');
   const status = useLoad((signal) => subscriptionApi.own(signal), []);
   const history = useLoad((signal) => (owner ? subscriptionApi.ownHistory(signal) : Promise.resolve(null)), [owner]);
+  const providers = useLoad((signal) => (owner ? subscriptionApi.paymentProviders(signal) : Promise.resolve(null)),
+    [owner]);
 
   return (
     <section aria-labelledby="subscription-title">
@@ -59,7 +62,7 @@ export function SubscriptionPage() {
         <ErrorState message={describeError(history.error)} onRetry={history.reload} />
       ) : history.data ? (
         <>
-          <InvoiceTable invoices={history.data.invoices} />
+          <InvoiceTable invoices={history.data.invoices} providers={providers.data?.providers ?? []} />
           <EventTable events={history.data.events} />
         </>
       ) : null)}
@@ -125,10 +128,46 @@ export function invoiceState(i: Invoice) {
   return <Badge variant={INVOICE_TONE[i.state]}>{t(INVOICE_LABEL[i.state])}</Badge>;
 }
 
-function InvoiceTable({ invoices }: { invoices: Invoice[] }) {
+/** Map 17.7 (D-245): opens the provider's payment page for an issued invoice; the provider confirms to ClassGuard. */
+function PayButtons({ invoice, providers }: { invoice: Invoice; providers: PaymentProvider[] }) {
+  const [busy, setBusy] = useState<PaymentProvider | null>(null);
+  const toast = useToast();
+
+  async function pay(provider: PaymentProvider) {
+    setBusy(provider);
+    try {
+      const { url } = await subscriptionApi.paymentLink(invoice.id, provider, language());
+      navigate.openExternal(url);
+    } catch (failure) {
+      toast('error', failure instanceof ApiError && failure.code === 'invoice_not_open'
+        ? t('This invoice is already paid or cancelled. Reload the page.')
+        : describeError(failure));
+      setBusy(null);
+    }
+  }
+
+  return (
+    <div className="mt-1 flex flex-wrap gap-2">
+      {providers.map((p) => (
+        <Button key={p} size="sm" variant="outline" disabled={busy !== null} onClick={() => pay(p)}
+          aria-label={t('Pay invoice {number} with {provider}', { number: invoice.number, provider: METHOD_LABEL[p] })}>
+          {busy === p ? t('Opening…') : t('Pay with {provider}', { provider: METHOD_LABEL[p] })}
+        </Button>
+      ))}
+    </div>
+  );
+}
+
+function InvoiceTable({ invoices, providers }: { invoices: Invoice[]; providers: PaymentProvider[] }) {
+  const payable = providers.length > 0 && invoices.some((i) => i.state === 'issued' && i.amountUzs > 0);
   return (
     <Card as="section" className="mb-5" aria-labelledby="invoices-title">
       <h2 id="invoices-title">{t('Invoices')}</h2>
+      {payable && (
+        <p className="text-muted-foreground text-sm">
+          {t('Pay an open invoice online: the plan applies as soon as the payment is confirmed. Card details are entered on the payment service, never in ClassGuard.')}
+        </p>
+      )}
       {invoices.length === 0 ? (
         <p className="text-muted-foreground text-sm">{t('No invoices yet.')}</p>
       ) : (
@@ -155,6 +194,9 @@ function InvoiceTable({ invoices }: { invoices: Invoice[] }) {
                     <div className="text-muted-foreground text-xs">
                       {dateTime(i.paidAt)}{i.paymentMethod ? ` · ${t(METHOD_LABEL[i.paymentMethod])}` : ''}
                     </div>
+                  )}
+                  {i.state === 'issued' && i.amountUzs > 0 && providers.length > 0 && (
+                    <PayButtons invoice={i} providers={providers} />
                   )}
                 </TableCell>
               </TableRow>

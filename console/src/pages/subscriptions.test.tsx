@@ -1,7 +1,8 @@
 import { screen, waitFor, within } from '@testing-library/react';
 import userEvent from '@testing-library/user-event';
-import { describe, expect, it } from 'vitest';
+import { describe, expect, it, vi } from 'vitest';
 import type { Invoice, SubscriptionDetail, SubscriptionPlan, SubscriptionStatus } from '../api/subscriptions';
+import * as navigate from '../lib/navigate';
 import { renderAt } from '../test/render';
 import { error, fakeServer, me } from '../test/server';
 import { codeProblem } from './SubscriptionPage';
@@ -60,6 +61,7 @@ describe('own subscription (map 17.2 to 17.5, 17.8)', () => {
       'GET /api/v1/me': { status: 200, body: OWNER },
       'GET /api/v1/subscription': { status: 200, body: status() },
       'GET /api/v1/subscription/history': { status: 200, body: { events: detail().events, invoices: [INVOICE] } },
+      'GET /api/v1/subscription/payment-providers': { status: 200, body: { providers: [] } },
       'POST /api/v1/subscription/activation': error(422, 'code_refused', 'code'),
     });
     renderAt('/subscription');
@@ -81,6 +83,30 @@ describe('own subscription (map 17.2 to 17.5, 17.8)', () => {
     expect(s.callsTo('POST /api/v1/subscription/activation')[0]?.body).toEqual({ code: 'abcd-efgh-jklm-np23' });
   });
 
+  it('pays an open invoice with Payme or Click (map 17.7)', async () => {
+    const open = vi.spyOn(navigate, 'openExternal').mockImplementation(() => {});
+    const paid: Invoice = { ...INVOICE, id: 'i-2', number: 'CG-20261201-PAID01', state: 'paid',
+      paidAt: '2026-12-02T08:00:00Z', paymentMethod: 'click', paymentReference: '5002' };
+    const s = fakeServer({
+      'GET /api/v1/me': { status: 200, body: OWNER },
+      'GET /api/v1/subscription': { status: 200, body: status() },
+      'GET /api/v1/subscription/history': { status: 200, body: { events: [], invoices: [INVOICE, paid] } },
+      'GET /api/v1/subscription/payment-providers': { status: 200, body: { providers: ['payme', 'click'] } },
+      'GET /api/v1/subscription/invoices/i-1/payment-link': { status: 200, body: { url: 'https://checkout.paycom.uz/bT0x' } },
+    });
+    renderAt('/subscription');
+    const user = userEvent.setup();
+    const pay = await screen.findByRole('button', { name: 'Pay invoice CG-20261227-ABC123 with Payme' });
+    expect(screen.getByRole('button', { name: 'Pay invoice CG-20261227-ABC123 with Click' })).toBeInTheDocument();
+    expect(screen.queryByRole('button', { name: /CG-20261201-PAID01/ })).not.toBeInTheDocument();
+    await user.click(pay);
+    await waitFor(() => expect(open).toHaveBeenCalledWith('https://checkout.paycom.uz/bT0x'));
+    const call = s.callsTo('GET /api/v1/subscription/invoices/i-1/payment-link')[0];
+    expect(call?.query.get('provider')).toBe('payme');
+    expect(call?.query.get('language')).toBe('en');
+    open.mockRestore();
+  });
+
   it('warns every member in the grace period, with the link only for the owner', async () => {
     fakeServer({
       'GET /api/v1/me': { status: 200, body: me(['device.read'], 'teacher') },
@@ -99,6 +125,7 @@ describe('own subscription (map 17.2 to 17.5, 17.8)', () => {
       'GET /api/v1/me': { status: 200, body: OWNER },
       'GET /api/v1/subscription': { status: 200, body: status({ devicesUsed: 50 }) },
       'GET /api/v1/subscription/history': { status: 200, body: { events: [], invoices: [] } },
+      'GET /api/v1/subscription/payment-providers': { status: 200, body: { providers: [] } },
     });
     renderAt('/subscription');
     const banner = await screen.findByTestId('subscription-banner');

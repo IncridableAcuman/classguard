@@ -15,6 +15,7 @@ import uz.classguard.identity.internal.signin.SessionToken;
 import uz.classguard.organization.api.OrganizationDirectory;
 import uz.classguard.organization.api.OrganizationDirectory.OrganizationSummary;
 import uz.classguard.platform.api.Access;
+import uz.classguard.platform.api.AccessScope;
 import uz.classguard.platform.api.ConsoleAuthentication;
 import uz.classguard.platform.api.OrganizationId;
 import uz.classguard.platform.api.Row;
@@ -126,8 +127,8 @@ public final class ConsoleSessions implements ConsoleAuthentication {
             return Optional.empty();
         }
         return storage.inPlatform(Access.READ_WRITE, s -> {
-            Optional<Row> account = s.queryOne("SELECT name, state FROM app.operator_account WHERE id = ?",
-                    open.operator());
+            Optional<Row> account = s.queryOne("SELECT name, state, password_change_required"
+                    + " FROM app.operator_account WHERE id = ?", open.operator());
             if (account.isEmpty() || !"active".equals(account.get().getString("state"))) {
                 endOperator(s, open.session(), now, "account_inactive");
                 return Optional.empty();
@@ -137,9 +138,11 @@ public final class ConsoleSessions implements ConsoleAuthentication {
             if (changed != 1) {
                 return Optional.empty();
             }
+            // D-246: an operator made by the setup command first replaces its one-time password.
             return Optional.of(new ConsolePrincipal(null, open.operator(), account.get().getString("name"),
                     open.session(), OPERATOR_PERMISSIONS, earlier(now.plus(IDLE), open.startedAt().plus(LIMIT)),
-                    open.lastVerifiedAt()));
+                    open.lastVerifiedAt(), AccessScope.ORGANIZATION,
+                    Boolean.TRUE.equals(account.get().getBoolean("password_change_required"))));
         });
     }
 

@@ -1100,3 +1100,17 @@ those numbers).
   `email_alerts` off for the organization (D-224); the code may take up to a minute to arrive. Administrators do
   not yet see per user whether the address is confirmed. Not tried against a real SMTP server or in a browser.
   Nothing here is accepted.
+
+### Map 17.7: online payment of invoices with Payme and Click (D-245, 2026-12-27)
+
+- PO answers: both Payme and Click; issued invoices only. Change file 0059 (`app.payment_transaction`, a platform
+  table; `lookup.invoice` by number; `payme` and `click` payment methods). `OnlinePayments` answers the Payme
+  Merchant API (all six methods, 12-hour timeout, repeated calls) and CLICK Prepare/Complete (MD5 signature);
+  `SubscriptionService.payOnline` pays the invoice and applies the plan in the same transaction. The owner's
+  Subscription page shows "Pay with Payme / Click" on open invoices when the provider is configured.
+- Checks: `OnlinePaymentDatabaseTest` (3 tests: both providers end to end, cancel and timeout), the database,
+  migration and architecture packages, `RouteRulesTest`, `SubscriptionDatabaseTest`, `ModuleSqlTextTest` pass on
+  native PostgreSQL 18; console `tsc` and the subscription tests pass. `OpenApiContractTest` and At019 fail on HEAD
+  only because of the uncommitted e-mail verification work of another session.
+- Not tried: the Payme sandbox (test.paycom.uz) and CLICK's test environment; the CLICK formats (amount, sign_time)
+  come from CLICK's open-source module, the official pages did not load. Not accepted (D-245 `PROPOSED`).

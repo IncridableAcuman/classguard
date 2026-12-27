@@ -149,12 +149,14 @@ public class PasswordChange {
      * {@code PUT /api/v1/me/initial-password} (PO decision 2026-12-26): a user who signed in with the administrator's
      * one-time password sets an own one. Needs the one-time password again and a new password that differs from it;
      * clears {@code password_change_required}. This session stays (it was opened with the second factor); every other
-     * session of the account ends. Recorded as {@code user.password_set}, with a security notice.
+     * session of the account ends. Recorded as {@code user.password_set}, with a security notice. D-246: the same for a
+     * Platform Operator made by the operator setup command, recorded as {@code operator.password_set} in the platform
+     * log.
      */
     public Result initial(ConsolePrincipal principal, String currentPassword, String newPassword, String requestId,
             String networkAddress) {
-        if (principal == null || principal.organization() == null) {
-            throw new IllegalStateException("first password change without a user session");
+        if (principal == null || principal.actor() == null) {
+            throw new IllegalStateException("first password change without a session");
         }
         if (currentPassword == null || currentPassword.isEmpty() || currentPassword.length() > 1024) {
             throw new InvalidInput("currentPassword");
@@ -163,9 +165,13 @@ public class PasswordChange {
             throw new InvalidInput("newPassword");
         }
         storageState.refuseOrdinaryChange();
-        Optional<Row> stored = storage.inOrganization(principal.organization(), Access.READ_ONLY, s -> s.queryOne(
-                "SELECT password_hash, password_change_required FROM app.user_account WHERE id = ?",
-                principal.actor()));
+        boolean operator = principal.organization() == null;
+        String table = operator ? "app.operator_account" : "app.user_account";
+        String query = "SELECT password_hash, password_change_required FROM " + table + " WHERE id = ?";
+        Optional<Row> stored = operator
+                ? storage.inPlatform(Access.READ_ONLY, s -> s.queryOne(query, principal.actor()))
+                : storage.inOrganization(principal.organization(), Access.READ_ONLY,
+                        s -> s.queryOne(query, principal.actor()));
         if (stored.isEmpty()) {
             throw new IllegalStateException("first password change: account of the session not found");
         }
@@ -183,6 +189,10 @@ public class PasswordChange {
             return new Result.Busy();
         }
         Instant now = clock.instant().truncatedTo(ChronoUnit.MICROS);
+        if (operator) {
+            return storage.inPlatform(Access.READ_WRITE,
+                    s -> storeInitialOperator(s, principal, checkedHash, newHash, now, requestId, networkAddress));
+        }
         return storage.inOrganization(principal.organization(), Access.READ_WRITE, s -> {
             Optional<String> locked = storedHash(s, "app.user_account", principal.actor(), true);
             if (locked.isEmpty() || !locked.get().equals(checkedHash)) {
@@ -206,6 +216,30 @@ public class PasswordChange {
                     SecurityNotices.PASSWORD_CHANGED, java.util.Map.of(), now);
             return new Result.Changed(sessions);
         });
+    }
+
+    /** D-246: the first own password of an operator; the same steps as for a user, in the platform log. */
+    private Result storeInitialOperator(StorageSession s, ConsolePrincipal principal, String checkedHash,
+            String newHash, Instant now, String requestId, String networkAddress) {
+        UUID actor = principal.actor();
+        Optional<String> locked = storedHash(s, "app.operator_account", actor, true);
+        if (locked.isEmpty() || !locked.get().equals(checkedHash)) {
+            return new Result.WrongCurrentPassword();
+        }
+        int changed = s.update("UPDATE app.operator_account SET password_hash = ?, password_change_required = false,"
+                + " revision = revision + 1 WHERE id = ? AND password_change_required", newHash, actor);
+        if (changed != 1) {
+            return new Result.NotRequired();
+        }
+        int sessions = s.update("UPDATE app.operator_session SET ended_at = greatest(?, started_at), end_reason = ?"
+                + " WHERE operator_id = ? AND id <> ? AND ended_at IS NULL", now, "password_changed", actor,
+                principal.session());
+        TreeMap<String, String> details = new TreeMap<>();
+        details.put("sessions_ended", Integer.toString(sessions));
+        details.put("end_reason", "password_changed");
+        audit.recordInPlatform(s, new AuditRecord(requestId, ActorKind.OPERATOR, actor, principal.actorName(),
+                networkAddress, "operator.password_set", AuditResult.SUCCESS, "operator", actor, null, details));
+        return new Result.Changed(sessions);
     }
 
     /** Fixed table names only; the identity is a placeholder. */

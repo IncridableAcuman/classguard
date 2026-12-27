@@ -650,6 +650,55 @@ public class SubscriptionService implements Licensing {
         });
     }
 
+    /** Online payment methods (map 17.7, D-245): set only by a provider's confirmed transaction. */
+    public static final Set<String> ONLINE_METHODS = Set.of("payme", "click");
+
+    /** Why an online payment cannot be applied to an invoice. */
+    public enum OnlineRefusal {
+        NOT_FOUND, NOT_OPEN, WRONG_AMOUNT
+    }
+
+    /**
+     * 17.7 online (D-245): a provider confirmed the payment of an invoice. Runs in the caller's transaction, in the
+     * invoice's organization context: locks the invoice, marks it paid with the provider as method and its
+     * transaction as reference, applies the plan like a recorded payment (D-221) and records it as done by the
+     * system. Empty when applied.
+     */
+    public Optional<OnlineRefusal> payOnline(StorageSession s, UUID invoiceId, String provider, String transaction,
+            long amountUzs, Instant now) {
+        if (!ONLINE_METHODS.contains(provider)) {
+            throw new IllegalArgumentException("online payment: provider");
+        }
+        Optional<Row> row = s.queryOne("SELECT * FROM app.invoice WHERE id = ? FOR UPDATE", invoiceId);
+        if (row.isEmpty()) {
+            return Optional.of(OnlineRefusal.NOT_FOUND);
+        }
+        Invoice i = invoice(row.get());
+        if (!"issued".equals(i.state())) {
+            return Optional.of(OnlineRefusal.NOT_OPEN);
+        }
+        if (i.amountUzs() != amountUzs) {
+            return Optional.of(OnlineRefusal.WRONG_AMOUNT);
+        }
+        String by = "payme".equals(provider) ? "Payme" : "Click";
+        String reference = transaction.length() > 100 ? transaction.substring(0, 100) : transaction;
+        s.update("""
+                UPDATE app.invoice SET state = 'paid', paid_at = ?, payment_method = ?, payment_reference = ?,
+                       finished_at = ?, finished_by_name = ?, revision = revision + 1
+                 WHERE id = ?""", now, provider, reference, now, by, invoiceId);
+        Instant ends = apply(s, row.get().getUuid("plan_id"), i.planName(), i.deviceLimit(),
+                i.periodDays() * i.periods(), now, "invoice_paid", by, i.amountUzs(), i.number());
+        TreeMap<String, String> details = new TreeMap<>();
+        details.put("number", i.number());
+        details.put("amount_uzs", Long.toString(i.amountUzs()));
+        details.put("method", provider);
+        details.put("transaction", reference);
+        details.put("ends_at", ends.toString());
+        audit.recordInOrganization(s, new AuditRecord(null, ActorKind.SYSTEM, null, by, null,
+                "subscription.invoice_paid", AuditResult.SUCCESS, "invoice", invoiceId, i.number(), details));
+        return Optional.empty();
+    }
+
     public Change cancelInvoice(UUID organizationId, UUID invoiceId, long revision, OperatorActor actor) {
         storageState.refuseOrdinaryChange();
         return inOrganizationAsOperator(organizationId, actor, (s, now) -> {

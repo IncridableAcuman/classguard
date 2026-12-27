@@ -240,7 +240,7 @@ class At019CustomerRecordsTest {
             "app.platform_chain", "app.platform_audit_window", "app.telemetry_hour", "app.sign_in_serial",
             "audit.platform_record", "app.operator_second_factor", "app.operator_recovery_code",
             "app.sign_in_challenge", "app.inquiry", "app.service_setting", "app.organization_feature_off",
-            "app.subscription_plan");
+            "app.subscription_plan", "app.payment_transaction");
 
     /** Tables outside both lists, with their written reason. */
     private static final List<String> EXCEPTIONS = List.of(

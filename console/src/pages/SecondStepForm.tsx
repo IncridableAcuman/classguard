@@ -10,6 +10,7 @@ import { Button } from '../components/ui/button';
 import { Field } from '../components/ui/field';
 import { Input } from '../components/ui/input';
 import { t } from '../i18n';
+import { QrCode } from '../components/QrCode';
 
 type Step = 'register_factor' | 'verify_factor';
 
@@ -94,6 +95,10 @@ export function SecondStepForm({ step, onRestart }: { step: Step; onRestart: (me
           </p>
           {registration ? (
             <div className="mb-4 rounded-xl border bg-muted/40 p-4">
+              <div className="mb-3 flex flex-col items-center gap-1">
+                <QrCode text={registration.otpauthUri} label={t('QR code of the setup key for an authenticator app')} />
+                <p className="text-xs text-muted-foreground">{t('Scan it with the authenticator app, or enter the key below.')}</p>
+              </div>
               <p className="mb-1 text-xs font-medium text-muted-foreground">{t('Setup key')}</p>
               <p className="font-mono text-base tracking-wider break-all" data-testid="factor-secret">
                 {registration.secret.match(/.{1,4}/g)?.join(' ')}

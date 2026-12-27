@@ -16,6 +16,7 @@ import uz.classguard.identity.internal.password.PasswordGate;
 import uz.classguard.identity.internal.password.PasswordHashing;
 import uz.classguard.identity.internal.password.PasswordRule;
 import uz.classguard.identity.internal.password.TemporaryPassword;
+import uz.classguard.identity.internal.signin.SecondFactorReset;
 import uz.classguard.organization.api.InvalidInput;
 import uz.classguard.platform.api.Access;
 import uz.classguard.platform.api.AuditStorageState;
@@ -23,6 +24,7 @@ import uz.classguard.platform.api.ConsoleAuthentication.ConsolePrincipal;
 import uz.classguard.platform.api.OrganizationId;
 import uz.classguard.platform.api.Row;
 import uz.classguard.platform.api.Storage;
+import uz.classguard.platform.api.StorageSession;
 
 /**
  * FR-IAM-009: an owner resets the password of another user of the own organization.
@@ -38,22 +40,32 @@ import uz.classguard.platform.api.Storage;
  * link and no hash of it (criterion 5).</li>
  * <li>Both steps are ordinary changes: in the storage state they get 503 before any storage (FR-AUD-004/12).</li>
  * </ul>
- * <b>Not built:</b> criterion 4 (delay when password and factor are reset within 7 days) and the route {@code DELETE
- * /api/v1/users/{id}/pending-reset}: a factor reset does not exist before B-8, and the conflict N-1 (SRS §11.2) is
- * open. A reset therefore always takes effect at once.
+ * <b>Criterion 4</b> ({@link PendingResets}): a reset within 7 days of a factor reset waits 24 hours; its one-time
+ * password is shown at once and starts to work then. Only a user the actor may manage is reached (D-187).
  */
 public class PasswordResets {
 
     static final Duration VALIDITY = Duration.ofHours(1);
 
     public sealed interface Start {
-        /** The new one-time password, for the answer only (shown once). */
-        record Started(UUID user, String temporaryPassword) implements Start {
+        /**
+         * The new one-time password, for the answer only (shown once). {@code effectiveAt} is null when it works at
+         * once, else the time it starts to work (FR-IAM-009/4: the factor was reset within 7 days).
+         */
+        record Started(UUID user, String temporaryPassword, Instant effectiveAt) implements Start {
+
+            public Started(UUID user, String temporaryPassword) {
+                this(user, temporaryPassword, null);
+            }
 
             @Override
             public String toString() {
-                return "Started[" + user + "]";
+                return "Started[" + user + ", effectiveAt=" + effectiveAt + "]";
             }
+        }
+
+        /** Another reset of this account already waits; it must take effect or be stopped first. */
+        record ResetWaiting() implements Start {
         }
 
         record Busy() implements Start {
@@ -93,9 +105,32 @@ public class PasswordResets {
     private final ResetFactorCheck factor;
     private final AuditStorageState storageState;
     private final Clock clock;
+    private final SecondFactorReset.Reach reach;
+    private final Delay delay;
 
+    /** Decides whether a password reset waits (FR-IAM-009/4); implemented by {@link PendingResets}. */
+    @FunctionalInterface
+    public interface Delay {
+        /**
+         * Answers null to reset at once, or the time the reset takes effect (it is then kept with the hash of the
+         * one-time password); throws {@link SecondFactorReset.Waiting} when another reset already waits.
+         */
+        Instant delayed(StorageSession s, ConsolePrincipal owner, UUID user, String hash, String reason, Instant now);
+
+        Delay NONE = (s, owner, user, hash, reason, now) -> null;
+    }
+
+    /** Without reach (D-187) and delay: tests of the reset itself. */
     public PasswordResets(Storage storage, AuditLog audit, PasswordHashing hashing, PasswordGate gate,
             ResetFactorCheck factor, AuditStorageState storageState, Clock clock) {
+        this(storage, audit, hashing, gate, factor, storageState, clock, (s, actor, target) -> true, Delay.NONE);
+    }
+
+    public PasswordResets(Storage storage, AuditLog audit, PasswordHashing hashing, PasswordGate gate,
+            ResetFactorCheck factor, AuditStorageState storageState, Clock clock, SecondFactorReset.Reach reach,
+            Delay delay) {
+        this.reach = reach;
+        this.delay = delay;
         this.storage = storage;
         this.audit = audit;
         this.hashing = hashing;
@@ -131,28 +166,48 @@ public class PasswordResets {
         return storage.inOrganization(owner.organization(), Access.READ_WRITE, s -> {
             Optional<Row> user = s.queryOne("SELECT id, email FROM app.user_account WHERE id = ? FOR UPDATE",
                     userId);
-            if (user.isEmpty()) {
+            // D-187: only a user the actor may manage; others are answered like an unknown one.
+            if (user.isEmpty() || !reach.manageable(s, owner, userId)) {
                 return new Start.NotFound();
             }
-            s.update("UPDATE app.user_account SET password_hash = ?, password_change_required = true,"
-                    + " revision = revision + 1 WHERE id = ?", hash, userId);
-            int links = s.update("UPDATE app.password_reset SET state = 'replaced', ended_at = ?"
-                    + " WHERE user_id = ? AND state = 'open'", now, userId);
-            int sessions = s.update("UPDATE app.user_session SET ended_at = greatest(?, started_at),"
-                    + " end_reason = 'password_reset' WHERE user_id = ? AND ended_at IS NULL", now, userId);
-            int browsers = s.update("UPDATE app.user_known_browser SET ended_at = greatest(?, started_at),"
-                    + " end_reason = 'password_reset' WHERE user_id = ? AND ended_at IS NULL", now, userId);
-            TreeMap<String, String> details = new TreeMap<>();
+            Instant effective;
+            try {
+                effective = delay.delayed(s, owner, userId, hash, checkedReason, now);
+            } catch (SecondFactorReset.Waiting w) {
+                return new Start.ResetWaiting();
+            }
+            if (effective != null) {
+                return new Start.Started(userId, temporary, effective);
+            }
+            TreeMap<String, String> details = apply(s, userId, hash, now);
             details.put("reason", checkedReason);
             details.put("one_time_password", "issued");
-            details.put("links_ended", Integer.toString(links));
-            details.put("sessions_ended", Integer.toString(sessions));
-            details.put("known_browsers_ended", Integer.toString(browsers));
             audit.recordInOrganization(s, new AuditRecord(requestId, ActorKind.USER, owner.actor(),
                     owner.actorName(), networkAddress, "user.password_reset", AuditResult.SUCCESS, "user",
                     userId, user.get().getString("email"), details));
             return new Start.Started(userId, temporary);
         });
+    }
+
+    /**
+     * The effect of an administrator's password reset, at once or when a delayed one becomes due: the new hash,
+     * {@code password_change_required}, the time for FR-IAM-009/4, an open reset link ends, and every session and
+     * known browser of the user ends. Answers the audit details.
+     */
+    public static TreeMap<String, String> apply(StorageSession s, UUID userId, String hash, Instant now) {
+        s.update("UPDATE app.user_account SET password_hash = ?, password_change_required = true,"
+                + " password_reset_at = ?, revision = revision + 1 WHERE id = ?", hash, now, userId);
+        int links = s.update("UPDATE app.password_reset SET state = 'replaced', ended_at = ?"
+                + " WHERE user_id = ? AND state = 'open'", now, userId);
+        int sessions = s.update("UPDATE app.user_session SET ended_at = greatest(?, started_at),"
+                + " end_reason = 'password_reset' WHERE user_id = ? AND ended_at IS NULL", now, userId);
+        int browsers = s.update("UPDATE app.user_known_browser SET ended_at = greatest(?, started_at),"
+                + " end_reason = 'password_reset' WHERE user_id = ? AND ended_at IS NULL", now, userId);
+        TreeMap<String, String> details = new TreeMap<>();
+        details.put("links_ended", Integer.toString(links));
+        details.put("sessions_ended", Integer.toString(sessions));
+        details.put("known_browsers_ended", Integer.toString(browsers));
+        return details;
     }
 
     public Completion complete(String link, String newPassword, String factorCode, String requestId,

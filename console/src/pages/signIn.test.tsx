@@ -35,6 +35,7 @@ describe('sign-in with the second factor (D-181)', () => {
     await password(user);
     expect(await screen.findByRole('heading', { name: 'Set up your authenticator' })).toBeInTheDocument();
     expect(await screen.findByTestId('factor-secret')).toHaveTextContent('GEZD GNBV GY3T QOJQ');
+    expect(screen.getByRole('img', { name: 'QR code of the setup key for an authenticator app' }).querySelector('path')?.getAttribute('d')).toMatch(/^M4,4h1v1h-1z/);
     await user.type(screen.getByLabelText('Code from the app'), '111111');
     await user.click(screen.getByRole('button', { name: 'Confirm and sign in' }));
     expect(await screen.findByText(/code was not accepted/)).toBeInTheDocument();

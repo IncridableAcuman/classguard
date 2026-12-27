@@ -91,9 +91,6 @@ class PasswordResetController {
         if (body == null) {
             return malformed();
         }
-        if (principal.organization() == null) {
-            return error(HttpStatus.CONFLICT, "state_conflict", "No one-time password to replace.", null);
-        }
         return switch (change.initial(principal, body.currentPassword(), body.newPassword(), RequestNumber.current(),
                 request.getRemoteAddr())) {
             case PasswordChange.Result.Changed c -> ResponseEntity.noContent().build();

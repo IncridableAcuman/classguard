@@ -67,6 +67,8 @@ const part: Part = {
     never: 'hech qachon',
     'Problems found': 'Topilgan muammolar',
 
+    'QR code of the setup key for an authenticator app': 'Autentifikator ilovasi uchun sozlash kalitining QR kodi',
+    'Scan it with the authenticator app, or enter the key below.': "Uni autentifikator ilovasi bilan skanerlang yoki quyidagi kalitni kiriting.",
     // E-mail verification (D-243)
     'We sent a 6-digit code to {email}. It may take a minute to arrive.':
       "{email} manziliga 6 xonali kod yubordik. U bir daqiqada yetib kelishi mumkin.",
@@ -205,6 +207,8 @@ const part: Part = {
     never: 'никогда',
     'Problems found': 'Найденные проблемы',
 
+    'QR code of the setup key for an authenticator app': 'QR-код ключа настройки для приложения-аутентификатора',
+    'Scan it with the authenticator app, or enter the key below.': 'Отсканируйте его приложением-аутентификатором или введите ключ ниже.',
     // E-mail verification (D-243)
     'We sent a 6-digit code to {email}. It may take a minute to arrive.':
       'Мы отправили 6-значный код на {email}. Он может прийти в течение минуты.',

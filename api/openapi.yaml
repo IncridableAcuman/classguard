@@ -2828,6 +2828,58 @@ paths:
         '404': {$ref: '#/components/responses/Error'}
         '422': {$ref: '#/components/responses/Error'}
         '429': {$ref: '#/components/responses/Error'}
+  /api/v1/subscription/payment-providers:
+    get:
+      tags: [organization]
+      operationId: listPaymentProviders
+      summary: The online payment providers of invoices (map 17.7, D-245)
+      description: organization.manage with the whole organization. Only the configured providers are listed.
+      security:
+        - userSession: []
+      responses:
+        '200':
+          description: The providers.
+          content:
+            application/json:
+              schema:
+                type: object
+                required: [providers]
+                properties:
+                  providers:
+                    type: array
+                    items: {type: string, enum: [payme, click]}
+        '401': {$ref: '#/components/responses/Error'}
+        '403': {$ref: '#/components/responses/Error'}
+        '404': {$ref: '#/components/responses/Error'}
+  /api/v1/subscription/invoices/{id}/payment-link:
+    get:
+      tags: [organization]
+      operationId: invoicePaymentLink
+      summary: The address of the provider's payment page for an issued invoice (map 17.7, D-245)
+      description: >-
+        organization.manage with the whole organization; allowed in read-only. The provider calls the server when the
+        payment is done, and the invoice is then paid and its plan applied. 404 not_found with field invoice or
+        provider (not configured); 409 invoice_not_open for a paid or cancelled invoice.
+      security:
+        - userSession: []
+      parameters:
+        - {name: id, in: path, required: true, schema: {type: string, format: uuid}}
+        - {name: provider, in: query, required: true, schema: {type: string, enum: [payme, click]}}
+        - {name: language, in: query, required: false, schema: {type: string, enum: [uz, ru, en]}}
+      responses:
+        '200':
+          description: The address.
+          content:
+            application/json:
+              schema:
+                type: object
+                required: [url]
+                properties:
+                  url: {type: string, format: uri}
+        '401': {$ref: '#/components/responses/Error'}
+        '403': {$ref: '#/components/responses/Error'}
+        '404': {$ref: '#/components/responses/Error'}
+        '409': {$ref: '#/components/responses/Error'}
   /api/v1/subscription-plans:
     get:
       tags: [platform]
@@ -3109,7 +3161,8 @@ paths:
       operationId: recordInvoicePayment
       summary: Record the payment of an invoice (map 17.7, D-221)
       description: >-
-        org.manage with a recent verification. No online payment: the operator records bank_transfer, cash, card or other
+        org.manage with a recent verification. The operator records bank_transfer, cash, card or other (Payme and
+        Click payments come from the provider, D-245)
         with an optional reference; the invoice's plan applies. revision required. Audited.
       security:
         - operatorSession: []
@@ -7317,7 +7370,7 @@ components:
         state: {type: string, enum: [issued, paid, cancelled]}
         issuedByName: {type: string}
         paidAt: {type: [string, 'null'], format: date-time}
-        paymentMethod: {type: [string, 'null'], enum: [bank_transfer, cash, card, other, null]}
+        paymentMethod: {type: [string, 'null'], enum: [bank_transfer, cash, card, other, payme, click, null]}
         paymentReference: {type: [string, 'null']}
         finishedAt: {type: [string, 'null'], format: date-time}
         finishedByName: {type: [string, 'null']}

@@ -7,7 +7,10 @@ import { request } from './client';
  */
 
 export type SubscriptionState = 'none' | 'active' | 'expiring' | 'grace' | 'read_only';
-export type PaymentMethod = 'bank_transfer' | 'cash' | 'card' | 'other';
+export type PaymentMethod = 'bank_transfer' | 'cash' | 'card' | 'other' | 'payme' | 'click';
+
+/** Online payment of an issued invoice (map 17.7, D-245). */
+export type PaymentProvider = 'payme' | 'click';
 
 export interface SubscriptionStatus {
   state: SubscriptionState;
@@ -126,6 +129,11 @@ export const subscriptionApi = {
   own: (signal?: AbortSignal) => request<SubscriptionStatus>('/api/v1/subscription', { signal }),
   ownHistory: (signal?: AbortSignal) =>
     request<{ events: SubscriptionEvent[]; invoices: Invoice[] }>('/api/v1/subscription/history', { signal }),
+  paymentProviders: (signal?: AbortSignal) =>
+    request<{ providers: PaymentProvider[] }>('/api/v1/subscription/payment-providers', { signal }),
+  paymentLink: (invoiceId: string, provider: PaymentProvider, language: string) =>
+    request<{ url: string }>(`/api/v1/subscription/invoices/${encodeURIComponent(invoiceId)}/payment-link?provider=${
+      provider}&language=${encodeURIComponent(language)}`),
   activate: (code: string) =>
     request<SubscriptionStatus & { activatedPlan: string }>('/api/v1/subscription/activation', {
       method: 'POST', body: { code },
@@ -195,6 +203,8 @@ export const METHOD_LABEL: Record<PaymentMethod, string> = {
   cash: L('Cash'),
   card: L('Card'),
   other: L('Other'),
+  payme: 'Payme',
+  click: 'Click',
 };
 
 /** An amount in Uzbek som, grouped in the console language. */

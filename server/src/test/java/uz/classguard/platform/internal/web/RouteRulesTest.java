@@ -73,6 +73,12 @@ class RouteRulesTest {
             Map.entry("GET /api/v1/subscription", "SESSION"),
             Map.entry("GET /api/v1/subscription/history", "organization.manage+W"),
             Map.entry("POST /api/v1/subscription/activation", "organization.manage+W"),
+            // Map 17.7 online payment (D-245): the owner's link; the provider's calls check their own signature.
+            Map.entry("GET /api/v1/subscription/payment-providers", "organization.manage+W"),
+            Map.entry("GET /api/v1/subscription/invoices/{id}/payment-link", "organization.manage+W"),
+            Map.entry("POST /payment/payme", "OPEN"),
+            Map.entry("POST /payment/click/prepare", "OPEN"),
+            Map.entry("POST /payment/click/complete", "OPEN"),
             Map.entry("GET /api/v1/subscription-plans", "org.manage"),
             Map.entry("POST /api/v1/subscription-plans", "org.manage+V"),
             Map.entry("PUT /api/v1/subscription-plans/{id}", "org.manage+V"),

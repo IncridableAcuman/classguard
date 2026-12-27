@@ -115,6 +115,7 @@ class At107RightsListTest {
                         "app.subscription " + ORG,
                         "app.activation_code " + ORG,
                         "app.invoice " + ORG,
+                        "app.payment_transaction " + ORG,
                         "app.subscription_event " + ORG,
                         "app.operator_account " + ORG,
                         "app.operator_known_browser " + ORG,
@@ -248,6 +249,7 @@ class At107RightsListTest {
                         "app.subscription classguard_app INSERT,SELECT",
                         "app.activation_code classguard_app INSERT,SELECT",
                         "app.invoice classguard_app INSERT,SELECT",
+                        "app.payment_transaction classguard_app INSERT,SELECT",
                         "app.subscription_event classguard_app INSERT,SELECT",
                         "app.operator_account classguard_app SELECT",
                         "app.operator_known_browser classguard_app DELETE,INSERT,SELECT",
@@ -376,6 +378,7 @@ class At107RightsListTest {
                         "app.activation_code classguard_app UPDATE finished_at,finished_by_name,state",
                         "app.invoice classguard_app UPDATE finished_at,finished_by_name,paid_at,payment_method,"
                                 + "payment_reference,revision,state",
+                        "app.payment_transaction classguard_app UPDATE cancelled_at,performed_at,reason,state",
                         "app.job classguard_app UPDATE last_finished_at,last_result,last_started_at,locked_by,"
                                 + "locked_until,next_start_at,paused_at,paused_by_name",
                         "app.service_setting classguard_app UPDATE changed_at,changed_by_name,maintenance,"
@@ -488,6 +491,12 @@ class At107RightsListTest {
                         "lookup column password_reset.organization_id", "lookup column password_reset.id",
                         "lookup column password_reset.token_hash", "lookup column password_reset.state",
                         "lookup column password_reset.expires_at",
+                        // Map 17.7 (change file 0059, D-245): an invoice's organization by its number, for the
+                        // payment provider's calls.
+                        "function lookup.invoice(text) owner=classguard_lookup_owner definer=true"
+                                + " execute=classguard_app public=false",
+                        "lookup column invoice.organization_id", "lookup column invoice.id",
+                        "lookup column invoice.number", "lookup column invoice.state", "lookup column invoice.amount_uzs",
                         // Written exception (§3.4): the function owner may bypass row rules, only these columns.
                         "lookup column organization.id", "lookup column organization.display_name",
                         "lookup column organization.sign_in_name",

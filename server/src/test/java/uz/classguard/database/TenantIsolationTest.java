@@ -142,7 +142,7 @@ class TenantIsolationTest {
                     + " INSERT INTO app.email_message (organization_id, id, reason, recipient, subject, body,"
                     + " created_at, state, next_attempt_at) VALUES (" + id + ", gen_random_uuid(), 'test',"
                     + " 'u@example.org', 'S', 'B', now(), 'queued', now());"
-                    // E-mail verification (0058, D-241): a code of a user of the organization.
+                    // E-mail verification (0058, D-243): a code of a user of the organization.
                     + " INSERT INTO app.email_verification (organization_id, user_id, code_hash, sent_at, expires_at)"
                     + " SELECT organization_id, id, repeat('a', 64), now(), now() + interval '15 minutes'"
                     + " FROM app.user_account WHERE organization_id = " + id + " LIMIT 1;");
@@ -324,7 +324,11 @@ class TenantIsolationTest {
                 + " (gen_random_uuid(), now(), 'Seed', '+998 90 123 45 67', 'uz', 'new', 1);"
                 // 0050 (D-224): a feature the Platform Operator turned off for organization A.
                 + " INSERT INTO app.organization_feature_off (organization_id, feature, turned_off_at,"
-                + " turned_off_by_name) VALUES ('" + a.value() + "', 'reports', now(), 'Op');");
+                + " turned_off_by_name) VALUES ('" + a.value() + "', 'reports', now(), 'Op');"
+                // 0059 (D-245): a Payme transaction of an invoice of organization A.
+                + " INSERT INTO app.payment_transaction (provider, provider_id, organization_id, invoice_id,"
+                + " invoice_number, amount_tiyin, state, provider_time, created_at) VALUES ('payme', 'seed1', '"
+                + a.value() + "', gen_random_uuid(), 'CG-20260101-ABCDEF', 100, 1, now(), now());");
         for (String row : sql("""
                 SELECT n.nspname || '.' || c.relname || '|' || coalesce((SELECT a.attname FROM pg_attribute a
                          WHERE a.attrelid = c.oid AND a.attname = 'organization_id' AND NOT a.attisdropped), '')
@@ -341,6 +345,10 @@ class TenantIsolationTest {
             } else if (table.equals("app.organization_feature_off")) {
                 // 0050 (D-224): what the Platform Operator turned off per organization; read by the server in the
                 // platform context only, never by organization users; a platform table.
+                PLATFORM.add(table);
+            } else if (table.equals("app.payment_transaction")) {
+                // 0059 (D-245): a payment provider's transaction; the provider's calls come without an organization
+                // context; a platform table.
                 PLATFORM.add(table);
             } else if (table.equals("app.sign_in_challenge")) {
                 // 0027: organization_id names the account's organization, but the second sign-in step is found by

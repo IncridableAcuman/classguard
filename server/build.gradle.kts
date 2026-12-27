@@ -67,9 +67,21 @@ configurations.named(partition.implementationConfigurationName) {
 configurations.named(partition.runtimeOnlyConfigurationName) {
     extendsFrom(configurations.runtimeOnly.get())
 }
-// The insecure-test build has its own retention command (accepts only a test database).
-insecureTest.compileClasspath += retention.output
-insecureTest.runtimeClasspath += retention.output
+// D-246: the operator setup command, an own small program with its own entry point and database account; the only way
+// to make a Platform Operator account (no network route). It reuses the storage, audit and identity classes.
+val operatorSetup: SourceSet by sourceSets.creating {
+    compileClasspath += sourceSets.main.get().output
+    runtimeClasspath += sourceSets.main.get().output
+}
+configurations.named(operatorSetup.implementationConfigurationName) {
+    extendsFrom(configurations.implementation.get())
+}
+configurations.named(operatorSetup.runtimeOnlyConfigurationName) {
+    extendsFrom(configurations.runtimeOnly.get())
+}
+// The insecure-test build has its own retention and operator setup commands (accept only a test database).
+insecureTest.compileClasspath += retention.output + operatorSetup.output
+insecureTest.runtimeClasspath += retention.output + operatorSetup.output
 
 // The migration command of the insecure-test build (accepts only a test database): an own source set, so that
 // Liquibase is never on the class path of the insecure-test server.
@@ -130,6 +142,8 @@ dependencies {
     testImplementation(retention.output)
     // The tests run the part maintenance program against temporary databases.
     testImplementation(partition.output)
+    // The tests run the operator setup command against temporary databases (D-246).
+    testImplementation(operatorSetup.output)
     testImplementation(insecureTestMigrate.output)
     testImplementation("org.liquibase:liquibase-core")
 }
@@ -168,7 +182,7 @@ val insecureTestJar by tasks.registering(Jar::class) {
     description = "Jar of the separate insecure-test build (SECURITY_ARCHITECTURE §2.2)."
     archiveFileName = "classguard-insecure-test.jar"
     destinationDirectory = layout.buildDirectory.dir("insecure-test-jar")
-    from(insecureTest.output) { exclude("uz/classguard/retention/**") }
+    from(insecureTest.output) { exclude("uz/classguard/retention/**", "uz/classguard/operatorsetup/**") }
     from(sourceSets.main.get().output)
     val libraries = configurations.named(insecureTest.runtimeClasspathConfigurationName)
     manifest {
@@ -211,10 +225,26 @@ val insecureTestMigrateJar by tasks.registering(Jar::class) {
             })
     }
 }
+val insecureTestOperatorSetupJar by tasks.registering(Jar::class) {
+    description = "Operator setup command of the insecure-test build (accepts only a test database)."
+    archiveFileName = "classguard-insecure-test-operator-setup.jar"
+    destinationDirectory = layout.buildDirectory.dir("insecure-test-jar")
+    from(insecureTest.output) { include("uz/classguard/operatorsetup/**") }
+    from(operatorSetup.output)
+    from(sourceSets.main.get().output)
+    val libraries = configurations.named(operatorSetup.runtimeClasspathConfigurationName)
+    manifest {
+        attributes(
+            "Main-Class" to "uz.classguard.operatorsetup.InsecureTestOperatorSetup",
+            "Class-Path" to libraries.map { configuration ->
+                configuration.incoming.artifacts.artifactFiles.files.joinToString(" ") { "lib/" + it.name }
+            })
+    }
+}
 val installInsecureTest by tasks.registering(Sync::class) {
-    description = "Puts the insecure-test build, its two commands and their libraries into build/insecure-test-dist."
+    description = "Puts the insecure-test build, its commands and their libraries into build/insecure-test-dist."
     into(layout.buildDirectory.dir("insecure-test-dist"))
-    from(insecureTestJar, insecureTestRetentionJar, insecureTestMigrateJar)
+    from(insecureTestJar, insecureTestRetentionJar, insecureTestMigrateJar, insecureTestOperatorSetupJar)
     into("lib") {
         from(configurations.named(insecureTest.runtimeClasspathConfigurationName))
         from(configurations.named(insecureTestMigrate.runtimeClasspathConfigurationName))
@@ -267,8 +297,31 @@ val installPartition by tasks.registering(Sync::class) {
     into("lib") { from(configurations.named(partition.runtimeClasspathConfigurationName)) }
 }
 
+// The operator setup command with its libraries next to it (lib/), run by the server administrator (D-246).
+val operatorSetupJar by tasks.registering(Jar::class) {
+    description = "Jar of the operator setup command (D-246)."
+    archiveFileName = "classguard-operator-setup.jar"
+    destinationDirectory = layout.buildDirectory.dir("operator-setup-jar")
+    from(operatorSetup.output)
+    from(sourceSets.main.get().output)
+    val libraries = configurations.named(operatorSetup.runtimeClasspathConfigurationName)
+    manifest {
+        attributes(
+            "Main-Class" to "uz.classguard.operatorsetup.OperatorSetupProgram",
+            "Class-Path" to libraries.map { configuration ->
+                configuration.incoming.artifacts.artifactFiles.files.joinToString(" ") { "lib/" + it.name }
+            })
+    }
+}
+val installOperatorSetup by tasks.registering(Sync::class) {
+    description = "Puts the operator setup command and its libraries into build/operator-setup-dist."
+    into(layout.buildDirectory.dir("operator-setup-dist"))
+    from(operatorSetupJar)
+    into("lib") { from(configurations.named(operatorSetup.runtimeClasspathConfigurationName)) }
+}
+
 tasks.assemble {
-    dependsOn(installMigration, installRetention, installPartition)
+    dependsOn(installMigration, installRetention, installPartition, installOperatorSetup)
 }
 
 tasks.withType<JavaCompile>().configureEach {

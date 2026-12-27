@@ -162,6 +162,16 @@ public final class TestDatabase implements AutoCloseable {
                 "--classguard.retention.ca-certificate-file=" + caCertificate());
     }
 
+    /** Connection arguments of the operator setup command (D-246), with a new fake password in a private file. */
+    public List<String> operatorSetupArguments(TestMaterial material) {
+        Path secret = material.secretFile("operator-setup-db-" + UUID.randomUUID());
+        setPassword("classguard_operator_setup", secret);
+        return List.of("--classguard.operator-setup.url=" + url(),
+                "--classguard.operator-setup.username=classguard_operator_setup",
+                "--classguard.operator-setup.password-file=" + secret,
+                "--classguard.operator-setup.ca-certificate-file=" + caCertificate());
+    }
+
     /** Arguments of the part maintenance program for this instance, with a new fake password in a private file. */
     public List<String> partitionArguments(TestMaterial material) {
         Path secret = material.secretFile("partition-db-" + UUID.randomUUID());
