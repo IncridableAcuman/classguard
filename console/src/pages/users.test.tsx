@@ -152,7 +152,7 @@ describe('users page', () => {
     renderAt('/users');
     const user = userEvent.setup();
     await user.click(await screen.findByRole('button', { name: 'Manage Bobur Teacher' }));
-    const dialog = screen.getByRole('dialog', { name: 'Manage Bobur Teacher' });
+    const dialog = await screen.findByRole('dialog', { name: 'Manage Bobur Teacher' });
     await user.selectOptions(within(dialog).getByLabelText('Role'), 'it_administrator');
     await user.click(within(dialog).getByRole('button', { name: 'Change role' }));
     expect(await screen.findByText(/is now IT Administrator/)).toBeInTheDocument();
@@ -188,7 +188,7 @@ describe('users page', () => {
       workPhone: '+998 71 200-00-00',
       revision: 3,
     });
-    const dialog = screen.getByRole('dialog', { name: 'Manage Bobur Teacher' });
+    const dialog = await screen.findByRole('dialog', { name: 'Manage Bobur Teacher' });
     await user.selectOptions(within(dialog).getByLabelText('Role'), 'it_administrator');
     await user.click(within(dialog).getByRole('button', { name: 'Change role' }));
     expect(await screen.findByText(/is now IT Administrator/)).toBeInTheDocument();
@@ -211,7 +211,7 @@ describe('users page', () => {
     renderAt('/users');
     const user = userEvent.setup();
     await user.click(await screen.findByRole('button', { name: 'Manage Bobur Teacher' }));
-    const dialog = screen.getByRole('dialog');
+    const dialog = await screen.findByRole('dialog');
     await user.click(within(dialog).getByRole('radio', { name: /Chosen branches and rooms/ }));
     await user.click(within(dialog).getByRole('checkbox', { name: 'Whole branch Yangiariq' }));
     expect(within(dialog).queryByRole('checkbox', { name: 'Room 3 (Yangiariq)' })).not.toBeInTheDocument();
@@ -235,7 +235,7 @@ describe('users page', () => {
     renderAt('/users');
     const user = userEvent.setup();
     await user.click(await screen.findByRole('button', { name: 'Manage Bobur Teacher' }));
-    const dialog = screen.getByRole('dialog');
+    const dialog = await screen.findByRole('dialog');
     await user.click(within(dialog).getByRole('button', { name: 'Sign out everywhere…' }));
     await user.click(within(dialog).getByRole('button', { name: 'End all sessions' }));
     expect(await screen.findByText('2 sessions ended.')).toBeInTheDocument();
@@ -322,7 +322,7 @@ describe('second factor of another user (FR-IAM-006/1)', () => {
     renderAt('/users');
     const user = userEvent.setup();
     await user.click(await screen.findByRole('button', { name: 'Manage Bobur Teacher' }));
-    const dialog = screen.getByRole('dialog', { name: 'Manage Bobur Teacher' });
+    const dialog = await screen.findByRole('dialog', { name: 'Manage Bobur Teacher' });
     await user.click(within(dialog).getByRole('button', { name: 'Reset second factor…' }));
     expect(within(dialog).getByText(/recovery codes stop working/)).toBeInTheDocument();
     await user.click(within(dialog).getByRole('button', { name: 'Reset second factor' }));

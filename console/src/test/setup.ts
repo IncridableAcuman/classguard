@@ -4,10 +4,10 @@ import { cleanup, configure } from '@testing-library/react';
 import { MotionGlobalConfig } from 'framer-motion';
 import { accessibilityProblems } from './accessibility';
 
-// findBy… and waitFor wait up to 5 s instead of 1 s: on a busy machine (other test runs, a server build) a page
-// may take longer than a second to show its data, which made page tests fail at random. A page that never shows
-// it still fails, only later.
-configure({ asyncUtilTimeout: 5000 });
+// findBy… and waitFor wait up to 10 s instead of 1 s: on a busy machine (a full server test run beside the console
+// tests) a page may take several seconds to show its data, which made page tests fail at random. A page that never
+// shows it still fails, only later.
+configure({ asyncUtilTimeout: 10_000 });
 
 // Animations finish at once in tests, so what a test reads is the final state of the page.
 MotionGlobalConfig.skipAnimations = true;
