@@ -1191,6 +1191,15 @@ Tests: AgentInstallersDatabaseTest 2/2, AgentReleasesDatabaseTest, database, mig
 architecture tests, console 323/323; build-msi.sh checked with a stand-in wixl (keys built in). Not built with the real
 wixl, not run on Windows, the package is still unsigned (D-177). Not accepted.
 
+**2026-12-27, Smart Bell (map 22.6, D-275, D-276).** The PO's section "AI Smart Classroom": devices send only
+results (no video, faces, names, no emotion detection, D-276); order Smart Bell, occupancy and entry/exit, environment,
+then safety and energy; no test hardware yet. Built: the bell setting and its computers (change file 0080,
+`GET/PUT /api/v1/bell-settings`), ring times in the signed rules of a bell computer only (other checksums unchanged),
+the agent's `bell` package (sounds made in memory; Windows in the user's session or by the service, Linux paplay or
+aplay), the console page "Smart bell" under "Smart classroom". Tests: SmartBellDatabaseTest, rights, tenant isolation,
+customer records, routes, contract, migration and architecture tests; agent bell tests (Windows and macOS vetted);
+console page tests. Not run on real speakers (D-175). Not accepted.
+
 **2026-12-27, signed device tasks (map 11, D-256).** The PO's list "Kompyuterlarni boshqarish imkoniyatlari" compared
 with the map: items 1 to 8 (software install and removal, allow and block lists, distribution, screen viewing, remote
 control, assistance, file transfer) are held by D-18 (`OPEN`), D-168, D-166, D-202 and D-203; asked the PO. Item 9

@@ -922,7 +922,8 @@ paths:
         outsideLessons (a key of ruleSets or null), lessons (weekday 1 = Monday, start, end as HH:MM, ruleSet),
         ruleSets ("<set id>/<version>" to name, mode, domains, pages, and appMode and apps when the set has program
         rules, D-257, and categories when it blocks site categories, D-263), categoryLists (for every named category
-        that has a list: sha256 and count, to fetch from /agent/v1/site-categories/{id}; absent otherwise), checksum (SHA-256 hex of the same document
+        that has a list: sha256 and count, to fetch from /agent/v1/site-categories/{id}; absent otherwise), bell (only on a
+        Smart Bell computer, D-275: sound and times, each weekday, at as HH:MM and kind start, end or warning), checksum (SHA-256 hex of the same document
         without checksum and issuedAt) and issuedAt. The agent refuses a document with another signature or older
         than the one it applied. Polled with If-None-Match "<checksum>"; 304 while nothing changed. 503
         rules_unavailable while the server has no signing key (classguard.rules.signing-key-file). 409
@@ -7565,6 +7566,64 @@ paths:
         '409': {$ref: '#/components/responses/Error'}
         '422': {$ref: '#/components/responses/Error'}
         '503': {$ref: '#/components/responses/Error'}
+  /api/v1/bell-settings:
+    get:
+      tags: [policies]
+      operationId: getBellSettings
+      summary: Smart Bell of the AI Smart Classroom (D-275)
+      description: >-
+        Whether the chosen computers ring at the start and end of their room's lessons, with an optional warning
+        before the end, and which computers ring. A bell computer gets the ring times in its signed rules (bell) and
+        plays the sound itself. Off until changed; revision 0 while never changed.
+      security:
+        - userSession: []
+      responses:
+        '200':
+          description: The bell.
+          content:
+            application/json:
+              schema: {$ref: '#/components/schemas/BellSettings'}
+        '401': {$ref: '#/components/responses/Error'}
+        '403': {$ref: '#/components/responses/Error'}
+        '503': {$ref: '#/components/responses/Error'}
+    put:
+      tags: [policies]
+      operationId: changeBellSettings
+      summary: Change the Smart Bell and its computers (whole organization, with the revision read)
+      security:
+        - userSession: []
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              type: object
+              additionalProperties: false
+              required: [enabled, atStart, atEnd, warningMinutes, sound, deviceIds, revision]
+              properties:
+                enabled: {type: boolean}
+                atStart: {type: boolean}
+                atEnd: {type: boolean}
+                warningMinutes: {type: integer, minimum: 0, maximum: 15}
+                sound: {type: string, enum: [chime, bell, beep]}
+                deviceIds:
+                  type: array
+                  maxItems: 200
+                  uniqueItems: true
+                  items: {type: string, format: uuid}
+                revision: {type: integer, format: int64, minimum: 0}
+      responses:
+        '200':
+          description: The bell as stored; recorded as bell.changed.
+          content:
+            application/json:
+              schema: {$ref: '#/components/schemas/BellSettings'}
+        '400': {$ref: '#/components/responses/Error'}
+        '401': {$ref: '#/components/responses/Error'}
+        '403': {$ref: '#/components/responses/Error'}
+        '409': {$ref: '#/components/responses/Error'}
+        '422': {$ref: '#/components/responses/Error'}
+        '503': {$ref: '#/components/responses/Error'}
   /api/v1/web-blocks:
     get:
       tags: [policies]
@@ -10128,6 +10187,30 @@ components:
       required: [dnsFilter, revision, changedAt, changedByName]
       properties:
         dnsFilter: {type: boolean}
+        revision: {type: integer, format: int64, minimum: 0}
+        changedAt: {type: [string, 'null'], format: date-time}
+        changedByName: {type: [string, 'null']}
+    BellSettings:
+      type: object
+      additionalProperties: false
+      required: [enabled, atStart, atEnd, warningMinutes, sound, devices, revision, changedAt, changedByName]
+      properties:
+        enabled: {type: boolean}
+        atStart: {type: boolean}
+        atEnd: {type: boolean}
+        warningMinutes: {type: integer, minimum: 0, maximum: 15}
+        sound: {type: string, enum: [chime, bell, beep]}
+        devices:
+          type: array
+          items:
+            type: object
+            additionalProperties: false
+            required: [id, name, roomId, roomName]
+            properties:
+              id: {type: string, format: uuid}
+              name: {type: string}
+              roomId: {type: [string, 'null'], format: uuid}
+              roomName: {type: [string, 'null']}
         revision: {type: integer, format: int64, minimum: 0}
         changedAt: {type: [string, 'null'], format: date-time}
         changedByName: {type: [string, 'null']}

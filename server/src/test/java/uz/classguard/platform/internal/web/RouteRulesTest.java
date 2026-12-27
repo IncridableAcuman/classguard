@@ -368,6 +368,8 @@ class RouteRulesTest {
             Map.entry("PUT /agent/v1/web-blocks", "DEVICE_KEY"),
             Map.entry("GET /api/v1/web-filter-settings", "policy.read"),
             Map.entry("PUT /api/v1/web-filter-settings", "policy.manage+W"),
+            Map.entry("GET /api/v1/bell-settings", "policy.read"),
+            Map.entry("PUT /api/v1/bell-settings", "policy.manage+W"),
             Map.entry("GET /api/v1/web-blocks", "policy.read"),
             // Map section 10 (D-205 to D-208): metrics of a device and the monitoring view.
             Map.entry("GET /api/v1/devices/{id}/metrics", "device.read"),

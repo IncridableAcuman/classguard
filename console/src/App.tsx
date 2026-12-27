@@ -30,6 +30,7 @@ import { ServerLogPage } from './pages/ServerLogPage';
 import { ServerSettingsPage } from './pages/ServerSettingsPage';
 import { SiteRulesPage } from './pages/SiteRulesPage';
 import { SiteCategoryListsPage } from './pages/SiteCategoryListsPage';
+import { SmartBellPage } from './pages/SmartBellPage';
 import { SoftwarePage } from './pages/SoftwarePage';
 import { FilesPage } from './pages/FilesPage';
 import { ScreenSessionPage } from './pages/ScreenSessionPage';
@@ -105,6 +106,7 @@ export function AppRoutes() {
         <Route path="/organizations" element={<RequireAuth permission="org.manage"><OrganizationsPage /></RequireAuth>} />
         <Route path="/backup" element={<RequireAuth permission="service.view"><BackupPage /></RequireAuth>} />
         <Route path="/agent-releases" element={<RequireAuth permission="release.manage"><AgentReleasesPage /></RequireAuth>} />
+        <Route path="/smart-bell" element={<RequireAuth permission="policy.read"><SmartBellPage /></RequireAuth>} />
         <Route path="/site-category-lists" element={<RequireAuth permission="release.manage"><SiteCategoryListsPage /></RequireAuth>} />
         <Route path="/operations" element={<RequireAuth permission="service.view"><OperationsPage /></RequireAuth>} />
         <Route path="/operations/log" element={<RequireAuth permission="service.view"><ServerLogPage /></RequireAuth>} />

@@ -421,6 +421,11 @@ public class EffectiveRules implements uz.classguard.device.api.RulesChecksum {
         if (WebBlocks.dnsFilter(s)) {
             content.put("dnsFilter", true);
         }
+        // D-275: a bell computer gets the ring times of its room; only written when it rings.
+        Map<String, Object> bell = SmartBell.content(s, placement.device(), placement.room());
+        if (bell != null) {
+            content.put("bell", bell);
+        }
         return content;
     }
 

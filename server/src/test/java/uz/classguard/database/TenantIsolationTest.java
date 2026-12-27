@@ -113,7 +113,13 @@ class TenantIsolationTest {
                     + " SELECT " + id + ", d.id, now(), 80 FROM app.device d WHERE d.organization_id = " + id + ";"
                     + " INSERT INTO app.device_disk_health (organization_id, device_id, position, name, status)"
                     + " SELECT " + id + ", d.id, 0, 'disk 0', 'ok' FROM app.device d WHERE d.organization_id = " + id
-                    + ";");
+                    + ";"
+                    // Smart Bell (0080, D-275): the setting and the seed device as a bell computer.
+                    + " INSERT INTO app.bell_setting (organization_id, enabled, at_start, at_end, warning_minutes, sound,"
+                    + " changed_at, changed_by_name, revision) VALUES (" + id + ", true, true, true, 5, 'bell', now(),"
+                    + " 'X', 1);"
+                    + " INSERT INTO app.bell_device (organization_id, device_id, added_at)"
+                    + " SELECT " + id + ", d.id, now() FROM app.device d WHERE d.organization_id = " + id + ";");
             // Alerts (0040, map section 12): an open alert of the seed device, the kinds and a user's muted kinds.
             sql("INSERT INTO app.device_alert (organization_id, id, device_id, kind, level, opened_at, seen_at)"
                     + " SELECT " + id + ", gen_random_uuid(), d.id, 'disk_low', 'warning', now(), now()"

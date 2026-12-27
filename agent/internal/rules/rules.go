@@ -103,8 +103,31 @@ type Document struct {
 	DNSFilter bool `json:"dnsFilter"`
 	// CategoryLists are the lists of the categories the rule sets name, to download (map 8.6, D-263).
 	CategoryLists map[string]CategoryList `json:"categoryLists,omitempty"`
+	// Bell are the ring times of a bell computer (D-275); absent on other computers and from older servers.
+	Bell *Bell `json:"bell,omitempty"`
 
 	location *time.Location
+}
+
+// Bell is the Smart Bell of a computer that rings (D-275).
+type Bell struct {
+	Sound string     `json:"sound"`
+	Times []RingTime `json:"times"`
+}
+
+// RingTime is one ring: weekday 1 = Monday, At as HH:MM in the rules' time zone, Kind start, end or warning.
+type RingTime struct {
+	Weekday int    `json:"weekday"`
+	At      string `json:"at"`
+	Kind    string `json:"kind"`
+}
+
+// Local is now in the rules' time zone (the computer's own zone before the document was checked).
+func (d *Document) Local(now time.Time) time.Time {
+	if d.location == nil {
+		return now
+	}
+	return now.In(d.location)
 }
 
 // ErrSignature means that the document is not signed by a key this installation trusts.

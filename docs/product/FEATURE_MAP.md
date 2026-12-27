@@ -474,3 +474,18 @@ from the development sessions (no `gh`), so no CI run is known to have passed.
 | 21.13 | Disaster recovery testing | 🟢 | `dr-drill.sh`: data folder lost, restored with the offline key, nothing lost (106 of 106 writes), 12 s |
 | 21.14 | CI/CD automation | 🟡 | CI on every push to main and every pull request: server, console, Go, Windows agent build, scans, QA stack job. Missing: no run seen passing; no automatic deployment |
 | 21.15 | Release management | 🟡 | `release.yml` on `vX.Y.Z` tags: all checks, draft release with SHA-256 sums; agent self-update with staged rollout (6.10, 6.11). Missing: no version tag yet, so it has never run |
+
+## 22. AI Smart Classroom
+
+Rooms, never people: devices analyse on site and send only results; no video, faces or names reach the server, and
+emotion detection is not built (D-276). Cameras and sensors connect through a room-device API (D-277, next).
+
+| # | Capability | Status | Notes |
+|---|---|---|---|
+| 22.1 | Classroom occupancy | 🔴 | Next: people count and occupancy per room from a camera's own counting, through the room-device API (D-277) |
+| 22.2 | Classroom activity analytics | 🔴 | Later: anonymous room-level activity only, never per pupil; no emotion detection (D-276) |
+| 22.3 | Classroom safety detection | 🔴 | Later: a fall or unusual event as the camera reports it (kind and time), as an alert |
+| 22.4 | Entry and exit analytics | 🔴 | Next: entries and exits per room and day from a counter, through the room-device API (D-277) |
+| 22.5 | Classroom environment | 🔴 | Next: temperature, humidity, CO2 and light from sensors, alerts above limits (D-277) |
+| 22.6 | Smart Bell | 🟡 | Ring at lesson start, end and a warning before the end from the room timetables; chosen computers play one of three sounds (D-275, not accepted). Missing: not run on real speakers; no bell hardware or relay |
+| 22.7 | Smart Energy | 🔴 | Later: lights, air conditioning and devices off in empty rooms, from occupancy and a relay (D-277) |

@@ -38,6 +38,7 @@ import {
   Monitor,
   TriangleAlert,
   PackageSearch,
+  BellRing,
   Moon,
   ScrollText,
   Sun,
@@ -107,6 +108,11 @@ const SECTIONS: { title: string; items: Item[] }[] = [
       { to: '/unwanted-software', label: L('Unwanted software'), icon: PackageSearch, permission: 'device.read',
         feature: 'unwanted_software' },
     ],
+  },
+  {
+    // AI Smart Classroom (D-275, D-276): rooms, never people.
+    title: L('Smart classroom'),
+    items: [{ to: '/smart-bell', label: L('Smart bell'), icon: BellRing, permission: 'policy.read' }],
   },
   {
     title: L('Setup'),

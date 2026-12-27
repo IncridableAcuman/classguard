@@ -1,0 +1,71 @@
+import type { Part } from '../types';
+
+/** Smart Bell of the AI Smart Classroom (D-275). */
+const part: Part = {
+  uz: {
+    'Smart classroom': 'Aqlli sinfxona',
+    'Smart bell': "Aqlli qo'ng'iroq",
+    'Chime (three notes)': "Jarang (uch nota)",
+    'School bell': "Maktab qo'ng'irog'i",
+    'Three short beeps': 'Uchta qisqa signal',
+    'Chosen computers ring at the start and end of each lesson of their room’s timetable. A teacher’s computer or a corridor computer with speakers works well.':
+      "Tanlangan kompyuterlar o'z xonasi dars jadvalidagi har bir dars boshida va oxirida qo'ng'iroq chaladi. O'qituvchi kompyuteri yoki karnaylari bor yo'lak kompyuteri mos keladi.",
+    'Loading the bell': "Qo'ng'iroq yuklanmoqda",
+    'Bell saved. The computers take it with their next rules.': "Qo'ng'iroq saqlandi. Kompyuterlar uni keyingi qoidalar bilan oladi.",
+    'Someone else changed the bell. Reload the page.': "Qo'ng'iroqni boshqa kishi o'zgartirdi. Sahifani qayta yuklang.",
+    'Only an administrator of the whole organization can change the bell.': "Qo'ng'iroqni faqat butun tashkilot administratori o'zgartira oladi.",
+    'One of the computers no longer exists. Remove it and save again.': "Kompyuterlardan biri endi mavjud emas. Uni olib tashlab, qayta saqlang.",
+    'When to ring': 'Qachon chalinadi',
+    'Ring the bell by the timetable': "Dars jadvali bo'yicha qo'ng'iroq chalish",
+    'At the start of each lesson': 'Har bir dars boshida',
+    'At the end of each lesson': 'Har bir dars oxirida',
+    'Warning before the end': 'Tugashidan oldin ogohlantirish',
+    'No warning': "Ogohlantirishsiz",
+    '{count} min before': '{count} daqiqa oldin',
+    'Sound': 'Ovoz',
+    'When one lesson ends as the next begins, only the start rings. Times come from each room’s timetable, in the organization’s time zone.':
+      "Bir dars tugashi bilan keyingisi boshlansa, faqat boshlanish qo'ng'irog'i chalinadi. Vaqtlar har bir xonaning dars jadvalidan, tashkilot vaqt zonasida olinadi.",
+    'Computers that ring': "Qo'ng'iroq chaladigan kompyuterlar",
+    'No computer rings yet. Add one below.': "Hozircha hech bir kompyuter qo'ng'iroq chalmaydi. Quyida qo'shing.",
+    'not in a room, so it has no timetable': "xonaga biriktirilmagan, shuning uchun dars jadvali yo'q",
+    'Find a computer': 'Kompyuterni topish',
+    'Computer name': 'Kompyuter nomi',
+    'Find': 'Topish',
+    'No other computer matches.': 'Boshqa mos kompyuter yo\'q.',
+    'Add {name}': "{name} ni qo'shish",
+  },
+  ru: {
+    'Smart classroom': 'Умный класс',
+    'Smart bell': 'Умный звонок',
+    'Chime (three notes)': 'Мелодия (три ноты)',
+    'School bell': 'Школьный звонок',
+    'Three short beeps': 'Три коротких сигнала',
+    'Chosen computers ring at the start and end of each lesson of their room’s timetable. A teacher’s computer or a corridor computer with speakers works well.':
+      'Выбранные компьютеры звонят в начале и в конце каждого урока по расписанию своего кабинета. Подойдёт компьютер учителя или компьютер в коридоре с колонками.',
+    'Loading the bell': 'Загрузка звонка',
+    'Bell saved. The computers take it with their next rules.': 'Звонок сохранён. Компьютеры получат его со следующими правилами.',
+    'Someone else changed the bell. Reload the page.': 'Звонок изменил кто-то другой. Обновите страницу.',
+    'Only an administrator of the whole organization can change the bell.': 'Изменять звонок может только администратор всей организации.',
+    'One of the computers no longer exists. Remove it and save again.': 'Одного из компьютеров больше нет. Уберите его и сохраните снова.',
+    'When to ring': 'Когда звонить',
+    'Ring the bell by the timetable': 'Звонить по расписанию',
+    'At the start of each lesson': 'В начале каждого урока',
+    'At the end of each lesson': 'В конце каждого урока',
+    'Warning before the end': 'Предупреждение до конца урока',
+    'No warning': 'Без предупреждения',
+    '{count} min before': ['за {count} минуту', 'за {count} минуты', 'за {count} минут'],
+    'Sound': 'Звук',
+    'When one lesson ends as the next begins, only the start rings. Times come from each room’s timetable, in the organization’s time zone.':
+      'Если один урок заканчивается, когда начинается следующий, звенит только начало. Время берётся из расписания каждого кабинета, в часовом поясе организации.',
+    'Computers that ring': 'Компьютеры, которые звонят',
+    'No computer rings yet. Add one below.': 'Пока ни один компьютер не звонит. Добавьте ниже.',
+    'not in a room, so it has no timetable': 'не в кабинете, поэтому без расписания',
+    'Find a computer': 'Найти компьютер',
+    'Computer name': 'Имя компьютера',
+    'Find': 'Найти',
+    'No other computer matches.': 'Других подходящих компьютеров нет.',
+    'Add {name}': 'Добавить {name}',
+  },
+};
+
+export default part;

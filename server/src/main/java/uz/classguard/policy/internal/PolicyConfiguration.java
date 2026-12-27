@@ -67,6 +67,12 @@ class PolicyConfiguration {
         return new WebBlocks(storage, agents, audit, storageState, Clock.systemUTC());
     }
 
+    /** Smart Bell of the AI Smart Classroom (D-275). */
+    @Bean
+    SmartBell smartBell(Storage storage, AuditLog audit, AuditStorageState storageState) {
+        return new SmartBell(storage, audit, storageState, Clock.systemUTC());
+    }
+
     /** The policy side of the group routes (FR-DEV-007): device defines the interface, policy implements it. */
     @Bean
     uz.classguard.device.api.GroupPolicies groupPolicies(AuditLog audit) {

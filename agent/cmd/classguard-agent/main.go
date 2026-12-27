@@ -37,6 +37,7 @@ import (
 	"uz.classguard/agent/internal/apply"
 	"uz.classguard/agent/internal/apps"
 	"uz.classguard/agent/internal/beat"
+	"uz.classguard/agent/internal/bell"
 	"uz.classguard/agent/internal/client"
 	"uz.classguard/agent/internal/devicekey"
 	"uz.classguard/agent/internal/dnsfilter"
@@ -82,6 +83,9 @@ func main() {
 	case "screen-helper":
 		// D-270: started by the service in the signed-in user's session for a screen session with consent.
 		err = screen.RunHelper()
+	case "bell-helper":
+		// D-275: started by the service in the signed-in user's session to play the Smart Bell.
+		err = bell.RunHelper(os.Args[2:])
 	case "stop":
 		// Before a new version replaces the program (the MSI runs it).
 		err = winsvc.Stop()
@@ -377,6 +381,7 @@ type agent struct {
 	settings  *settings.Loop
 	dns       *dnsfilter.Loop
 	apps      *apps.Loop
+	bell      *bell.Loop
 	update    *update.Installer
 	restart   atomic.Bool
 	ctx       atomic.Value // context.Context of Run, for work started by the heartbeat answer
@@ -408,6 +413,9 @@ func (a *agent) Run(ctx context.Context) {
 	}
 	if a.apps != nil {
 		wg.Go(func() { a.apps.Run(ctx) })
+	}
+	if a.bell != nil {
+		wg.Go(func() { a.bell.Run(ctx) })
 	}
 	a.beat.Run(ctx)
 	wg.Wait()
@@ -488,6 +496,9 @@ func prepare(dir string, log *slog.Logger) (*agent, error) {
 			// Site categories (map 8.6, D-263): lists named in the signed rules, checked against their SHA-256.
 			Lists: &dnsfilter.Lists{Dir: filepath.Join(dir, "categories"), Fetch: c.SiteCategoryList,
 				Log: log.With("part", "dns")}}
+		// Smart Bell (D-275): rings at the times the signed rules give a bell computer.
+		a.bell = &bell.Loop{Current: func() *rules.Document { d, _ := current(); return d }, Play: bell.Play,
+			Log: log.With("part", "bell")}
 	}
 	// Remote actions of map section 11 (D-200, D-201): typed tasks only, never a free command.
 	a.tasks = &tasks.Loop{Source: c, Runner: &tasks.System{Server: s.Server, Address: s.Address, Version: Version,

@@ -93,6 +93,9 @@ class At107RightsListTest {
                         // Map 10.9 (0077, D-271): disk and battery health.
                         "app.device_health " + ORG,
                         "app.device_disk_health " + ORG,
+                        // Smart Bell (0080, D-275).
+                        "app.bell_setting " + ORG,
+                        "app.bell_device " + ORG,
                         "app.device_metric_hour " + ORG,
                         "app.device_group " + ORG,
                         "app.device_group_member " + ORG,
@@ -232,6 +235,8 @@ class At107RightsListTest {
                         "app.device_metric classguard_app DELETE,INSERT,SELECT",
                         "app.device_health classguard_app DELETE,INSERT,SELECT",
                         "app.device_disk_health classguard_app DELETE,INSERT,SELECT",
+                        "app.bell_setting classguard_app INSERT,SELECT",
+                        "app.bell_device classguard_app DELETE,INSERT,SELECT",
                         "app.device_metric_hour classguard_app DELETE,INSERT,SELECT",
                         "app.device_group classguard_app DELETE,INSERT,SELECT",
                         "app.branch classguard_app DELETE,INSERT,SELECT",
@@ -387,6 +392,8 @@ class At107RightsListTest {
                         "app.software_package classguard_app UPDATE archived_at,ready_at,sha256,state",
                         "app.software_package_part classguard_app UPDATE data",
                         "app.screen_session classguard_app UPDATE answered_at,end_reason,ended_at,inputs,state",
+                        "app.bell_setting classguard_app UPDATE at_end,at_start,changed_at,changed_by_name,enabled,"
+                                + "revision,sound,warning_minutes",
                         "app.device_rules_key classguard_app UPDATE key_ids,reported_at",
                         // Map section 12 (0040): alerts, organization kinds, muted kinds of a user.
                         "app.device_alert classguard_app UPDATE acknowledged_at,acknowledged_by_name,closed_at,"

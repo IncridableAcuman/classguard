@@ -264,7 +264,13 @@ class At019CustomerRecordsTest {
             // Map 11.7 (0076, D-270): a screen session.
             "INSERT INTO app.screen_session (organization_id, id, device_id, requested_by, requested_by_name, state,"
                     + " created_at) VALUES (?, gen_random_uuid(), gen_random_uuid(), gen_random_uuid(), 'U',"
-                    + " 'requested', " + NOW + ")");
+                    + " 'requested', " + NOW + ")",
+            // Smart Bell (0080, D-275).
+            "INSERT INTO app.bell_setting (organization_id, enabled, at_start, at_end, warning_minutes, sound,"
+                    + " changed_at, changed_by_name, revision) VALUES (?, true, true, true, 0, 'chime', " + NOW
+                    + ", 'X', 1)",
+            "INSERT INTO app.bell_device (organization_id, device_id, added_at) VALUES (?, gen_random_uuid(), " + NOW
+                    + ")");
 
     /** Platform tables: closed in an organization context (§3). */
     private static final List<String> PLATFORM_TABLES = List.of("app.operator_account", "app.operator_session",
@@ -358,7 +364,8 @@ class At019CustomerRecordsTest {
                 + " + (SELECT count(*) FROM app.group_site_rules) + (SELECT count(*) FROM app.device_site_rules)"
                 + " + (SELECT count(*) FROM app.device_setting_result)"
                 + " + (SELECT count(*) FROM app.web_filter_setting) + (SELECT count(*) FROM app.web_block_count)"
-                + " + (SELECT count(*) FROM app.device_health) + (SELECT count(*) FROM app.device_disk_health);"))
+                + " + (SELECT count(*) FROM app.device_health) + (SELECT count(*) FROM app.device_disk_health)"
+                + " + (SELECT count(*) FROM app.bell_setting) + (SELECT count(*) FROM app.bell_device);"))
                 .isEqualTo("0");
     }
 
