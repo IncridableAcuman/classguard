@@ -354,6 +354,10 @@ tasks.test {
     useJUnitPlatform()
     // One test process; no parallel tests (readiness plan §5).
     maxParallelForks = 1
+    // The whole suite runs in this one process, and the architecture tests keep the imported classes of the server
+    // for the whole run; above Gradle's default of 512 MB the suite ran out of heap (OutOfMemoryError in
+    // SignInConcurrencyTest) once the server grew past it on 2026-12-27 (map 21.14).
+    maxHeapSize = "1536m"
     systemProperty("junit.jupiter.execution.parallel.enabled", "false")
     // No helper container with the Docker socket (R-12); the tests remove their own containers.
     environment("TESTCONTAINERS_RYUK_DISABLED", "true")

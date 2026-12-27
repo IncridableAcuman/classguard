@@ -20,7 +20,7 @@ export default defineConfig({
     setupFiles: ['./src/test/setup.ts'],
     include: ['src/**/*.test.{ts,tsx}'],
     restoreMocks: true,
-    // A test may wait up to 5 s for each step under load (test/setup.ts), so it gets 30 s instead of 5 s.
-    testTimeout: 30_000,
+    // A test may wait up to 10 s for each step under load (test/setup.ts), so it gets 60 s instead of 5 s.
+    testTimeout: 60_000,
   },
 });

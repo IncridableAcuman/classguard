@@ -219,7 +219,7 @@ describe('policy details', () => {
     renderAt('/policies/p-1');
     const user = userEvent.setup();
     await user.click(await screen.findByRole('button', { name: 'Publish…' }));
-    const dialog = screen.getByRole('dialog', { name: 'Publish draft' });
+    const dialog = await screen.findByRole('dialog', { name: 'Publish draft' });
     expect(within(dialog).getByText(/can never be changed/)).toBeInTheDocument();
     expect(within(dialog).getByText(/not assigned, so no device is meant to receive it/)).toBeInTheDocument();
     await user.click(within(dialog).getByRole('button', { name: 'Publish version 1' }));
@@ -237,7 +237,7 @@ describe('policy details', () => {
     renderAt('/policies/p-1');
     const user = userEvent.setup();
     await user.click(await screen.findByRole('button', { name: 'Restore…' }));
-    const dialog = screen.getByRole('dialog', { name: 'Restore version 1' });
+    const dialog = await screen.findByRole('dialog', { name: 'Restore version 1' });
     expect(within(dialog).getByText(/Screen lock after 5 min/)).toBeInTheDocument();
     await user.click(within(dialog).getByRole('button', { name: 'Publish version 3' }));
     await waitFor(() => expect(server.callsTo('POST /api/v1/policies/p-1/versions')).toHaveLength(1));
@@ -256,7 +256,7 @@ describe('policy details', () => {
     renderAt('/policies/p-1');
     const user = userEvent.setup();
     await user.click(await screen.findByRole('button', { name: 'Change…' }));
-    const dialog = screen.getByRole('dialog', { name: 'Assign Lab policy' });
+    const dialog = await screen.findByRole('dialog', { name: 'Assign Lab policy' });
     await user.click(await within(dialog).findByRole('checkbox', { name: /Room 101/ }));
     expect(within(dialog).queryByRole('button', { name: 'Confirm assignment' })).not.toBeInTheDocument();
     await user.click(within(dialog).getByRole('button', { name: 'Preview' }));
@@ -284,7 +284,7 @@ describe('policy details', () => {
     renderAt('/policies/p-1');
     const user = userEvent.setup();
     await user.click(await screen.findByRole('button', { name: 'Change…' }));
-    const dialog = screen.getByRole('dialog', { name: 'Assign Lab policy' });
+    const dialog = await screen.findByRole('dialog', { name: 'Assign Lab policy' });
     await user.click(await within(dialog).findByRole('checkbox', { name: /Room 101/ }));
     await user.click(within(dialog).getByRole('button', { name: 'Preview' }));
     await user.click(await within(dialog).findByRole('button', { name: 'Confirm assignment' }));
@@ -311,7 +311,7 @@ describe('policy details', () => {
     renderAt('/policies/p-1');
     const user = userEvent.setup();
     await user.click(await screen.findByRole('button', { name: 'Change…' }));
-    const dialog = screen.getByRole('dialog', { name: 'Assign Lab policy' });
+    const dialog = await screen.findByRole('dialog', { name: 'Assign Lab policy' });
     await within(dialog).findByRole('checkbox', { name: /Room 101/ });
     await user.click(within(dialog).getByRole('button', { name: 'Preview' }));
     await user.click(await within(dialog).findByRole('button', { name: 'Confirm assignment' }));
@@ -323,7 +323,7 @@ describe('policy details', () => {
     renderAt('/policies/p-1');
     const user = userEvent.setup();
     await user.click(await screen.findByRole('button', { name: 'Archive…' }));
-    const dialog = screen.getByRole('dialog', { name: 'Archive policy' });
+    const dialog = await screen.findByRole('dialog', { name: 'Archive policy' });
     expect(within(dialog).getByText(/Remove all assignments before archiving/)).toBeInTheDocument();
     expect(within(dialog).getByRole('button', { name: 'Archive policy' })).toBeDisabled();
   });
