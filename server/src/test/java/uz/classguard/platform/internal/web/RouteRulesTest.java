@@ -186,6 +186,7 @@ class RouteRulesTest {
             Map.entry("GET /api/v1/devices", "device.read"),
             Map.entry("GET /api/v1/device-export", "data.export"),
             Map.entry("GET /api/v1/devices/{id}", "device.read"),
+            Map.entry("GET /api/v1/device-tags", "device.read"),
             Map.entry("GET /api/v1/devices/{id}/events", "device.read"),
             Map.entry("GET /api/v1/devices/{id}/inventory", "device.read"),
             Map.entry("GET /api/v1/devices/{id}/software", "device.read"),

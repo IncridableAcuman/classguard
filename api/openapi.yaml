@@ -2088,6 +2088,7 @@ paths:
         - {name: os, in: query, required: false, schema: {type: string, enum: [linux, windows, macos]}}
         - {name: groupId, in: query, required: false, schema: {type: string, format: uuid}}
         - {name: roomId, in: query, required: false, schema: {type: string, format: uuid}}
+        - {name: tag, in: query, required: false, schema: {type: string, maxLength: 30}, description: 'A device tag, exact match regardless of capital letters (D-248)'}
         - {name: sort, in: query, required: false, schema: {type: string, enum: [name, lastSeen]}}
         - {name: cursor, in: query, required: false, schema: {type: string}}
         - {name: limit, in: query, required: false, schema: {type: integer, minimum: 1, maximum: 200}}
@@ -2117,7 +2118,8 @@ paths:
       description: >-
         data.export and device.read. Same filters as the device list, without cursor and page size; the devices in the
         reader's reach, in the list's order, at most 50,000 (more: 422 export_too_large). UTF-8 with a byte order mark;
-        columns id, name, system, system_version, state, connection, last_seen, agent_version, ownership, branch, room.
+        columns id, name, system, system_version, state, connection, last_seen, agent_version, ownership, branch, room,
+        tags.
         No devices: the heading line only. Values that start like a formula get a leading apostrophe. Every export is
         recorded (device.exported with the filter and the number of rows).
       security:
@@ -2129,6 +2131,7 @@ paths:
         - {name: os, in: query, required: false, schema: {type: string, enum: [linux, windows, macos]}}
         - {name: groupId, in: query, required: false, schema: {type: string, format: uuid}}
         - {name: roomId, in: query, required: false, schema: {type: string, format: uuid}}
+        - {name: tag, in: query, required: false, schema: {type: string, maxLength: 30}, description: 'A device tag, exact match regardless of capital letters (D-248)'}
         - {name: sort, in: query, required: false, schema: {type: string, enum: [name, lastSeen]}}
       responses:
         '200':
@@ -2139,6 +2142,38 @@ paths:
         '401': {$ref: '#/components/responses/Error'}
         '403': {$ref: '#/components/responses/Error'}
         '422': {$ref: '#/components/responses/Error'}
+        '503': {$ref: '#/components/responses/Error'}
+  /api/v1/device-tags:
+    get:
+      tags: [devices]
+      operationId: listDeviceTags
+      summary: Tags of the devices in reach, for the tag filter (map 5.16, D-248)
+      description: >-
+        device.read. Tags of devices that are not retired, grouped regardless of capital letters, with the number of
+        devices that carry them, by name; at most 500. A limited reader (D-186) sees the tags of its reached devices.
+      security:
+        - userSession: []
+      responses:
+        '200':
+          description: The tags.
+          content:
+            application/json:
+              schema:
+                type: object
+                additionalProperties: false
+                required: [items]
+                properties:
+                  items:
+                    type: array
+                    items:
+                      type: object
+                      additionalProperties: false
+                      required: [tag, devices]
+                      properties:
+                        tag: {type: string}
+                        devices: {type: integer, minimum: 1}
+        '401': {$ref: '#/components/responses/Error'}
+        '403': {$ref: '#/components/responses/Error'}
         '503': {$ref: '#/components/responses/Error'}
   /api/v1/devices/{id}:
     get:
@@ -2163,7 +2198,12 @@ paths:
     patch:
       tags: [devices]
       operationId: changeDevice
-      summary: Ownership type (FR-DEV-006); only corporate is accepted
+      summary: Ownership type (FR-DEV-006; only corporate is accepted) or tags (map 5.16, D-248)
+      description: >-
+        device.manage, within the actor's scope. Either ownership or tags, with the device's revision (both: 422 on
+        tags). tags replaces the device's tags: at most 10, each 1 to 30 letters, digits, spaces, '-', '_' or '.',
+        starting with a letter or digit, no tag twice regardless of capital letters (otherwise 422, field tags); a
+        retired device answers 409 state_conflict. A change is a history entry and the record device.tags_changed.
       security:
         - userSession: []
       parameters:
@@ -2175,9 +2215,13 @@ paths:
             schema:
               type: object
               additionalProperties: false
-              required: [ownership, revision]
+              required: [revision]
               properties:
                 ownership: {type: string, enum: [corporate]}
+                tags:
+                  type: array
+                  maxItems: 10
+                  items: {type: string, minLength: 1, maxLength: 30}
                 revision: {type: integer, minimum: 1}
       responses:
         '200':
@@ -7372,7 +7416,7 @@ components:
     Device:
       type: object
       additionalProperties: false
-      required: [id, name, os, connection, stale, lastSeen, state, agentVersion]
+      required: [id, name, os, connection, stale, lastSeen, state, agentVersion, tags]
       properties:
         id: {type: string, format: uuid}
         name: {type: string}
@@ -7382,6 +7426,7 @@ components:
         lastSeen: {type: [string, 'null'], format: date-time}
         state: {type: string, enum: [pending, active, revoked, retired]}
         agentVersion: {type: [string, 'null']}
+        tags: {type: array, maxItems: 10, items: {type: string}, description: 'Map 5.16 (D-248)'}
     DeviceDetails:
       allOf:
         - $ref: '#/components/schemas/Device'

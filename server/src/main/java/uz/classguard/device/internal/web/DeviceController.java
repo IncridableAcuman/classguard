@@ -35,7 +35,8 @@ class DeviceController {
     record ReasonBody(String reason) {
     }
 
-    record ChangeBody(String ownership, Long revision) {
+    /** Either {@code ownership} or {@code tags} (map 5.16, D-248), with the device's revision. */
+    record ChangeBody(String ownership, java.util.List<String> tags, Long revision) {
     }
 
     private final DeviceDirectory directory;
@@ -54,6 +55,7 @@ class DeviceController {
             @RequestParam(name = "os", required = false) String os,
             @RequestParam(name = "groupId", required = false) String groupId,
             @RequestParam(name = "roomId", required = false) String roomId,
+            @RequestParam(name = "tag", required = false) String tag,
             @RequestParam(name = "sort", required = false) String sort,
             @RequestParam(name = "cursor", required = false) String cursor,
             @RequestParam(name = "limit", required = false) String limit) {
@@ -66,9 +68,20 @@ class DeviceController {
             return DeviceAnswers.invalid("roomId");
         }
         DeviceDirectory.Page<DeviceDirectory.Listed> page = directory.list(principal, new DeviceDirectory.Filter(
-                search, state, connection, os, group, room, sort, cursor, number(limit)));
+                search, state, connection, os, group, room, tag, sort, cursor, number(limit)));
         return ResponseEntity.ok(DeviceAnswers.page(page.items().stream().map(DeviceAnswers::listed).toList(),
                 page.nextCursor()));
+    }
+
+    /** Map 5.16 (D-248): the tags of the reached devices, for the tag filter. */
+    @GetMapping(path = "/api/v1/device-tags", produces = MediaType.APPLICATION_JSON_VALUE)
+    ResponseEntity<?> tags(@AuthenticationPrincipal ConsolePrincipal principal) {
+        return ResponseEntity.ok(Map.of("items", directory.tags(principal).stream().map(t -> {
+            Map<String, Object> item = new LinkedHashMap<>();
+            item.put("tag", t.tag());
+            item.put("devices", t.devices());
+            return item;
+        }).toList()));
     }
 
     @GetMapping(path = "/api/v1/devices/{id}", produces = MediaType.APPLICATION_JSON_VALUE)
@@ -115,8 +128,14 @@ class DeviceController {
         if (body == null) {
             return DeviceAnswers.malformed();
         }
-        DeviceLifecycle.Change result = lifecycle.changeOwnership(principal, device, body.ownership(),
-                body.revision(), RequestNumber.current(), request.getRemoteAddr());
+        if (body.tags() != null && body.ownership() != null) {
+            return DeviceAnswers.invalid("tags");
+        }
+        DeviceLifecycle.Change result = body.tags() != null
+                ? lifecycle.changeTags(principal, device, body.tags(), body.revision(), RequestNumber.current(),
+                        request.getRemoteAddr())
+                : lifecycle.changeOwnership(principal, device, body.ownership(), body.revision(),
+                        RequestNumber.current(), request.getRemoteAddr());
         if (result instanceof DeviceLifecycle.Change.Done) {
             return details(id, principal);
         }

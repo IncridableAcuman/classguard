@@ -27,7 +27,7 @@ public final class DeviceExport {
 
     /** Columns of the file, in order. */
     public static final List<String> COLUMNS = List.of("id", "name", "system", "system_version", "state",
-            "connection", "last_seen", "agent_version", "ownership", "branch", "room");
+            "connection", "last_seen", "agent_version", "ownership", "branch", "room", "tags");
 
     /** At most this many devices are written; more is refused, so a file is never silently cut short. */
     public static final int MAX_DEVICES = 50_000;
@@ -57,7 +57,7 @@ public final class DeviceExport {
             String cursor = null;
             do {
                 DeviceDirectory.Query q = DeviceDirectory.query(new Filter(filter.search(), filter.state(),
-                        filter.connection(), filter.os(), filter.groupId(), filter.roomId(), filter.sort(), cursor,
+                        filter.connection(), filter.os(), filter.groupId(), filter.roomId(), filter.tag(), filter.sort(), cursor,
                         DeviceDirectory.MAX_PAGE), now, reader);
                 List<Row> found = s.query(q.sql(), q.values().toArray());
                 List<Row> page = found.subList(0, Math.min(q.size(), found.size()));
@@ -77,6 +77,7 @@ public final class DeviceExport {
             put(details, "os", filter.os());
             put(details, "group_id", filter.groupId() == null ? null : filter.groupId().toString());
             put(details, "room_id", filter.roomId() == null ? null : filter.roomId().toString());
+            put(details, "tag", filter.tag());
             audit.recordInOrganization(s, new AuditRecord(requestId, ActorKind.USER, reader.actor(),
                     reader.actorName(), address, "device.exported", AuditResult.SUCCESS, "device", null, null,
                     details));
@@ -102,6 +103,7 @@ public final class DeviceExport {
         row.add(r.getString("ownership"));
         row.add(place.map(p -> p.getString("branch")).orElse(null));
         row.add(place.map(p -> p.getString("room")).orElse(null));
+        row.add(d.tags().isEmpty() ? null : String.join(", ", d.tags()));
         return row;
     }
 

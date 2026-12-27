@@ -90,6 +90,7 @@ public final class DeviceReports {
                     + " (d.last_seen_at IS NOT NULL AND d.last_seen_at > now() - interval '90 seconds') AS online,"
                     + " b.name AS branch, rm.name AS room, i.manufacturer, i.model, i.serial_number, i.system_name,"
                     + " i.system_version, i.disk_bytes, i.disk_free_bytes, i.software_count,"
+                    + " array_to_string(d.tags, ', ') AS tag_list,"
                     + " (SELECT count(*) FROM app.device_alert a WHERE a.device_id = d.id AND a.closed_at IS NULL)"
                     + " AS alerts FROM app.device d"
                     + " LEFT JOIN app.room_device m ON m.organization_id = d.organization_id AND m.device_id = d.id"
@@ -113,7 +114,9 @@ public final class DeviceReports {
                         disk == null || free == null || disk == 0 ? null : Long.toString(Math.round(free * 100.0 / disk)),
                         r.getLong("software_count") == null ? null : r.getLong("software_count").toString(),
                         r.getLong("alerts").toString(), Boolean.TRUE.equals(r.getBoolean("suspected_copy"))
-                                ? ServerText.of(language, "yes") : ServerText.of(language, "no")));
+                                ? ServerText.of(language, "yes") : ServerText.of(language, "no"),
+                        r.getString("tag_list") == null || r.getString("tag_list").isEmpty() ? null
+                                : r.getString("tag_list")));
             }
             return List.of(new Section(ServerText.of(language, "Devices"), List.of(ServerText.of(language, "Name"),
                     ServerText.of(language, "Operating system"), ServerText.of(language, "State"),
@@ -123,7 +126,7 @@ public final class DeviceReports {
                     ServerText.of(language, "Model"), ServerText.of(language, "Serial number"),
                     ServerText.of(language, "System"), ServerText.of(language, "Free disk %"),
                     ServerText.of(language, "Programs"), ServerText.of(language, "Open alerts"),
-                    ServerText.of(language, "Suspected copy")), rows));
+                    ServerText.of(language, "Suspected copy"), ServerText.of(language, "Tags")), rows));
         }
     }
 

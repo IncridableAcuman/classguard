@@ -124,7 +124,7 @@ ClassGuard'ning asosiy modullaridan biri.
 | 5.13 | Hardware information | 🟢 | Manufacturer, model, serial number, processor, memory, system disk; unknown values with their reason (FR-INV-001) |
 | 5.14 | Operating system information | 🟢 | System and architecture; protection state and missing system updates (D-239) |
 | 5.15 | Device groups | 🟢 | Groups page and group page; adding a computer shows the affected policies first (FR-DEV-007) |
-| 5.16 | Device tags | 🔴 | Not built; no decision yet |
+| 5.16 | Device tags | 🟢 | Up to 10 tags per computer, set with `device.manage` on the device page; tag filter and tags on the Devices page, in its CSV export and in the Devices report (D-248, change file 0064, not accepted) |
 | 5.17 | Device search and filtering | 🟢 | Devices page: search, filters and sort on the server, kept in the address; CSV export |
 | 5.18 | Device history | 🟢 | Device page: history newest first, type filter; who acted from the audit log with `audit.read` |
 | 5.19 | Device replacement | 🟢 | Re-enrollment gets a new identity and a link to the earlier record (hint); a key replaced by a renewal and used again within 90 days marks a suspected copy (FR-DEV-003/4, change file 0063, not accepted) |

@@ -44,6 +44,7 @@ class DeviceExportController {
             @RequestParam(name = "os", required = false) String os,
             @RequestParam(name = "groupId", required = false) String groupId,
             @RequestParam(name = "roomId", required = false) String roomId,
+            @RequestParam(name = "tag", required = false) String tag,
             @RequestParam(name = "sort", required = false) String sort,
             HttpServletRequest request) {
         UUID group = null;
@@ -54,8 +55,8 @@ class DeviceExportController {
         if (roomId != null && (room = DeviceAnswers.uuid(roomId)) == null) {
             return DeviceAnswers.invalid("roomId");
         }
-        DeviceDirectory.Filter filter = new DeviceDirectory.Filter(search, state, connection, os, group, room, sort,
-                null, null);
+        DeviceDirectory.Filter filter = new DeviceDirectory.Filter(search, state, connection, os, group, room, tag,
+                sort, null, null);
         try {
             return export.export(principal, filter, RequestNumber.current(), request.getRemoteAddr())
                     .<ResponseEntity<?>>map(t -> {

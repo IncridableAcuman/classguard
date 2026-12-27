@@ -171,4 +171,44 @@ describe('device list', () => {
     await screen.findByText(device().name);
     expect(screen.queryByRole('button', { name: 'Export CSV' })).not.toBeInTheDocument();
   });
+
+  it('filters by a tag of the server, shows tags on rows and keeps the tag in the address and the export (D-248)', async () => {
+    const server = fakeServer({
+      'GET /api/v1/me': { status: 200, body: me([...IT_ADMIN, 'data.export']) },
+      'GET /api/v1/groups': page([]),
+      'GET /api/v1/device-tags': { status: 200, body: { items: [{ tag: 'Physics', devices: 2 }, { tag: 'Projector', devices: 1 }] } },
+      'GET /api/v1/devices': page([device({ tags: ['Physics', 'Upstairs'] })]),
+      'GET /api/v1/device-export': { status: 200, body: 'id,name' },
+    });
+    URL.createObjectURL = vi.fn(() => 'blob:x');
+    URL.revokeObjectURL = vi.fn();
+    renderAt('/devices');
+    const user = userEvent.setup();
+    const tags = await screen.findByRole('list', { name: 'Tags' });
+    expect(within(tags).getAllByRole('listitem').map((x) => x.textContent)).toEqual(['Physics', 'Upstairs']);
+    await user.selectOptions(screen.getByLabelText('Tag'), 'Projector');
+    await waitFor(() => expect(server.callsTo('GET /api/v1/devices').at(-1)!.query.get('tag')).toBe('Projector'));
+    expect(screen.getByTestId('location')).toHaveTextContent('tag=Projector');
+    // A tag on a row filters by it.
+    await user.click(within(tags).getByRole('button', { name: 'Physics' }));
+    await waitFor(() => expect(server.callsTo('GET /api/v1/devices').at(-1)!.query.get('tag')).toBe('Physics'));
+    await user.click(screen.getByRole('button', { name: 'Export CSV' }));
+    await waitFor(() => expect(server.callsTo('GET /api/v1/device-export')).toHaveLength(1));
+    expect(server.callsTo('GET /api/v1/device-export')[0]!.query.get('tag')).toBe('Physics');
+    await user.click(screen.getByRole('button', { name: 'Clear filters' }));
+    await waitFor(() => expect(server.callsTo('GET /api/v1/devices').at(-1)!.query.get('tag')).toBeNull());
+  });
+
+  it('offers no tag filter when no reached device has a tag', async () => {
+    fakeServer({
+      'GET /api/v1/me': { status: 200, body: me() },
+      'GET /api/v1/groups': page([]),
+      'GET /api/v1/device-tags': { status: 200, body: { items: [] } },
+      'GET /api/v1/devices': page([device()]),
+    });
+    renderAt('/devices');
+    await screen.findByRole('link', { name: 'Lab-PC-01' });
+    expect(screen.queryByLabelText('Tag')).not.toBeInTheDocument();
+    expect(screen.queryByRole('list', { name: 'Tags' })).not.toBeInTheDocument();
+  });
 });

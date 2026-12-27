@@ -28,6 +28,7 @@ final class DeviceAnswers {
         item.put("lastSeen", time(d.lastSeen()));
         item.put("state", d.state());
         item.put("agentVersion", d.agentVersion());
+        item.put("tags", d.tags());
         return item;
     }
 

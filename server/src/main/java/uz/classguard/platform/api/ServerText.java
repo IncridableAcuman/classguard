@@ -273,6 +273,7 @@ public final class ServerText {
         text("Programs", "Dasturlar", "Программы");
         text("Open alerts", "Ochiq ogohlantirishlar", "Открытые оповещения");
         text("Suspected copy", "Nusxa gumoni", "Подозрение на копию");
+        text("Tags", "Teglar", "Теги");
         text("never connected", "hech qachon ulanmagan", "ни разу не подключался");
         text("online", "onlayn", "в сети");
         text("offline", "oflayn", "не в сети");

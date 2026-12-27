@@ -42,12 +42,18 @@ public class DeviceDirectory {
 
     public enum Sort { NAME, LAST_SEEN }
 
+    /** {@code tag}: a device tag, exact match regardless of capital letters (map 5.16, D-248). */
     public record Filter(String search, String state, String connection, String os, UUID groupId, UUID roomId,
-            String sort, String cursor, Integer limit) {
+            String tag, String sort, String cursor, Integer limit) {
+
+        public Filter(String search, String state, String connection, String os, UUID groupId, UUID roomId,
+                String sort, String cursor, Integer limit) {
+            this(search, state, connection, os, groupId, roomId, null, sort, cursor, limit);
+        }
 
         public Filter(String search, String state, String connection, String os, UUID groupId, String sort,
                 String cursor, Integer limit) {
-            this(search, state, connection, os, groupId, null, sort, cursor, limit);
+            this(search, state, connection, os, groupId, null, null, sort, cursor, limit);
         }
     }
 
@@ -55,8 +61,22 @@ public class DeviceDirectory {
     public record RoomRef(UUID id, String name, UUID branchId, String branchName) {
     }
 
+    /** {@code tags}: the device's tags in their stored order (map 5.16, D-248). */
     public record Listed(UUID id, String name, String os, String connection, boolean stale, Instant lastSeen,
-            String state, String agentVersion) {
+            String state, String agentVersion, List<String> tags) {
+
+        public Listed {
+            tags = tags == null ? List.of() : List.copyOf(tags);
+        }
+
+        public Listed(UUID id, String name, String os, String connection, boolean stale, Instant lastSeen,
+                String state, String agentVersion) {
+            this(id, name, os, connection, stale, lastSeen, state, agentVersion, List.of());
+        }
+    }
+
+    /** A tag used in the organization and how many reached devices carry it (D-248). */
+    public record TagUse(String tag, long devices) {
     }
 
     public record Page<T>(List<T> items, String nextCursor) {
@@ -113,7 +133,7 @@ public class DeviceDirectory {
 
     private static final String COLUMNS = "id, name, os, os_version, agent_version, state, ownership, created_at,"
             + " activated_at, revoked_at, retirement_requested_at, retired_at, removal_confirmed, last_seen_at,"
-            + " suspected_copy, earlier_device_id, revision";
+            + " suspected_copy, earlier_device_id, revision, array_to_string(tags, '|') AS tag_list";
 
     private final Storage storage;
     private final Clock clock;
@@ -137,6 +157,29 @@ public class DeviceDirectory {
             return new Page<>(List.copyOf(items), next);
         });
     }
+
+    /**
+     * The tags of the reached devices that are not retired, each with its number of devices, by name regardless of
+     * capital letters (D-248: the choices of the tag filter). At most {@value #MAX_TAG_USES}.
+     */
+    public List<TagUse> tags(ConsolePrincipal reader) {
+        OrganizationId organization = reader(reader);
+        return storage.inOrganization(organization, Access.READ_ONLY, s -> {
+            StringBuilder sql = new StringBuilder("SELECT min(t) AS tag, count(DISTINCT d.id) AS devices"
+                    + " FROM app.device d CROSS JOIN LATERAL unnest(d.tags) AS t WHERE d.state <> 'retired'");
+            List<Object> values = new ArrayList<>();
+            if (DeviceScope.limited(reader)) {
+                sql.append(DeviceScope.IN_REACH);
+                values.add(reader.actor());
+            }
+            sql.append(" GROUP BY lower(t) ORDER BY lower(t) LIMIT ").append(MAX_TAG_USES);
+            return s.query(sql.toString(), values.toArray()).stream()
+                    .map(r -> new TagUse(r.getString("tag"), r.getLong("devices"))).toList();
+        });
+    }
+
+    /** Most tags {@link #tags} returns. */
+    static final int MAX_TAG_USES = 500;
 
     public Optional<Details> details(ConsolePrincipal reader, UUID id) {
         OrganizationId organization = reader(reader);
@@ -316,6 +359,10 @@ public class DeviceDirectory {
                 case CHECKING -> sql.append(" AND false");
             }
         }
+        if (f.tag() != null) {
+            sql.append(" AND EXISTS (SELECT 1 FROM unnest(d.tags) AS t WHERE lower(t) = ?)");
+            values.add(DeviceTags.filter(f.tag()));
+        }
         if (f.groupId() != null) {
             sql.append(" AND EXISTS (SELECT 1 FROM app.device_group_member m WHERE m.organization_id ="
                     + " d.organization_id AND m.device_id = d.id AND m.group_id = ?)");
@@ -397,7 +444,7 @@ public class DeviceDirectory {
         Instant lastSeen = r.getInstant("last_seen_at");
         return new Listed(r.getUuid("id"), r.getString("name"), r.getString("os"),
                 Connection.of(lastSeen, now).code(), Connection.stale(lastSeen, r.getInstant("created_at"), now),
-                lastSeen, r.getString("state"), r.getString("agent_version"));
+                lastSeen, r.getString("state"), r.getString("agent_version"), DeviceTags.parse((String) r.values().get("tag_list")));
     }
 
     private static OrganizationId reader(ConsolePrincipal p) {

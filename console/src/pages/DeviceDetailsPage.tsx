@@ -14,9 +14,10 @@ import { DeviceHistory } from './DeviceHistory';
 import { AuditTrail } from '../components/AuditTrail';
 import { LifecycleDialog } from './LifecycleDialog';
 import { OwnershipDialog } from './OwnershipDialog';
+import { TagsDialog } from './TagsDialog';
 import { AddToGroupDialog } from './AddToGroupDialog';
 
-type Open = null | 'revoke' | 'retire' | 'ownership' | 'group';
+type Open = null | 'revoke' | 'retire' | 'ownership' | 'group' | 'tags';
 
 /** Device details (FR-ADM-002, GET /api/v1/devices/{id}). Buttons appear only with the permission (criterion 3). */
 import { EffectiveRulesSection } from './EffectiveRulesSection';
@@ -199,6 +200,26 @@ export function DeviceDetailsPage() {
         </Card>
         <Card>
           <CardHeader>
+            <h2>{t('Tags')}</h2>
+            {manage && d.state !== 'retired' && (
+              <Button variant="outline" size="sm" onClick={() => setOpen('tags')}>
+                {t('Edit tags…')}
+              </Button>
+            )}
+          </CardHeader>
+          {!d.tags || d.tags.length === 0 ? (
+            <p className="text-muted-foreground">{t('No tags.')}</p>
+          ) : (
+            <ul className="m-0 flex list-none flex-wrap gap-1.5 p-0" aria-label={t('Tags of {name}', { name: d.name })}>
+              {d.tags.map((tag) => (
+                <li key={tag}><Link to={`/devices?tag=${encodeURIComponent(tag)}`}><Badge>{tag}</Badge></Link></li>
+              ))}
+            </ul>
+          )}
+          <p className="text-muted-foreground text-xs">{t('Tags help find computers; they give no access and no rules.')}</p>
+        </Card>
+        <Card>
+          <CardHeader>
             <h2>{t('Groups')}</h2>
             {can('group.manage') && d.state !== 'revoked' && d.state !== 'retired' && (
               <Button variant="outline" size="sm" onClick={() => setOpen('group')}>
@@ -235,6 +256,9 @@ export function DeviceDetailsPage() {
       )}
       {open === 'ownership' && (
         <OwnershipDialog device={d} onClose={() => setOpen(null)} onDone={changed} onStale={changed} />
+      )}
+      {open === 'tags' && (
+        <TagsLoader device={d} onClose={() => setOpen(null)} onDone={changed} />
       )}
       {open === 'group' && <AddToGroupDialog device={d} onClose={() => setOpen(null)} onDone={changed} />}
     </section>
@@ -292,5 +316,14 @@ function CredentialCard({ credential }: { credential: Credential | null }) {
         <p className="text-muted-foreground">{t('No credential recorded.')}</p>
       )}
     </Card>
+  );
+}
+
+/** The tag editor with the organization's known tags as suggestions (D-248). */
+function TagsLoader({ device, onClose, onDone }: { device: DeviceDetails; onClose: () => void; onDone: () => void }) {
+  const known = useLoad((signal) => api.deviceTags(signal), []);
+  return (
+    <TagsDialog device={device} suggestions={(known.data?.items ?? []).map((x) => x.tag)} onClose={onClose}
+      onDone={onDone} onStale={onDone} />
   );
 }

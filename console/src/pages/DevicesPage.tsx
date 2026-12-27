@@ -11,6 +11,7 @@ import { ConnectionBadge, StateBadge } from '../components/Badges';
 import { Pager } from '../components/Pager';
 import { ago, dateTime, osLabel } from '../format';
 import { Alert } from '../components/ui/alert';
+import { Badge } from '../components/ui/badge';
 import { Button } from '../components/ui/button';
 import { Input } from '../components/ui/input';
 import { NativeSelect } from '../components/ui/native-select';
@@ -38,6 +39,7 @@ export function DevicesPage() {
     connection: (params.get('connection') as Connection | null) ?? undefined,
     os: (params.get('os') as Os | null) ?? undefined,
     groupId: params.get('groupId') ?? undefined,
+    tag: params.get('tag') ?? undefined,
     sort: params.get('sort') === 'lastSeen' ? 'lastSeen' : 'name',
   };
   const key = JSON.stringify(filter);
@@ -48,6 +50,8 @@ export function DevicesPage() {
   useEffect(() => setCursors([undefined]), [key]);
 
   const groups = useLoad((signal) => api.groups(undefined, signal), []);
+  // Map 5.16 (D-248): the tags of the reached devices are the choices of the tag filter.
+  const tags = useLoad((signal) => api.deviceTags(signal), []);
   const page = useLoad((signal) => api.devices({ ...filter, cursor, limit: PAGE_SIZE }, signal), [key, cursor]);
   // FR-ADM-001/3: the connection state shown is at most 30 seconds old while the page is open.
   useEvery(REFRESH_MS, page.reload);
@@ -70,14 +74,21 @@ export function DevicesPage() {
     setExportProblem(null);
     try {
       await download('/api/v1/device-export', { search: filter.search, state: filter.state, connection: filter.connection,
-        os: filter.os, groupId: filter.groupId, sort: filter.sort });
+        os: filter.os, groupId: filter.groupId, tag: filter.tag, sort: filter.sort });
     } catch (failure) {
       setExportProblem(describeError(failure));
     } finally {
       setExporting(false);
     }
   }
-  const filtered = !!(filter.search || filter.state || filter.connection || filter.os || filter.groupId);
+  const filtered = !!(filter.search || filter.state || filter.connection || filter.os || filter.groupId || filter.tag);
+  const tagChoices = tags.data?.items ?? [];
+  // A tag from the address that no reached device carries any more stays selectable, so the filter can be seen.
+  const tagOptions: [string, string][] = [['', t('Any tag')], ...tagChoices.map((x) => [x.tag, `${x.tag} (${x.devices})`] as [string, string])];
+  if (filter.tag && !tagChoices.some((x) => x.tag.toLowerCase() === filter.tag?.toLowerCase())) {
+    tagOptions.push([filter.tag, filter.tag]);
+  }
+  const tagValue = tagChoices.find((x) => x.tag.toLowerCase() === filter.tag?.toLowerCase())?.tag ?? filter.tag ?? '';
   const groupName = groups.data?.items.find((g) => g.id === filter.groupId)?.name;
 
   return (
@@ -121,6 +132,9 @@ export function DevicesPage() {
           options={[['', t('Any system')], ['linux', 'Linux'], ['windows', 'Windows'], ['macos', 'macOS']]} />
         <Select label={t('Group')} value={filter.groupId ?? ''} onChange={(v) => update('groupId', v)}
           options={[['', t('Any group')], ...(groups.data?.items ?? []).map((g) => [g.id, g.name] as [string, string])]} />
+        {(tagChoices.length > 0 || filter.tag) && (
+          <Select label={t('Tag')} value={tagValue} onChange={(v) => update('tag', v)} options={tagOptions} />
+        )}
         <Select label={t('Sort')} value={filter.sort ?? 'name'} onChange={(v) => update('sort', v === 'name' ? '' : v)}
           options={[['name', t('Name (A–Z)')], ['lastSeen', t('Last seen (newest)')]]} />
         <Button variant="ghost" aria-pressed={filter.state === 'pending'}
@@ -153,7 +167,7 @@ export function DevicesPage() {
       ) : page.error ? (
         <ErrorState message={describeError(page.error)} onRetry={page.reload} />
       ) : page.data && page.data.items.length === 0 ? (
-        filter.state === 'pending' && !filter.search && !filter.connection && !filter.os && !filter.groupId ? (
+        filter.state === 'pending' && !filter.search && !filter.connection && !filter.os && !filter.groupId && !filter.tag ? (
           <EmptyState title={t('No pending devices')}>
             {t('A device appears here as pending when an agent enrolls it with one of your enrollment tokens.')}
           </EmptyState>
@@ -182,6 +196,18 @@ export function DevicesPage() {
                 <TableRow key={d.id}>
                   <TableCell>
                     <Link to={`/devices/${d.id}`}>{d.name}</Link>
+                    {d.tags && d.tags.length > 0 && (
+                      <ul className="mt-1 flex flex-wrap gap-1" aria-label={t('Tags')}>
+                        {d.tags.map((tag) => (
+                          <li key={tag}>
+                            <button type="button" className="cursor-pointer" title={t('Show devices with this tag')}
+                              onClick={() => update('tag', tag)}>
+                              <Badge variant="outline">{tag}</Badge>
+                            </button>
+                          </li>
+                        ))}
+                      </ul>
+                    )}
                   </TableCell>
                   <TableCell><StateBadge state={d.state} /></TableCell>
                   <TableCell><ConnectionBadge connection={d.connection} stale={d.stale} /></TableCell>

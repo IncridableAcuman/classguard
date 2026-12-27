@@ -416,4 +416,49 @@ describe('device details', () => {
     expect(within(note).getByRole('link', { name: 'open the earlier record' })).toHaveAttribute('href', '/devices/d-0');
     expect(note).toHaveTextContent(/hint only/);
   });
+
+  it('edits the tags with suggestions, refuses a repeated tag and saves with the revision (D-248)', async () => {
+    const server = serve(details({ tags: ['Physics'] }), IT_ADMIN, {
+      'GET /api/v1/device-tags': { status: 200, body: { items: [{ tag: 'Physics', devices: 3 }, { tag: 'Projector', devices: 1 }] } },
+      'PATCH /api/v1/devices/d-1': { status: 200, body: details({ tags: ['Physics', 'Room 3'], revision: 4 }) },
+    });
+    renderAt('/devices/d-1');
+    const user = userEvent.setup();
+    const shown = await screen.findByRole('list', { name: 'Tags of Lab-PC-01' });
+    expect(within(shown).getByRole('link', { name: 'Physics' })).toHaveAttribute('href', '/devices?tag=Physics');
+    await user.click(screen.getByRole('button', { name: 'Edit tags…' }));
+    const dialog = await screen.findByRole('dialog', { name: 'Tags' });
+    const save = within(dialog).getByRole('button', { name: 'Save tags' });
+    expect(save).toBeDisabled();
+    await user.type(within(dialog).getByLabelText('New tag'), 'physics{Enter}');
+    expect(within(dialog).getByRole('alert')).toHaveTextContent('This computer already has this tag.');
+    await user.clear(within(dialog).getByLabelText('New tag'));
+    await user.type(within(dialog).getByLabelText('New tag'), '  Room   3 ');
+    await user.click(within(dialog).getByRole('button', { name: 'Add tag' }));
+    expect(within(dialog).getByText('2 of 10 tags')).toBeInTheDocument();
+    await user.click(save);
+    expect(await screen.findByText('Tags of Lab-PC-01 saved.')).toBeInTheDocument();
+    expect(server.callsTo('PATCH /api/v1/devices/d-1')[0]?.body).toEqual({ tags: ['Physics', 'Room 3'], revision: 3 });
+  });
+
+  it('removes a tag and saves the shorter list', async () => {
+    const server = serve(details({ tags: ['Physics', 'Old'] }), IT_ADMIN, {
+      'GET /api/v1/device-tags': { status: 200, body: { items: [] } },
+      'PATCH /api/v1/devices/d-1': { status: 200, body: details({ tags: ['Physics'], revision: 4 }) },
+    });
+    renderAt('/devices/d-1');
+    const user = userEvent.setup();
+    await user.click(await screen.findByRole('button', { name: 'Edit tags…' }));
+    const dialog = await screen.findByRole('dialog', { name: 'Tags' });
+    await user.click(within(dialog).getByRole('button', { name: 'Remove tag Old' }));
+    await user.click(within(dialog).getByRole('button', { name: 'Save tags' }));
+    await waitFor(() => expect(server.callsTo('PATCH /api/v1/devices/d-1')[0]?.body).toEqual({ tags: ['Physics'], revision: 3 }));
+  });
+
+  it('shows tags read-only to a Read-only Operator', async () => {
+    serve(details({ tags: ['Physics'] }), READ_ONLY);
+    renderAt('/devices/d-1');
+    await screen.findByRole('list', { name: 'Tags of Lab-PC-01' });
+    expect(screen.queryByRole('button', { name: 'Edit tags…' })).not.toBeInTheDocument();
+  });
 });

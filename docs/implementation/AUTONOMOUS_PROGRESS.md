@@ -1144,3 +1144,16 @@ device and hour). A restored server still holds the earlier key as not ended and
 DeviceCredentialRenewalDatabaseTest 5/5 (two new), DeviceHeartbeatDatabaseTest 8/8, MigrationProgramTest 8/8,
 AuditSchemaTest, ApplicationRoleSecurityTest 29/29, At107 (my entries; three failures from 0062 were reported to its
 session). Not tried with two real agents. Not accepted.
+
+### Device map 5.16: device tags (D-248, 2026-12-27)
+
+PO approved the proposed defaults on 2026-12-27 (D-248). Change file 0064: `app.device.tags text[]` (at most 10, total
+length 300; the server checks each tag: 1 to 30 letters, digits, space, `-`, `_`, `.`, no repeat regardless of capital
+letters, `DeviceTags`). `PATCH /api/v1/devices/{id}` takes `tags` (or `ownership`) with the revision, `device.manage`
+within scope; history `tags_changed`, audit `device.tags_changed`; a retired device answers 409. `GET /api/v1/devices`
+and the CSV export take `tag` (exact, regardless of capital letters); the list items carry `tags`; new
+`GET /api/v1/device-tags` (device.read, reached devices that are not retired, with counts). Devices report: Tags
+column. Console: tag filter (shown when tags exist) and clickable tags on the Devices page; Tags card and editor with
+suggestions on the device page. Not built: a tag filter per report (reports keep their period only, written in
+D-248). Tests: DeviceTagsTest 3/3, DeviceTagsDatabaseTest 3/3, device, database, contract and route tests (205),
+console 313/313. Not tried in a browser. Not accepted.

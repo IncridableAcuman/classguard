@@ -309,7 +309,7 @@ class At107RightsListTest {
                         "app.device classguard_app UPDATE activated_at,agent_version,applied_rules_at,"
                                 + "applied_rules_checksum,heartbeat_counter,heartbeat_start_id,last_seen_at,os_version,"
                                 + "ownership,removal_confirmed,retired_at,retirement_requested_at,revision,revoked_at,"
-                                + "session_account,session_account_admin,state,suspected_copy",
+                                + "session_account,session_account_admin,state,suspected_copy,tags",
                         "app.device_credential classguard_app UPDATE end_reason,ended_at,first_used_at",
                         // FR-INV-001 (0031): the latest inventory of a device.
                         "app.device_metric_hour classguard_app UPDATE cpu_count,cpu_max,cpu_sum,disk_total_bytes,"

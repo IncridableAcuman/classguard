@@ -3,6 +3,7 @@ package uz.classguard.device.internal;
 import java.time.Clock;
 import java.time.Instant;
 import java.time.temporal.ChronoUnit;
+import java.util.List;
 import java.util.Optional;
 import java.util.TreeMap;
 import java.util.UUID;
@@ -181,12 +182,54 @@ public class DeviceLifecycle {
         });
     }
 
+    /**
+     * Device map 5.16 (D-248): replaces the device's tags. Needs the device's revision; an unchanged list changes
+     * nothing. A history entry and the record {@code device.tags_changed}; a retired device is not changed.
+     */
+    public Change changeTags(ConsolePrincipal admin, UUID device, List<String> tags, Long revision,
+            String requestId, String address) {
+        OrganizationId organization = manager(admin);
+        List<String> wanted = DeviceTags.normalize(tags);
+        if (revision == null || revision < 1) {
+            throw new InvalidInput("revision");
+        }
+        storageState.refuseOrdinaryChange();
+        Instant now = now();
+        return storage.inOrganization(organization, Access.READ_WRITE, s -> {
+            Optional<Row> found = lock(s, admin, device);
+            if (found.isEmpty()) {
+                return new Change.NotFound();
+            }
+            Row d = found.get();
+            if (d.getLong("revision") != revision.longValue()) {
+                return new Change.OldRevision();
+            }
+            if ("retired".equals(d.getString("state"))) {
+                return new Change.StateConflict(d.getString("state"));
+            }
+            List<String> before = DeviceTags.parse(d.getString("tag_list"));
+            if (before.equals(wanted)) {
+                return new Change.Done(d.getString("state"), d.getInstant("retirement_requested_at"), revision);
+            }
+            changed(s.update("UPDATE app.device SET tags = string_to_array(?, '|'), revision = ? WHERE id = ?",
+                    DeviceTags.join(wanted), revision + 1, device));
+            event(s, organization, device, now, "tags_changed",
+                    wanted.isEmpty() ? "Tags removed." : "Tags: " + String.join(", ", wanted));
+            TreeMap<String, String> details = new TreeMap<>();
+            details.put("tags_before", DeviceTags.join(before));
+            details.put("tags_after", DeviceTags.join(wanted));
+            record(s, admin, requestId, address, "device.tags_changed", device, d.getString("name"), details);
+            return new Change.Done(d.getString("state"), d.getInstant("retirement_requested_at"), revision + 1);
+        });
+    }
+
     /** The device locked, or empty when it is unknown or out of the admin's reach (D-186). */
     private static Optional<Row> lock(StorageSession s, ConsolePrincipal admin, UUID device) {
         if (!DeviceScope.reaches(s, admin, device)) {
             return Optional.empty();
         }
-        return s.queryOne("SELECT name, state, ownership, retirement_requested_at, revision FROM app.device"
+        return s.queryOne("SELECT name, state, ownership, retirement_requested_at, revision,"
+                + " array_to_string(tags, '|') AS tag_list FROM app.device"
                 + " WHERE id = ? FOR UPDATE", device);
     }
 

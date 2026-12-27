@@ -103,6 +103,14 @@ export interface Device {
   lastSeen: string | null;
   state: DeviceState;
   agentVersion: string | null;
+  /** Map 5.16 (D-248); older servers may leave it out. */
+  tags?: string[];
+}
+
+/** A tag used on reached devices (D-248). */
+export interface DeviceTagUse {
+  tag: string;
+  devices: number;
 }
 
 export interface DeviceDetails extends Device {
@@ -507,6 +515,8 @@ export interface DeviceFilter {
   os?: Os | '';
   groupId?: string;
   roomId?: string;
+  /** Map 5.16 (D-248): exact tag, regardless of capital letters. */
+  tag?: string;
   sort?: 'name' | 'lastSeen';
   cursor?: string;
   limit?: number;

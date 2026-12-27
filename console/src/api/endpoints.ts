@@ -33,6 +33,7 @@ import type {
   DeviceInventory,
   DeviceSoftware,
   DeviceFilter,
+  DeviceTagUse,
   EnrollmentToken,
   EnrollmentTokenState,
   Group,
@@ -113,6 +114,15 @@ export const api = {
     request<Monitoring>('/api/v1/monitoring', { query: filter, signal }),
   deviceSoftware: (id: string, signal?: AbortSignal) =>
     request<{ software: DeviceSoftware | null }>(`/api/v1/devices/${encodeURIComponent(id)}/software`, { signal }),
+  /** Map 5.16 (D-248): the tags of the reached devices, for the tag filter. */
+  deviceTags: (signal?: AbortSignal) =>
+    request<{ items: DeviceTagUse[] }>('/api/v1/device-tags', { signal }),
+  /** Map 5.16 (D-248): replaces the device's tags (at most 10). */
+  changeDeviceTags: (id: string, tags: string[], revision: number) =>
+    request<DeviceDetails>(`/api/v1/devices/${encodeURIComponent(id)}`, {
+      method: 'PATCH',
+      body: { tags, revision },
+    }),
   changeOwnership: (id: string, ownership: 'corporate', revision: number) =>
     request<DeviceDetails>(`/api/v1/devices/${encodeURIComponent(id)}`, {
       method: 'PATCH',
