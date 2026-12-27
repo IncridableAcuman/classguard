@@ -41,9 +41,10 @@ class AgentRulesController {
 
     @GetMapping(path = "/agent/v1/rules", produces = MediaType.APPLICATION_JSON_VALUE)
     ResponseEntity<?> rules(@RequestHeader(name = "If-None-Match", required = false) String known,
+            @RequestHeader(name = "ClassGuard-Rules-Keys", required = false) String trustedKeys,
             HttpServletRequest request) {
         String checksum = known == null ? null : known.strip().replace("W/", "").replace("\"", "");
-        return switch (rules.deliver(request.getAttribute(DeviceKeys.CERTIFICATE_ATTRIBUTE), checksum)) {
+        return switch (rules.deliver(request.getAttribute(DeviceKeys.CERTIFICATE_ATTRIBUTE), checksum, trustedKeys)) {
             case EffectiveRules.Delivery.Signed s -> {
                 Map<String, Object> answer = new LinkedHashMap<>();
                 answer.put("format", EffectiveRules.FORMAT);

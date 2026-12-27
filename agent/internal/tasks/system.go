@@ -25,6 +25,8 @@ type System struct {
 	Version string
 	// Inventory sends the inventory report now (task kind inventory); nil fails such a task.
 	Inventory func(ctx context.Context) error
+	// LogDir holds agent.log (map 6.14, D-251): the command agent_log returns its last lines; empty fails it.
+	LogDir string
 	// run is replaced in tests.
 	run func(ctx context.Context, program string, args ...string) (string, error)
 }
@@ -53,6 +55,9 @@ func (s *System) Run(ctx context.Context, kind, command string) (string, error) 
 	case "command":
 		if command == "disk_space" {
 			return s.disks(ctx)
+		}
+		if command == "agent_log" {
+			return s.agentLog()
 		}
 		if command == "server_connection" {
 			out, ok := s.connection(ctx)

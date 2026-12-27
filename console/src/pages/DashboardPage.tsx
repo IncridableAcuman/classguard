@@ -1,5 +1,5 @@
 import { useEffect, useState } from 'react';
-import { Link } from 'react-router';
+import { Link, useSearchParams } from 'react-router';
 import { ChevronDown, ChevronUp, Download, Printer, Settings2 } from 'lucide-react';
 import { api } from '../api/endpoints';
 import { describeError, download } from '../api/client';
@@ -9,6 +9,7 @@ import { useEvery } from '../components/useEvery';
 import { ErrorState, Loading } from '../components/States';
 import { Card } from '../components/ui/card';
 import { Button } from '../components/ui/button';
+import { NativeSelect } from '../components/ui/native-select';
 import { PageHeader } from '../components/ui/page-header';
 import { useToast } from '../components/Toasts';
 import { LineChart } from '../components/LineChart';
@@ -53,7 +54,10 @@ const label = (k: string) => (LABEL[k] ? t(LABEL[k]) : k);
  */
 export function DashboardPage() {
   const toast = useToast();
-  const data = useLoad((signal) => api.dashboard(signal), []);
+  // Map 20.2 (D-250): one branch or room, kept in the address so the view can be shared and reloaded.
+  const [params, setParams] = useSearchParams();
+  const place: Place = { branchId: params.get('branchId') ?? undefined, roomId: params.get('roomId') ?? undefined };
+  const data = useLoad((signal) => api.dashboard(place, signal), [place.branchId, place.roomId]);
   const prefs = useLoad((signal) => api.dashboardWidgets(signal), []);
   useEvery(60_000, data.reload);
   const [editing, setEditing] = useState(false);
@@ -64,7 +68,7 @@ export function DashboardPage() {
 
   async function exportCsv(report: DashboardReport) {
     try {
-      await download('/api/v1/dashboard/export', { report, days: historyDays });
+      await download('/api/v1/dashboard/export', { report, days: historyDays, ...place });
     } catch (e) {
       toast('error', describeError(e));
     }
@@ -95,6 +99,14 @@ export function DashboardPage() {
             toast('success', t('Dashboard saved.'));
           }} />
       )}
+      {d && d.devices !== null && (
+        <PlacePicker place={place} onChange={(next) => {
+          const p = new URLSearchParams();
+          if (next.branchId) p.set('branchId', next.branchId);
+          if (next.roomId) p.set('roomId', next.roomId);
+          setParams(p);
+        }} />
+      )}
       {(data.loading && !d) || (prefs.loading && !prefs.data) ? (
         <Loading label={t('Loading dashboard')} />
       ) : data.error ? (
@@ -116,7 +128,7 @@ export function DashboardPage() {
                     </Button>
                   )}
                 </div>
-                <Widget kind={w} d={d} days={historyDays} onDays={setHistoryDays} />
+                <Widget kind={w} d={d} days={historyDays} onDays={setHistoryDays} place={place} />
               </Card>
             ))}
           </div>
@@ -139,14 +151,63 @@ function available(d: Dashboard, w: DashboardWidget): boolean {
   }
 }
 
-function Widget({ kind, d, days, onDays }: { kind: DashboardWidget; d: Dashboard; days: number; onDays: (n: number) => void }) {
+type Place = { branchId?: string; roomId?: string };
+
+/** A link into a list with the dashboard's place and the filter of the number (map 20.2, D-250). */
+function listLink(path: string, place: Place, filter: Record<string, string> = {}): string {
+  const q = new URLSearchParams();
+  if (place.roomId) q.set('roomId', place.roomId);
+  else if (place.branchId) q.set('branchId', place.branchId);
+  Object.entries(filter).forEach(([k, v]) => q.set(k, v));
+  const s = q.toString();
+  return s ? `${path}?${s}` : path;
+}
+
+/** Branch and room of the dashboard (map 20.2, D-250); the rooms follow the chosen branch. */
+function PlacePicker({ place, onChange }: { place: Place; onChange: (p: Place) => void }) {
+  const branches = useLoad((signal) => api.branches(signal), []);
+  const list = branches.data?.items ?? [];
+  if (list.length === 0) return null;
+  const branchOfRoom = list.find((b) => b.rooms.some((r) => r.id === place.roomId))?.id;
+  const branchId = place.branchId ?? branchOfRoom ?? '';
+  const rooms = list.filter((b) => !branchId || b.id === branchId).flatMap((b) => b.rooms);
+  return (
+    <Card className="mt-5 flex flex-wrap items-end gap-3 print:hidden" data-testid="dashboard-place">
+      <label className="flex flex-col gap-1.5 text-sm font-medium">
+        {t('Branch')}
+        <NativeSelect wrapClassName="min-w-56" value={branchId}
+          onChange={(e) => onChange({ branchId: e.target.value || undefined })}>
+          <option value="">{t('All branches')}</option>
+          {list.map((b) => <option key={b.id} value={b.id}>{b.name}</option>)}
+        </NativeSelect>
+      </label>
+      <label className="flex flex-col gap-1.5 text-sm font-medium">
+        {t('Room')}
+        <NativeSelect wrapClassName="min-w-56" value={place.roomId ?? ''}
+          onChange={(e) => onChange(e.target.value ? { roomId: e.target.value } : { branchId: branchId || undefined })}>
+          <option value="">{t('All rooms')}</option>
+          {rooms.map((r) => <option key={r.id} value={r.id}>{r.name}</option>)}
+        </NativeSelect>
+      </label>
+      {(place.branchId || place.roomId) && (
+        <p className="text-xs text-muted-foreground">
+          {t('Counted for the chosen place: computers, compliance and computers following rule sets. Rule sets, assignments and the history are those of the whole organization.')}
+        </p>
+      )}
+    </Card>
+  );
+}
+
+function Widget({ kind, d, days, onDays, place }: { kind: DashboardWidget; d: Dashboard; days: number; onDays: (n: number) => void; place: Place }) {
+  const dev = (filter: Record<string, string> = {}) => listLink('/devices', place, filter);
   switch (kind) {
     case 'devices': {
       const x = d.devices!;
       return (
         <>
-          <Tiles items={[[L('Computers'), x.total], [L('Active'), x.byState.active ?? 0], [L('Pending'), x.byState.pending ?? 0], [L('Revoked'), x.byState.revoked ?? 0]]} />
-          <Bars title={t('By system')} items={entries(x.byOs)} />
+          <Tiles items={[[L('Computers'), x.total, dev()], [L('Active'), x.byState.active ?? 0, dev({ state: 'active' })],
+            [L('Pending'), x.byState.pending ?? 0, dev({ state: 'pending' })], [L('Revoked'), x.byState.revoked ?? 0, dev({ state: 'revoked' })]]} />
+          <Bars title={t('By system')} items={entries(x.byOs)} link={(name) => dev({ os: name })} />
           <Bars title={t('By ownership')} items={entries(x.byOwnership)} />
           <Bars title={t('Agent versions')} items={x.agentVersions} />
         </>
@@ -156,7 +217,8 @@ function Widget({ kind, d, days, onDays }: { kind: DashboardWidget; d: Dashboard
       const x = d.connections!;
       return (
         <>
-          <Tiles items={[[L('Online'), x.online], [L('Offline'), x.offline], [L('Never connected'), x.neverConnected]]} />
+          <Tiles items={[[L('Online'), x.online, dev({ connection: 'online' })], [L('Offline'), x.offline, dev({ connection: 'offline' })],
+            [L('Never connected'), x.neverConnected, dev({ connection: 'never_connected' })]]} />
           <p className="mt-3 text-sm text-muted-foreground">
             {t('Seen in the last 24 hours:')} <strong className="text-foreground">{x.seenLast24Hours}</strong> · {t('in the last 7 days:')}{' '}
             <strong className="text-foreground">{x.seenLast7Days}</strong>. <Link to="/monitoring" className="print:hidden">{t('Open monitoring')}</Link>
@@ -168,7 +230,8 @@ function Widget({ kind, d, days, onDays }: { kind: DashboardWidget; d: Dashboard
       const x = d.security!;
       return (
         <>
-          <Tiles items={[[L('Critical alerts'), x.openCritical], [L('Warnings'), x.openWarning], [L('Suspected copies'), x.suspectedCopies], [L('With unwanted software'), x.devicesWithUnwanted]]} />
+          <Tiles items={[[L('Critical alerts'), x.openCritical, '/alerts'], [L('Warnings'), x.openWarning, '/alerts'],
+            [L('Suspected copies'), x.suspectedCopies], [L('With unwanted software'), x.devicesWithUnwanted, '/unwanted-software']]} />
           <Bars title={t('Open alerts by kind')} items={Object.entries(x.openAlertsByKind).map(([k, n]) => ({ name: alertText(k as never), devices: n }))} raw />
           <Bars title={t('Device key protection (active computers)')} items={entries(x.keyProtection)} />
           <p className="mt-3 text-sm text-muted-foreground">{t('Revoked in the last 30 days:')} <strong className="text-foreground">{x.revokedLast30Days}</strong></p>
@@ -179,7 +242,7 @@ function Widget({ kind, d, days, onDays }: { kind: DashboardWidget; d: Dashboard
       const x = d.applications!;
       return (
         <>
-          <Tiles items={[[L('Computers with inventory'), x.devicesWithInventory], [L('Different programs'), x.distinctPrograms], [L('Unwanted patterns'), x.unwantedPatterns], [L('With unwanted software'), x.devicesWithUnwanted]]} />
+          <Tiles items={[[L('Computers with inventory'), x.devicesWithInventory], [L('Different programs'), x.distinctPrograms], [L('Unwanted patterns'), x.unwantedPatterns, '/unwanted-software'], [L('With unwanted software'), x.devicesWithUnwanted, '/unwanted-software']]} />
           <Bars title={t('Most installed programs')} items={x.topPrograms} raw />
           <Bars title={t('Unwanted software found')} items={x.topUnwanted} raw />
         </>
@@ -192,10 +255,16 @@ function Widget({ kind, d, days, onDays }: { kind: DashboardWidget; d: Dashboard
     case 'compliance': {
       const x = d.compliance!;
       const rate = x.total === 0 ? null : Math.round((x.states.current * 100) / x.total);
+      const compliance = place.branchId ? `/site-rule-compliance?branchId=${encodeURIComponent(place.branchId)}` : '/site-rule-compliance';
       return (
         <>
-          <Tiles items={[[L('Apply current rules'), rate === null ? '—' : `${rate}%`], [L('Computers'), x.total], [L('Older rules'), x.states.outdated], [L('Not reported'), x.states.waiting]]} />
-          <Bars title={t('Current rules by branch')} items={x.branches.map((b) => ({ name: b.name, devices: b.current, of: b.total }))} raw />
+          <Tiles items={[[L('Apply current rules'), rate === null ? '—' : `${rate}%`], [L('Computers'), x.total, compliance],
+            [L('Older rules'), x.states.outdated, compliance], [L('Not reported'), x.states.waiting, compliance]]} />
+          <Bars title={t('Current rules by branch')} items={x.branches.map((b) => ({ name: b.name, devices: b.current, of: b.total }))} raw
+            link={(name) => {
+              const b = x.branches.find((y) => y.name === name);
+              return b ? `/site-rule-compliance?branchId=${encodeURIComponent(b.id)}` : undefined;
+            }} />
           <p className="mt-3 text-sm print:hidden"><Link to="/site-rule-compliance">{t('Open compliance')}</Link></p>
         </>
       );
@@ -276,13 +345,24 @@ function entries(m: Record<string, number>): NamedCount[] {
   return Object.entries(m).map(([name, devices]) => ({ name, devices }));
 }
 
-function Tiles({ items }: { items: [string, number | string][] }) {
+/** Numbers in boxes; a number with a link opens the list it counts (map 20.2, D-250). */
+function Tiles({ items }: { items: ([string, number | string] | [string, number | string, string | undefined])[] }) {
   return (
     <ul className="mt-3 grid grid-cols-2 gap-3 sm:grid-cols-4" aria-label={t('Numbers')}>
-      {items.map(([name, value]) => (
-        <li key={name} className="rounded-lg border px-3 py-2">
-          <div className="text-xl font-semibold tabular-nums">{value}</div>
-          <div className="text-xs text-muted-foreground">{t(name)}</div>
+      {items.map(([name, value, to]) => (
+        <li key={name} className="rounded-lg border">
+          {to ? (
+            <Link to={to} className="block rounded-lg px-3 py-2 no-underline hover:bg-muted focus-visible:outline-2"
+              aria-label={`${t(name)}: ${value}`}>
+              <div className="text-xl font-semibold tabular-nums text-foreground">{value}</div>
+              <div className="text-xs text-muted-foreground">{t(name)}</div>
+            </Link>
+          ) : (
+            <div className="px-3 py-2">
+              <div className="text-xl font-semibold tabular-nums">{value}</div>
+              <div className="text-xs text-muted-foreground">{t(name)}</div>
+            </div>
+          )}
         </li>
       ))}
     </ul>
@@ -290,7 +370,9 @@ function Tiles({ items }: { items: [string, number | string][] }) {
 }
 
 /** A list of horizontal bars, one colour, the value as text beside each bar; empty lists are left out. */
-function Bars({ title, items, raw = false }: { title: string; items: (NamedCount & { of?: number })[]; raw?: boolean }) {
+function Bars({ title, items, raw = false, link }: {
+  title: string; items: (NamedCount & { of?: number })[]; raw?: boolean; link?: (name: string) => string | undefined;
+}) {
   const shown = items.filter((i) => i.devices > 0 || i.of);
   if (shown.length === 0) return null;
   const top = Math.max(...shown.map((i) => i.of ?? i.devices), 1);
@@ -300,7 +382,11 @@ function Bars({ title, items, raw = false }: { title: string; items: (NamedCount
       <ul className="mt-1 flex flex-col gap-1.5">
         {shown.map((i) => (
           <li key={i.name} className="grid grid-cols-[minmax(0,10rem)_1fr_auto] items-center gap-2 text-sm">
-            <span className="truncate" title={raw ? i.name : label(i.name)}>{raw ? i.name : label(i.name)}</span>
+            {link?.(i.name) ? (
+              <Link to={link(i.name)!} className="truncate" title={raw ? i.name : label(i.name)}>{raw ? i.name : label(i.name)}</Link>
+            ) : (
+              <span className="truncate" title={raw ? i.name : label(i.name)}>{raw ? i.name : label(i.name)}</span>
+            )}
             <span className="h-2 rounded-full bg-muted" aria-hidden="true">
               <span className="block h-2 rounded-full" style={{ width: `${(i.devices / top) * 100}%`, background: 'var(--series-1)' }} />
             </span>

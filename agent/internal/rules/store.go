@@ -21,7 +21,14 @@ func SaveKey(dir string, data []byte) error {
 	if _, err := ParsePublicKey(data); err != nil {
 		return err
 	}
-	return write(filepath.Join(dir, keyFile), data)
+	if err := write(filepath.Join(dir, keyFile), data); err != nil {
+		return err
+	}
+	// A key installed by hand ends a key change that was under way (D-249).
+	if err := os.Remove(filepath.Join(dir, nextKeyFile)); err != nil && !errors.Is(err, os.ErrNotExist) {
+		return err
+	}
+	return nil
 }
 
 // LoadKey reads the stored rules public key (ErrNoKey when there is none).
@@ -46,7 +53,7 @@ func Save(dir string, s Signed) error {
 }
 
 // Load reads the kept answer and verifies it again; os.ErrNotExist when there is none.
-func Load(dir string, key ed25519.PublicKey, device string) (Signed, *Document, error) {
+func Load(dir string, keys Keys, device string) (Signed, *Document, error) {
 	data, err := os.ReadFile(filepath.Join(dir, rulesFile))
 	if err != nil {
 		return Signed{}, nil, err
@@ -55,7 +62,7 @@ func Load(dir string, key ed25519.PublicKey, device string) (Signed, *Document, 
 	if err := json.Unmarshal(data, &s); err != nil {
 		return Signed{}, nil, err
 	}
-	d, err := Verify(s, key, device)
+	d, err := Verify(s, keys, device)
 	return s, d, err
 }
 

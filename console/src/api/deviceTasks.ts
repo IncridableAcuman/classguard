@@ -62,6 +62,7 @@ export const COMMAND_LABEL: Record<string, string> = {
   disk_space: L('Disk space'),
   running_services: L('Running services'),
   flush_dns: L('Clear the DNS cache'),
+  agent_log: L('Agent log (last lines)'),
 };
 
 /** What the person confirms for each action. */

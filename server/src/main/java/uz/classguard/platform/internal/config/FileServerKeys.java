@@ -32,11 +32,26 @@ class FileServerKeys {
         if (configuration.rulesSigningKeyFile() == null) {
             return uz.classguard.platform.api.RulesSigningKey.NONE;
         }
-        Secret secret = new SecretFilePolicy().read(ConfigurationValidator.RULES_SIGNING_KEY_FILE,
-                configuration.rulesSigningKeyFile().toString());
+        Ed25519RulesKey current = readRulesKey(ConfigurationValidator.RULES_SIGNING_KEY_FILE,
+                configuration.rulesSigningKeyFile());
+        if (configuration.rulesSigningNextKeyFile() == null) {
+            return current;
+        }
+        // Map 7.17 (D-249): during a key change the current key signs and announces the next one.
+        Ed25519RulesKey next = readRulesKey(ConfigurationValidator.RULES_SIGNING_NEXT_KEY_FILE,
+                configuration.rulesSigningNextKeyFile());
+        if (next.keyId().equals(current.keyId())) {
+            throw new ConfigurationException(java.util.List.of(ConfigurationValidator.RULES_SIGNING_NEXT_KEY_FILE
+                    + ": the same key as " + ConfigurationValidator.RULES_SIGNING_KEY_FILE));
+        }
+        return current.handingOverTo(next);
+    }
+
+    private static Ed25519RulesKey readRulesKey(String setting, java.nio.file.Path file) {
+        Secret secret = new SecretFilePolicy().read(setting, file.toString());
         char[] value = secret.copyValue();
         try {
-            return Ed25519RulesKey.fromPem(value);
+            return Ed25519RulesKey.fromPem(value, setting);
         } finally {
             Arrays.fill(value, '\0');
             secret.destroy();

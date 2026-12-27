@@ -16,6 +16,7 @@ import (
 	"net"
 	"net/http"
 	"strconv"
+	"strings"
 	"sync"
 	"time"
 )
@@ -226,7 +227,9 @@ type SignedRules struct {
 
 // Rules asks for the signed rules; with known (the checksum of the rules the agent has) the server answers 304
 // while they are unchanged, and changed is then false.
-func (c *Client) Rules(ctx context.Context, known string) (rules SignedRules, changed bool, err error) {
+// keyIDs, the rules keys the agent trusts, go in the header ClassGuard-Rules-Keys so the operator sees when every
+// computer has learnt the next key (map 7.17, D-249).
+func (c *Client) Rules(ctx context.Context, known string, keyIDs ...string) (rules SignedRules, changed bool, err error) {
 	req, err := http.NewRequestWithContext(ctx, http.MethodGet, c.base+"/agent/v1/rules", nil)
 	if err != nil {
 		return rules, false, err
@@ -234,6 +237,9 @@ func (c *Client) Rules(ctx context.Context, known string) (rules SignedRules, ch
 	req.Header.Set("Accept", "application/json")
 	if known != "" {
 		req.Header.Set("If-None-Match", strconv.Quote(known))
+	}
+	if len(keyIDs) > 0 {
+		req.Header.Set("ClassGuard-Rules-Keys", strings.Join(keyIDs, ","))
 	}
 	status, err := c.do(req, &rules)
 	return rules, err == nil && status != http.StatusNotModified, err
