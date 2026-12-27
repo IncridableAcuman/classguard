@@ -44,7 +44,7 @@ import uz.classguard.platform.api.StorageSession;
  * whole organization, so a user limited to rooms neither creates nor reads them. The job {@code report_schedule}
  * (every 15 minutes, ADR-013 lock) builds due schedules with only the report's permission and stores the CSV; runs
  * are kept {@link #KEEP_RUNS}. Creating, changing and removing a schedule are audited.</li>
- * <li>D-237: a schedule may name up to {@link #MAX_RECIPIENTS} users who get each run's CSV by the organization's own
+ * <li>D-235: a schedule may name up to {@link #MAX_RECIPIENTS} users who get each run's CSV by the organization's own
  * e-mail (D-225). A recipient is an active user of the whole organization with the report's permission and
  * {@code data.export} (e-mailing a CSV takes it out of ClassGuard like a download); this is checked when the
  * recipients are chosen and again at every run. Only a user with {@code data.export} chooses recipients. Each run
@@ -338,7 +338,7 @@ public class Reports implements AutoCloseable {
         });
     }
 
-    /** D-237: replaces the recipients of a schedule; needs data.export as well as the report's permission. */
+    /** D-235: replaces the recipients of a schedule; needs data.export as well as the report's permission. */
     public Result changeRecipients(ConsolePrincipal reader, UUID id, List<UUID> recipients, String requestId,
             String address) {
         if (!wide(reader) || reader.organization() == null) {
@@ -632,7 +632,7 @@ public class Reports implements AutoCloseable {
         return stored;
     }
 
-    /** D-237: queues the run's e-mail to every named user who may still get it, and audits the sending. */
+    /** D-235: queues the run's e-mail to every named user who may still get it, and audits the sending. */
     private void mailRun(StorageSession s, OrganizationId organization, UUID schedule, UUID run, Built b,
             String createdBy, List<UUID> named) {
         List<Row> receiving = eligible(s, b.source(), named);

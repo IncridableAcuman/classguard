@@ -172,7 +172,6 @@ class RouteRulesTest {
             Map.entry("GET /api/v1/me/sign-ins", "SESSION"),
             Map.entry("DELETE /api/v1/users/{id}/sessions", "user.manage"),
             Map.entry("GET /api/v1/devices", "device.read"),
-            Map.entry("GET /api/v1/device-export", "data.export"),
             Map.entry("GET /api/v1/devices/{id}", "device.read"),
             Map.entry("GET /api/v1/devices/{id}/events", "device.read"),
             Map.entry("GET /api/v1/devices/{id}/inventory", "device.read"),
@@ -211,7 +210,7 @@ class RouteRulesTest {
             Map.entry("GET /api/v1/report-schedules", "SESSION"),
             Map.entry("POST /api/v1/report-schedules", "SESSION"),
             Map.entry("DELETE /api/v1/report-schedules/{id}", "SESSION"),
-            // D-237: recipients of a scheduled report by e-mail.
+            // D-235: recipients of a scheduled report by e-mail.
             Map.entry("PATCH /api/v1/report-schedules/{id}", "data.export"),
             Map.entry("GET /api/v1/report-recipients", "data.export"),
             Map.entry("GET /api/v1/report-runs", "SESSION"),

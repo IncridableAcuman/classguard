@@ -42,12 +42,7 @@ public class OrganizationAdministration {
     static final int MAX_PAGE = 200;
 
     /** One organization of the list (SRS §6.2). */
-    /** {@code deviceCount}: devices of the organization that are not retired (map 20, organizations page). */
-    public record Listed(UUID id, String name, String signInName, String state, long deviceCount) {
-
-        public Listed(UUID id, String name, String signInName, String state) {
-            this(id, name, signInName, state, 0);
-        }
+    public record Listed(UUID id, String name, String signInName, String state) {
     }
 
     /** One page of the list; {@code nextCursor} is the last identity of the page, or {@code null} at the end. */
@@ -94,14 +89,8 @@ public class OrganizationAdministration {
                 s -> s.query("SELECT * FROM lookup.organization_list(?, ?)", after, size + 1));
         List<Listed> items = new ArrayList<>();
         for (Row row : rows.subList(0, Math.min(size, rows.size()))) {
-            UUID id = row.getUuid("organization_id");
-            // Device rows are visible only in their organization's context (row rules), so each is counted there,
-            // as the operations view does (D-222). At most one page of organizations (MAX_PAGE) at a time.
-            long devices = storage.inOrganization(new OrganizationId(id), Access.READ_ONLY, s -> s.queryOne(
-                    "SELECT count(*) AS devices FROM app.device WHERE state <> 'retired'").orElseThrow())
-                    .getLong("devices");
-            items.add(new Listed(id, row.getString("display_name"), row.getString("sign_in_name"),
-                    row.getString("state"), devices));
+            items.add(new Listed(row.getUuid("organization_id"), row.getString("display_name"),
+                    row.getString("sign_in_name"), row.getString("state")));
         }
         UUID next = rows.size() > size ? items.get(items.size() - 1).id() : null;
         return new Page(List.copyOf(items), next);

@@ -30,7 +30,7 @@ import uz.classguard.support.TestDatabase;
 import uz.classguard.support.TestMaterial;
 import uz.classguard.support.TestStorage;
 
-/** Map 15.8 (D-237, change file 0053): scheduled reports e-mailed with their CSV through the organization's e-mail. */
+/** Map 15.8 (D-235, change file 0053): scheduled reports e-mailed with their CSV through the organization's e-mail. */
 class ReportMailDatabaseTest {
 
     private static TestMaterial material;
@@ -121,8 +121,8 @@ class ReportMailDatabaseTest {
         assertThat(reports.recipientChoice(owner, "devices").emailAvailable()).isFalse();
         assertThat(reports.createSchedule(owner, "devices", "daily", null, List.of(boss), "r", "192.0.2.1"))
                 .isInstanceOf(Reports.Result.MailOff.class);
-        assertThat(mail.change(user(m, boss, "device.read", "policy.manage"), new AlertMail.Change(true, "localhost",
-                587, "starttls", "mailer", "Pa55-word", "reports@school.example", 0L), "r", "192.0.2.1"))
+        assertThat(mail.change(user(m, boss, "device.read", "device.manage"), new AlertMail.Change(true, "localhost",
+                smtp.port(), "starttls", "mailer", "Pa55-word", "reports@school.example", 0L), "r", "192.0.2.1"))
                 .isInstanceOf(AlertMail.Result.Saved.class);
 
         // Only active users of the whole organization with the report's permission and data.export.
@@ -150,13 +150,11 @@ class ReportMailDatabaseTest {
         assertThat(mail.deliver(m)).isEqualTo(2);
         List<FakeSmtpServer.Received> sent = smtp.received().subList(before, smtp.received().size());
         assertThat(sent).extracting(FakeSmtpServer.Received::to).containsExactlyInAnyOrder(
-                "<u-" + boss + "@example.org>", "<u-" + exporter + "@example.org>");
+                "u-" + boss + "@example.org", "u-" + exporter + "@example.org");
         String data = sent.get(0).data();
         assertThat(data).contains("multipart/mixed", "filename=\"classguard-devices-");
-        java.util.regex.Matcher part = java.util.regex.Pattern.compile("filename=[^\\n]*\\r?\\n(?:[^\\n]+\\r?\\n)*\\r?\\n"
-                + "([A-Za-z0-9+/=\\r\\n]+?)\\r?\\n--").matcher(data);
-        assertThat(part.find()).isTrue();
-        String encoded = part.group(1);
+        String attachment = data.substring(data.indexOf("filename="));
+        String encoded = attachment.substring(attachment.indexOf("\r\n\r\n") + 4, attachment.indexOf("\r\n--"));
         assertThat(new String(Base64.getMimeDecoder().decode(encoded), StandardCharsets.UTF_8)).contains("Lab-PC-07");
 
         // A user who loses the permission is skipped at the next run and shown as not receiving.

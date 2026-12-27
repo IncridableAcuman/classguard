@@ -116,7 +116,7 @@ class ReportController {
         };
     }
 
-    /** D-237: replaces the recipients of a schedule (data.export and the report's permission). */
+    /** D-235: replaces the recipients of a schedule (data.export and the report's permission). */
     @PatchMapping(path = "/api/v1/report-schedules/{id}", consumes = MediaType.APPLICATION_JSON_VALUE,
             produces = MediaType.APPLICATION_JSON_VALUE)
     ResponseEntity<?> changeRecipients(@PathVariable("id") String id, @RequestBody RecipientsBody body,
@@ -140,7 +140,7 @@ class ReportController {
         };
     }
 
-    /** D-237: the users who may get a report by e-mail, and whether the organization's e-mail is on. */
+    /** D-235: the users who may get a report by e-mail, and whether the organization's e-mail is on. */
     @GetMapping(path = "/api/v1/report-recipients", produces = MediaType.APPLICATION_JSON_VALUE)
     Map<String, Object> recipientChoice(@RequestParam(name = "reportId", required = false) String reportId,
             @AuthenticationPrincipal ConsolePrincipal principal) {

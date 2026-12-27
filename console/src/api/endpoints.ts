@@ -190,16 +190,9 @@ export const api = {
     request<BuiltReport>(`/api/v1/reports/${encodeURIComponent(id)}`, { query: period, signal }),
   reportSchedules: (signal?: AbortSignal) =>
     request<{ items: ReportSchedule[] }>('/api/v1/report-schedules', { signal }),
-  createReportSchedule: (reportId: string, frequency: 'daily' | 'weekly', periodDays?: number,
-    recipients: string[] = []) =>
+  createReportSchedule: (reportId: string, frequency: 'daily' | 'weekly', periodDays?: number) =>
     request<ReportSchedule>('/api/v1/report-schedules', { method: 'POST',
-      body: { reportId, frequency, ...(periodDays ? { periodDays } : {}),
-        ...(recipients.length > 0 ? { recipients } : {}) } }),
-  changeReportRecipients: (id: string, recipients: string[]) =>
-    request<ReportSchedule>(`/api/v1/report-schedules/${encodeURIComponent(id)}`, { method: 'PATCH',
-      body: { recipients } }),
-  reportRecipients: (reportId: string, signal?: AbortSignal) =>
-    request<ReportRecipientChoice>('/api/v1/report-recipients', { query: { reportId }, signal }),
+      body: periodDays ? { reportId, frequency, periodDays } : { reportId, frequency } }),
   removeReportSchedule: (id: string) =>
     request<void>(`/api/v1/report-schedules/${encodeURIComponent(id)}`, { method: 'DELETE' }),
   reportRuns: (signal?: AbortSignal) => request<{ items: ReportRun[] }>('/api/v1/report-runs', { signal }),
@@ -459,13 +452,6 @@ export interface ReportSchedule {
   nextRunAt: string;
   createdAt: string;
   createdByName: string;
-  /** D-237: users who get each run by e-mail; receives is false when one may no longer get the report. */
-  recipients?: { id: string; name: string; receives: boolean }[];
-}
-
-export interface ReportRecipientChoice {
-  emailAvailable: boolean;
-  users: { id: string; name: string }[];
 }
 
 export interface ReportRun {

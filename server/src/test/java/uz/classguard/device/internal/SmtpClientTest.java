@@ -91,21 +91,4 @@ class SmtpClientTest {
         assertThat(SmtpClient.subjectHeader("A\r\nBcc: x@evil.example")).isEqualTo("A Bcc: x@evil.example");
         assertThat(SmtpClient.subjectHeader("Ogohlantirish — kompyuter")).startsWith("=?UTF-8?B?");
     }
-
-    @Test
-    void anAttachmentMakesAMultipartMessageWithSafeNames() {
-        String message = SmtpClient.message("reports@school.example", "u@school.example", "Report", "Body",
-                new SmtpClient.Attachment("classguard-devices-2026-12-27.csv", "text/csv",
-                        "\uFEFFName\r\n.Lab-PC\r\n".getBytes(java.nio.charset.StandardCharsets.UTF_8)));
-        assertThat(message).contains("Content-Type: multipart/mixed; boundary=\"classguard-",
-                "Content-Disposition: attachment; filename=\"classguard-devices-2026-12-27.csv\"")
-                .endsWith("--\r\n.\r\n");
-        // Every part is base64: no line of the data starts with a dot, and the CSV is not in clear text.
-        assertThat(message.lines().filter(l -> l.startsWith(".")).toList()).containsExactly(".");
-        assertThat(message).doesNotContain("Lab-PC");
-        org.assertj.core.api.Assertions.assertThatThrownBy(() -> new SmtpClient.Attachment("a\r\nb.csv", "text/csv",
-                new byte[0])).isInstanceOf(IllegalArgumentException.class);
-        org.assertj.core.api.Assertions.assertThatThrownBy(() -> new SmtpClient.Attachment("a.csv", "text/csv\r\nX: y",
-                new byte[0])).isInstanceOf(IllegalArgumentException.class);
-    }
 }

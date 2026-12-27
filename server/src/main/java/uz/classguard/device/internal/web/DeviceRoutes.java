@@ -17,8 +17,6 @@ class DeviceRoutes implements RouteRules {
         return List.of(
                 RouteRule.permission("GET", "/api/v1/devices", "device.read"),
                 RouteRule.permission("GET", "/api/v1/devices/{id}", "device.read"),
-                // FR-ADM-003: the filtered list as CSV; device.read is checked in the handler as well.
-                RouteRule.permission("GET", "/api/v1/device-export", "data.export"),
                 RouteRule.permission("GET", "/api/v1/devices/{id}/events", "device.read"),
                 RouteRule.permission("GET", "/api/v1/devices/{id}/inventory", "device.read"),
                 RouteRule.permission("GET", "/api/v1/devices/{id}/software", "device.read"),

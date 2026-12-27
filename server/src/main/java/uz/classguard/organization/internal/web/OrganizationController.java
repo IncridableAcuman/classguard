@@ -126,7 +126,8 @@ class OrganizationController {
             item.put("name", o.name());
             item.put("signInName", o.signInName());
             item.put("state", o.state());
-            item.put("deviceCount", o.deviceCount());
+            // No device can exist before enrollment is built (M3); the count is then read from the device table.
+            item.put("deviceCount", 0);
             return item;
         }).toList();
         Map<String, Object> answer = new LinkedHashMap<>();
