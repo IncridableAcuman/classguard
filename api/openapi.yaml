@@ -4833,6 +4833,167 @@ paths:
         '409': {$ref: '#/components/responses/Error'}
         '422': {$ref: '#/components/responses/Error'}
         '503': {$ref: '#/components/responses/Error'}
+  /api/v1/insights:
+    get:
+      tags: [devices]
+      operationId: getInsights
+      summary: Health score and findings of every computer the user reaches (D-278)
+      description: >-
+        device.read. Computed on the server from the stored hourly measurements, disk and battery health and open
+        problems; nothing is sent to an outside service and nothing is stored. Worst computers first, with the causes
+        over all of them.
+      security:
+        - userSession: []
+      parameters:
+        - {name: room, in: query, required: false, schema: {type: string, format: uuid}}
+      responses:
+        '200':
+          description: The computers and the causes.
+          content:
+            application/json:
+              schema:
+                type: object
+                additionalProperties: false
+                required: [devices, causes]
+                properties:
+                  devices: {type: array, items: {$ref: '#/components/schemas/InsightDeviceHealth'}}
+                  causes: {type: array, items: {$ref: '#/components/schemas/InsightCause'}}
+        '401': {$ref: '#/components/responses/Error'}
+        '403': {$ref: '#/components/responses/Error'}
+        '422': {$ref: '#/components/responses/Error'}
+  /api/v1/insights/rooms/{id}/causes:
+    parameters:
+      - {name: id, in: path, required: true, schema: {type: string}}
+    get:
+      tags: [devices]
+      operationId: getRoomCauses
+      summary: Likely causes of problems in one room
+      description: device.read; 404 for a room out of reach.
+      security:
+        - userSession: []
+      responses:
+        '200':
+          description: The causes.
+          content:
+            application/json:
+              schema: {$ref: '#/components/schemas/InsightCauses'}
+        '401': {$ref: '#/components/responses/Error'}
+        '403': {$ref: '#/components/responses/Error'}
+        '404': {$ref: '#/components/responses/Error'}
+  /api/v1/insights/devices/{id}/causes:
+    parameters:
+      - {name: id, in: path, required: true, schema: {type: string}}
+    get:
+      tags: [devices]
+      operationId: getDeviceCauses
+      summary: Likely causes of problems on one computer
+      description: device.read; 404 for a computer out of reach or not active.
+      security:
+        - userSession: []
+      responses:
+        '200':
+          description: The causes.
+          content:
+            application/json:
+              schema: {$ref: '#/components/schemas/InsightCauses'}
+        '401': {$ref: '#/components/responses/Error'}
+        '403': {$ref: '#/components/responses/Error'}
+        '404': {$ref: '#/components/responses/Error'}
+  /api/v1/insights/capacity:
+    get:
+      tags: [devices]
+      operationId: getRoomCapacity
+      summary: The resources of every room the user reaches
+      description: device.read; 30 days of processor and memory load, what each room needs, and the processor trend.
+      security:
+        - userSession: []
+      responses:
+        '200':
+          description: The rooms.
+          content:
+            application/json:
+              schema:
+                type: object
+                additionalProperties: false
+                required: [rooms]
+                properties:
+                  rooms: {type: array, items: {$ref: '#/components/schemas/RoomCapacity'}}
+        '401': {$ref: '#/components/responses/Error'}
+        '403': {$ref: '#/components/responses/Error'}
+  /api/v1/insights/ask:
+    post:
+      tags: [devices]
+      operationId: askInsights
+      summary: A question to the assistant, answered from the stored measurements
+      description: >-
+        device.read. A question in Uzbek, Russian or English of at most 500 characters. The server recognises the room
+        or computer it names and what it asks (causes, health, predictions, anomalies, capacity); unknown otherwise.
+        No outside service is asked.
+      security:
+        - userSession: []
+      parameters:
+        - $ref: '#/components/parameters/Origin'
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              type: object
+              additionalProperties: false
+              required: [question]
+              properties:
+                question: {type: string, minLength: 1, maxLength: 500}
+      responses:
+        '200':
+          description: The answer.
+          content:
+            application/json:
+              schema: {$ref: '#/components/schemas/InsightAnswer'}
+        '400': {$ref: '#/components/responses/Error'}
+        '401': {$ref: '#/components/responses/Error'}
+        '403': {$ref: '#/components/responses/Error'}
+        '422': {$ref: '#/components/responses/Error'}
+  /api/v1/insights/fixes:
+    post:
+      tags: [devices]
+      operationId: confirmInsightFix
+      summary: Run a confirmed fix of the safe list on computers
+      description: >-
+        device.manage with a fresh verification. One device task per computer (restart, flush_dns, disk_space,
+        diagnose, inventory), with the reach and checks of the device tasks; computers out of reach or not active
+        are skipped. At most 200 computers. Audit insights.fix_confirmed.
+      security:
+        - userSession: []
+      parameters:
+        - $ref: '#/components/parameters/Origin'
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              type: object
+              additionalProperties: false
+              required: [fix, deviceIds]
+              properties:
+                fix: {type: string, enum: [restart, flush_dns, disk_space, diagnose, inventory]}
+                deviceIds: {type: array, minItems: 1, maxItems: 200, items: {type: string, format: uuid}}
+      responses:
+        '200':
+          description: Tasks created.
+          content:
+            application/json:
+              schema:
+                type: object
+                additionalProperties: false
+                required: [fix, created, skipped]
+                properties:
+                  fix: {type: string}
+                  created: {type: integer}
+                  skipped: {type: integer}
+        '400': {$ref: '#/components/responses/Error'}
+        '401': {$ref: '#/components/responses/Error'}
+        '403': {$ref: '#/components/responses/Error'}
+        '422': {$ref: '#/components/responses/Error'}
   /api/v1/monitoring:
     get:
       tags: [devices]
@@ -10592,6 +10753,85 @@ components:
         finishedAt: {type: [string, 'null'], format: date-time}
         message: {type: [string, 'null']}
         output: {type: [string, 'null']}
+    InsightFinding:
+      type: object
+      additionalProperties: false
+      required: [kind, severity, weight, values, fixes, advice]
+      properties:
+        kind: {type: string}
+        severity: {type: string, enum: [critical, warning, info]}
+        weight: {type: integer}
+        values: {type: object, additionalProperties: true}
+        fixes: {type: array, items: {type: string}}
+        advice: {type: array, items: {type: string}}
+    InsightDeviceHealth:
+      type: object
+      additionalProperties: false
+      required: [id, name, roomId, roomName, score, level, findings]
+      properties:
+        id: {type: string, format: uuid}
+        name: {type: string}
+        roomId: {type: [string, 'null'], format: uuid}
+        roomName: {type: [string, 'null']}
+        score: {type: integer, minimum: 0, maximum: 100}
+        level: {type: string, enum: [good, fair, poor]}
+        findings: {type: array, items: {$ref: '#/components/schemas/InsightFinding'}}
+    InsightCause:
+      type: object
+      additionalProperties: false
+      required: [kind, severity, devices, of, examples, deviceIds, fixes, advice, values]
+      properties:
+        kind: {type: string}
+        severity: {type: string, enum: [critical, warning, info]}
+        devices: {type: integer}
+        of: {type: integer}
+        examples: {type: array, items: {type: string}}
+        deviceIds: {type: array, items: {type: string, format: uuid}}
+        fixes: {type: array, items: {type: string}}
+        advice: {type: array, items: {type: string}}
+        values: {type: object, additionalProperties: true}
+    InsightCauses:
+      type: object
+      additionalProperties: false
+      required: [scope, id, name, devices, causes, checked, notCollected]
+      properties:
+        scope: {type: string, enum: [organization, room, device]}
+        id: {type: [string, 'null'], format: uuid}
+        name: {type: [string, 'null']}
+        devices: {type: integer}
+        causes: {type: array, items: {$ref: '#/components/schemas/InsightCause'}}
+        checked: {type: array, items: {type: string}}
+        notCollected: {type: array, items: {type: string}}
+    RoomCapacity:
+      type: object
+      additionalProperties: false
+      required: [roomId, roomName, devices, measured, cpu30, memory30, memoryPressureShare, diskShortShare, cpuLimitInDays, needs]
+      properties:
+        roomId: {type: string, format: uuid}
+        roomName: {type: string}
+        devices: {type: integer}
+        measured: {type: integer}
+        cpu30: {type: [number, 'null']}
+        memory30: {type: [number, 'null']}
+        memoryPressureShare: {type: [integer, 'null']}
+        diskShortShare: {type: [integer, 'null']}
+        cpuLimitInDays: {type: [integer, 'null']}
+        needs: {type: array, items: {type: string, enum: [memory, processor, disk, growing, no_computers]}}
+    InsightAnswer:
+      type: object
+      additionalProperties: false
+      required: [intent, scope, id, name, causes, devices, capacity]
+      properties:
+        intent: {type: string, enum: [causes, health, predictions, anomalies, capacity, unknown]}
+        scope: {type: string, enum: [organization, room, device]}
+        id: {type: [string, 'null'], format: uuid}
+        name: {type: [string, 'null']}
+        causes:
+          oneOf:
+            - {$ref: '#/components/schemas/InsightCauses'}
+            - {type: 'null'}
+        devices: {type: [array, 'null'], items: {$ref: '#/components/schemas/InsightDeviceHealth'}}
+        capacity: {type: [array, 'null'], items: {$ref: '#/components/schemas/RoomCapacity'}}
     ScreenInput:
       type: object
       additionalProperties: false

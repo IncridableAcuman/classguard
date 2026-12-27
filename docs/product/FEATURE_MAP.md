@@ -489,3 +489,19 @@ emotion detection is not built (D-276). Cameras and sensors connect through a ro
 | 22.5 | Classroom environment | 🔴 | Next: temperature, humidity, CO2 and light from sensors, alerts above limits (D-277) |
 | 22.6 | Smart Bell | 🟡 | Ring at lesson start, end and a warning before the end from the room timetables; chosen computers play one of three sounds (D-275, not accepted). Missing: not run on real speakers; no bell hardware or relay |
 | 22.7 | Smart Energy | 🔴 | Later: lights, air conditioning and devices off in empty rooms, from occupancy and a relay (D-277) |
+
+## 23. AI-powered IT Operations
+
+Our own engine on the ClassGuard server: statistics and rules on the computers' own measurements, nothing sent to an
+outside service; every finding names its numbers; a fix runs only after an administrator confirms it (D-278). An
+outside LLM for free-form questions may be switched on later by the Platform Operator.
+
+| # | Capability | Status | Notes |
+|---|---|---|---|
+| 23.1 | AI Device Health | 🟢 | "AI insights" page: a score of 100 for every computer, minus the weight of each finding (disks, free space, battery, memory and processor over 30 days, unusual hours, agent problems), worst first (D-278, not accepted) |
+| 23.2 | Predictive Maintenance | 🟡 | Disks that report failing or early signs, wear of 90 % or more, 60 °C or more, 35,000 hours; days until the disk is full from 14 days of growth; worn batteries (D-278, not accepted). Missing: no history of SMART values, only the latest reading |
+| 23.3 | AI Anomaly Detection | 🟡 | Processor, memory and network of the last 6 hours against the computer's own week (3 standard deviations and a high value) (D-278, not accepted). Missing: process activity, which needs the top programs from the agent (next part) |
+| 23.4 | Auto Remediation | 🟡 | Each cause offers fixes of a safe list (restart, clear the DNS cache, check disk space, run the checks, report the inventory); they run as device tasks only after an administrator with device.manage confirms, with a fresh verification, audited (D-278, not accepted). Missing: cleaning temporary files and restarting a service need new agent operations |
+| 23.5 | AI IT Assistant | 🟡 | Questions in Uzbek, Russian or English ("Why are the computers in room 203 slow?") answered from the same numbers: causes, health, possible failures, unusual activity, room resources (D-278, not accepted). Missing: free-form questions through an optional outside LLM |
+| 23.6 | Root Cause Analysis | 🟡 | Causes of a room or computer, the most serious and most common first, with the computers, advice and fixes; a busy shared network or too little memory across a room are named (D-278, not accepted). Missing: recent updates, error logs and network speed are not collected yet |
+| 23.7 | Capacity Planning | 🟡 | Every room: processor and memory over 30 days, what it needs (memory, processor, disk) and when the processor load reaches 80 % at its 90-day trend (D-278, not accepted). Missing: pupil numbers per room, so "too few computers" cannot be said yet |

@@ -1287,3 +1287,12 @@ the user's rights; only their number is stored. Console: "Also control the mouse
 dialog; the picture takes clicks, right clicks, wheel and typing. Tests: ScreenSessionsDatabaseTest control case,
 agent input filtering with a fake helper, record sizes for SendInput checked at build time for 386, amd64 and
 arm64, console input batching and key mapping. Not run on a real Windows computer. Not accepted.
+
+**2026-12-27, AI IT operations part 1 (section "AI-powered IT Operations", map 23, D-278).** The PO chose our own
+engine first, an admin confirming each fix, and new agent data later. Server: `InsightRules` (pure rules: findings,
+score, causes, capacity, reading questions in three languages) and `DeviceInsights` (one aggregate query over the
+hourly table per request, disk and battery health, open problems; fixes through `DeviceTasks.forDevice`), routes
+under `/api/v1/insights`; no change file. Console: "AI insights" page with the assistant, causes, computer health and
+room resources, confirmation dialog for fixes. Tests: InsightRulesTest (6), DeviceInsightsDatabaseTest (the PO's
+example question, reach of a limited user, confirmed fixes and audit), route and contract tests, console insights
+tests and the whole console suite (386). Not accepted.

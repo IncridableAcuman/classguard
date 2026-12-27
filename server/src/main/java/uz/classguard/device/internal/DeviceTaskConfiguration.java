@@ -26,6 +26,12 @@ class DeviceTaskConfiguration {
         return new ScreenSessions(storage, audit, storageState, identity, Clock.systemUTC());
     }
 
+    /** D-278: AI IT operations, part 1; computed from stored numbers, fixes as device tasks. */
+    @Bean
+    DeviceInsights deviceInsights(Storage storage, AuditLog audit, AuditStorageState storageState, DeviceTasks tasks) {
+        return new DeviceInsights(storage, audit, storageState, tasks);
+    }
+
     /** D-258: software packages; at most 4 agents download one at the same time. */
     @Bean
     SoftwarePackages softwarePackages(Storage storage, AuditLog audit, AuditStorageState storageState,

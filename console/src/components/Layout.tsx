@@ -44,6 +44,7 @@ import {
   Sun,
   Users,
   Activity,
+  Sparkles,
   X,
 } from 'lucide-react';
 import { goToLanding } from '../lib/landing';
@@ -91,6 +92,7 @@ const SECTIONS: { title: string; items: Item[] }[] = [
       { to: '/alerts', label: L('Alerts'), icon: TriangleAlert, permission: 'device.read' },
       { to: '/structure', label: L('Structure'), icon: Network, permission: 'device.read' },
       { to: '/monitoring', label: L('Monitoring'), icon: Activity, permission: 'device.read' },
+      { to: '/insights', label: L('AI insights'), icon: Sparkles, permission: 'device.read' },
       { to: '/rooms', label: L('Rooms'), icon: Building2, permission: 'device.read' },
       { to: '/departments', label: L('Departments'), icon: Briefcase, permission: 'device.read' },
       { to: '/groups', label: L('Groups'), icon: Users, permission: 'device.read' },
