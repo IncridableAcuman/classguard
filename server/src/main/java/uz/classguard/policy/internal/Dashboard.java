@@ -138,28 +138,18 @@ public class Dashboard implements AutoCloseable {
     // ---------------------------------------------------------------- reading
 
     public Overview overview(ConsolePrincipal reader) {
-        return overview(reader, FleetStatistics.Place.ALL);
-    }
-
-    /**
-     * The numbers of one branch or room (map 20.2, D-250): devices count by their room; rule sets, assignments and the
-     * timetable totals stay those of the whole organization, the history too.
-     */
-    public Overview overview(ConsolePrincipal reader, FleetStatistics.Place place) {
         OrganizationId organization = organization(reader);
         boolean devices = reader.permissions().contains("device.read");
         boolean policies = reader.permissions().contains("policy.read");
         return storage.inOrganization(organization, Access.READ_ONLY, s -> new Overview(now(s),
-                devices ? fleet.fleet(s, reader, place) : null,
-                policies ? compliance(s, organization, reader, place) : null,
-                policies ? webFiltering(s, organization, reader, place) : null,
+                devices ? fleet.fleet(s, reader) : null,
+                policies ? compliance(s, organization, reader) : null,
+                policies ? webFiltering(s, organization, reader) : null,
                 devices && reader.scope().organizationWide()));
     }
 
-    private ComplianceStats compliance(StorageSession s, OrganizationId organization, ConsolePrincipal reader,
-            FleetStatistics.Place place) {
-        EffectiveRules.Compliance c = effective.compliance(s, organization,
-                p -> RuleLevels.reaches(reader, p) && place.holds(p.branch(), p.room()));
+    private ComplianceStats compliance(StorageSession s, OrganizationId organization, ConsolePrincipal reader) {
+        EffectiveRules.Compliance c = effective.compliance(s, organization, p -> RuleLevels.reaches(reader, p));
         Map<String, Long> states = new LinkedHashMap<>();
         for (EffectiveRules.RulesState st : EffectiveRules.RulesState.values()) {
             states.put(st.name().toLowerCase(java.util.Locale.ROOT), 0L);
@@ -183,8 +173,7 @@ public class Dashboard implements AutoCloseable {
         return new ComplianceStats(c.devices().size(), states, List.copyOf(branches));
     }
 
-    private WebFiltering webFiltering(StorageSession s, OrganizationId organization, ConsolePrincipal reader,
-            FleetStatistics.Place place) {
+    private WebFiltering webFiltering(StorageSession s, OrganizationId organization, ConsolePrincipal reader) {
         Row sets = s.queryOne("SELECT count(*) FILTER (WHERE archived_at IS NULL) AS sets,"
                 + " count(*) FILTER (WHERE archived_at IS NULL AND current_version IS NOT NULL) AS published,"
                 + " count(*) FILTER (WHERE archived_at IS NOT NULL) AS archived FROM app.site_rule_set")
@@ -215,8 +204,7 @@ public class Dashboard implements AutoCloseable {
         assignments.put("group", a.getLong("grp"));
         assignments.put("device", a.getLong("device"));
 
-        EffectiveRules.Compliance c = effective.compliance(s, organization,
-                p -> RuleLevels.reaches(reader, p) && place.holds(p.branch(), p.room()));
+        EffectiveRules.Compliance c = effective.compliance(s, organization, p -> RuleLevels.reaches(reader, p));
         Map<UUID, Long> follow = new LinkedHashMap<>();
         long without = 0;
         for (EffectiveRules.ComplianceDevice d : c.devices()) {
@@ -319,12 +307,6 @@ public class Dashboard implements AutoCloseable {
      * transaction; empty when the reader may not see it.
      */
     public Optional<Table> export(ConsolePrincipal reader, String report, int days, String requestId, String address) {
-        return export(reader, report, days, FleetStatistics.Place.ALL, requestId, address);
-    }
-
-    /** As {@link #export(ConsolePrincipal, String, int, String, String)} for one branch or room (D-250). */
-    public Optional<Table> export(ConsolePrincipal reader, String report, int days, FleetStatistics.Place place,
-            String requestId, String address) {
         OrganizationId organization = organization(reader);
         if (!REPORTS.contains(report)) {
             throw new IllegalArgumentException("report");
@@ -336,18 +318,12 @@ public class Dashboard implements AutoCloseable {
         }
         List<Day> history = report.equals("history") ? history(reader, days) : List.of();
         return storage.inOrganization(organization, Access.READ_WRITE, s -> {
-            Table t = table(s, organization, reader, report, history, place);
+            Table t = table(s, organization, reader, report, history);
             TreeMap<String, String> details = new TreeMap<>();
             details.put("report", report);
             details.put("rows", Integer.toString(t.rows().size()));
             if (report.equals("history")) {
                 details.put("days", Integer.toString(days));
-            }
-            if (place.branch() != null) {
-                details.put("branch_id", place.branch().toString());
-            }
-            if (place.room() != null) {
-                details.put("room_id", place.room().toString());
             }
             audit.recordInOrganization(s, new AuditRecord(requestId, ActorKind.USER, reader.actor(),
                     reader.actorName(), address, "dashboard.exported", AuditResult.SUCCESS, "dashboard", null, null,
@@ -357,17 +333,17 @@ public class Dashboard implements AutoCloseable {
     }
 
     private Table table(StorageSession s, OrganizationId organization, ConsolePrincipal reader, String report,
-            List<Day> history, FleetStatistics.Place place) {
+            List<Day> history) {
         List<List<String>> rows = new ArrayList<>();
         switch (report) {
             case "devices" -> {
-                FleetStatistics.Devices d = fleet.fleet(s, reader, place).devices();
+                FleetStatistics.Devices d = fleet.fleet(s, reader).devices();
                 rows.add(List.of("total", "", Long.toString(d.total())));
                 d.byState().forEach((k, v) -> rows.add(List.of("state", k, Long.toString(v))));
                 d.byOs().forEach((k, v) -> rows.add(List.of("system", k, Long.toString(v))));
                 d.byOwnership().forEach((k, v) -> rows.add(List.of("ownership", k, Long.toString(v))));
                 d.agentVersions().forEach(c -> rows.add(List.of("agent version", c.name(), Long.toString(c.devices()))));
-                FleetStatistics.Structure st = fleet.fleet(s, reader, place).structure();
+                FleetStatistics.Structure st = fleet.fleet(s, reader).structure();
                 rows.add(List.of("structure", "branches", Long.toString(st.branches())));
                 rows.add(List.of("structure", "rooms", Long.toString(st.rooms())));
                 rows.add(List.of("structure", "departments", Long.toString(st.departments())));
@@ -376,7 +352,7 @@ public class Dashboard implements AutoCloseable {
                 return new Table("devices", List.of("Measure", "Value", "Devices"), rows);
             }
             case "connections" -> {
-                FleetStatistics.Connections c = fleet.fleet(s, reader, place).connections();
+                FleetStatistics.Connections c = fleet.fleet(s, reader).connections();
                 rows.add(List.of("online", Long.toString(c.online())));
                 rows.add(List.of("offline", Long.toString(c.offline())));
                 rows.add(List.of("never connected", Long.toString(c.neverConnected())));
@@ -385,7 +361,7 @@ public class Dashboard implements AutoCloseable {
                 return new Table("connections", List.of("Measure", "Devices"), rows);
             }
             case "security" -> {
-                FleetStatistics.Security x = fleet.fleet(s, reader, place).security();
+                FleetStatistics.Security x = fleet.fleet(s, reader).security();
                 rows.add(List.of("suspected copies", "", Long.toString(x.suspectedCopies())));
                 rows.add(List.of("open alerts", "critical", Long.toString(x.openCritical())));
                 rows.add(List.of("open alerts", "warning", Long.toString(x.openWarning())));
@@ -396,7 +372,7 @@ public class Dashboard implements AutoCloseable {
                 return new Table("security", List.of("Measure", "Value", "Count"), rows);
             }
             case "applications" -> {
-                FleetStatistics.Applications x = fleet.fleet(s, reader, place).applications();
+                FleetStatistics.Applications x = fleet.fleet(s, reader).applications();
                 rows.add(List.of("devices with inventory", "", Long.toString(x.devicesWithInventory())));
                 rows.add(List.of("different programs", "", Long.toString(x.distinctPrograms())));
                 x.topPrograms().forEach(c -> rows.add(List.of("program", c.name(), Long.toString(c.devices()))));
@@ -405,7 +381,7 @@ public class Dashboard implements AutoCloseable {
                 return new Table("applications", List.of("Measure", "Name", "Devices"), rows);
             }
             case "compliance" -> {
-                ComplianceStats c = compliance(s, organization, reader, place);
+                ComplianceStats c = compliance(s, organization, reader);
                 rows.add(List.of("all", "total", Long.toString(c.total())));
                 c.states().forEach((k, v) -> rows.add(List.of("all", k, Long.toString(v))));
                 c.branches().forEach(b -> {
@@ -415,7 +391,7 @@ public class Dashboard implements AutoCloseable {
                 return new Table("compliance", List.of("Branch", "Rules", "Devices"), rows);
             }
             case "web_filtering" -> {
-                WebFiltering w = webFiltering(s, organization, reader, place);
+                WebFiltering w = webFiltering(s, organization, reader);
                 rows.add(List.of("rule sets", "", Long.toString(w.ruleSets())));
                 rows.add(List.of("published rule sets", "", Long.toString(w.published())));
                 rows.add(List.of("archived rule sets", "", Long.toString(w.archived())));

@@ -19,19 +19,6 @@ public interface RulesSigningKey {
     /** The Ed25519 signature (64 bytes) of the bytes. */
     byte[] sign(byte[] data);
 
-    /**
-     * Map 7.17 (D-249): the id of the key the server hands over to, announced to the agents inside the signed rules;
-     * {@code null} outside a key change.
-     */
-    default String nextKeyId() {
-        return null;
-    }
-
-    /** The raw 32-byte public key of {@link #nextKeyId()}, or {@code null}. */
-    default byte[] nextPublicKey() {
-        return null;
-    }
-
     RulesSigningKey NONE = new RulesSigningKey() {
         @Override
         public boolean available() {

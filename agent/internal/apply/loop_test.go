@@ -16,7 +16,6 @@ import (
 
 	"uz.classguard/agent/internal/client"
 	"uz.classguard/agent/internal/enforce"
-	"uz.classguard/agent/internal/rules"
 )
 
 const device = "6f1c2d3e-0000-4000-8000-000000000001"
@@ -28,7 +27,7 @@ type fetcher struct {
 	lastTag string
 }
 
-func (f *fetcher) Rules(_ context.Context, known string, _ ...string) (client.SignedRules, bool, error) {
+func (f *fetcher) Rules(_ context.Context, known string) (client.SignedRules, bool, error) {
 	f.calls++
 	f.lastTag = known
 	if f.err != nil {
@@ -86,7 +85,7 @@ func setup(t *testing.T) (*Loop, *fetcher, *system, ed25519.PrivateKey, *time.Ti
 	now := time.Date(2026, 12, 28, 8, 0, 0, 0, tashkent) // Monday
 	f := &fetcher{answer: signed(t, private, "c1", "2026-12-28T02:00:00Z", monday)}
 	s := &system{}
-	l := &Loop{Fetcher: f, System: s, Dir: t.TempDir(), Device: device, Key: rules.Single(public),
+	l := &Loop{Fetcher: f, System: s, Dir: t.TempDir(), Device: device, Key: public,
 		Log: slog.New(slog.NewTextHandler(io.Discard, nil)), Now: func() time.Time { return now }}
 	return l, f, s, private, &now
 }

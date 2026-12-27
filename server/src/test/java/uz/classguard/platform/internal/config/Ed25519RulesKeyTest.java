@@ -46,23 +46,4 @@ class Ed25519RulesKeyTest {
                     .hasMessageContaining(ConfigurationValidator.RULES_SIGNING_KEY_FILE);
         }
     }
-
-    @Test
-    void duringAKeyChangeTheCurrentKeySignsAndNamesTheNextOne() throws Exception {
-        Ed25519RulesKey current = Ed25519RulesKey.fromPem(pem(KeyPairGenerator.getInstance("Ed25519").generateKeyPair()
-                .getPrivate().getEncoded()).toCharArray());
-        Ed25519RulesKey next = Ed25519RulesKey.fromPem(pem(KeyPairGenerator.getInstance("Ed25519").generateKeyPair()
-                .getPrivate().getEncoded()).toCharArray(), ConfigurationValidator.RULES_SIGNING_NEXT_KEY_FILE);
-        assertThat(current.nextKeyId()).isNull();
-        Ed25519RulesKey handing = current.handingOverTo(next);
-        assertThat(handing.keyId()).isEqualTo(current.keyId());
-        assertThat(handing.nextKeyId()).isEqualTo(next.keyId());
-        assertThat(handing.nextPublicKey()).isEqualTo(next.publicKey());
-        byte[] data = "{}".getBytes(StandardCharsets.UTF_8);
-        assertThat(handing.sign(data)).isEqualTo(current.sign(data));
-        // A bad next key names its own setting.
-        assertThatThrownBy(() -> Ed25519RulesKey.fromPem("secret".toCharArray(),
-                ConfigurationValidator.RULES_SIGNING_NEXT_KEY_FILE))
-                .hasMessageContaining(ConfigurationValidator.RULES_SIGNING_NEXT_KEY_FILE);
-    }
 }

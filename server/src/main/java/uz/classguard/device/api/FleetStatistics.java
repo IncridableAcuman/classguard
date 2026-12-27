@@ -38,36 +38,8 @@ public interface FleetStatistics {
             Applications applications) {
     }
 
-    /**
-     * Where the dashboard looks (map 20.2, D-250): the whole organization, one branch or one room. Devices count by the
-     * room they are in; a device without a room belongs to no branch.
-     */
-    record Place(java.util.UUID branch, java.util.UUID room) {
-        public static final Place ALL = new Place(null, null);
-
-        public Place {
-            if (branch != null && room != null) {
-                throw new IllegalArgumentException("one place");
-            }
-        }
-
-        public boolean all() {
-            return branch == null && room == null;
-        }
-
-        /** Whether a device in {@code room} of {@code branch} (both null without a room) is in the place. */
-        public boolean holds(java.util.UUID deviceBranch, java.util.UUID deviceRoom) {
-            return all() || (room != null ? room.equals(deviceRoom) : branch.equals(deviceBranch));
-        }
-    }
-
     /** The numbers a reader may see: a limited reader (D-186) counts only devices and rooms it reaches. */
-    default Fleet fleet(StorageSession session, ConsolePrincipal reader) {
-        return fleet(session, reader, Place.ALL);
-    }
-
-    /** As {@link #fleet(StorageSession, ConsolePrincipal)}, only devices in the place. */
-    Fleet fleet(StorageSession session, ConsolePrincipal reader, Place place);
+    Fleet fleet(StorageSession session, ConsolePrincipal reader);
 
     /** One line of the daily history (D-211): the whole organization, for the job. */
     record Daily(long devices, long active, long online, long seenLast24Hours, long openCritical, long openWarning,

@@ -39,8 +39,6 @@ export function DevicesPage() {
     connection: (params.get('connection') as Connection | null) ?? undefined,
     os: (params.get('os') as Os | null) ?? undefined,
     groupId: params.get('groupId') ?? undefined,
-    branchId: params.get('branchId') ?? undefined,
-    roomId: params.get('roomId') ?? undefined,
     tag: params.get('tag') ?? undefined,
     sort: params.get('sort') === 'lastSeen' ? 'lastSeen' : 'name',
   };
@@ -52,10 +50,6 @@ export function DevicesPage() {
   useEffect(() => setCursors([undefined]), [key]);
 
   const groups = useLoad((signal) => api.groups(undefined, signal), []);
-  // Map 20.2 (D-250): branch and room, also from the links of the dashboard.
-  const branches = useLoad((signal) => api.branches(signal), []);
-  const branchList = branches.data?.items ?? [];
-  const roomList = branchList.filter((b) => !filter.branchId || b.id === filter.branchId).flatMap((b) => b.rooms);
   // Map 5.16 (D-248): the tags of the reached devices are the choices of the tag filter.
   const tags = useLoad((signal) => api.deviceTags(signal), []);
   const page = useLoad((signal) => api.devices({ ...filter, cursor, limit: PAGE_SIZE }, signal), [key, cursor]);
@@ -80,16 +74,14 @@ export function DevicesPage() {
     setExportProblem(null);
     try {
       await download('/api/v1/device-export', { search: filter.search, state: filter.state, connection: filter.connection,
-        os: filter.os, groupId: filter.groupId, branchId: filter.branchId, roomId: filter.roomId, tag: filter.tag,
-        sort: filter.sort });
+        os: filter.os, groupId: filter.groupId, tag: filter.tag, sort: filter.sort });
     } catch (failure) {
       setExportProblem(describeError(failure));
     } finally {
       setExporting(false);
     }
   }
-  const filtered = !!(filter.search || filter.state || filter.connection || filter.os || filter.groupId || filter.tag
-    || filter.branchId || filter.roomId);
+  const filtered = !!(filter.search || filter.state || filter.connection || filter.os || filter.groupId || filter.tag);
   const tagChoices = tags.data?.items ?? [];
   // A tag from the address that no reached device carries any more stays selectable, so the filter can be seen.
   const tagOptions: [string, string][] = [['', t('Any tag')], ...tagChoices.map((x) => [x.tag, `${x.tag} (${x.devices})`] as [string, string])];
@@ -140,21 +132,6 @@ export function DevicesPage() {
           options={[['', t('Any system')], ['linux', 'Linux'], ['windows', 'Windows'], ['macos', 'macOS']]} />
         <Select label={t('Group')} value={filter.groupId ?? ''} onChange={(v) => update('groupId', v)}
           options={[['', t('Any group')], ...(groups.data?.items ?? []).map((g) => [g.id, g.name] as [string, string])]} />
-        {(branchList.length > 0 || filter.branchId) && (
-          <Select label={t('Branch')} value={filter.branchId ?? ''}
-            onChange={(v) => {
-              const next = new URLSearchParams(params);
-              if (v) next.set('branchId', v);
-              else next.delete('branchId');
-              next.delete('roomId');
-              setParams(next);
-            }}
-            options={[['', t('All branches')], ...branchList.map((b) => [b.id, b.name] as [string, string])]} />
-        )}
-        {(roomList.length > 0 || filter.roomId) && (
-          <Select label={t('Room')} value={filter.roomId ?? ''} onChange={(v) => update('roomId', v)}
-            options={[['', t('All rooms')], ...roomList.map((r) => [r.id, r.name] as [string, string])]} />
-        )}
         {(tagChoices.length > 0 || filter.tag) && (
           <Select label={t('Tag')} value={tagValue} onChange={(v) => update('tag', v)} options={tagOptions} />
         )}
@@ -190,7 +167,7 @@ export function DevicesPage() {
       ) : page.error ? (
         <ErrorState message={describeError(page.error)} onRetry={page.reload} />
       ) : page.data && page.data.items.length === 0 ? (
-        filter.state === 'pending' && !filter.search && !filter.connection && !filter.os && !filter.groupId && !filter.tag && !filter.branchId && !filter.roomId ? (
+        filter.state === 'pending' && !filter.search && !filter.connection && !filter.os && !filter.groupId && !filter.tag ? (
           <EmptyState title={t('No pending devices')}>
             {t('A device appears here as pending when an agent enrolls it with one of your enrollment tokens.')}
           </EmptyState>

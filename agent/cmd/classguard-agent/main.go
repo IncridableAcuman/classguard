@@ -424,7 +424,7 @@ func prepare(dir string, log *slog.Logger) (*agent, error) {
 	if trial {
 		log.Info("this version is on trial: no credential renewal and no changed rules until a heartbeat is accepted")
 	}
-	if publicKey, err := rules.LoadKeys(dir); err == nil {
+	if publicKey, err := rules.LoadKey(dir); err == nil {
 		a.rules = &apply.Loop{Fetcher: c, System: enforce.Default(), Dir: dir, Device: s.DeviceID, Key: publicKey,
 			Log: log.With("part", "rules"), Hold: a.update.Trial}
 	} else {
@@ -451,7 +451,7 @@ func prepare(dir string, log *slog.Logger) (*agent, error) {
 	}
 	// Remote actions of map section 11 (D-200, D-201): typed tasks only, never a free command.
 	a.tasks = &tasks.Loop{Source: c, Runner: &tasks.System{Server: s.Server, Address: s.Address, Version: Version,
-		Inventory: a.inventory.Report, LogDir: dir},
+		Inventory: a.inventory.Report},
 		Dir: dir, Log: log.With("part", "tasks")}
 	a.beat = &beat.Loop{Sender: c, Log: log, Refused: a.renew.Refused, Answered: func(answer client.BeatAnswer) {
 		a.renew.Accepted()

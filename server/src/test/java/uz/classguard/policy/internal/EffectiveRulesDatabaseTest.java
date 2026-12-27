@@ -125,7 +125,7 @@ class EffectiveRulesDatabaseTest {
     }
 
     /** A signing key held by the test, so the signature can be checked with its public key. */
-    static class TestKey implements uz.classguard.platform.api.RulesSigningKey {
+    static final class TestKey implements uz.classguard.platform.api.RulesSigningKey {
         final java.security.KeyPair pair;
 
         TestKey() {
@@ -257,66 +257,6 @@ class EffectiveRulesDatabaseTest {
         // A key without a credential, and no key at all.
         assertThat(deliver(keys.p256(), null)).isInstanceOf(EffectiveRules.Delivery.Refused.class);
         assertThat(effective.deliver(null, null)).isInstanceOf(EffectiveRules.Delivery.Refused.class);
-    }
-
-    /** A key change (map 7.17, D-249): the test key signs and announces a second key. */
-    static final class HandoverKey extends TestKey {
-        final TestKey next = new TestKey();
-
-        @Override
-        public String nextKeyId() {
-            return "fedcba9876543210";
-        }
-
-        @Override
-        public byte[] nextPublicKey() {
-            return next.publicKey();
-        }
-    }
-
-    @Test
-    void duringAKeyChangeTheCurrentKeyAnnouncesTheNextOneAndTheOperatorSeesWhoTrustsIt() throws Exception {
-        var key = keys.p256();
-        UUID device = device(a, key, "active");
-        var older = keys.p256();
-        device(a, older, "active");
-        HandoverKey handover = new HandoverKey();
-        EffectiveRules changing = new EffectiveRules(storage, new DeviceRoomReach(),
-                new uz.classguard.device.internal.DeviceGroupReach(),
-                new uz.classguard.device.internal.DeviceAgentIdentity(storage), handover, Clock.systemUTC());
-        RulesKeyChange change = new RulesKeyChange(storage, handover);
-        RulesKeyChange.Status before = change.status();
-        assertThat(before.nextKeyId()).isEqualTo("fedcba9876543210");
-
-        EffectiveRules.Delivery.Signed plain = (EffectiveRules.Delivery.Signed) deliver(key, null);
-        EffectiveRules.Delivery.Signed signed = (EffectiveRules.Delivery.Signed) changing.deliver(
-                new java.security.cert.X509Certificate[] {key.certificate()}, null, "0123456789abcdef");
-        String json = new String(signed.document(), java.nio.charset.StandardCharsets.UTF_8);
-        assertThat(handover.verifies(signed.document(), signed.signature())).isTrue();
-        assertThat(json).contains("\"nextKey\":{\"keyId\":\"fedcba9876543210\",\"publicKey\":\""
-                + java.util.Base64.getEncoder().encodeToString(handover.next.publicKey()) + "\"}");
-        // The announcement is part of the checksum, so every agent fetches it once; the heartbeat agrees.
-        assertThat(signed.checksum()).isNotEqualTo(plain.checksum());
-        java.util.Optional<String> heartbeat = storage.inOrganization(a, uz.classguard.platform.api.Access.READ_ONLY,
-                st -> changing.current(st, a, device));
-        assertThat(heartbeat).hasValue(signed.checksum());
-
-        RulesKeyChange.Status learning = change.status();
-        assertThat(learning.computers() - before.computers()).isEqualTo(1);
-        assertThat(learning.trustCurrent() - before.trustCurrent()).isEqualTo(1);
-        assertThat(learning.trustNext() - before.trustNext()).isZero();
-        // The other active computer never named its keys (an older agent).
-        assertThat(learning.notReporting()).isGreaterThanOrEqualTo(1);
-
-        // The agent learnt the next key and says so; a malformed header keeps nothing.
-        changing.deliver(new java.security.cert.X509Certificate[] {key.certificate()}, signed.checksum(),
-                "0123456789abcdef,FEDCBA9876543210");
-        changing.deliver(new java.security.cert.X509Certificate[] {older.certificate()}, null, "not-a-key;drop");
-        RulesKeyChange.Status learnt = change.status();
-        assertThat(learnt.computers() - before.computers()).isEqualTo(1);
-        assertThat(learnt.trustNext() - before.trustNext()).isEqualTo(1);
-        assertThat(sql("SELECT key_ids FROM app.device_rules_key WHERE device_id = '" + device + "';"))
-                .isEqualTo("0123456789abcdef,fedcba9876543210");
     }
 
     @Test

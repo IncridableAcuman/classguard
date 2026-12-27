@@ -7,6 +7,7 @@ package apply
 
 import (
 	"context"
+	"crypto/ed25519"
 	"errors"
 	"log/slog"
 	"math/rand/v2"
@@ -37,8 +38,7 @@ const (
 
 // Fetcher asks the server for the rules (client.Client).
 type Fetcher interface {
-	// keyIDs are the rules keys this installation trusts (D-249).
-	Rules(ctx context.Context, known string, keyIDs ...string) (client.SignedRules, bool, error)
+	Rules(ctx context.Context, known string) (client.SignedRules, bool, error)
 }
 
 // Loop applies the rules until its context ends.
@@ -47,7 +47,7 @@ type Loop struct {
 	System  enforce.System
 	Dir     string
 	Device  string
-	Key     rules.Keys
+	Key     ed25519.PublicKey
 	Log     *slog.Logger
 	// Hold, when set and true, keeps the rules applied now: a new version on trial applies no changed rules
 	// (FR-AGENT-008/4).
@@ -218,7 +218,7 @@ func (l *Loop) fetch(ctx context.Context) {
 	if l.Hold != nil && l.Hold() {
 		return
 	}
-	answer, changed, err := l.Fetcher.Rules(ctx, l.signed.Checksum, l.Key.IDs()...)
+	answer, changed, err := l.Fetcher.Rules(ctx, l.signed.Checksum)
 	if err != nil {
 		var e *client.Error
 		if errors.As(err, &e) && e.Code == "rules_unavailable" {
@@ -250,16 +250,6 @@ func (l *Loop) fetch(ctx context.Context) {
 	}
 	if err := rules.Save(l.Dir, s); err != nil {
 		l.Log.Warn("rules not kept on disk", "error", err)
-	}
-	// Map 7.17 (D-249): learn an announced next key, or make the next key current once it signs.
-	before := l.Key.IDs()
-	if keys, err := l.Key.Settle(l.Dir, s, d); err != nil {
-		l.Log.Warn("rules key change not kept", "error", err)
-	} else {
-		l.Key = keys
-		if after := keys.IDs(); strings.Join(after, ",") != strings.Join(before, ",") {
-			l.Log.Info("rules keys changed", "keys", strings.Join(after, ","))
-		}
 	}
 	l.signed, l.doc = s, d
 	l.share()

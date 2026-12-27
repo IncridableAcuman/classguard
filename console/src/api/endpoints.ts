@@ -104,9 +104,7 @@ export const api = {
     request<{ taskId: string }>(`/api/v1/devices/${encodeURIComponent(id)}/inventory-request`, { method: 'POST' }),
   deviceMetrics: (id: string, range: MetricRange, signal?: AbortSignal) =>
     request<DeviceMetricSeries>(`/api/v1/devices/${encodeURIComponent(id)}/metrics`, { query: { range }, signal }),
-  /** Map 20.2 (D-250): one branch or room; history, rule sets and assignments stay the whole organization. */
-  dashboard: (place: { branchId?: string; roomId?: string } = {}, signal?: AbortSignal) =>
-    request<Dashboard>('/api/v1/dashboard', { query: { ...place }, signal }),
+  dashboard: (signal?: AbortSignal) => request<Dashboard>('/api/v1/dashboard', { signal }),
   dashboardHistory: (days: number, signal?: AbortSignal) =>
     request<{ days: number; items: DashboardDay[] }>('/api/v1/dashboard/history', { query: { days }, signal }),
   dashboardWidgets: (signal?: AbortSignal) => request<DashboardWidgets>('/api/v1/me/dashboard-widgets', { signal }),

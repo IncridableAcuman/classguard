@@ -5,7 +5,7 @@ import type { DeviceTask } from '../api/deviceTasks';
 import { renderAt } from '../test/render';
 import { details, device, error, fakeServer, IT_ADMIN, me, page, READ_ONLY } from '../test/server';
 
-const CATALOG = ['network_config', 'route_table', 'server_connection', 'disk_space', 'running_services', 'flush_dns', 'agent_log'];
+const CATALOG = ['network_config', 'route_table', 'server_connection', 'disk_space', 'running_services', 'flush_dns'];
 
 function task(overrides: Partial<DeviceTask> = {}): DeviceTask {
   return {
@@ -73,9 +73,6 @@ describe('remote actions', () => {
 
     const run = within(section()).getByRole('button', { name: 'Run…' });
     expect(run).toBeDisabled();
-    // Map 6.14 (D-251): the agent's own log is one more read-only command.
-    expect(within(within(section()).getByLabelText('Read-only command')).getByRole('option', { name: 'Agent log (last lines)' }))
-      .toBeInTheDocument();
     await user.selectOptions(within(section()).getByLabelText('Read-only command'), 'flush_dns');
     await user.click(run);
     await user.click(within(screen.getByRole('dialog')).getByRole('button', { name: 'Clear the DNS cache' }));

@@ -58,7 +58,7 @@ public final class DeviceExport {
             do {
                 DeviceDirectory.Query q = DeviceDirectory.query(new Filter(filter.search(), filter.state(),
                         filter.connection(), filter.os(), filter.groupId(), filter.roomId(), filter.tag(), filter.sort(), cursor,
-                        DeviceDirectory.MAX_PAGE, filter.branchId()), now, reader);
+                        DeviceDirectory.MAX_PAGE), now, reader);
                 List<Row> found = s.query(q.sql(), q.values().toArray());
                 List<Row> page = found.subList(0, Math.min(q.size(), found.size()));
                 for (Row r : page) {
@@ -77,7 +77,6 @@ public final class DeviceExport {
             put(details, "os", filter.os());
             put(details, "group_id", filter.groupId() == null ? null : filter.groupId().toString());
             put(details, "room_id", filter.roomId() == null ? null : filter.roomId().toString());
-            put(details, "branch_id", filter.branchId() == null ? null : filter.branchId().toString());
             put(details, "tag", filter.tag());
             audit.recordInOrganization(s, new AuditRecord(requestId, ActorKind.USER, reader.actor(),
                     reader.actorName(), address, "device.exported", AuditResult.SUCCESS, "device", null, null,

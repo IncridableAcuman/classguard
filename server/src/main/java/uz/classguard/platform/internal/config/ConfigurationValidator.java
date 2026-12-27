@@ -36,8 +36,6 @@ public final class ConfigurationValidator {
      * lives in production is D-35.
      */
     public static final String RULES_SIGNING_KEY_FILE = "classguard.rules.signing-key-file";
-    /** Map 7.17 (D-249): the key the server hands over to; announced inside documents signed by the current key. */
-    public static final String RULES_SIGNING_NEXT_KEY_FILE = "classguard.rules.signing-next-key-file";
 
     /** Agent TLS name of D-158 (optional; all three agent keys together or none). */
     public static final String AGENT_SERVER_NAME = "classguard.agent.server-name";
@@ -95,11 +93,6 @@ public final class ConfigurationValidator {
         Path failureKey = secretFile(properties, SIGN_IN_FAILURE_KEY_FILE, problems);
         Path rulesKey = properties.getProperty(RULES_SIGNING_KEY_FILE) == null ? null
                 : secretFile(properties, RULES_SIGNING_KEY_FILE, problems);
-        Path rulesNextKey = properties.getProperty(RULES_SIGNING_NEXT_KEY_FILE) == null ? null
-                : secretFile(properties, RULES_SIGNING_NEXT_KEY_FILE, problems);
-        if (rulesNextKey != null && properties.getProperty(RULES_SIGNING_KEY_FILE) == null) {
-            problems.add(RULES_SIGNING_NEXT_KEY_FILE + ": needs " + RULES_SIGNING_KEY_FILE);
-        }
 
         ClassGuardConfiguration.AgentName agent = agent(properties, problems);
         if (agent != null && agent.onNetwork() && port != null && agent.networkPort().equals(port)) {
@@ -110,7 +103,7 @@ public final class ConfigurationValidator {
             throw new ConfigurationException(problems);
         }
         return new ClassGuardConfiguration(address, port, certificate, privateKey, application, databaseCa,
-                failureKey, agent, rulesKey, rulesNextKey);
+                failureKey, agent, rulesKey);
     }
 
     /** The agent name (D-158): absent when none of its keys is given; all three are needed when one is given. */

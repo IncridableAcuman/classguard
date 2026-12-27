@@ -31,17 +31,10 @@ final class Ed25519RulesKey implements RulesSigningKey {
     private final PrivateKey privateKey;
     private final byte[] publicKey;
     private final String keyId;
-    /** Map 7.17 (D-249): the key announced to the agents during a key change; it signs nothing yet. */
-    private final Ed25519RulesKey next;
 
     private Ed25519RulesKey(PrivateKey privateKey, byte[] publicKey) {
-        this(privateKey, publicKey, null);
-    }
-
-    private Ed25519RulesKey(PrivateKey privateKey, byte[] publicKey, Ed25519RulesKey next) {
         this.privateKey = privateKey;
         this.publicKey = publicKey;
-        this.next = next;
         try {
             this.keyId = HexFormat.of().formatHex(MessageDigest.getInstance("SHA-256").digest(publicKey)).substring(0, 16);
         } catch (GeneralSecurityException e) {
@@ -49,30 +42,8 @@ final class Ed25519RulesKey implements RulesSigningKey {
         }
     }
 
-    /** This key, announcing {@code next} as the key it hands over to. */
-    Ed25519RulesKey handingOverTo(Ed25519RulesKey next) {
-        return new Ed25519RulesKey(privateKey, publicKey, next);
-    }
-
     /** Reads the PEM text; the characters are not kept. */
     static Ed25519RulesKey fromPem(char[] pem) {
-        return fromPem(pem, ConfigurationValidator.RULES_SIGNING_KEY_FILE);
-    }
-
-    /** Reads the PEM text of the named setting; the characters are not kept. */
-    static Ed25519RulesKey fromPem(char[] pem, String setting) {
-        try {
-            return read(pem);
-        } catch (ConfigurationException e) {
-            if (setting.equals(ConfigurationValidator.RULES_SIGNING_KEY_FILE)) {
-                throw e;
-            }
-            throw new ConfigurationException(e.problems().stream()
-                    .map(p -> p.replace(ConfigurationValidator.RULES_SIGNING_KEY_FILE, setting)).toList());
-        }
-    }
-
-    private static Ed25519RulesKey read(char[] pem) {
         String text = new String(pem).strip();
         String begin = "-----BEGIN PRIVATE KEY-----";
         String end = "-----END PRIVATE KEY-----";
@@ -121,16 +92,6 @@ final class Ed25519RulesKey implements RulesSigningKey {
     @Override
     public byte[] publicKey() {
         return publicKey.clone();
-    }
-
-    @Override
-    public String nextKeyId() {
-        return next == null ? null : next.keyId;
-    }
-
-    @Override
-    public byte[] nextPublicKey() {
-        return next == null ? null : next.publicKey.clone();
     }
 
     @Override

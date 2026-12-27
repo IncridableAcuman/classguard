@@ -51,17 +51,11 @@ class DashboardController {
     }
 
     @GetMapping(path = "/api/v1/dashboard", produces = MediaType.APPLICATION_JSON_VALUE)
-    ResponseEntity<?> overview(@RequestParam(name = "branchId", required = false) String branchId,
-            @RequestParam(name = "roomId", required = false) String roomId,
-            @AuthenticationPrincipal ConsolePrincipal principal) {
+    ResponseEntity<?> overview(@AuthenticationPrincipal ConsolePrincipal principal) {
         if (principal == null || principal.organization() == null) {
             return forbidden();
         }
-        FleetStatistics.Place place = place(branchId, roomId);
-        if (place == null) {
-            return invalid(roomId != null && uuid(roomId) == null ? "roomId" : "branchId");
-        }
-        Dashboard.Overview o = dashboard.overview(principal, place);
+        Dashboard.Overview o = dashboard.overview(principal);
         Map<String, Object> answer = new LinkedHashMap<>();
         answer.put("serverTime", o.serverTime().toString());
         FleetStatistics.Fleet f = o.fleet();
@@ -131,8 +125,6 @@ class DashboardController {
     @GetMapping(path = "/api/v1/dashboard/export")
     ResponseEntity<?> export(@RequestParam(name = "report", required = false) String report,
             @RequestParam(name = "days", required = false, defaultValue = "30") String days,
-            @RequestParam(name = "branchId", required = false) String branchId,
-            @RequestParam(name = "roomId", required = false) String roomId,
             @AuthenticationPrincipal ConsolePrincipal principal, HttpServletRequest request) {
         if (principal == null || principal.organization() == null) {
             return forbidden();
@@ -144,11 +136,7 @@ class DashboardController {
         if (n == null || !Dashboard.HISTORY_DAYS.contains(n)) {
             return invalid("days");
         }
-        FleetStatistics.Place place = place(branchId, roomId);
-        if (place == null) {
-            return invalid(roomId != null && uuid(roomId) == null ? "roomId" : "branchId");
-        }
-        return dashboard.export(principal, report, n, place, RequestNumber.current(), request.getRemoteAddr())
+        return dashboard.export(principal, report, n, RequestNumber.current(), request.getRemoteAddr())
                 .<ResponseEntity<?>>map(t -> {
                     StringBuilder csv = new StringBuilder("\uFEFF");
                     csv.append(row(t.columns()));
@@ -273,29 +261,6 @@ class DashboardController {
         m.put("chosen", w.chosen());
         m.put("revision", w.revision());
         return m;
-    }
-
-    /**
-     * The place of {@code branchId} and {@code roomId} (D-250): a room wins over its branch, as on the monitoring page;
-     * null when an id is not a UUID.
-     */
-    static FleetStatistics.Place place(String branchId, String roomId) {
-        java.util.UUID branch = branchId == null || branchId.isEmpty() ? null : uuid(branchId);
-        java.util.UUID room = roomId == null || roomId.isEmpty() ? null : uuid(roomId);
-        if ((branch == null && branchId != null && !branchId.isEmpty())
-                || (room == null && roomId != null && !roomId.isEmpty())) {
-            return null;
-        }
-        return room != null ? new FleetStatistics.Place(null, room) : new FleetStatistics.Place(branch, null);
-    }
-
-    private static java.util.UUID uuid(String value) {
-        try {
-            java.util.UUID u = java.util.UUID.fromString(value);
-            return u.toString().equals(value.toLowerCase(java.util.Locale.ROOT)) ? u : null;
-        } catch (IllegalArgumentException e) {
-            return null;
-        }
     }
 
     private static Integer number(String value) {

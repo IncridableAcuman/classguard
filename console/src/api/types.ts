@@ -515,8 +515,6 @@ export interface DeviceFilter {
   os?: Os | '';
   groupId?: string;
   roomId?: string;
-  /** Map 20.2 (D-250): devices in rooms of the branch. */
-  branchId?: string;
   /** Map 5.16 (D-248): exact tag, regardless of capital letters. */
   tag?: string;
   sort?: 'name' | 'lastSeen';

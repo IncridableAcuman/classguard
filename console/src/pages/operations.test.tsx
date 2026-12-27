@@ -55,21 +55,6 @@ describe('operations view (FR-ADM-004, map 18.3 to 18.6)', () => {
     expect(screen.getByRole('link', { name: 'Operations' })).toBeInTheDocument();
   });
 
-  it('shows a key change of the rules signing key and whether every computer trusts the next key (map 7.17)', async () => {
-    const status = { signing: true, keyId: '0123456789abcdef', nextKeyId: 'fedcba9876543210', computers: 12,
-      trustCurrent: 12, trustNext: 9, notReporting: 1 };
-    fakeServer({
-      'GET /api/v1/me': { status: 200, body: OPERATOR },
-      'GET /api/v1/operations': { status: 200, body: view() },
-      'GET /api/v1/platform/rules-key': { status: 200, body: status },
-    });
-    renderAt('/operations');
-    const card = (await screen.findByRole('heading', { name: 'Rules signing key' })).closest('section')!;
-    expect(within(card as HTMLElement).getByText('fedcba9876543210')).toBeInTheDocument();
-    expect(within(card as HTMLElement).getByTestId('rules-key-trust-next')).toHaveTextContent('9 / 12 not yet');
-    expect(card).toHaveTextContent('Wait until every computer trusts the next key.');
-  });
-
   it('runs, pauses and resumes a job', async () => {
     const server = fakeServer({
       'GET /api/v1/me': { status: 200, body: OPERATOR },

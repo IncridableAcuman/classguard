@@ -48,12 +48,9 @@ public class DeviceTasks {
     public static final Set<String> KINDS = Set.of("lock", "restart", "shutdown", "sign_out", "diagnose", "command",
             "inventory");
     public static final Set<String> ROOM_KINDS = Set.of("lock", "restart", "shutdown", "sign_out");
-    /**
-     * D-201: the named, read-only commands the agent knows; never free text. {@code agent_log} (map 6.14, D-251): the
-     * last lines of the agent's own log.
-     */
+    /** D-201: the named, read-only commands the agent knows; never free text. */
     public static final List<String> CATALOG = List.of("network_config", "route_table", "server_connection",
-            "disk_space", "running_services", "flush_dns", "agent_log");
+            "disk_space", "running_services", "flush_dns");
     static final int MAX_OUTPUT = 16000;
     static final int MAX_MESSAGE = 500;
     static final int MAX_ROOM_DEVICES = 200;

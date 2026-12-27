@@ -48,7 +48,7 @@ func keys(t *testing.T) (ed25519.PublicKey, ed25519.PrivateKey) {
 
 func TestVerifyAcceptsOnlyTheInstalledKeyThisDeviceAndAnIntactDocument(t *testing.T) {
 	public, private := keys(t)
-	d, err := Verify(sign(t, private, nil), Single(public), device)
+	d, err := Verify(sign(t, private, nil), public, device)
 	if err != nil {
 		t.Fatal(err)
 	}
@@ -56,17 +56,17 @@ func TestVerifyAcceptsOnlyTheInstalledKeyThisDeviceAndAnIntactDocument(t *testin
 		t.Fatalf("read %+v", d)
 	}
 	other, _ := keys(t)
-	if _, err := Verify(sign(t, private, nil), Single(other), device); !errors.Is(err, ErrSignature) {
+	if _, err := Verify(sign(t, private, nil), other, device); !errors.Is(err, ErrSignature) {
 		t.Fatalf("another key: %v", err)
 	}
 	tampered := sign(t, private, nil)
 	raw, _ := base64.StdEncoding.DecodeString(tampered.Document)
 	raw[len(raw)-5] ^= 1
 	tampered.Document = base64.StdEncoding.EncodeToString(raw)
-	if _, err := Verify(tampered, Single(public), device); !errors.Is(err, ErrSignature) {
+	if _, err := Verify(tampered, public, device); !errors.Is(err, ErrSignature) {
 		t.Fatalf("tampered: %v", err)
 	}
-	if _, err := Verify(sign(t, private, nil), Single(public), "6f1c2d3e-0000-4000-8000-000000000002"); err == nil {
+	if _, err := Verify(sign(t, private, nil), public, "6f1c2d3e-0000-4000-8000-000000000002"); err == nil {
 		t.Fatal("a document for another device was accepted")
 	}
 	for name, change := range map[string]func(map[string]any){
@@ -80,20 +80,20 @@ func TestVerifyAcceptsOnlyTheInstalledKeyThisDeviceAndAnIntactDocument(t *testin
 			m["lessons"] = []any{map[string]any{"weekday": 8, "start": "08:00", "end": "08:30", "ruleSet": "s-1/1"}}
 		},
 	} {
-		if _, err := Verify(sign(t, private, change), Single(public), device); err == nil {
+		if _, err := Verify(sign(t, private, change), public, device); err == nil {
 			t.Errorf("%s: accepted", name)
 		}
 	}
 	bad := sign(t, private, nil)
 	bad.Checksum = "c2"
-	if _, err := Verify(bad, Single(public), device); err == nil {
+	if _, err := Verify(bad, public, device); err == nil {
 		t.Error("a checksum other than the signed one was accepted")
 	}
 }
 
 func TestAtPicksTheRunningLessonElseTheRulesOutsideLessons(t *testing.T) {
 	public, private := keys(t)
-	d, err := Verify(sign(t, private, nil), Single(public), device)
+	d, err := Verify(sign(t, private, nil), public, device)
 	if err != nil {
 		t.Fatal(err)
 	}
@@ -120,7 +120,7 @@ func TestAtPicksTheRunningLessonElseTheRulesOutsideLessons(t *testing.T) {
 	none, err := Verify(sign(t, private, func(m map[string]any) {
 		m["outsideLessons"] = nil
 		m["lessons"] = []any{}
-	}), Single(public), device)
+	}), public, device)
 	if err != nil {
 		t.Fatal(err)
 	}
@@ -153,11 +153,11 @@ func TestStoreKeepsTheKeyAndTheRulesAndVerifiesThemAgain(t *testing.T) {
 	if err := Save(dir, sign(t, private, nil)); err != nil {
 		t.Fatal(err)
 	}
-	if _, d, err := Load(dir, Single(loaded), device); err != nil || d.Checksum != "c1" {
+	if _, d, err := Load(dir, loaded, device); err != nil || d.Checksum != "c1" {
 		t.Fatalf("load: %v", err)
 	}
 	other, _ := keys(t)
-	if _, _, err := Load(dir, Single(other), device); !errors.Is(err, ErrSignature) {
+	if _, _, err := Load(dir, other, device); !errors.Is(err, ErrSignature) {
 		t.Fatalf("kept rules with another key: %v", err)
 	}
 }
