@@ -906,3 +906,17 @@ the menu, shared components and the server error messages (`describeError`) are 
 a text has no uz or ru entry or a placeholder differs. Not yet: OrganizationsPage, AccountLinkPages and the
 subscription components (another session is still changing them), texts the server sends, agent messages. The
 translations were written without a native-speaker review. Checks: console 36 files, 254 tests, tsc. Not accepted.
+
+### Map section 19: integration and API (D-227 to D-231, 2026-12-27)
+
+- 19.1 to 19.3, 19.9 (93b1ead): read-only API tokens for other programs (`cg_…`, at most 1 year, chosen read
+  permissions, only GET), `GET /api/v1/api-description` (the OpenAPI file), `API-Version: 1`; Integrations page.
+- 19.4 webhooks and 19.7 SIEM (0bb449e): signed HTTPS POSTs of alerts and audit records with retries and a delivery
+  log; syslog RFC 5424 over TLS; job `integration_dispatch`, change file 0052; public addresses only.
+- 19.8 monitoring (7319da8): `GET /metrics` (Prometheus) with the token of `classguard.monitoring.token-file`, platform
+  totals only; the operations page says whether it is set up.
+- 19.5, 19.6 (identity provider, LDAP): deferred by the PO (D-231).
+- Checks: IntegrationDatabaseTest 5, ApiTokens and token filter tests, ServerMetricsTest, MonitoringTokenTest,
+  MonitoringEndpointTest (whole server) pass on native PostgreSQL; console 37 files, 262 tests, tsc. RouteRules,
+  OpenApiContract, At019, At107 and TenantIsolation still fail only on the uncommitted subscription (map 17) and
+  D-232 work of other sessions. Not accepted.
