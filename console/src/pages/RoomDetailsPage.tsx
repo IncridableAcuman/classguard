@@ -1,4 +1,5 @@
 import { useState } from 'react';
+import { t } from '../i18n';
 import { Link, useNavigate, useParams } from 'react-router';
 import { api } from '../api/endpoints';
 import { ApiError, describeError } from '../api/client';
@@ -66,17 +67,17 @@ export function RoomDetailsPage() {
   async function remove(device: Device, r: Room) {
     try {
       await api.changeRoomDevices(r.id, { remove: [device.id] });
-      toast('success', `${device.name} removed from ${r.name}.`);
+      toast('success', t('{device} removed from {room}.', { device: device.name, room: r.name }));
       refresh();
     } catch (failure) {
       toast('error', describeError(failure));
     }
   }
 
-  if (room.loading && !room.data) return <Loading label="Loading room" />;
+  if (room.loading && !room.data) return <Loading label={t('Loading room')} />;
   if (room.error) return <ErrorState message={describeError(room.error)} onRetry={room.reload} />;
   const r = room.data;
-  if (!r) return <ErrorState title="Room not found" message="This room does not exist or was deleted." />;
+  if (!r) return <ErrorState title={t('Room not found')} message={t('This room does not exist or was deleted.')} />;
   const branch = branches.data?.items.find((b) => b.id === r.branchId);
   const branchName = branch?.name;
   const items = devices.data?.items ?? [];
@@ -84,19 +85,21 @@ export function RoomDetailsPage() {
   return (
     <section aria-labelledby="room-title">
       <Breadcrumb>
-        <Link to="/rooms">Rooms</Link> / {branchName ? `${branchName} / ` : ''}{r.name}
+        <Link to="/rooms">{t('Rooms')}</Link> / {branchName ? `${branchName} / ` : ''}{r.name}
       </Breadcrumb>
       <PageHeader>
         <div>
           <h1 id="room-title">{r.name}</h1>
           <p className="text-muted-foreground">
-            {branchName ? `${branchName} · ` : ''}{r.deviceCount} {r.deviceCount === 1 ? 'computer' : 'computers'}
+            {branchName ? `${branchName} · ` : ''}{r.deviceCount === 1
+              ? t('{count} computer', { count: r.deviceCount })
+              : t('{count} computers', { count: r.deviceCount })}
           </p>
         </div>
         {manage && (
           <PageActions>
-            <Button variant="outline" onClick={() => setOpen('rename')}>Rename…</Button>
-            <Button variant="destructive" onClick={() => setOpen('delete')}>Delete…</Button>
+            <Button variant="outline" onClick={() => setOpen('rename')}>{t('Rename…')}</Button>
+            <Button variant="destructive" onClick={() => setOpen('delete')}>{t('Delete…')}</Button>
           </PageActions>
         )}
       </PageHeader>
@@ -113,31 +116,31 @@ export function RoomDetailsPage() {
 
       <Card as="section" className="mt-5" aria-labelledby="room-devices-title">
         <CardHeader>
-          <h2 id="room-devices-title">Computers</h2>
+          <h2 id="room-devices-title">{t('Computers')}</h2>
           {manage && (
-            <Button onClick={() => setOpen('add')}>Add computers…</Button>
+            <Button onClick={() => setOpen('add')}>{t('Add computers…')}</Button>
           )}
         </CardHeader>
         {devices.loading && !devices.data ? (
-          <Loading label="Loading computers" />
+          <Loading label={t('Loading computers')} />
         ) : devices.error ? (
           <ErrorState message={describeError(devices.error)} onRetry={devices.reload} />
         ) : items.length === 0 ? (
-          <EmptyState title="No computers in this room">
-            {manage ? 'Use “Add computers” to put enrolled computers into this room.' : null}
+          <EmptyState title={t('No computers in this room')}>
+            {manage ? t('Use “Add computers” to put enrolled computers into this room.') : null}
           </EmptyState>
         ) : (
           <>
             <Table>
               <TableHeader>
                 <TableRow>
-                  <TableHead scope="col">Name</TableHead>
-                  <TableHead scope="col">State</TableHead>
-                  <TableHead scope="col">Connection</TableHead>
-                  <TableHead scope="col">Signed in</TableHead>
-                  <TableHead scope="col">Website rules</TableHead>
-                  <TableHead scope="col">Operating system</TableHead>
-                  {manage && <TableHead scope="col"><span className="sr-only">Actions</span></TableHead>}
+                  <TableHead scope="col">{t('Name')}</TableHead>
+                  <TableHead scope="col">{t('State')}</TableHead>
+                  <TableHead scope="col">{t('Connection')}</TableHead>
+                  <TableHead scope="col">{t('Signed in')}</TableHead>
+                  <TableHead scope="col">{t('Website rules')}</TableHead>
+                  <TableHead scope="col">{t('Operating system')}</TableHead>
+                  {manage && <TableHead scope="col"><span className="sr-only">{t('Actions')}</span></TableHead>}
                 </TableRow>
               </TableHeader>
               <TableBody>
@@ -151,8 +154,8 @@ export function RoomDetailsPage() {
                     <TableCell>{osLabel(d.os)}</TableCell>
                     {manage && (
                       <TableCell>
-                        <Button variant="outline" aria-label={`Remove ${d.name} from the room`}
-                          onClick={() => remove(d, r)}>Remove</Button>
+                        <Button variant="outline" aria-label={t('Remove {name} from the room', { name: d.name })}
+                          onClick={() => remove(d, r)}>{t('Remove')}</Button>
                       </TableCell>
                     )}
                   </TableRow>
@@ -171,9 +174,9 @@ export function RoomDetailsPage() {
       </Card>
 
       {open === 'rename' && (
-        <RenameDialog title="Rename room" name={r.name} onClose={() => setOpen(null)} onDone={refresh}
-          save={(name) => api.renameRoom(r.id, name, r.revision).then(() => `Room renamed to ${name}.`)}
-          taken="This branch already has a room with this name." />
+        <RenameDialog title={t('Rename room')} name={r.name} onClose={() => setOpen(null)} onDone={refresh}
+          save={(name) => api.renameRoom(r.id, name, r.revision).then(() => t('Room renamed to {name}.', { name }))}
+          taken={t('This branch already has a room with this name.')} />
       )}
       {open === 'delete' && <DeleteRoomDialog room={r} onClose={() => setOpen(null)} />}
       {open === 'add' && <AddComputersDialog room={r} onClose={() => setOpen(null)} onDone={refresh} />}
@@ -192,7 +195,7 @@ function DeleteRoomDialog({ room, onClose }: { room: Room; onClose: () => void }
     setError(null);
     try {
       await api.deleteRoom(room.id);
-      toast('success', `Room ${room.name} deleted.`);
+      toast('success', t('Room {name} deleted.', { name: room.name }));
       navigate('/rooms', { replace: true });
     } catch (failure) {
       setError(describeError(failure));
@@ -201,16 +204,19 @@ function DeleteRoomDialog({ room, onClose }: { room: Room; onClose: () => void }
   }
 
   return (
-    <Dialog title="Delete room" onClose={onClose} busy={busy}>
+    <Dialog title={t('Delete room')} onClose={onClose} busy={busy}>
       <p>
-        Delete <strong>{room.name}</strong>? Its {room.deviceCount} {room.deviceCount === 1 ? 'computer is' : 'computers are'} then
-        in no room. The computers themselves are not changed.
+        {t('Delete')} <strong>{room.name}</strong>?{' '}
+        {room.deviceCount === 1
+          ? t('Its {count} computer is then in no room.', { count: room.deviceCount })
+          : t('Its {count} computers are then in no room.', { count: room.deviceCount })}{' '}
+        {t('The computers themselves are not changed.')}
       </p>
       {error && <FormError>{error}</FormError>}
       <div className="mt-6 flex flex-wrap justify-end gap-2">
-        <Button variant="outline" onClick={onClose} disabled={busy} data-autofocus>Cancel</Button>
+        <Button variant="outline" onClick={onClose} disabled={busy} data-autofocus>{t('Cancel')}</Button>
         <Button variant="destructive" onClick={onDelete} disabled={busy}>
-          {busy ? 'Deleting…' : 'Delete room'}
+          {busy ? t('Deleting…') : t('Delete room')}
         </Button>
       </div>
     </Dialog>
@@ -237,13 +243,15 @@ function AddComputersDialog({ room, onClose, onDone }: { room: Room; onClose: ()
   async function onAdd() {
     setError(null);
     if (chosen.size === 0) {
-      setError('Choose at least one computer.');
+      setError(t('Choose at least one computer.'));
       return;
     }
     setBusy(true);
     try {
       const answer = await api.changeRoomDevices(room.id, { add: [...chosen.keys()] });
-      toast('success', answer.changed ? `${answer.affectedDevices} added to ${room.name}.` : 'Nothing changed.');
+      toast('success', answer.changed
+        ? t('{count} added to {room}.', { count: answer.affectedDevices, room: room.name })
+        : t('Nothing changed.'));
       onDone();
       onClose();
     } catch (failure) {
@@ -253,16 +261,16 @@ function AddComputersDialog({ room, onClose, onDone }: { room: Room; onClose: ()
   }
 
   return (
-    <Dialog title={`Add computers to ${room.name}`} onClose={onClose} busy={busy}>
+    <Dialog title={t('Add computers to {room}', { room: room.name })} onClose={onClose} busy={busy}>
       <Field>
-        <span>Search by name</span>
+        <span>{t('Search by name')}</span>
         <Input value={query} onChange={(e) => setQuery(e.target.value.trim())} />
       </Field>
-      <p className="text-muted-foreground text-xs">A computer that is already in another room moves to this one.</p>
+      <p className="text-muted-foreground text-xs">{t('A computer that is already in another room moves to this one.')}</p>
       {candidates.loading && !candidates.data ? (
-        <Loading label="Loading computers" />
+        <Loading label={t('Loading computers')} />
       ) : offered.length === 0 ? (
-        <p className="text-muted-foreground">No pending or active computers found.</p>
+        <p className="text-muted-foreground">{t('No pending or active computers found.')}</p>
       ) : (
         <ul className="m-0 list-none p-0 my-3 max-h-64 overflow-auto rounded-lg border p-1.5">
           {offered.map((d) => (
@@ -277,9 +285,15 @@ function AddComputersDialog({ room, onClose, onDone }: { room: Room; onClose: ()
       )}
       {error && <FormError>{error}</FormError>}
       <div className="mt-6 flex flex-wrap justify-end gap-2">
-        <Button variant="outline" onClick={onClose} disabled={busy}>Cancel</Button>
+        <Button variant="outline" onClick={onClose} disabled={busy}>{t('Cancel')}</Button>
         <Button onClick={onAdd} disabled={busy}>
-          {busy ? 'Adding…' : `Add ${chosen.size || ''} ${chosen.size === 1 ? 'computer' : 'computers'}`.replace('  ', ' ')}
+          {busy
+            ? t('Adding…')
+            : chosen.size === 0
+              ? t('Add computers')
+              : chosen.size === 1
+                ? t('Add {count} computer', { count: chosen.size })
+                : t('Add {count} computers', { count: chosen.size })}
         </Button>
       </div>
     </Dialog>

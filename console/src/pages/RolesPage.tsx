@@ -1,4 +1,5 @@
 import { useState, type FormEvent } from 'react';
+import { L, t } from '../i18n';
 import { Check, Lock, Minus, Pencil, Plus, ShieldCheck, Trash2, Users } from 'lucide-react';
 import { ApiError, describeError } from '../api/client';
 import type { CustomRole, Roles } from '../api/users';
@@ -22,27 +23,27 @@ import { cn } from '../lib/utils';
 /** The organization's permission codes in reading order, with what each allows (SRS §5, D-185). */
 const PERMISSIONS: { area: string; items: { code: string; label: string; text: string }[] }[] = [
   {
-    area: 'Devices',
+    area: L('Devices'),
     items: [
-      { code: 'device.read', label: 'See devices', text: 'Devices, rooms, structure, their state and history.' },
-      { code: 'device.enroll', label: 'Enroll devices', text: 'Create enrollment tokens for new computers.' },
-      { code: 'device.manage', label: 'Manage devices', text: 'Rooms and places of computers, revoke and retire.' },
-      { code: 'group.manage', label: 'Manage groups', text: 'Create groups and change their members.' },
+      { code: 'device.read', label: L('See devices'), text: L('Devices, rooms, structure, their state and history.') },
+      { code: 'device.enroll', label: L('Enroll devices'), text: L('Create enrollment tokens for new computers.') },
+      { code: 'device.manage', label: L('Manage devices'), text: L('Rooms and places of computers, revoke and retire.') },
+      { code: 'group.manage', label: L('Manage groups'), text: L('Create groups and change their members.') },
     ],
   },
   {
-    area: 'Protection',
+    area: L('Protection'),
     items: [
-      { code: 'policy.read', label: 'See rules and policies', text: 'Website rules, timetables and policies.' },
-      { code: 'policy.manage', label: 'Manage rules and policies', text: 'Change, publish and assign them.' },
+      { code: 'policy.read', label: L('See rules and policies'), text: L('Website rules, timetables and policies.') },
+      { code: 'policy.manage', label: L('Manage rules and policies'), text: L('Change, publish and assign them.') },
     ],
   },
   {
-    area: 'Administration',
+    area: L('Administration'),
     items: [
-      { code: 'user.manage', label: 'Manage users', text: 'Add people, change their role and scope.' },
-      { code: 'audit.read', label: 'Read the audit log', text: 'Who changed what, and when.' },
-      { code: 'data.export', label: 'Export data', text: 'Download reports and records.' },
+      { code: 'user.manage', label: L('Manage users'), text: L('Add people, change their role and scope.') },
+      { code: 'audit.read', label: L('Read the audit log'), text: L('Who changed what, and when.') },
+      { code: 'data.export', label: L('Export data'), text: L('Download reports and records.') },
     ],
   },
 ];
@@ -66,13 +67,13 @@ export function withImplied(codes: Iterable<string>): Set<string> {
 
 function roleError(failure: unknown): string {
   if (failure instanceof ApiError) {
-    if (failure.code === 'already_exists') return 'A role with this name already exists (capital letters do not count).';
+    if (failure.code === 'already_exists') return t('A role with this name already exists (capital letters do not count).');
     if (failure.code === 'state_conflict')
-      return 'This role is still given to users or open invitations, or the organization already has 50 roles.';
-    if (failure.code === 'permission_missing') return 'You cannot give permissions you do not hold yourself. Nothing was changed.';
-    if (failure.code === 'old_revision') return 'Someone else changed this role meanwhile. The list was reloaded; try again.';
-    if (failure.code === 'invalid_value' && failure.field === 'name') return 'The name needs 1 to 60 characters, without leading or trailing spaces.';
-    if (failure.code === 'invalid_value' && failure.field === 'permissions') return 'Choose at least one permission.';
+      return t('This role is still given to users or open invitations, or the organization already has 50 roles.');
+    if (failure.code === 'permission_missing') return t('You cannot give permissions you do not hold yourself. Nothing was changed.');
+    if (failure.code === 'old_revision') return t('Someone else changed this role meanwhile. The list was reloaded; try again.');
+    if (failure.code === 'invalid_value' && failure.field === 'name') return t('The name needs 1 to 60 characters, without leading or trailing spaces.');
+    if (failure.code === 'invalid_value' && failure.field === 'permissions') return t('Choose at least one permission.');
   }
   return describeError(failure);
 }
@@ -95,37 +96,37 @@ export function RolesPage() {
     <section aria-labelledby="roles-title">
       <PageHeader>
         <div>
-          <h1 id="roles-title">Roles</h1>
+          <h1 id="roles-title">{t('Roles')}</h1>
           <p className="text-muted-foreground">
-            A role decides what a person may do. Build your own roles from single permissions next to the built-in ones.
+            {t('A role decides what a person may do. Build your own roles from single permissions next to the built-in ones.')}
           </p>
         </div>
         <PageActions>
           <Button
             onClick={() => setOpen({ kind: 'edit', role: null })}
             disabled={!wholeOrganization}
-            title={wholeOrganization ? undefined : 'Only users of the whole organization change roles'}
+            title={wholeOrganization ? undefined : t('Only users of the whole organization change roles')}
           >
             <Plus aria-hidden="true" />
-            New role…
+            {t('New role…')}
           </Button>
         </PageActions>
       </PageHeader>
 
       {!wholeOrganization && (
-        <Alert>Your scope is limited to some branches or rooms, so you can read roles but not change them.</Alert>
+        <Alert>{t('Your scope is limited to some branches or rooms, so you can read roles but not change them.')}</Alert>
       )}
 
       {roles.loading && !roles.data ? (
-        <Loading label="Loading roles" />
+        <Loading label={t('Loading roles')} />
       ) : roles.error ? (
         <ErrorState message={describeError(roles.error)} onRetry={roles.reload} />
       ) : roles.data ? (
         <>
-          <h2 className="mt-2 mb-3 text-sm font-semibold tracking-wider text-muted-foreground uppercase">Custom roles</h2>
+          <h2 className="mt-2 mb-3 text-sm font-semibold tracking-wider text-muted-foreground uppercase">{t('Custom roles')}</h2>
           {roles.data.custom.length === 0 ? (
-            <EmptyState title="No custom roles yet">
-              Create one when a built-in role gives too much or too little, for example a lab assistant who only enrolls computers.
+            <EmptyState title={t('No custom roles yet')}>
+              {t('Create one when a built-in role gives too much or too little, for example a lab assistant who only enrolls computers.')}
             </EmptyState>
           ) : (
             <div className="grid grid-cols-1 gap-4 md:grid-cols-2 xl:grid-cols-3">
@@ -141,7 +142,7 @@ export function RolesPage() {
             </div>
           )}
 
-          <h2 className="mt-8 mb-3 text-sm font-semibold tracking-wider text-muted-foreground uppercase">Compare roles</h2>
+          <h2 className="mt-8 mb-3 text-sm font-semibold tracking-wider text-muted-foreground uppercase">{t('Compare roles')}</h2>
           <Matrix roles={roles.data} />
         </>
       ) : null}
@@ -180,27 +181,27 @@ function RoleCard({ role, canChange, onEdit, onDelete }: { role: CustomRole; can
           <h3 id={`role-${role.id}`} className="truncate text-base font-semibold">{role.name}</h3>
           <p className="mt-1 flex items-center gap-1.5 text-xs text-muted-foreground">
             <Users className="size-3.5" aria-hidden="true" />
-            {role.users === 1 ? '1 user' : `${role.users} users`}
+            {role.users === 1 ? t('1 user') : t('{count} users', { count: role.users })}
           </p>
         </div>
         {!role.grantable && (
-          <Badge variant="outline" title="This role holds permissions you do not have">
+          <Badge variant="outline" title={t('This role holds permissions you do not have')}>
             <Lock aria-hidden="true" />
-            Beyond yours
+            {t('Beyond yours')}
           </Badge>
         )}
       </CardHeader>
-      <ul className="m-0 mb-4 flex list-none flex-wrap gap-1.5 p-0" aria-label={`Permissions of ${role.name}`}>
+      <ul className="m-0 mb-4 flex list-none flex-wrap gap-1.5 p-0" aria-label={t('Permissions of {name}', { name: role.name })}>
         {ALL_CODES.filter((c) => role.permissions.includes(c)).map((c) => (
           <li key={c}>
-            <Badge variant="info">{LABEL[c] ?? c}</Badge>
+            <Badge variant="info">{t(LABEL[c] ?? c)}</Badge>
           </li>
         ))}
       </ul>
       <div className="mt-auto flex gap-2">
-        <Button variant="outline" size="sm" onClick={onEdit} disabled={!canChange} aria-label={`Edit ${role.name}`}>
+        <Button variant="outline" size="sm" onClick={onEdit} disabled={!canChange} aria-label={t('Edit {name}', { name: role.name })}>
           <Pencil aria-hidden="true" />
-          Edit
+          {t('Edit')}
         </Button>
         <Button
           variant="ghost"
@@ -208,10 +209,10 @@ function RoleCard({ role, canChange, onEdit, onDelete }: { role: CustomRole; can
           className="text-destructive hover:bg-destructive/10 hover:text-destructive"
           onClick={onDelete}
           disabled={!canChange}
-          aria-label={`Delete ${role.name}`}
+          aria-label={t('Delete {name}', { name: role.name })}
         >
           <Trash2 aria-hidden="true" />
-          Delete
+          {t('Delete')}
         </Button>
       </div>
     </Card>
@@ -221,14 +222,14 @@ function RoleCard({ role, canChange, onEdit, onDelete }: { role: CustomRole; can
 /** Every role against every permission, so the difference between roles is visible at a glance. */
 function Matrix({ roles }: { roles: Roles }) {
   const columns = [
-    ...roles.builtIn.map((b) => ({ key: b.role, name: ROLE_LABEL[b.role] ?? b.role, builtIn: true, permissions: new Set(b.permissions) })),
+    ...roles.builtIn.map((b) => ({ key: b.role, name: t(ROLE_LABEL[b.role] ?? b.role), builtIn: true, permissions: new Set(b.permissions) })),
     ...roles.custom.map((c) => ({ key: c.id, name: c.name, builtIn: false, permissions: new Set(c.permissions) })),
   ];
   return (
-    <Table aria-label="Permissions of every role">
+    <Table aria-label={t('Permissions of every role')}>
       <TableHeader>
         <TableRow>
-          <TableHead scope="col">Permission</TableHead>
+          <TableHead scope="col">{t('Permission')}</TableHead>
           {columns.map((c) => (
             <TableHead key={c.key} scope="col" className="text-center normal-case tracking-normal">
               <span className="inline-flex items-center gap-1">
@@ -259,21 +260,21 @@ function MatrixGroup({
     <>
       <TableRow className="bg-muted/30 hover:bg-muted/30">
         <TableCell colSpan={columns.length + 1} className="py-2 text-xs font-semibold tracking-wider text-muted-foreground uppercase">
-          {group.area}
+          {t(group.area)}
         </TableCell>
       </TableRow>
       {group.items.map((p) => (
         <TableRow key={p.code}>
           <TableCell>
-            <span className="font-medium">{p.label}</span>
-            <span className="block text-xs text-muted-foreground">{p.text}</span>
+            <span className="font-medium">{t(p.label)}</span>
+            <span className="block text-xs text-muted-foreground">{t(p.text)}</span>
           </TableCell>
           {columns.map((c) => (
             <TableCell key={c.key} className="text-center">
               {c.permissions.has(p.code) ? (
-                <Check className="inline size-4 text-success" aria-label={`${c.name}: yes`} />
+                <Check className="inline size-4 text-success" aria-label={t('{name}: yes', { name: c.name })} />
               ) : (
-                <Minus className="inline size-4 text-muted-foreground/40" aria-label={`${c.name}: no`} />
+                <Minus className="inline size-4 text-muted-foreground/40" aria-label={t('{name}: no', { name: c.name })} />
               )}
             </TableCell>
           ))}
@@ -315,11 +316,11 @@ function RoleDialog({
     event.preventDefault();
     const trimmed = name.trim();
     if (!trimmed || trimmed.length > 60) {
-      setError('The name needs 1 to 60 characters.');
+      setError(t('The name needs 1 to 60 characters.'));
       return;
     }
     if (effective.size === 0) {
-      setError('Choose at least one permission.');
+      setError(t('Choose at least one permission.'));
       return;
     }
     setBusy(true);
@@ -328,10 +329,14 @@ function RoleDialog({
     try {
       if (role) {
         await usersApi.changeRole(role.id, trimmed, permissions, role.revision);
-        toast('success', role.users > 0 ? `Role ${trimmed} changed for its ${role.users} ${role.users === 1 ? 'user' : 'users'}.` : `Role ${trimmed} changed.`);
+        toast('success', role.users === 1
+          ? t('Role {name} changed for its 1 user.', { name: trimmed })
+          : role.users > 0
+            ? t('Role {name} changed for its {count} users.', { name: trimmed, count: role.users })
+            : t('Role {name} changed.', { name: trimmed }));
       } else {
         await usersApi.createRole(trimmed, permissions);
-        toast('success', `Role ${trimmed} created.`);
+        toast('success', t('Role {name} created.', { name: trimmed }));
       }
       onDone();
     } catch (failure) {
@@ -342,23 +347,25 @@ function RoleDialog({
   }
 
   return (
-    <Dialog title={role ? `Edit role ${role.name}` : 'New role'} onClose={onClose} busy={busy} size="lg">
-      <form onSubmit={onSubmit} noValidate aria-label={role ? 'Edit role' : 'New role'}>
+    <Dialog title={role ? t('Edit role {name}', { name: role.name }) : t('New role')} onClose={onClose} busy={busy} size="lg">
+      <form onSubmit={onSubmit} noValidate aria-label={role ? t('Edit role') : t('New role')}>
         <Field>
-          <span>Name</span>
-          <Input value={name} onChange={(e) => setName(e.target.value)} maxLength={60} placeholder="Lab assistant" />
+          <span>{t('Name')}</span>
+          <Input value={name} onChange={(e) => setName(e.target.value)} maxLength={60} placeholder={t('Lab assistant')} />
         </Field>
         {role && role.users > 0 && (
           <Alert variant="warning">
-            {role.users === 1 ? '1 user has' : `${role.users} users have`} this role. A change applies to them at their next step in the console.
+            {role.users === 1
+              ? t('1 user has this role. A change applies to them at their next step in the console.')
+              : t('{count} users have this role. A change applies to them at their next step in the console.', { count: role.users })}
           </Alert>
         )}
         <fieldset className="m-0 border-0 p-0">
-          <legend className="mb-2 text-sm font-medium">Permissions</legend>
+          <legend className="mb-2 text-sm font-medium">{t('Permissions')}</legend>
           <div className="grid gap-3 md:grid-cols-3">
             {PERMISSIONS.map((group) => (
               <div key={group.area} className="rounded-xl border p-3">
-                <p className="mb-2 text-xs font-semibold tracking-wider text-muted-foreground uppercase">{group.area}</p>
+                <p className="mb-2 text-xs font-semibold tracking-wider text-muted-foreground uppercase">{t(group.area)}</p>
                 <div className="flex flex-col gap-1">
                   {group.items.map((p) => {
                     const implied = !chosen.has(p.code) && effective.has(p.code);
@@ -380,9 +387,9 @@ function RoleDialog({
                           onChange={(e) => toggle(p.code, e.target.checked)}
                         />
                         <span>
-                          <span className="block font-medium">{p.label}</span>
+                          <span className="block font-medium">{t(p.label)}</span>
                           <span className="block text-xs text-muted-foreground">
-                            {notMine ? 'You do not hold this permission.' : implied ? 'Comes with a managing permission.' : p.text}
+                            {notMine ? t('You do not hold this permission.') : implied ? t('Comes with a managing permission.') : t(p.text)}
                           </span>
                         </span>
                       </label>
@@ -394,16 +401,20 @@ function RoleDialog({
           </div>
         </fieldset>
         <CardDescription className="mt-3">
-          {effective.size === 0 ? 'No permission chosen.' : `${effective.size} ${effective.size === 1 ? 'permission' : 'permissions'}.`} Where
-          a person works is set per user on the Users page.
+          {effective.size === 0
+            ? t('No permission chosen.')
+            : effective.size === 1
+              ? t('{count} permission.', { count: effective.size })
+              : t('{count} permissions.', { count: effective.size })}{' '}
+          {t('Where a person works is set per user on the Users page.')}
         </CardDescription>
         {error && <FormError>{error}</FormError>}
         <div className="mt-6 flex flex-wrap justify-end gap-2">
           <Button variant="outline" onClick={onClose} disabled={busy}>
-            Cancel
+            {t('Cancel')}
           </Button>
           <Button type="submit" disabled={busy}>
-            {busy ? 'Saving…' : role ? 'Save role' : 'Create role'}
+            {busy ? t('Saving…') : role ? t('Save role') : t('Create role')}
           </Button>
         </div>
       </form>
@@ -420,7 +431,7 @@ function DeleteDialog({ role, onClose, onDone }: { role: CustomRole; onClose: ()
     setError(null);
     try {
       await usersApi.deleteRole(role.id);
-      toast('success', `Role ${role.name} deleted.`);
+      toast('success', t('Role {name} deleted.', { name: role.name }));
       onDone();
     } catch (failure) {
       setError(roleError(failure));
@@ -428,23 +439,24 @@ function DeleteDialog({ role, onClose, onDone }: { role: CustomRole; onClose: ()
     }
   }
   return (
-    <Dialog title="Delete role" onClose={onClose} busy={busy}>
+    <Dialog title={t('Delete role')} onClose={onClose} busy={busy}>
       <p>
-        Delete <strong>{role.name}</strong>? This cannot be undone.
+        {t('Delete')} <strong>{role.name}</strong>? {t('This cannot be undone.')}
       </p>
       {role.users > 0 && (
         <Alert variant="warning">
-          {role.users === 1 ? '1 user has' : `${role.users} users have`} this role. Give them another role on the Users page first; the server
-          refuses to delete a role in use.
+          {role.users === 1
+            ? t('1 user has this role. Give them another role on the Users page first; the server refuses to delete a role in use.')
+            : t('{count} users have this role. Give them another role on the Users page first; the server refuses to delete a role in use.', { count: role.users })}
         </Alert>
       )}
       {error && <FormError>{error}</FormError>}
       <div className="mt-6 flex flex-wrap justify-end gap-2">
         <Button variant="outline" onClick={onClose} disabled={busy} data-autofocus>
-          Keep role
+          {t('Keep role')}
         </Button>
         <Button variant="destructive" onClick={onDelete} disabled={busy}>
-          {busy ? 'Deleting…' : 'Delete role'}
+          {busy ? t('Deleting…') : t('Delete role')}
         </Button>
       </div>
     </Dialog>

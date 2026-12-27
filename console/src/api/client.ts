@@ -1,4 +1,5 @@
 import type { ErrorBody } from './types';
+import { t } from '../i18n';
 
 /**
  * The one HTTP client of the console. The session is the server's own HttpOnly cookie (ADR-010): the console
@@ -15,7 +16,7 @@ export class ApiError extends Error {
   readonly retryAfter: number | null;
 
   constructor(status: number, body: Partial<ErrorBody> | null, retryAfter: number | null = null) {
-    super(body?.message ?? `Request failed (${status})`);
+    super(body?.message ?? t('Request failed ({status})', { status }));
     this.name = 'ApiError';
     this.status = status;
     this.code = body?.code ?? (status === 0 ? 'network' : 'unexpected');
@@ -89,7 +90,7 @@ async function send<T>(path: string, options: RequestOptions): Promise<T> {
     });
   } catch (failure) {
     if (failure instanceof DOMException && failure.name === 'AbortError') throw failure;
-    throw new ApiError(0, { code: 'network', message: 'The server cannot be reached.' });
+    throw new ApiError(0, { code: 'network', message: t('The server cannot be reached.') });
   }
   if (response.status === 204) return undefined as T;
   const text = await response.text();
@@ -122,7 +123,7 @@ export async function download(path: string, query?: Query): Promise<void> {
   try {
     response = await fetch(withQuery(path, query), { credentials: 'same-origin', cache: 'no-store' });
   } catch {
-    throw new ApiError(0, { code: 'network', message: 'The server cannot be reached.' });
+    throw new ApiError(0, { code: 'network', message: t('The server cannot be reached.') });
   }
   if (!response.ok) {
     let body: unknown = null;
@@ -147,45 +148,45 @@ export async function download(path: string, query?: Query): Promise<void> {
 
 /** A user-facing sentence for an error code of SRS §6.1. */
 export function describeError(error: unknown): string {
-  if (!(error instanceof ApiError)) return 'Something went wrong. Try again.';
+  if (!(error instanceof ApiError)) return t('Something went wrong. Try again.');
   switch (error.code) {
     case 'network':
-      return 'The server cannot be reached. Check the connection and try again.';
+      return t('The server cannot be reached. Check the connection and try again.');
     case 'session_ended':
-      return 'Your session has ended. Sign in again.';
+      return t('Your session has ended. Sign in again.');
     case 'permission_missing':
-      return 'Your role does not permit this action.';
+      return t('Your role does not permit this action.');
     case 'export_too_large':
-      return 'Too many records for one file. Choose a shorter time range or an action.';
+      return t('Too many records for one file. Choose a shorter time range or an action.');
     case 'verification_required':
-      return 'This action needs a recent second-factor verification. Enter a code from your authenticator app and try again.';
+      return t('This action needs a recent second-factor verification. Enter a code from your authenticator app and try again.');
     case 'code_refused':
-      return 'The code was not accepted. Wait for the next code in your authenticator app and try again.';
+      return t('The code was not accepted. Wait for the next code in your authenticator app and try again.');
     case 'organization_suspended':
-      return 'Your organization is suspended. Contact ClassGuard support or your organization owner.';
+      return t('Your organization is suspended. Contact ClassGuard support or your organization owner.');
     case 'not_found':
-      return 'Not found. It may have been removed, or it belongs to another organization.';
+      return t('Not found. It may have been removed, or it belongs to another organization.');
     case 'old_revision':
-      return 'Someone else changed this in the meantime. The latest data has been loaded; check it and try again.';
+      return t('Someone else changed this in the meantime. The latest data has been loaded; check it and try again.');
     case 'state_conflict':
-      return 'The current state does not permit this action.';
+      return t('The current state does not permit this action.');
     case 'already_exists':
-      return 'This name is already used.';
+      return t('This name is already used.');
     case 'invalid_value':
-      return error.field ? `Invalid value: ${error.field}.` : 'Invalid value.';
+      return error.field ? t('Invalid value: {field}.', { field: error.field }) : t('Invalid value.');
     case 'limit_reached':
       return error.retryAfter
-        ? `Too many requests. Try again in ${error.retryAfter} seconds.`
-        : 'Too many requests. Try again later.';
+        ? t('Too many requests. Try again in {count} seconds.', { count: error.retryAfter })
+        : t('Too many requests. Try again later.');
     case 'maintenance':
-      return 'ClassGuard is in maintenance. You can look at everything, but changes are not possible right now.';
+      return t('ClassGuard is in maintenance. You can look at everything, but changes are not possible right now.');
     case 'feature_disabled':
-      return 'This part of ClassGuard is turned off for your organization.';
+      return t('This part of ClassGuard is turned off for your organization.');
     case 'overloaded':
-      return 'The server is busy or storage is full. Nothing was changed. Try again later.';
+      return t('The server is busy or storage is full. Nothing was changed. Try again later.');
     case 'origin_refused':
-      return 'The request was refused because it did not come from the console address.';
+      return t('The request was refused because it did not come from the console address.');
     default:
-      return error.message || 'Something went wrong. Try again.';
+      return error.message || t('Something went wrong. Try again.');
   }
 }

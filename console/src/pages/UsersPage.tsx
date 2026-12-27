@@ -1,4 +1,5 @@
 import { useMemo, useState, type FormEvent } from 'react';
+import { t } from '../i18n';
 import { History, KeyRound, LogOut, Search, ShieldCheck, Upload, UserCheck, UserPlus, UserX, Users } from 'lucide-react';
 import { api } from '../api/endpoints';
 import { ApiError, describeError } from '../api/client';
@@ -40,15 +41,15 @@ type Open = null | { kind: 'add' } | { kind: 'import' } | { kind: 'manage'; user
 /** What the server's refusals of a user change mean here (D-185 to D-187). */
 function userError(failure: unknown): string {
   if (failure instanceof ApiError) {
-    if (failure.code === 'permission_missing') return 'This is beyond your own permissions or scope. Nothing was changed.';
-    if (failure.code === 'old_revision') return 'Someone else changed this user meanwhile. The list was reloaded; try again.';
-    if (failure.code === 'state_conflict') return 'The last active owner cannot lose the owner role or be disabled.';
-    if (failure.code === 'already_exists') return 'This e-mail address already has an account in this organization.';
-    if (failure.code === 'not_found') return 'This user is not found, or is outside your scope.';
+    if (failure.code === 'permission_missing') return t('This is beyond your own permissions or scope. Nothing was changed.');
+    if (failure.code === 'old_revision') return t('Someone else changed this user meanwhile. The list was reloaded; try again.');
+    if (failure.code === 'state_conflict') return t('The last active owner cannot lose the owner role or be disabled.');
+    if (failure.code === 'already_exists') return t('This e-mail address already has an account in this organization.');
+    if (failure.code === 'not_found') return t('This user is not found, or is outside your scope.');
     if (failure.code === 'invalid_value' && failure.field === 'scope')
-      return 'The server refused this scope: an owner works in the whole organization, and a limited scope needs 1 to 12 branches or rooms.';
-    if (failure.code === 'invalid_value' && failure.field === 'email') return 'Enter a valid e-mail address.';
-    if (failure.code === 'invalid_value' && failure.field === 'name') return 'Enter the person\'s name (at most 200 characters).';
+      return t('The server refused this scope: an owner works in the whole organization, and a limited scope needs 1 to 12 branches or rooms.');
+    if (failure.code === 'invalid_value' && failure.field === 'email') return t('Enter a valid e-mail address.');
+    if (failure.code === 'invalid_value' && failure.field === 'name') return t("Enter the person's name (at most 200 characters).");
   }
   return describeError(failure);
 }
@@ -81,28 +82,28 @@ export function UsersPage() {
     <section aria-labelledby="users-title">
       <PageHeader>
         <div>
-          <h1 id="users-title">Users</h1>
+          <h1 id="users-title">{t('Users')}</h1>
           <p className="text-muted-foreground">
-            People who work in the console: their role decides what they may do, their scope where.
+            {t('People who work in the console: their role decides what they may do, their scope where.')}
           </p>
         </div>
         <PageActions>
           <Button variant="outline" onClick={() => setOpen({ kind: 'import' })}>
             <Upload aria-hidden="true" />
-            Import…
+            {t('Import…')}
           </Button>
           <Button onClick={() => setOpen({ kind: 'add' })}>
             <UserPlus aria-hidden="true" />
-            Add user…
+            {t('Add user…')}
           </Button>
         </PageActions>
       </PageHeader>
 
       {list.data && (
-        <div className="mb-5 grid grid-cols-1 gap-3 sm:grid-cols-3" aria-label="Summary">
-          <Stat icon={Users} label={list.data.nextCursor ? 'Users on this page' : 'Users'} value={items.length} />
-          <Stat icon={UserCheck} label="Active" value={active} tone="text-success" />
-          <Stat icon={UserX} label="Disabled" value={items.length - active} tone="text-muted-foreground" />
+        <div className="mb-5 grid grid-cols-1 gap-3 sm:grid-cols-3" aria-label={t('Summary')}>
+          <Stat icon={Users} label={list.data.nextCursor ? t('Users on this page') : t('Users')} value={items.length} />
+          <Stat icon={UserCheck} label={t('Active')} value={active} tone="text-success" />
+          <Stat icon={UserX} label={t('Disabled')} value={items.length - active} tone="text-muted-foreground" />
         </div>
       )}
 
@@ -112,39 +113,39 @@ export function UsersPage() {
           <Input
             type="search"
             className="w-72 pl-9"
-            placeholder="Search by name or e-mail"
-            aria-label="Search users by name or e-mail"
+            placeholder={t('Search by name or e-mail')}
+            aria-label={t('Search users by name or e-mail')}
             value={query}
             onChange={(e) => setQuery(e.target.value)}
           />
         </span>
         {query && (
           <span className="text-sm text-muted-foreground">
-            {shown.length} of {items.length} on this page
+            {t('{shown} of {count} on this page', { shown: shown.length, count: items.length })}
           </span>
         )}
       </div>
 
       {list.loading && !list.data ? (
-        <Loading label="Loading users" />
+        <Loading label={t('Loading users')} />
       ) : list.error ? (
         <ErrorState message={userError(list.error)} onRetry={list.reload} />
       ) : shown.length === 0 ? (
         query ? (
-          <EmptyState title="No user matches">Change the search text.</EmptyState>
+          <EmptyState title={t('No user matches')}>{t('Change the search text.')}</EmptyState>
         ) : (
-          <EmptyState title="No users yet">Add the people who work with ClassGuard.</EmptyState>
+          <EmptyState title={t('No users yet')}>{t('Add the people who work with ClassGuard.')}</EmptyState>
         )
       ) : (
         <>
           <Table aria-busy={list.loading}>
             <TableHeader>
               <TableRow>
-                <TableHead scope="col">User</TableHead>
-                <TableHead scope="col">Role</TableHead>
-                <TableHead scope="col">Scope</TableHead>
-                <TableHead scope="col">State</TableHead>
-                <TableHead scope="col"><span className="sr-only">Actions</span></TableHead>
+                <TableHead scope="col">{t('User')}</TableHead>
+                <TableHead scope="col">{t('Role')}</TableHead>
+                <TableHead scope="col">{t('Scope')}</TableHead>
+                <TableHead scope="col">{t('State')}</TableHead>
+                <TableHead scope="col"><span className="sr-only">{t('Actions')}</span></TableHead>
               </TableRow>
             </TableHeader>
             <TableBody>
@@ -156,7 +157,7 @@ export function UsersPage() {
                       <span className="min-w-0">
                         <span className="block font-medium">
                           {u.name}
-                          {u.id === me?.user.id && <span className="ml-1.5 text-xs font-normal text-muted-foreground">(you)</span>}
+                          {u.id === me?.user.id && <span className="ml-1.5 text-xs font-normal text-muted-foreground">{t('(you)')}</span>}
                         </span>
                         <span className="block truncate text-xs text-muted-foreground">{u.email}</span>
                       </span>
@@ -173,7 +174,7 @@ export function UsersPage() {
                   </TableCell>
                   <TableCell>
                     <Badge variant={u.state === 'active' ? 'success' : 'neutral'}>
-                      {u.state === 'active' ? 'Active' : 'Disabled'}
+                      {u.state === 'active' ? t('Active') : t('Disabled')}
                     </Badge>
                   </TableCell>
                   <TableCell className="text-right">
@@ -181,11 +182,11 @@ export function UsersPage() {
                       variant="outline"
                       size="sm"
                       disabled={!u.manageable}
-                      title={u.manageable ? undefined : 'Beyond your own permissions or scope'}
-                      aria-label={`Manage ${u.name}`}
+                      title={u.manageable ? undefined : t('Beyond your own permissions or scope')}
+                      aria-label={t('Manage {name}', { name: u.name })}
                       onClick={() => setOpen({ kind: 'manage', user: u })}
                     >
-                      Manage…
+                      {t('Manage…')}
                     </Button>
                   </TableCell>
                 </TableRow>
@@ -267,11 +268,11 @@ function AddUserDialog({ roles, branches, onClose, onCreated }: {
     event.preventDefault();
     const address = email.trim();
     if (!/^[^\s@]+@[^\s@]+\.[^\s@]+$/.test(address)) {
-      setError('Enter a valid e-mail address.');
+      setError(t('Enter a valid e-mail address.'));
       return;
     }
     if (!name.trim()) {
-      setError('Enter the person\'s name as colleagues should see it.');
+      setError(t("Enter the person's name as colleagues should see it."));
       return;
     }
     const problem = scopeProblem(scope, role);
@@ -289,7 +290,7 @@ function AddUserDialog({ roles, branches, onClose, onCreated }: {
         scope: scopeRequestOf(scope),
       });
       setCreated({ email: answer.user.email, name: answer.user.name, password: answer.temporaryPassword });
-      toast('success', `Account for ${answer.user.name} created.`);
+      toast('success', t('Account for {name} created.', { name: answer.user.name }));
       onCreated?.();
     } catch (failure) {
       setError(userError(failure));
@@ -300,17 +301,17 @@ function AddUserDialog({ roles, branches, onClose, onCreated }: {
 
   if (created) {
     return (
-      <Dialog title="Account created" onClose={onClose}>
+      <Dialog title={t('Account created')} onClose={onClose}>
         <OneTimePasswordPanel
-          title={`Sign-in details for ${created.name}`}
+          title={t('Sign-in details for {name}', { name: created.name })}
           signInName={me?.organization?.signInName ?? null}
           email={created.email}
           password={created.password}
-          note="Give these to the person privately. At the first sign-in they must choose their own password."
+          note={t('Give these to the person privately. At the first sign-in they must choose their own password.')}
         />
         <div className="mt-6 flex justify-end">
           <Button onClick={onClose} data-autofocus>
-            Done
+            {t('Done')}
           </Button>
         </div>
       </Dialog>
@@ -318,19 +319,19 @@ function AddUserDialog({ roles, branches, onClose, onCreated }: {
   }
 
   return (
-    <Dialog title="Add user" onClose={onClose} busy={busy} size="lg">
-      <form onSubmit={onSubmit} noValidate aria-label="Add user">
+    <Dialog title={t('Add user')} onClose={onClose} busy={busy} size="lg">
+      <form onSubmit={onSubmit} noValidate aria-label={t('Add user')}>
         <div className="grid gap-x-4 sm:grid-cols-2">
           <Field>
-            <span>Name</span>
+            <span>{t('Name')}</span>
             <Input autoComplete="off" value={name} onChange={(e) => setName(e.target.value)} maxLength={200} />
           </Field>
           <Field>
-            <span>E-mail address</span>
+            <span>{t('E-mail address')}</span>
             <Input type="email" autoComplete="off" value={email} onChange={(e) => setEmail(e.target.value)} maxLength={254} />
           </Field>
           <Field>
-            <span>Role</span>
+            <span>{t('Role')}</span>
             <RolePicker
               roles={roles}
               value={role}
@@ -343,16 +344,15 @@ function AddUserDialog({ roles, branches, onClose, onCreated }: {
         </div>
         <ScopePicker branches={branches} draft={scope} onChange={setScope} ownerRole={role === 'owner'} disabled={busy} />
         <p className="mt-3 text-xs text-muted-foreground">
-          ClassGuard creates a one-time password. The person signs in with it, sets up the authenticator and then
-          chooses their own password.
+          {t('ClassGuard creates a one-time password. The person signs in with it, sets up the authenticator and then chooses their own password.')}
         </p>
         {error && <FormError>{error}</FormError>}
         <div className="mt-6 flex flex-wrap justify-end gap-2">
           <Button variant="outline" onClick={onClose} disabled={busy}>
-            Cancel
+            {t('Cancel')}
           </Button>
           <Button type="submit" disabled={busy}>
-            {busy ? 'Creating…' : 'Create account'}
+            {busy ? t('Creating…') : t('Create account')}
           </Button>
         </div>
       </form>
@@ -378,9 +378,9 @@ export function parseImport(text: string, roles: Roles | null, fallback: RoleCho
     if (!raw || raw.startsWith('#')) continue;
     const [first, name, second] = raw.split(/[,;\t]/).map((p) => p.trim());
     if (i === 0 && first?.toLowerCase() === 'email') continue;
-    if (!first || !/^[^\s@]+@[^\s@]+\.[^\s@]+$/.test(first)) return `Line ${i + 1}: "${first ?? ''}" is not an e-mail address.`;
-    if (!name) return `Line ${i + 1}: add the person's name after the e-mail address.`;
-    if (seen.has(first.toLowerCase())) return `Line ${i + 1}: ${first} appears twice.`;
+    if (!first || !/^[^\s@]+@[^\s@]+\.[^\s@]+$/.test(first)) return t('Line {line}: "{value}" is not an e-mail address.', { line: i + 1, value: first ?? '' });
+    if (!name) return t("Line {line}: add the person's name after the e-mail address.", { line: i + 1 });
+    if (seen.has(first.toLowerCase())) return t('Line {line}: {email} appears twice.', { line: i + 1, email: first });
     seen.add(first.toLowerCase());
     let role = fallback;
     if (second) {
@@ -388,12 +388,12 @@ export function parseImport(text: string, roles: Roles | null, fallback: RoleCho
       const custom = roles?.custom.find((c) => c.name.toLowerCase() === second.toLowerCase());
       if (['owner', 'it_administrator', 'read_only_operator'].includes(code)) role = code;
       else if (custom) role = `custom:${custom.id}`;
-      else return `Line ${i + 1}: "${second}" is not a known role.`;
+      else return t('Line {line}: "{value}" is not a known role.', { line: i + 1, value: second });
     }
     rows.push({ line: i + 1, email: first, name, role });
   }
-  if (rows.length === 0) return 'Add at least one e-mail address.';
-  if (rows.length > 100) return 'At most 100 people at once.';
+  if (rows.length === 0) return t('Add at least one e-mail address.');
+  if (rows.length > 100) return t('At most 100 people at once.');
   return rows;
 }
 
@@ -418,7 +418,7 @@ function ImportDialog({ roles, branches, onClose, onCreated }: {
   async function onFile(file: File | undefined) {
     if (!file) return;
     if (file.size > 100_000) {
-      setError('The file is too large; at most 100 people at once.');
+      setError(t('The file is too large; at most 100 people at once.'));
       return;
     }
     setText(await file.text());
@@ -458,7 +458,7 @@ function ImportDialog({ roles, branches, onClose, onCreated }: {
     }
     setBusy(false);
     const ok = done.filter((r) => r.result && 'password' in r.result).length;
-    toast(ok === done.length ? 'success' : 'error', `${ok} of ${done.length} accounts created.`);
+    toast(ok === done.length ? 'success' : 'error', t('{ok} of {count} accounts created.', { ok, count: done.length }));
     if (ok > 0) onCreated?.();
   }
 
@@ -472,25 +472,25 @@ function ImportDialog({ roles, branches, onClose, onCreated }: {
       .join('\n');
     try {
       await navigator.clipboard.writeText(csv);
-      toast('success', 'Sign-in details copied as CSV.');
+      toast('success', t('Sign-in details copied as CSV.'));
     } catch {
-      toast('error', 'The browser did not allow copying.');
+      toast('error', t('The browser did not allow copying.'));
     }
   }
 
   if (rows) {
     const finished = !busy;
     return (
-      <Dialog title="Import users" onClose={onClose} busy={busy} size="lg">
+      <Dialog title={t('Import users')} onClose={onClose} busy={busy} size="lg">
         <p className="mb-3 text-muted-foreground">
-          {finished ? 'Done.' : 'Creating accounts…'} Each one-time password is shown only now; hand each to its person
-          privately. At the first sign-in each person chooses an own password.
+          {finished ? t('Done.') : t('Creating accounts…')}{' '}
+          {t('Each one-time password is shown only now; hand each to its person privately. At the first sign-in each person chooses an own password.')}
         </p>
         <Table wrapClassName="shadow-none">
           <TableHeader>
             <TableRow>
-              <TableHead scope="col">E-mail</TableHead>
-              <TableHead scope="col">Result</TableHead>
+              <TableHead scope="col">{t('E-mail')}</TableHead>
+              <TableHead scope="col">{t('Result')}</TableHead>
             </TableRow>
           </TableHeader>
           <TableBody>
@@ -499,9 +499,9 @@ function ImportDialog({ roles, branches, onClose, onCreated }: {
                 <TableCell className="font-medium">{r.email}</TableCell>
                 <TableCell>
                   {!r.result ? (
-                    <span className="text-muted-foreground">Waiting…</span>
+                    <span className="text-muted-foreground">{t('Waiting…')}</span>
                   ) : 'password' in r.result ? (
-                    <code className="font-mono text-xs select-all" aria-label={`One-time password for ${r.email}`}>{r.result.password}</code>
+                    <code className="font-mono text-xs select-all" aria-label={t('One-time password for {email}', { email: r.email })}>{r.result.password}</code>
                   ) : (
                     <span className="text-destructive">{r.result.error}</span>
                   )}
@@ -512,10 +512,10 @@ function ImportDialog({ roles, branches, onClose, onCreated }: {
         </Table>
         <div className="mt-6 flex flex-wrap justify-end gap-2">
           <Button variant="outline" onClick={copyAll} disabled={!finished}>
-            Copy sign-in details (CSV)
+            {t('Copy sign-in details (CSV)')}
           </Button>
           <Button onClick={onClose} disabled={!finished}>
-            Done
+            {t('Done')}
           </Button>
         </div>
       </Dialog>
@@ -523,15 +523,15 @@ function ImportDialog({ roles, branches, onClose, onCreated }: {
   }
 
   return (
-    <Dialog title="Import users" onClose={onClose} busy={busy} size="lg">
-      <form onSubmit={onStart} noValidate aria-label="Import users">
+    <Dialog title={t('Import users')} onClose={onClose} busy={busy} size="lg">
+      <form onSubmit={onStart} noValidate aria-label={t('Import users')}>
         <p className="mb-3 text-muted-foreground">
-          One person per line: <code className="font-mono text-xs">e-mail,name</code> or{' '}
-          <code className="font-mono text-xs">e-mail,name,role</code> (owner, it_administrator, read_only_operator or a
-          custom role name). Every line becomes an account with its own one-time password.
+          {t('One person per line:')} <code className="font-mono text-xs">e-mail,name</code> {t('or')}{' '}
+          <code className="font-mono text-xs">e-mail,name,role</code>{' '}
+          {t('(owner, it_administrator, read_only_operator or a custom role name). Every line becomes an account with its own one-time password.')}
         </p>
         <Field>
-          <span>People</span>
+          <span>{t('People')}</span>
           <Textarea
             rows={7}
             value={text}
@@ -542,11 +542,11 @@ function ImportDialog({ roles, branches, onClose, onCreated }: {
         </Field>
         <div className="grid gap-x-4 sm:grid-cols-2">
           <Field>
-            <span>Or a CSV file</span>
+            <span>{t('Or a CSV file')}</span>
             <Input type="file" accept=".csv,.txt,text/csv,text/plain" onChange={(e) => onFile(e.target.files?.[0])} />
           </Field>
           <Field>
-            <span>Role for lines without one</span>
+            <span>{t('Role for lines without one')}</span>
             <RolePicker roles={roles} value={role} onChange={setRole} />
           </Field>
         </div>
@@ -554,9 +554,9 @@ function ImportDialog({ roles, branches, onClose, onCreated }: {
         {error && <FormError>{error}</FormError>}
         <div className="mt-6 flex flex-wrap justify-end gap-2">
           <Button variant="outline" onClick={onClose}>
-            Cancel
+            {t('Cancel')}
           </Button>
-          <Button type="submit">Create accounts</Button>
+          <Button type="submit">{t('Create accounts')}</Button>
         </div>
       </form>
     </Dialog>
@@ -614,11 +614,11 @@ function ManageDialog({
   const saveRole = () => {
     const problem = scopeProblem(scopeDraftOf(user.scope), role);
     if (problem) {
-      setError(`${problem} Change the scope to the whole organization first.`);
+      setError(`${problem} ${t('Change the scope to the whole organization first.')}`);
       return;
     }
     run('role', () => usersApi.changeUser(user.id, { ...roleFromChoice(role), revision: user.revision }), (u) => {
-      toast('success', `${u.name} is now ${roleName(u)}. Their sessions ended.`);
+      toast('success', t('{name} is now {role}. Their sessions ended.', { name: u.name, role: roleName(u) }));
       onChanged(u);
     });
   };
@@ -629,24 +629,26 @@ function ManageDialog({
       return;
     }
     run('scope', () => usersApi.changeUser(user.id, { scope: scopeRequestOf(scope), revision: user.revision }), (u) => {
-      toast('success', `Scope of ${u.name} changed. Their sessions ended.`);
+      toast('success', t('Scope of {name} changed. Their sessions ended.', { name: u.name }));
       onChanged(u);
     });
   };
   const setState = (state: 'active' | 'disabled') =>
     run('state', () => usersApi.changeUser(user.id, { state, revision: user.revision }), (u) => {
       setConfirm(null);
-      toast('success', state === 'disabled' ? `${u.name} is disabled and signed out.` : `${u.name} is active again.`);
+      toast('success', state === 'disabled'
+        ? t('{name} is disabled and signed out.', { name: u.name })
+        : t('{name} is active again.', { name: u.name }));
       onChanged(u);
     });
   const endSessions = () =>
     run('sessions', () => usersApi.endSessionsOf(user.id), (a) => {
       setConfirm(null);
-      toast('success', a.ended === 1 ? '1 session ended.' : `${a.ended} sessions ended.`);
+      toast('success', a.ended === 1 ? t('1 session ended.') : t('{count} sessions ended.', { count: a.ended }));
     });
   const startReset = () => {
     if (!reason.trim()) {
-      setError('Give a reason; it is recorded in the audit log.');
+      setError(t('Give a reason; it is recorded in the audit log.'));
       return;
     }
     run('reset', () => usersApi.resetPassword(user.id, reason.trim()), (answer) => {
@@ -657,29 +659,29 @@ function ManageDialog({
   };
 
   return (
-    <Dialog title={`Manage ${user.name}`} onClose={onClose} busy={busy !== null} size="lg">
+    <Dialog title={t('Manage {name}', { name: user.name })} onClose={onClose} busy={busy !== null} size="lg">
       <div className="-mt-2 mb-5 flex items-center gap-3 rounded-xl border bg-muted/30 p-3">
         <Avatar name={user.name} />
         <span className="min-w-0 flex-1">
           <span className="block font-semibold">{user.name}</span>
           <span className="block truncate text-xs text-muted-foreground">{user.email}</span>
         </span>
-        <Badge variant={user.state === 'active' ? 'success' : 'neutral'}>{user.state === 'active' ? 'Active' : 'Disabled'}</Badge>
+        <Badge variant={user.state === 'active' ? 'success' : 'neutral'}>{user.state === 'active' ? t('Active') : t('Disabled')}</Badge>
       </div>
 
-      <div className="mb-4 inline-flex rounded-lg bg-muted p-1" role="tablist" aria-label="Sections">
-        {(['access', 'activity'] as const).map((t) => (
+      <div className="mb-4 inline-flex rounded-lg bg-muted p-1" role="tablist" aria-label={t('Sections')}>
+        {(['access', 'activity'] as const).map((k) => (
           <button
-            key={t}
+            key={k}
             type="button"
             role="tab"
-            aria-selected={tab === t}
-            onClick={() => setTab(t)}
+            aria-selected={tab === k}
+            onClick={() => setTab(k)}
             className={`cursor-pointer rounded-md px-3 py-1.5 text-sm font-medium transition-colors ${
-              tab === t ? 'bg-card text-foreground shadow-sm' : 'text-muted-foreground hover:text-foreground'
+              tab === k ? 'bg-card text-foreground shadow-sm' : 'text-muted-foreground hover:text-foreground'
             }`}
           >
-            {t === 'access' ? 'Role and access' : 'Activity'}
+            {k === 'access' ? t('Role and access') : t('Activity')}
           </button>
         ))}
       </div>
@@ -690,26 +692,26 @@ function ManageDialog({
         can('audit.read') ? (
           <Activity userId={user.id} />
         ) : (
-          <p className="text-muted-foreground">Reading the activity needs the audit permission.</p>
+          <p className="text-muted-foreground">{t('Reading the activity needs the audit permission.')}</p>
         )
       ) : (
         <div className="flex flex-col gap-5">
           <section className="rounded-xl border p-4">
-            <h3 className="mb-3 text-sm font-semibold">Role</h3>
+            <h3 className="mb-3 text-sm font-semibold">{t('Role')}</h3>
             <div className="flex flex-wrap items-end gap-2">
               <span className="min-w-56 flex-1">
-                <label className="sr-only" htmlFor="manage-role">Role</label>
+                <label className="sr-only" htmlFor="manage-role">{t('Role')}</label>
                 <RolePicker id="manage-role" roles={roles} value={role} onChange={setRole} disabled={own || busy !== null} />
               </span>
               <Button onClick={saveRole} disabled={own || !roleChanged || busy !== null}>
-                {busy === 'role' ? 'Saving…' : 'Change role'}
+                {busy === 'role' ? t('Saving…') : t('Change role')}
               </Button>
             </div>
-            {own && <p className="mt-2 text-xs text-muted-foreground">You cannot change your own role.</p>}
+            {own && <p className="mt-2 text-xs text-muted-foreground">{t('You cannot change your own role.')}</p>}
           </section>
 
           <section aria-labelledby="scope-title" className="rounded-xl border p-4">
-            <h3 id="scope-title" className="sr-only">Scope</h3>
+            <h3 id="scope-title" className="sr-only">{t('Scope')}</h3>
             <ScopePicker
               branches={branches}
               draft={scope}
@@ -719,17 +721,17 @@ function ManageDialog({
             />
             <div className="mt-3 flex justify-end">
               <Button onClick={saveScope} disabled={own || !scopeChanged || busy !== null}>
-                {busy === 'scope' ? 'Saving…' : 'Change scope'}
+                {busy === 'scope' ? t('Saving…') : t('Change scope')}
               </Button>
             </div>
           </section>
 
           <section aria-labelledby="work-details-title" className="rounded-xl border p-4">
-            <h3 id="work-details-title" className="mb-3 text-sm font-semibold">Work details</h3>
+            <h3 id="work-details-title" className="mb-3 text-sm font-semibold">{t('Work details')}</h3>
             <UserWorkDetails
               user={user}
               onSaved={(revision) => {
-                toast('success', `Work details of ${user.name} saved.`);
+                toast('success', t('Work details of {name} saved.', { name: user.name }));
                 onChanged({ ...user, revision });
               }}
               onStale={onStale}
@@ -737,28 +739,28 @@ function ManageDialog({
           </section>
 
           <section aria-labelledby="access-title" className="rounded-xl border p-4">
-            <h3 id="access-title" className="mb-3 text-sm font-semibold">Access</h3>
+            <h3 id="access-title" className="mb-3 text-sm font-semibold">{t('Access')}</h3>
             {resetPassword && (
               <div className="mb-3">
                 <OneTimePasswordPanel
-                  title={`New one-time password for ${user.name}`}
+                  title={t('New one-time password for {name}', { name: user.name })}
                   signInName={me?.organization?.signInName ?? null}
                   email={user.email}
                   password={resetPassword}
-                  note="Their sessions ended. Give this to the person privately; at the next sign-in they choose their own password."
+                  note={t('Their sessions ended. Give this to the person privately; at the next sign-in they choose their own password.')}
                 />
               </div>
             )}
             {confirm === 'reset' ? (
               <div className="rounded-lg bg-muted/40 p-3">
                 <Field className="mb-2">
-                  <span>Reason for the reset</span>
-                  <Input value={reason} onChange={(e) => setReason(e.target.value)} maxLength={500} placeholder="Forgot the password" />
+                  <span>{t('Reason for the reset')}</span>
+                  <Input value={reason} onChange={(e) => setReason(e.target.value)} maxLength={500} placeholder={t('Forgot the password')} />
                 </Field>
                 <div className="flex justify-end gap-2">
-                  <Button variant="outline" size="sm" onClick={() => setConfirm(null)}>Back</Button>
+                  <Button variant="outline" size="sm" onClick={() => setConfirm(null)}>{t('Back')}</Button>
                   <Button size="sm" onClick={startReset} disabled={busy !== null}>
-                    {busy === 'reset' ? 'Creating…' : 'Create one-time password'}
+                    {busy === 'reset' ? t('Creating…') : t('Create one-time password')}
                   </Button>
                 </div>
               </div>
@@ -766,18 +768,20 @@ function ManageDialog({
               <div className="rounded-lg border border-destructive/20 bg-destructive/5 p-3 text-sm">
                 <p className="mb-3">
                   {confirm === 'disable'
-                    ? `Disable ${user.name}? They are signed out everywhere and cannot sign in until enabled again.`
-                    : `End every session of ${user.name}? They must sign in again on every browser.`}
+                    ? t('Disable {name}? They are signed out everywhere and cannot sign in until enabled again.', { name: user.name })
+                    : t('End every session of {name}? They must sign in again on every browser.', { name: user.name })}
                 </p>
                 <div className="flex justify-end gap-2">
-                  <Button variant="outline" size="sm" onClick={() => setConfirm(null)} data-autofocus>Back</Button>
+                  <Button variant="outline" size="sm" onClick={() => setConfirm(null)} data-autofocus>{t('Back')}</Button>
                   <Button
                     variant="destructive"
                     size="sm"
                     disabled={busy !== null}
                     onClick={() => (confirm === 'disable' ? setState('disabled') : endSessions())}
                   >
-                    {confirm === 'disable' ? (busy === 'state' ? 'Disabling…' : 'Disable user') : busy === 'sessions' ? 'Ending…' : 'End all sessions'}
+                    {confirm === 'disable'
+                      ? (busy === 'state' ? t('Disabling…') : t('Disable user'))
+                      : busy === 'sessions' ? t('Ending…') : t('End all sessions')}
                   </Button>
                 </div>
               </div>
@@ -786,21 +790,21 @@ function ManageDialog({
                 {user.state === 'active' ? (
                   <Button variant="outline" onClick={() => setConfirm('disable')} disabled={own || busy !== null}>
                     <UserX aria-hidden="true" />
-                    Disable…
+                    {t('Disable…')}
                   </Button>
                 ) : (
                   <Button variant="outline" onClick={() => setState('active')} disabled={busy !== null}>
                     <UserCheck aria-hidden="true" />
-                    {busy === 'state' ? 'Enabling…' : 'Enable'}
+                    {busy === 'state' ? t('Enabling…') : t('Enable')}
                   </Button>
                 )}
                 <Button variant="outline" onClick={() => setConfirm('sessions')} disabled={own || busy !== null}>
                   <LogOut aria-hidden="true" />
-                  Sign out everywhere…
+                  {t('Sign out everywhere…')}
                 </Button>
                 <Button variant="outline" onClick={() => setConfirm('reset')} disabled={own || busy !== null}>
                   <KeyRound aria-hidden="true" />
-                  Reset password…
+                  {t('Reset password…')}
                 </Button>
               </div>
             )}
@@ -810,7 +814,7 @@ function ManageDialog({
 
       <div className="mt-6 flex justify-end">
         <Button variant="outline" onClick={onClose} disabled={busy !== null}>
-          Close
+          {t('Close')}
         </Button>
       </div>
     </Dialog>
@@ -824,13 +828,13 @@ function ManageDialog({
  */
 function UserWorkDetails({ user, onSaved, onStale }: { user: OrgUser; onSaved: (revision: number) => void; onStale: () => void }) {
   const details = useLoad((signal) => detailsApi.of(user.id, signal), [user.id]);
-  if (details.loading && !details.data) return <Loading label="Loading work details" />;
+  if (details.loading && !details.data) return <Loading label={t('Loading work details')} />;
   if (details.error) return <ErrorState message={userError(details.error)} onRetry={details.reload} />;
   return (
     <WorkDetailsForm
       key={details.data!.revision}
       details={details.data!}
-      label={`Work details of ${user.name}`}
+      label={t('Work details of {name}', { name: user.name })}
       onSave={async (jobTitle, workPhone) => {
         try {
           const saved = await detailsApi.change(user.id, jobTitle, workPhone, details.data!.revision);
@@ -850,12 +854,12 @@ function UserWorkDetails({ user, onSaved, onStale }: { user: OrgUser; onSaved: (
 
 function Activity({ userId }: { userId: string }) {
   const events = useLoad((signal) => usersApi.activityOf(userId, undefined, signal), [userId]);
-  if (events.loading && !events.data) return <Loading label="Loading activity" />;
+  if (events.loading && !events.data) return <Loading label={t('Loading activity')} />;
   if (events.error) return <ErrorState message={describeError(events.error)} onRetry={events.reload} />;
   const items = events.data?.items ?? [];
-  if (items.length === 0) return <EmptyState title="No recorded activity" />;
+  if (items.length === 0) return <EmptyState title={t('No recorded activity')} />;
   return (
-    <ol className="m-0 max-h-80 list-none overflow-auto p-0" aria-label="Activity">
+    <ol className="m-0 max-h-80 list-none overflow-auto p-0" aria-label={t('Activity')}>
       {items.map((e) => (
         <li key={e.id} className="flex items-start gap-3 border-b py-2.5 text-sm last:border-b-0">
           <History className="mt-0.5 size-4 shrink-0 text-muted-foreground" aria-hidden="true" />

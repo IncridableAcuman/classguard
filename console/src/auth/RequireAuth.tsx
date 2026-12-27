@@ -3,6 +3,7 @@ import { Navigate, useLocation } from 'react-router';
 import { useAuth } from './AuthContext';
 import { ErrorState, Loading } from '../components/States';
 import { describeError } from '../api/client';
+import { t } from '../i18n';
 import { InitialPasswordPage } from '../pages/InitialPasswordPage';
 
 const OPERATOR_PERMISSIONS = ['org.manage', 'service.view', 'release.manage'];
@@ -16,7 +17,7 @@ export function RequireAuth({ children, permission, signedInOnly = false }: {
 }) {
   const { me, can, loadError, reload } = useAuth();
   const location = useLocation();
-  if (me === undefined) return <Loading label="Loading your session" />;
+  if (me === undefined) return <Loading label={t('Loading your session')} />;
   if (loadError) return <ErrorState message={describeError(loadError)} onRetry={reload} />;
   if (me === null) {
     return <Navigate to="/sign-in" replace state={{ from: location.pathname + location.search }} />;
@@ -28,8 +29,8 @@ export function RequireAuth({ children, permission, signedInOnly = false }: {
   if (!me.organization && !(permission && OPERATOR_PERMISSIONS.includes(permission) && can(permission))) {
     return (
       <ErrorState
-        title="Not available for Platform Operators"
-        message="Device management belongs to organizations. Operators cannot read devices of customers."
+        title={t('Not available for Platform Operators')}
+        message={t('Device management belongs to organizations. Operators cannot read devices of customers.')}
       />
     );
   }
@@ -40,8 +41,8 @@ export function RequireAuth({ children, permission, signedInOnly = false }: {
 export function Forbidden() {
   return (
     <ErrorState
-      title="Not permitted"
-      message="Your role does not include this page. Ask an owner of your organization if you need access."
+      title={t('Not permitted')}
+      message={t('Your role does not include this page. Ask an owner of your organization if you need access.')}
     />
   );
 }

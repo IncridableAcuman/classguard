@@ -43,6 +43,7 @@ import { RolesPage } from './pages/RolesPage';
 import { ProfilePage } from './pages/ProfilePage';
 import { IntegrationsPage } from './pages/IntegrationsPage';
 import { DirectoryPage } from './pages/DirectoryPage';
+import { t } from './i18n';
 
 export function AppRoutes() {
   return (
@@ -91,7 +92,7 @@ export function AppRoutes() {
         <Route path="/inquiries" element={<RequireAuth permission="org.manage"><InquiriesPage /></RequireAuth>} />
         <Route path="/directory" element={<DirectoryPage />} />
         <Route path="/profile" element={<ProfilePage />} />
-        <Route path="*" element={<ErrorState title="Page not found" message="This page does not exist." />} />
+        <Route path="*" element={<ErrorState title={t('Page not found')} message={t('This page does not exist.')} />} />
       </Route>
     </Routes>
   );

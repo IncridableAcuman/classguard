@@ -1,4 +1,5 @@
 import { useState } from 'react';
+import { t } from '../i18n';
 import { Building2, Check, Copy, DoorOpen, Globe2, KeyRound } from 'lucide-react';
 import type { Branch } from '../api/types';
 import type { BuiltInRole, Roles, ScopeRequest, UserScope } from '../api/users';
@@ -48,17 +49,17 @@ export function RolePicker({
   return (
     <NativeSelect id={id} wrapClassName="w-full" value={value} onChange={(e) => onChange(e.target.value)} disabled={disabled}>
       {!builtIn.includes(value as BuiltInRole) && !custom.some((c) => `custom:${c.id}` === value) && (
-        <option value={value}>Choose a role…</option>
+        <option value={value}>{t('Choose a role…')}</option>
       )}
-      <optgroup label="Built-in roles">
+      <optgroup label={t('Built-in roles')}>
         {builtIn.map((r) => (
           <option key={r} value={r}>
-            {ROLE_LABEL[r]}
+            {t(ROLE_LABEL[r] ?? r)}
           </option>
         ))}
       </optgroup>
       {custom.length > 0 && (
-        <optgroup label="Custom roles">
+        <optgroup label={t('Custom roles')}>
           {custom.map((r) => (
             <option key={r.id} value={`custom:${r.id}`}>
               {r.name}
@@ -93,11 +94,11 @@ export function scopeRequestOf(draft: ScopeDraft): ScopeRequest {
 
 /** What is wrong with a scope before it is sent, in the words of the server's rules (D-186). */
 export function scopeProblem(draft: ScopeDraft, role: RoleChoice): string | null {
-  if (role === 'owner' && !draft.organizationWide) return 'An owner always works in the whole organization.';
+  if (role === 'owner' && !draft.organizationWide) return t('An owner always works in the whole organization.');
   if (draft.organizationWide) return null;
-  if (draft.branches.size === 0 && draft.rooms.size === 0) return 'Choose at least one branch or room.';
-  if (draft.branches.size > SCOPE_LIMIT) return `Choose at most ${SCOPE_LIMIT} branches.`;
-  if (draft.rooms.size > SCOPE_LIMIT) return `Choose at most ${SCOPE_LIMIT} rooms.`;
+  if (draft.branches.size === 0 && draft.rooms.size === 0) return t('Choose at least one branch or room.');
+  if (draft.branches.size > SCOPE_LIMIT) return t('Choose at most {count} branches.', { count: SCOPE_LIMIT });
+  if (draft.rooms.size > SCOPE_LIMIT) return t('Choose at most {count} rooms.', { count: SCOPE_LIMIT });
   return null;
 }
 
@@ -151,15 +152,15 @@ export function ScopePicker({
   );
   return (
     <fieldset className="m-0 border-0 p-0">
-      <legend className="mb-2 text-sm font-medium">Where this person works</legend>
+      <legend className="mb-2 text-sm font-medium">{t('Where this person works')}</legend>
       <div className="flex flex-col gap-2 sm:flex-row">
-        {option(true, 'Whole organization', 'Every branch, room and computer.', Globe2)}
-        {option(false, 'Chosen branches and rooms', `Up to ${SCOPE_LIMIT} branches and ${SCOPE_LIMIT} rooms.`, Building2)}
+        {option(true, t('Whole organization'), t('Every branch, room and computer.'), Globe2)}
+        {option(false, t('Chosen branches and rooms'), t('Up to {count} branches and {count} rooms.', { count: SCOPE_LIMIT }), Building2)}
       </div>
       {!draft.organizationWide && (
-        <div className="mt-3 max-h-64 overflow-auto rounded-xl border p-2" role="group" aria-label="Branches and rooms">
+        <div className="mt-3 max-h-64 overflow-auto rounded-xl border p-2" role="group" aria-label={t('Branches and rooms')}>
           {branches.length === 0 ? (
-            <p className="p-2 text-sm text-muted-foreground">No branches yet. Create branches and rooms on the Rooms page.</p>
+            <p className="p-2 text-sm text-muted-foreground">{t('No branches yet. Create branches and rooms on the Rooms page.')}</p>
           ) : (
             branches.map((b) => {
               const whole = draft.branches.has(b.id);
@@ -167,7 +168,7 @@ export function ScopePicker({
                 <div key={b.id} className="py-1">
                   <label className="flex cursor-pointer items-center gap-2.5 rounded-md px-2 py-1.5 text-sm font-medium hover:bg-accent">
                     <Checkbox
-                      aria-label={`Whole branch ${b.name}`}
+                      aria-label={t('Whole branch {name}', { name: b.name })}
                       checked={whole}
                       disabled={disabled}
                       onChange={(e) => {
@@ -186,7 +187,11 @@ export function ScopePicker({
                     <Building2 className="size-4 text-muted-foreground" aria-hidden="true" />
                     {b.name}
                     <span className="ml-auto text-xs font-normal text-muted-foreground">
-                      {whole ? 'All rooms' : `${b.rooms.length} ${b.rooms.length === 1 ? 'room' : 'rooms'}`}
+                      {whole
+                        ? t('All rooms')
+                        : b.rooms.length === 1
+                          ? t('{count} room', { count: 1 })
+                          : t('{count} rooms', { count: b.rooms.length })}
                     </span>
                   </label>
                   {!whole && b.rooms.length > 0 && (
@@ -233,17 +238,17 @@ export function OneTimePasswordPanel({ title, signInName, email, password, note 
   const toast = useToast();
   const [copied, setCopied] = useState(false);
   const lines = [
-    ...(signInName ? [`Organization sign-in name: ${signInName}`] : []),
-    `E-mail: ${email}`,
-    `One-time password: ${password}`,
+    ...(signInName ? [t('Organization sign-in name: {name}', { name: signInName })] : []),
+    t('E-mail: {email}', { email }),
+    t('One-time password: {password}', { password }),
   ];
   async function copy() {
     try {
       await navigator.clipboard.writeText(lines.join('\n'));
       setCopied(true);
-      toast('success', 'Copied to the clipboard.');
+      toast('success', t('Copied to the clipboard.'));
     } catch {
-      toast('error', 'The browser did not allow copying. Select the details and copy them by hand.');
+      toast('error', t('The browser did not allow copying. Select the details and copy them by hand.'));
     }
   }
   return (
@@ -253,27 +258,27 @@ export function OneTimePasswordPanel({ title, signInName, email, password, note 
         {title}
       </p>
       <Alert as="p" variant="warning" className="my-2">
-        {note} It is shown only this once; ClassGuard keeps only a fingerprint.
+        {note} {t('It is shown only this once; ClassGuard keeps only a fingerprint.')}
       </Alert>
       <dl className="my-3 grid grid-cols-[auto_1fr] gap-x-4 gap-y-1 text-sm">
         {signInName && (
           <>
-            <dt className="text-muted-foreground">Organization</dt>
+            <dt className="text-muted-foreground">{t('Organization')}</dt>
             <dd className="font-mono">{signInName}</dd>
           </>
         )}
-        <dt className="text-muted-foreground">E-mail</dt>
+        <dt className="text-muted-foreground">{t('E-mail')}</dt>
         <dd className="font-mono break-all">{email}</dd>
-        <dt className="text-muted-foreground">One-time password</dt>
+        <dt className="text-muted-foreground">{t('One-time password')}</dt>
         <dd>
-          <code className="rounded-md border bg-card px-2 py-0.5 font-mono text-sm select-all" aria-label={`One-time password for ${email}`}>
+          <code className="rounded-md border bg-card px-2 py-0.5 font-mono text-sm select-all" aria-label={t('One-time password for {email}', { email })}>
             {password}
           </code>
         </dd>
       </dl>
       <Button variant="outline" size="sm" onClick={copy}>
         {copied ? <Check aria-hidden="true" /> : <Copy aria-hidden="true" />}
-        {copied ? 'Copied' : 'Copy sign-in details'}
+        {copied ? t('Copied') : t('Copy sign-in details')}
       </Button>
     </div>
   );

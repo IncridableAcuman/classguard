@@ -1,4 +1,5 @@
 import { request } from './client';
+import { L, t } from '../i18n';
 import type { AuditEvent, Page } from './types';
 
 /**
@@ -116,10 +117,10 @@ export const usersApi = {
 };
 
 export const ROLE_LABEL: Record<string, string> = {
-  owner: 'Owner',
-  it_administrator: 'IT Administrator',
-  read_only_operator: 'Read-only Operator',
-  platform_operator: 'Platform Operator',
+  owner: L('Owner'),
+  it_administrator: L('IT Administrator'),
+  read_only_operator: L('Read-only Operator'),
+  platform_operator: L('Platform Operator'),
 };
 
 /** One person of the employee directory (map 4.12): work details only, no state, revision or controls. */
@@ -170,11 +171,11 @@ export const directoryApi = {
 };
 
 export function roleName(u: Pick<OrgUser, 'role' | 'customRoleName'>): string {
-  return u.role === 'custom' ? (u.customRoleName ?? 'Custom role') : (ROLE_LABEL[u.role] ?? u.role);
+  return u.role === 'custom' ? (u.customRoleName ?? t('Custom role')) : t(ROLE_LABEL[u.role] ?? u.role);
 }
 
 export function scopeSummary(scope: UserScope): string {
-  if (scope.organizationWide) return 'Whole organization';
+  if (scope.organizationWide) return t('Whole organization');
   const parts = [...scope.branches.map((b) => b.name), ...scope.rooms.map((r) => r.name)];
-  return parts.length === 0 ? 'Nothing' : parts.join(', ');
+  return parts.length === 0 ? t('Nothing') : parts.join(', ');
 }

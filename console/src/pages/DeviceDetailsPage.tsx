@@ -1,4 +1,5 @@
 import { useState } from 'react';
+import { L, t } from '../i18n';
 import { Link, useParams } from 'react-router';
 import { api } from '../api/endpoints';
 import { ApiError, describeError } from '../api/client';
@@ -41,13 +42,13 @@ export function DeviceDetailsPage() {
     setHistoryVersion((n) => n + 1);
   }
 
-  if (device.loading && !device.data) return <Loading label="Loading device" />;
+  if (device.loading && !device.data) return <Loading label={t('Loading device')} />;
   if (device.error) {
     if (device.error instanceof ApiError && device.error.status === 404) {
       return (
         <ErrorState
-          title="Device not found"
-          message="This device does not exist or belongs to another organization."
+          title={t('Device not found')}
+          message={t('This device does not exist or belongs to another organization.')}
         />
       );
     }
@@ -63,7 +64,7 @@ export function DeviceDetailsPage() {
   return (
     <section aria-labelledby="device-title">
       <Breadcrumb>
-        <Link to="/devices">Devices</Link> / {d.name}
+        <Link to="/devices">{t('Devices')}</Link> / {d.name}
       </Breadcrumb>
       <PageHeader>
         <div>
@@ -72,7 +73,7 @@ export function DeviceDetailsPage() {
             <StateBadge state={d.state} />
             <ConnectionBadge connection={d.connection} stale={d.stale} />
             {d.retirementRequestedAt && d.state === 'active' && (
-              <Badge variant="warning">Retirement requested</Badge>
+              <Badge variant="warning">{t('Retirement requested')}</Badge>
             )}
           </div>
         </div>
@@ -80,12 +81,12 @@ export function DeviceDetailsPage() {
           <PageActions>
             {canRetire && (
               <Button variant="outline" onClick={() => setOpen('retire')}>
-                Retire…
+                {t('Retire…')}
               </Button>
             )}
             {canRevoke && (
               <Button variant="destructive" onClick={() => setOpen('revoke')}>
-                Revoke…
+                {t('Revoke…')}
               </Button>
             )}
           </PageActions>
@@ -94,117 +95,115 @@ export function DeviceDetailsPage() {
 
       {d.suspectedCopy && (
         <Alert variant="warning" role="alert" data-testid="suspected-copy">
-          <strong>Suspected copy.</strong> The heartbeat counter of this device went back: two computers may use its
-          credential, or a snapshot of the system was restored. ClassGuard cannot tell which computer is the real one,
-          so it sends this device no new rules and no tasks. Revoke it and enroll the real computer again.
+          <strong>{t('Suspected copy.')}</strong>{' '}
+          {t('The heartbeat counter of this device went back: two computers may use its credential, or a snapshot of the system was restored. ClassGuard cannot tell which computer is the real one, so it sends this device no new rules and no tasks. Revoke it and enroll the real computer again.')}
           {d.possibleEarlierDevice && (
-            <> Possible earlier device: <Link to={`/devices/${d.possibleEarlierDevice}`}>open</Link>.</>
+            <> {t('Possible earlier device:')} <Link to={`/devices/${d.possibleEarlierDevice}`}>{t('open')}</Link>.</>
           )}
         </Alert>
       )}
       {!d.suspectedCopy && d.possibleEarlierDevice && (
         <Alert role="note" data-testid="earlier-device">
-          <strong>Possibly enrolled before.</strong> An older device record reports the same manufacturer, model and
-          serial number: <Link to={`/devices/${d.possibleEarlierDevice}`}>open the earlier record</Link>. This is a
-          hint only (hardware facts can be faked); nothing was taken over from it. Revoke or retire the old record if
-          the computer was enrolled again.
+          <strong>{t('Possibly enrolled before.')}</strong>{' '}
+          {t('An older device record reports the same manufacturer, model and serial number:')}{' '}
+          <Link to={`/devices/${d.possibleEarlierDevice}`}>{t('open the earlier record')}</Link>.{' '}
+          {t('This is a hint only (hardware facts can be faked); nothing was taken over from it. Revoke or retire the old record if the computer was enrolled again.')}
         </Alert>
       )}
 
       {d.state === 'pending' && (
         <Alert role="note">
-          <strong>Enrolled, waiting for the first contact.</strong> This device enrolled with an enrollment token. It
-          becomes active with its first heartbeat, which the server does not accept yet (D-157); until then it receives
-          no policy and no task.
+          <strong>{t('Enrolled, waiting for the first contact.')}</strong>{' '}
+          {t('This device enrolled with an enrollment token. It becomes active with its first heartbeat, which the server does not accept yet (D-157); until then it receives no policy and no task.')}
         </Alert>
       )}
 
       <div className="grid grid-cols-[repeat(auto-fill,minmax(320px,1fr))] gap-4">
         <Card>
-          <h2>Identity</h2>
+          <h2>{t('Identity')}</h2>
           <dl className="m-0 grid grid-cols-1 gap-x-4 gap-y-2.5 text-sm sm:grid-cols-[160px_1fr] [&_dd]:m-0 [&_dd]:font-medium [&_dt]:text-muted-foreground">
-            <dt>Name</dt><dd>{d.name}</dd>
-            <dt>Room</dt>
+            <dt>{t('Name')}</dt><dd>{d.name}</dd>
+            <dt>{t('Room')}</dt>
             <dd>
               {d.room ? (
                 <><Link to={`/rooms/${d.room.id}`}>{d.room.name}</Link> <span className="text-muted-foreground">({d.room.branchName})</span></>
               ) : (
-                <span className="text-muted-foreground">Not in a room</span>
+                <span className="text-muted-foreground">{t('Not in a room')}</span>
               )}
             </dd>
-            <dt>Device ID</dt><dd className="font-mono text-xs break-all">{d.id}</dd>
-            <dt>Operating system</dt><dd>{osLabel(d.os)}{d.osVersion ? ` ${d.osVersion}` : ''}</dd>
-            <dt>Agent version</dt><dd>{d.agentVersion ?? <NotReported />}</dd>
-            <dt>Key protection</dt><dd>{d.keyProtection ?? <NotReported />}</dd>
+            <dt>{t('Device ID')}</dt><dd className="font-mono text-xs break-all">{d.id}</dd>
+            <dt>{t('Operating system')}</dt><dd>{osLabel(d.os)}{d.osVersion ? ` ${d.osVersion}` : ''}</dd>
+            <dt>{t('Agent version')}</dt><dd>{d.agentVersion ?? <NotReported />}</dd>
+            <dt>{t('Key protection')}</dt><dd>{d.keyProtection ?? <NotReported />}</dd>
           </dl>
         </Card>
         <CredentialCard credential={d.credential} />
         <Card>
-          <h2>Connection</h2>
+          <h2>{t('Connection')}</h2>
           <dl className="m-0 grid grid-cols-1 gap-x-4 gap-y-2.5 text-sm sm:grid-cols-[160px_1fr] [&_dd]:m-0 [&_dd]:font-medium [&_dt]:text-muted-foreground">
-            <dt>State</dt><dd><ConnectionBadge connection={d.connection} stale={d.stale} /></dd>
-            <dt>Last seen</dt><dd>{d.lastSeen ? dateTime(d.lastSeen) : 'Never'}</dd>
-            <dt>Signed in now</dt>
+            <dt>{t('State')}</dt><dd><ConnectionBadge connection={d.connection} stale={d.stale} /></dd>
+            <dt>{t('Last seen')}</dt><dd>{d.lastSeen ? dateTime(d.lastSeen) : t('Never')}</dd>
+            <dt>{t('Signed in now')}</dt>
             <dd>
               {d.session ? (
                 <>
                   <span className="font-mono text-xs break-all">{d.session.account}</span>
                   {d.session.administrator && (
                     <>
-                      {' '}<Badge variant="warning">Administrator</Badge>
-                      <span className="block text-xs text-muted-foreground">An administrator account can stop the agent. Students should use standard accounts.</span>
+                      {' '}<Badge variant="warning">{t('Administrator')}</Badge>
+                      <span className="block text-xs text-muted-foreground">{t('An administrator account can stop the agent. Students should use standard accounts.')}</span>
                     </>
                   )}
                 </>
               ) : (
-                <span className="text-muted-foreground">Nobody reported</span>
+                <span className="text-muted-foreground">{t('Nobody reported')}</span>
               )}
             </dd>
           </dl>
-          <p className="text-muted-foreground text-xs">Online means a heartbeat within the last 90 seconds of server time.</p>
+          <p className="text-muted-foreground text-xs">{t('Online means a heartbeat within the last 90 seconds of server time.')}</p>
         </Card>
         <Card>
-          <h2>Lifecycle</h2>
+          <h2>{t('Lifecycle')}</h2>
           <dl className="m-0 grid grid-cols-1 gap-x-4 gap-y-2.5 text-sm sm:grid-cols-[160px_1fr] [&_dd]:m-0 [&_dd]:font-medium [&_dt]:text-muted-foreground">
-            <dt>State</dt><dd><StateBadge state={d.state} /></dd>
-            <dt>Created</dt><dd>{dateTime(d.createdAt)}</dd>
-            <dt>Activated</dt><dd>{dateTime(d.activatedAt)}</dd>
-            <dt>Revoked</dt><dd>{dateTime(d.revokedAt)}</dd>
-            <dt>Retirement requested</dt><dd>{dateTime(d.retirementRequestedAt)}</dd>
-            <dt>Retired</dt><dd>{dateTime(d.retiredAt)}</dd>
+            <dt>{t('State')}</dt><dd><StateBadge state={d.state} /></dd>
+            <dt>{t('Created')}</dt><dd>{dateTime(d.createdAt)}</dd>
+            <dt>{t('Activated')}</dt><dd>{dateTime(d.activatedAt)}</dd>
+            <dt>{t('Revoked')}</dt><dd>{dateTime(d.revokedAt)}</dd>
+            <dt>{t('Retirement requested')}</dt><dd>{dateTime(d.retirementRequestedAt)}</dd>
+            <dt>{t('Retired')}</dt><dd>{dateTime(d.retiredAt)}</dd>
             {d.state === 'retired' && (
               <>
-                <dt>Removal confirmed</dt>
-                <dd>{d.removalConfirmed ? 'Yes, by the agent' : 'No (retired without contact)'}</dd>
+                <dt>{t('Removal confirmed')}</dt>
+                <dd>{d.removalConfirmed ? t('Yes, by the agent') : t('No (retired without contact)')}</dd>
               </>
             )}
           </dl>
         </Card>
         <Card>
           <CardHeader>
-            <h2>Ownership</h2>
+            <h2>{t('Ownership')}</h2>
             {manage && (
               <Button variant="outline" size="sm" onClick={() => setOpen('ownership')}>
-                Change…
+                {t('Change…')}
               </Button>
             )}
           </CardHeader>
           <dl className="m-0 grid grid-cols-1 gap-x-4 gap-y-2.5 text-sm sm:grid-cols-[160px_1fr] [&_dd]:m-0 [&_dd]:font-medium [&_dt]:text-muted-foreground">
-            <dt>Ownership type</dt><dd>{ownershipLabel(d.ownership)}</dd>
+            <dt>{t('Ownership type')}</dt><dd>{ownershipLabel(d.ownership)}</dd>
           </dl>
-          <p className="text-muted-foreground text-xs">Only organization-owned (corporate) devices are supported in this version.</p>
+          <p className="text-muted-foreground text-xs">{t('Only organization-owned (corporate) devices are supported in this version.')}</p>
         </Card>
         <Card>
           <CardHeader>
-            <h2>Groups</h2>
+            <h2>{t('Groups')}</h2>
             {can('group.manage') && d.state !== 'revoked' && d.state !== 'retired' && (
               <Button variant="outline" size="sm" onClick={() => setOpen('group')}>
-                Add to group…
+                {t('Add to group…')}
               </Button>
             )}
           </CardHeader>
           {d.groups.length === 0 ? (
-            <p className="text-muted-foreground">Not in any group.</p>
+            <p className="text-muted-foreground">{t('Not in any group.')}</p>
           ) : (
             <ul className="m-0 flex list-none flex-wrap gap-1.5 p-0 [&_li]:rounded-full [&_li]:bg-secondary [&_li]:px-2.5 [&_li]:py-0.5 [&_li]:text-xs [&_li]:font-medium">
               {d.groups.map((g) => (
@@ -238,7 +237,7 @@ export function DeviceDetailsPage() {
 }
 
 function NotReported() {
-  return <span className="text-muted-foreground">Not reported</span>;
+  return <span className="text-muted-foreground">{t('Not reported')}</span>;
 }
 
 export type { DeviceDetails };
@@ -250,9 +249,9 @@ const CREDENTIAL_TONE: Record<Credential['state'], 'success' | 'neutral' | 'dang
 };
 
 const CREDENTIAL_STATES: Record<Credential['state'], string> = {
-  valid: 'Valid',
-  expired: 'Expired',
-  ended: 'Ended',
+  valid: L('Valid'),
+  expired: L('Expired'),
+  ended: L('Ended'),
 };
 
 /**
@@ -262,30 +261,30 @@ const CREDENTIAL_STATES: Record<Credential['state'], string> = {
 function CredentialCard({ credential }: { credential: Credential | null }) {
   return (
     <Card>
-      <h2>Credential</h2>
+      <h2>{t('Credential')}</h2>
       {credential ? (
         <dl className="m-0 grid grid-cols-1 gap-x-4 gap-y-2.5 text-sm sm:grid-cols-[160px_1fr] [&_dd]:m-0 [&_dd]:font-medium [&_dt]:text-muted-foreground">
-          <dt>State</dt>
+          <dt>{t('State')}</dt>
           <dd>
             <Badge variant={CREDENTIAL_TONE[credential.state]} className={`badge-credential-${credential.state}`}>
-              {CREDENTIAL_STATES[credential.state]}
+              {t(CREDENTIAL_STATES[credential.state])}
             </Badge>
           </dd>
-          <dt>Key fingerprint (SHA-256)</dt>
-          <dd className="font-mono text-xs break-all" aria-label="Key fingerprint">{credential.fingerprint}</dd>
-          <dt>Key protection</dt><dd>{credential.keyProtection ?? <NotReported />}</dd>
-          <dt>Issued</dt><dd>{dateTime(credential.startedAt)}</dd>
-          <dt>Expires</dt><dd>{dateTime(credential.expiresAt)}</dd>
-          <dt>First used</dt><dd>{credential.firstUsedAt ? dateTime(credential.firstUsedAt) : 'Not yet'}</dd>
+          <dt>{t('Key fingerprint (SHA-256)')}</dt>
+          <dd className="font-mono text-xs break-all" aria-label={t('Key fingerprint')}>{credential.fingerprint}</dd>
+          <dt>{t('Key protection')}</dt><dd>{credential.keyProtection ?? <NotReported />}</dd>
+          <dt>{t('Issued')}</dt><dd>{dateTime(credential.startedAt)}</dd>
+          <dt>{t('Expires')}</dt><dd>{dateTime(credential.expiresAt)}</dd>
+          <dt>{t('First used')}</dt><dd>{credential.firstUsedAt ? dateTime(credential.firstUsedAt) : t('Not yet')}</dd>
           {credential.endedAt && (
             <>
-              <dt>Ended</dt>
+              <dt>{t('Ended')}</dt>
               <dd>{dateTime(credential.endedAt)}{credential.endReason ? ` (${credential.endReason})` : ''}</dd>
             </>
           )}
         </dl>
       ) : (
-        <p className="text-muted-foreground">No credential recorded.</p>
+        <p className="text-muted-foreground">{t('No credential recorded.')}</p>
       )}
     </Card>
   );

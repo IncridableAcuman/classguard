@@ -1,4 +1,5 @@
 import { request } from './client';
+import { L } from '../i18n';
 
 /** Map section 18: operations view, jobs, maintenance mode and features (FR-ADM-004, D-222 to D-224). */
 
@@ -52,11 +53,11 @@ export interface ServiceStateAnswer {
 }
 
 export const FEATURES: { value: Feature; label: string; hint: string }[] = [
-  { value: 'room_live', label: 'Classroom live view', hint: 'Who is signed in on each computer of a room, live' },
-  { value: 'unwanted_software', label: 'Unwanted software', hint: 'Lists of program names and the computers that have them' },
-  { value: 'reports', label: 'Reports', hint: 'Report pages, exports and scheduled reports' },
-  { value: 'remote_actions', label: 'Remote actions', hint: 'Lock, restart, shut down and other tasks for computers' },
-  { value: 'email_alerts', label: 'E-mail alerts', hint: 'Alert e-mails and their settings' },
+  { value: 'room_live', label: L('Classroom live view'), hint: L('Who is signed in on each computer of a room, live') },
+  { value: 'unwanted_software', label: L('Unwanted software'), hint: L('Lists of program names and the computers that have them') },
+  { value: 'reports', label: L('Reports'), hint: L('Report pages, exports and scheduled reports') },
+  { value: 'remote_actions', label: L('Remote actions'), hint: L('Lock, restart, shut down and other tasks for computers') },
+  { value: 'email_alerts', label: L('E-mail alerts'), hint: L('Alert e-mails and their settings') },
 ];
 
 export const operationsApi = {
