@@ -82,7 +82,7 @@ func (k Keys) forID(id string) (ed25519.PublicKey, bool) {
 	}
 }
 
-// ForID is the trusted key that must have signed a document of this key id (D-249); signed device tasks (D-254) are
+// ForID is the trusted key that must have signed a document of this key id (D-249); signed device tasks (D-256) are
 // checked with it as rules are.
 func (k Keys) ForID(id string) (ed25519.PublicKey, bool) {
 	return k.forID(id)

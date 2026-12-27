@@ -21,7 +21,7 @@ type fakeSource struct {
 	err     error
 	results map[string][]client.TaskResult
 	refuse  error
-	// unsigned leaves the tasks without the server's signature (D-254); otherwise each is signed with testKey.
+	// unsigned leaves the tasks without the server's signature (D-256); otherwise each is signed with testKey.
 	unsigned bool
 }
 

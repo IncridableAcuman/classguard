@@ -36,7 +36,7 @@ function section() {
 }
 
 describe('remote actions', () => {
-  it('says that actions are signed, or that computers refuse them without a signing key (D-254)', async () => {
+  it('says that actions are signed, or that computers refuse them without a signing key (D-256)', async () => {
     serve([], IT_ADMIN, details(), {
       'GET /api/v1/devices/d-1/tasks': { status: 200, body: { items: [], catalog: CATALOG, signingKeyId: '0123456789abcdef' } },
     });

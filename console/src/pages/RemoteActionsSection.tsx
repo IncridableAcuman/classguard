@@ -47,7 +47,7 @@ function actionName(kind: TaskKind, command: string | null) {
  * with a warning to the user, read-only diagnostics, and the fixed command catalog. Sending needs device.manage and a
  * fresh second-factor verification, which the console asks for when the server requires it. The agent fetches a task
  * within about 20 seconds; one that no agent fetched within 15 minutes expires. Every task is signed by the server and
- * checked by the agent (D-254); without a signing key the section says that computers refuse the actions.
+ * checked by the agent (D-256); without a signing key the section says that computers refuse the actions.
  */
 export function RemoteActionsSection({ deviceId, deviceName, active, manage }: {
   deviceId: string;

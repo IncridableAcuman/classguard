@@ -18,7 +18,7 @@ const testDevice = "0b6e4c1a-6f43-4c0e-9d6b-1f2a3b4c5d6e"
 
 var testPublic, testPrivate, _ = ed25519.GenerateKey(nil)
 
-// sign writes the document as the server does (D-254) and signs it with testPrivate.
+// sign writes the document as the server does (D-256) and signs it with testPrivate.
 func sign(t client.Task, device string, expires time.Time) *client.SignedTask {
 	return signWith(testPrivate, map[string]any{"purpose": "device-task", "format": 1, "taskId": t.ID,
 		"deviceId": device, "kind": t.Kind, "command": nullable(t.Command),

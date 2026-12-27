@@ -1191,7 +1191,7 @@ Tests: AgentInstallersDatabaseTest 2/2, AgentReleasesDatabaseTest, database, mig
 architecture tests, console 323/323; build-msi.sh checked with a stand-in wixl (keys built in). Not built with the real
 wixl, not run on Windows, the package is still unsigned (D-177). Not accepted.
 
-**2026-12-27, signed device tasks (map 11, D-254).** The PO's list "Kompyuterlarni boshqarish imkoniyatlari" compared
+**2026-12-27, signed device tasks (map 11, D-256).** The PO's list "Kompyuterlarni boshqarish imkoniyatlari" compared
 with the map: items 1 to 8 (software install and removal, allow and block lists, distribution, screen viewing, remote
 control, assistance, file transfer) are held by D-18 (`OPEN`), D-168, D-166, D-202 and D-203; asked the PO. Item 9
 built: the server signs each delivered task with the rules key (`signed {document, signature, keyId}` on

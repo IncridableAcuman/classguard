@@ -1,6 +1,6 @@
 import type { Part } from '../types';
 
-/** Signed remote actions (map 11, D-254). */
+/** Signed remote actions (map 11, D-256). */
 const part: Part = {
   uz: {
     'Every action is signed by the server (key {key}); the computer runs it only when the signature, the computer and the action match.':

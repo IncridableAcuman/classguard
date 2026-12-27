@@ -12,7 +12,7 @@ type Task struct {
 	Kind             string `json:"kind"`
 	Command          string `json:"command"`
 	ExpiresInSeconds int64  `json:"expiresInSeconds"`
-	// Signed is the server's signature of the task (D-254); nil from a server without a signing key.
+	// Signed is the server's signature of the task (D-256); nil from a server without a signing key.
 	Signed *SignedTask `json:"signed"`
 }
 

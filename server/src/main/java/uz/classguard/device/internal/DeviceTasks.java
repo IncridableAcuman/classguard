@@ -43,7 +43,7 @@ import uz.classguard.platform.api.StorageSession;
  * a repeated report of a finished task changes nothing, a report for a task of another device is not found.</li>
  * <li>A task has 15 minutes ({@link #LIFETIME}); after that an unfinished task is shown as expired and no longer
  * delivered. There is no task type, field or value that runs a free command or script (FR-AGENT-006/3).</li>
- * <li><b>Signed tasks</b> (map 11, D-254): each delivered task carries a document signed with the rules signing key
+ * <li><b>Signed tasks</b> (map 11, D-256): each delivered task carries a document signed with the rules signing key
  * ({@link RulesSigningKey}, Ed25519; key change of D-249 included): {@code purpose = "device-task"}, format, task id,
  * device id, kind, command, issue and expiry time. The agent runs only the signed values, and only for its own device
  * and the task id it was given; without a key the server delivers tasks unsigned and current agents refuse them.</li>
@@ -75,15 +75,15 @@ public class DeviceTasks {
 
     /**
      * One task as the agent gets it; {@code document} (the exact signed bytes), {@code signature} and {@code keyId}
-     * are {@code null} while the server has no signing key (D-254).
+     * are {@code null} while the server has no signing key (D-256).
      */
     public record Delivery(UUID id, String kind, String command, long expiresInSeconds, byte[] document,
             byte[] signature, String keyId) {
     }
 
-    /** D-254: the value of {@code purpose} in a signed task, so a task document is never taken for rules. */
+    /** D-256: the value of {@code purpose} in a signed task, so a task document is never taken for rules. */
     public static final String SIGNED_PURPOSE = "device-task";
-    /** D-254: the format of the signed task document. */
+    /** D-256: the format of the signed task document. */
     public static final int SIGNED_FORMAT = 1;
     private static final JsonMapper JSON = JsonMapper.builder().build();
 
@@ -451,7 +451,7 @@ public class DeviceTasks {
         return name != null && name.length() > 200 ? name.substring(0, 200) : name;
     }
 
-    /** The task for the agent, signed when the server has a key (D-254). */
+    /** The task for the agent, signed when the server has a key (D-256). */
     private Delivery delivery(UUID device, Row r, long left) {
         UUID id = r.getUuid("id");
         String kind = r.getString("kind");
@@ -472,7 +472,7 @@ public class DeviceTasks {
         return new Delivery(id, kind, command, left, bytes, key.sign(bytes), key.keyId());
     }
 
-    /** The id of the key that signs tasks now, or {@code null} when tasks go unsigned (D-254). */
+    /** The id of the key that signs tasks now, or {@code null} when tasks go unsigned (D-256). */
     public String signingKeyId() {
         return key.available() ? key.keyId() : null;
     }

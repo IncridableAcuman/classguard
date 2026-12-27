@@ -2,7 +2,7 @@
 // device's open tasks, runs each identity once and reports one result. Kinds are lock, restart, shutdown, sign_out,
 // diagnose and command with one name of the fixed catalog; anything else is refused and reported as failed. There is
 // no way to run a free command or script: the runner knows only fixed programs with fixed arguments. Every task must be
-// signed by the server with the rules key for this device (D-254, signed.go); the signed values are the ones run.
+// signed by the server with the rules key for this device (D-256, signed.go); the signed values are the ones run.
 //
 // A journal in the state directory keeps the identities already started with their result until the server has
 // accepted it, so a task is never run twice, also across a restart of the agent or of the computer: an entry written
@@ -64,7 +64,7 @@ type Loop struct {
 	Runner Runner
 	Dir    string
 	Log    *slog.Logger
-	// Keys are the trusted rules keys that check the task signatures (D-254), read again for each task so a key
+	// Keys are the trusted rules keys that check the task signatures (D-256), read again for each task so a key
 	// change (D-249) is followed; Device is this computer's device id. Without them every task is refused.
 	Keys   func() (rules.Keys, error)
 	Device string

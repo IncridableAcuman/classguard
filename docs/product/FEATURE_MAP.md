@@ -264,7 +264,7 @@ How the requirement is met (D-200, D-201): only typed tasks from a fixed list; e
 arguments, never through a shell, with no free text from the console. Each task needs `device.manage` and a fresh
 verification, stays in the user's scope (D-186), expires after 15 minutes, runs once, is delivered only to the agent
 with the device key, and is recorded in the audit log. Built on 2026-12-26, not accepted; not run on a real Windows
-computer. Since 2026-12-27 every task is also signed (D-254, not accepted): the server signs each delivered task
+computer. Since 2026-12-27 every task is also signed (D-256, not accepted): the server signs each delivered task
 with the rules signing key (Ed25519, key change of D-249 included), and the agent runs only the signed kind and
 command, only for its own device and task id, and refuses unsigned, changed or foreign tasks; the device page says
 whether tasks are signed.

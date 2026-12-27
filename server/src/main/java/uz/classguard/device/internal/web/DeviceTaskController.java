@@ -37,10 +37,10 @@ import uz.classguard.platform.api.RequestNumber;
  * verification, SRS §6.3): a task of kind {@code inventory}; 201 {@code {taskId}}, 404, 409 {@code device_not_active}.
  * The agent reports within a few minutes while online; the inventory card then shows the new collection time.</li>
  * <li>{@code GET /api/v1/devices/{id}/tasks}: the last 50 tasks with results and {@code signingKeyId}, the key that
- * signs tasks or {@code null} while tasks go unsigned (D-254); {@code POST
+ * signs tasks or {@code null} while tasks go unsigned (D-256); {@code POST
  * /api/v1/device-tasks/{id}/cancel}: 200, 404, 409 {@code state_conflict} when it is no longer waiting.</li>
  * <li>{@code GET /agent/v1/tasks}, {@code POST /agent/v1/tasks/{id}/result} {@code {result, message?, output?}}: on the
- * agent name with the device key; each task carries {@code signed {document, signature, keyId}} (D-254) or
+ * agent name with the device key; each task carries {@code signed {document, signature, keyId}} (D-256) or
  * {@code signed: null} without a signing key; 401 {@code credential_refused}, 403 {@code organization_suspended}, 409
  * {@code device_not_active}, 404 for a task the device does not have open.</li>
  * </ul>

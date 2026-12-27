@@ -248,7 +248,7 @@ paths:
         409 device_not_active for a device that is not active or a suspected copy). The waiting and delivered tasks
         that have not expired, at most 20, oldest first; waiting ones become delivered. Delivering a task again is
         harmless: the agent runs each identity once. Kinds lock, restart, shutdown, sign_out, diagnose, command (with
-        one name of the fixed catalog, D-201); there is no free command or script (FR-AGENT-006/3). D-254: signed
+        one name of the fixed catalog, D-201); there is no free command or script (FR-AGENT-006/3). D-256: signed
         holds the task document (base64 of the exact bytes: purpose device-task, format 1, taskId, deviceId, kind,
         command, issuedAt, expiresAt), its Ed25519 signature with the rules signing key and the key id; null while the
         server has no signing key, and current agents run only signed tasks for their own device.
@@ -4439,7 +4439,7 @@ paths:
       tags: [devices]
       operationId: listDeviceTasks
       summary: The last remote actions of a device (map section 11)
-      description: device.read; 404 for a foreign or unreached device (D-186). The last 50 tasks, newest first, the command catalog, and signingKeyId, the key that signs tasks, or null while tasks go unsigned (D-254).
+      description: device.read; 404 for a foreign or unreached device (D-186). The last 50 tasks, newest first, the command catalog, and signingKeyId, the key that signs tasks, or null while tasks go unsigned (D-256).
       security:
         - userSession: []
       parameters:

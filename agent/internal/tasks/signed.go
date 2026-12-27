@@ -12,7 +12,7 @@ import (
 	"uz.classguard/agent/internal/client"
 )
 
-// Signed tasks (map 11, D-254): the server signs every task with the rules key (Ed25519, key change of D-249
+// Signed tasks (map 11, D-256): the server signs every task with the rules key (Ed25519, key change of D-249
 // included). The agent runs only the signed kind and command, and only when the document names this device and the
 // task id it was delivered with; an unsigned, changed or foreign task is refused and reported as failed.
 
