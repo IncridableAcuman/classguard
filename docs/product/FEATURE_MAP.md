@@ -16,8 +16,8 @@ States:
 
 "Not accepted" in a note: built, but not yet accepted by the Product Owner.
 
-Only the sections the Product Owner has given in this repository's sessions are listed so far: 1, 3, 15, 17, 19 and 20
-(added 2026-12-27). The other sections are added as they are given.
+Only the sections the Product Owner has given in this repository's sessions are listed so far: 1, 3, 4, 15, 17, 19
+and 20 (added 2026-12-27). The other sections are added as they are given.
 
 ## 1. Identity & Authentication
 
@@ -64,6 +64,25 @@ Tashkilotlar va ularning ichki tuzilmasini boshqarish.
 | 3.11 | Group management | 🟢 | Groups page and group page; adding a computer shows the effect first |
 | 3.12 | Organization hierarchy | 🟢 | Structure page: branch → building → floor → room with computers, filter by department |
 | 3.13 | Organization audit | 🟢 | Audit log, narrowed by person and target; every change above is recorded |
+
+## 4. User & Employee Management
+
+Tashkilot ichidagi xodimlar, o‘qituvchilar va operatorlarni boshqarish.
+
+| № | Funksiya | Holati | Izoh |
+|---|---|---|---|
+| 4.1 | User management | 🟢 | Users page: list with role, scope, state and confirmed e-mail (D-243), search, counts; UserControllerTest, users.test |
+| 4.2 | Create user | 🟢 | "Add user": role, scope and a one-time password to hand over, changed at first sign-in (D-187) |
+| 4.3 | Edit user | 🟢 | Manage dialog: role, scope, job title and work phone (D-194); every change carries the last revision |
+| 4.4 | Delete / deactivate user | 🟢 | Disable with a reason (the user is signed out) and re-activate; the last active owner is kept. No deletion: the account stays for the audit log |
+| 4.5 | Assign roles | 🟢 | Built-in roles and custom roles (Roles page); nobody grants more than they hold (D-187) |
+| 4.6 | Assign organization | 🟢 | A user belongs to the organization it was created in; operators create an organization's first owner. No moving between organizations |
+| 4.7 | Assign branch | 🟢 | Scope: the whole organization or up to 12 branches (D-186); a limited administrator sees only users in its branches (AccessScopeDatabaseTest) |
+| 4.8 | Assign room | 🟢 | Scope: up to 12 rooms (D-186), chosen under their branch |
+| 4.9 | Bulk user import | 🟢 | "Import" on the Users page: a file or pasted lines, at most 100, each account created and checked like a single one, one-time passwords to copy. No bulk route on the server |
+| 4.10 | User activity history | 🟢 | "Activity" tab of the Manage dialog: the user's audit records (needs the audit permission) |
+| 4.11 | User profile | 🟢 | Profile page: own account and scope, e-mail confirmation, job title and work phone, password, second factor and recovery codes, sessions |
+| 4.12 | Employee directory | 🟢 | Directory page: the organization's active people with role, department, scope and work details; search, department and branch filters (D-193 to D-195). Not accepted |
 
 ## 15. Reports
 
