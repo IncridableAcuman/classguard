@@ -132,6 +132,20 @@ public final class ServerText {
                         + " keldi. Xuddi shu bildirishnoma konsolda ham bor (yuqoridagi qo'ng'iroqcha).",
                 "Вы получили это письмо, потому что ClassGuard отправляет уведомления безопасности вашей учётной"
                         + " записи на ваш адрес. То же уведомление есть в консоли (колокольчик вверху).");
+        text("{by} reset the second factor of {email} soon after its password. The reset takes effect at {time}"
+                + " (UTC) unless the user or an owner stops it in the console.",
+                "{by} {email} hisobining ikkinchi bosqichini parolidan ko'p o'tmay bekor qildi. Foydalanuvchi yoki"
+                        + " ega konsolda to'xtatmasa, bu {time} (UTC) da kuchga kiradi.",
+                "{by} сбросил(а) второй фактор {email} вскоре после пароля. Сброс вступит в силу в {time} (UTC),"
+                        + " если пользователь или владелец не остановит его в консоли.");
+        text("{by} reset the password of {email} soon after its second factor. The reset takes effect at {time}"
+                + " (UTC) unless the user or an owner stops it in the console.",
+                "{by} {email} hisobining parolini ikkinchi bosqichidan ko'p o'tmay tikladi. Foydalanuvchi yoki ega"
+                        + " konsolda to'xtatmasa, bu {time} (UTC) da kuchga kiradi.",
+                "{by} сбросил(а) пароль {email} вскоре после второго фактора. Сброс вступит в силу в {time} (UTC),"
+                        + " если пользователь или владелец не остановит его в консоли.");
+        text("{by} stopped the waiting reset of {email}.", "{by} {email} hisobining kutilayotgan tiklashini to'xtatdi.",
+                "{by} остановил(а) ожидающий сброс {email}.");
         // E-mail verification (map 1.16, D-243)
         text("ClassGuard: your confirmation code", "ClassGuard: tasdiqlash kodingiz",
                 "ClassGuard: ваш код подтверждения");

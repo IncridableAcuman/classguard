@@ -30,10 +30,13 @@ public final class SecurityNotices {
     public static final String FACTOR_RESET = "factor_reset";
     public static final String RECOVERY_CODE_USED = "recovery_code_used";
     public static final String SESSIONS_ENDED = "sessions_ended";
+    /** FR-IAM-009/4: a second reset waits 24 hours; to the user and every active owner. */
+    public static final String RESET_WAITING = "reset_waiting";
+    public static final String RESET_STOPPED = "reset_stopped";
 
     /** The kinds that are also e-mailed (D-244). */
     static final java.util.Set<String> EMAILED = java.util.Set.of(UNUSUAL_SIGN_IN, PASSWORD_CHANGED, FACTOR_RESET,
-            RECOVERY_CODE_USED, SESSIONS_ENDED);
+            RECOVERY_CODE_USED, SESSIONS_ENDED, RESET_WAITING, RESET_STOPPED);
 
     public record Notice(UUID id, String kind, Map<String, Object> details, Instant createdAt, Instant readAt) {
     }

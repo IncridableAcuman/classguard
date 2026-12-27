@@ -135,14 +135,14 @@ public final class PendingResets implements AutoCloseable {
             throw new SecondFactorReset.Waiting();
         }
         String other = "password".equals(kind) ? "factor_reset_at" : "password_reset_at";
-        Instant last = s.queryOne("SELECT " + other + " AS at, email FROM app.user_account WHERE id = ?", user)
-                .map(r -> r.getInstant("at")).orElse(null);
+        Optional<Row> account = s.queryOne("SELECT " + other + " AS at, email FROM app.user_account WHERE id = ?",
+                user);
+        Instant last = account.map(r -> r.getInstant("at")).orElse(null);
         if (last == null || !last.isAfter(now.minus(RECENT))) {
             return null;
         }
         Instant effective = now.plus(WAIT);
-        String email = s.queryOne("SELECT email FROM app.user_account WHERE id = ?", user)
-                .map(r -> r.getString("email")).orElse(null);
+        String email = account.get().getString("email");
         String checkedReason = reason == null || reason.isBlank() ? null
                 : reason.length() > 500 ? reason.substring(0, 500) : reason;
         UUID id = UUID.randomUUID();

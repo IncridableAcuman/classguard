@@ -196,6 +196,19 @@ public final class SecurityNoticeMail implements AutoCloseable {
             case SecurityNotices.SESSIONS_ENDED -> by != null && !by.isEmpty()
                     ? ServerText.of(language, "All your sessions were ended by {by}.", values)
                     : ServerText.of(language, "All your sessions were ended.");
+            case SecurityNotices.RESET_WAITING -> {
+                Map<String, Object> v = Map.of("email", email == null ? "" : email, "by", by == null ? "" : by,
+                        "time", text(details.get("effective_at")) == null ? "?" : text(details.get("effective_at")));
+                yield "factor".equals(text(details.get("kind")))
+                        ? ServerText.of(language, "{by} reset the second factor of {email} soon after its password. The"
+                                + " reset takes effect at {time} (UTC) unless the user or an owner stops it in the"
+                                + " console.", v)
+                        : ServerText.of(language, "{by} reset the password of {email} soon after its second factor."
+                                + " The reset takes effect at {time} (UTC) unless the user or an owner stops it in the"
+                                + " console.", v);
+            }
+            case SecurityNotices.RESET_STOPPED -> ServerText.of(language, "{by} stopped the waiting reset of {email}.",
+                    Map.of("email", email == null ? "" : email, "by", by == null ? "" : by));
             default -> ServerText.of(language, "There is a new security notice in the ClassGuard console.");
         };
     }
