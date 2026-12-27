@@ -58,7 +58,7 @@ describe('integrations page', () => {
   it('lists tokens with their state and offers only the own permissions', async () => {
     server([token(), token({ id: 't-2', name: 'Old', revokedAt: '2026-12-25T10:00:00Z', revokedByName: 'Aziza' })]);
     renderAt('/integrations');
-    const table = await screen.findByRole('table');
+    const table = await screen.findByRole('table', { name: 'API tokens' });
     expect(within(table).getByText('Active')).toBeInTheDocument();
     expect(within(table).getByText('Revoked')).toBeInTheDocument();
     expect(within(table).getAllByRole('button', { name: /^Revoke token/ })).toHaveLength(1);

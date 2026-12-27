@@ -1,4 +1,4 @@
-import { Fragment, useMemo, useState, type FormEvent, type ReactNode } from 'react';
+import { Fragment, useState, type FormEvent, type ReactNode } from 'react';
 import { ApiError, describeError } from '../api/client';
 import { integrations, type ApiToken, type CreatedApiToken, type TokenPermission } from '../api/integrations';
 import { useAuth } from '../auth/AuthContext';
@@ -7,6 +7,7 @@ import { EmptyState, ErrorState, Loading } from '../components/States';
 import { Dialog } from '../components/Dialog';
 import { useToast } from '../components/Toasts';
 import { SiemSection, WebhooksSection } from './IntegrationHooks';
+import { ApiGuideSection, ApiReference } from './ApiReference';
 import { dateTime } from '../format';
 import { L, t } from '../i18n';
 import { Alert, FormError } from '../components/ui/alert';
@@ -80,6 +81,7 @@ export function IntegrationsPage() {
       <ApiTokensSection />
       <WebhooksSection />
       <SiemSection />
+      <ApiGuideSection />
       <ApiReferenceSection />
     </section>
   );
@@ -114,7 +116,7 @@ function ApiTokensSection() {
       ) : list.data && list.data.items.length === 0 ? (
         <EmptyState title={t('No API tokens yet')}>{t('Tokens you create appear here; their values never do.')}</EmptyState>
       ) : list.data ? (
-        <Table>
+        <Table aria-label={t('API tokens')}>
           <TableHeader>
             <TableRow>
               <TableHead scope="col">{t('Name')}</TableHead>
@@ -301,9 +303,7 @@ function RevokeDialog({ token, onClose, onDone }: { token: ApiToken; onClose: ()
   );
 }
 
-const METHODS = ['get', 'post', 'put', 'patch', 'delete'] as const;
-
-/** Map 19.2: the routes of this build from GET /api/v1/api-description, filterable by text. */
+/** Map 19.2 and 18.8: the routes of this build from GET /api/v1/api-description, with their details. */
 function ApiReferenceSection() {
   const [open, setOpen] = useState(false);
   return (
@@ -320,57 +320,5 @@ function ApiReferenceSection() {
       </p>
       {open ? <ApiReference /> : <Button variant="outline" onClick={() => setOpen(true)}>{t('Show the API reference')}</Button>}
     </section>
-  );
-}
-
-function ApiReference() {
-  const description = useLoad((signal) => integrations.apiDescription(signal), []);
-  const [filter, setFilter] = useState('');
-  const routes = useMemo(() => {
-    const paths = description.data?.paths ?? {};
-    const all: { method: string; path: string; summary: string }[] = [];
-    for (const [path, item] of Object.entries(paths)) {
-      if (!path.startsWith('/api/')) continue;
-      for (const method of METHODS) {
-        const op = item[method];
-        if (op) all.push({ method: method.toUpperCase(), path, summary: op.summary ?? '' });
-      }
-    }
-    const f = filter.trim().toLowerCase();
-    return f ? all.filter((r) => `${r.method} ${r.path} ${r.summary}`.toLowerCase().includes(f)) : all;
-  }, [description.data, filter]);
-
-  if (description.loading && !description.data) return <Loading label={t('Loading the API reference')} />;
-  if (description.error) return <ErrorState message={describeError(description.error)} onRetry={description.reload} />;
-  return (
-    <>
-      <div className="mb-3 flex flex-wrap items-end gap-3 [&>label]:mb-0">
-        <Field className="min-w-64">
-          <span>{t('Filter routes')}</span>
-          <Input value={filter} onChange={(e) => setFilter(e.target.value)} placeholder={t('For example: devices')} />
-        </Field>
-        <span className="text-muted-foreground text-sm">
-          {description.data?.info?.title} {description.data?.info?.version} · {t('{count} routes', { count: routes.length })}
-        </span>
-      </div>
-      <Table aria-label={t('API routes')}>
-        <TableHeader>
-          <TableRow>
-            <TableHead scope="col">{t('Method')}</TableHead>
-            <TableHead scope="col">{t('Path')}</TableHead>
-            <TableHead scope="col">{t('Summary')}</TableHead>
-          </TableRow>
-        </TableHeader>
-        <TableBody>
-          {routes.map((r) => (
-            <TableRow key={`${r.method} ${r.path}`}>
-              <TableCell><Badge variant={r.method === 'GET' ? 'info' : 'neutral'}>{r.method}</Badge></TableCell>
-              <TableCell className="font-mono text-xs">{r.path}</TableCell>
-              <TableCell className="text-sm">{r.summary}</TableCell>
-            </TableRow>
-          ))}
-        </TableBody>
-      </Table>
-    </>
   );
 }
