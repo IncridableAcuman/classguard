@@ -17,7 +17,7 @@ States:
 "Not accepted" in a note: built, but not yet accepted by the Product Owner.
 
 Only the sections the Product Owner has given in this repository's sessions are listed so far: 1, 2, 3, 4, 5, 6, 7, 8,
-9, 10, 11, 12, 13, 14, 15, 16, 17, 18, 19 and 20 (added 2026-12-27). The other sections are added as they are given.
+9, 10, 11, 12, 13, 14, 15, 16, 17, 18, 19, 20 and 21 (added 2026-12-27). The other sections are added as they are given.
 
 ## 1. Identity & Authentication
 
@@ -443,3 +443,29 @@ were not tried in a browser against a running server.
 | 20.14 | Responsive design | 🟢 | Layout test at 360/768/1280 px in uz/ru/en, 23 pages (not accepted) |
 | 20.15 | Accessibility | 🟢 | Check after every console test; contrast and focus test (not accepted); no screen reader run |
 | 20.16 | Uzbek / Russian / English localization | 🟢 | Every page in uz/ru/en; server texts in the organization's language (D-236, not accepted); no native review |
+
+## 21. QA, Testing & Release Engineering
+
+Bu alohida modul emasdek ko‘rinsa-da, Enterprise mahsulot uchun majburiy platforma qatlami.
+
+Tools: `scripts/qa/stack.sh` (the whole product with invented data), `qa/load`, `qa/pentest`, `scripts/qa/dr-drill.sh`;
+CI `.github/workflows/ci.yml`, releases `release.yml`. Not accepted. The GitHub Actions runs have not been looked at
+from the development sessions (no `gh`), so no CI run is known to have passed.
+
+| № | Funksiya | Holati | Izoh |
+|---|---|---|---|
+| 21.1 | Backend unit tests | 🟢 | Full server suite on 2026-12-27: 1,043 tests, 0 failures, 3 skipped |
+| 21.2 | Backend integration tests | 🟢 | Database tests against a real PostgreSQL 18 (native locally, Docker in CI); route, contract and architecture tests |
+| 21.3 | Frontend unit tests | 🟢 | Vitest: 45 files, 303 tests on 2026-12-27 |
+| 21.4 | Frontend type checking | 🟢 | `tsc --noEmit` in the build and in CI |
+| 21.5 | Playwright E2E | 🟢 | Against the QA stack with the Go agent, locally and in the CI QA stack job |
+| 21.6 | Native PostgreSQL testing | 🟢 | `-Pclassguard.test.native-postgres`: tests start their own PostgreSQL 18 cluster without Docker |
+| 21.7 | Docker-based tests | 🟡 | Testcontainers tests run in CI on GitHub's Docker. Missing: no CI run seen; locally they are skipped without Docker |
+| 21.8 | Security scanning | 🟡 | Secret scan of the whole history (gitleaks) in CI; automated attacks (21.12). Missing: no static code analysis tool |
+| 21.9 | Dependency vulnerability scanning | 🟡 | osv-scanner on the Gradle lock files, `npm audit` for the console in CI. Missing: the Go modules (agent, backup) are not scanned |
+| 21.10 | Container security | 🟡 | Database container pinned by digest, read-only, capabilities dropped, no new privileges, port on localhost only. Missing: no image vulnerability scan |
+| 21.11 | Load testing | 🟢 | 2,000 simulated agents: 12,005 heartbeats, 0 errors, p95 13.9 ms; 2,000 enrollments; three defects found and fixed |
+| 21.12 | Penetration testing | 🟡 | `qa/pentest`: 60 automated attacks, none got through. Missing: a penetration test by an outside person |
+| 21.13 | Disaster recovery testing | 🟢 | `dr-drill.sh`: data folder lost, restored with the offline key, nothing lost (106 of 106 writes), 12 s |
+| 21.14 | CI/CD automation | 🟡 | CI on every push to main and every pull request: server, console, Go, Windows agent build, scans, QA stack job. Missing: no run seen passing; no automatic deployment |
+| 21.15 | Release management | 🟡 | `release.yml` on `vX.Y.Z` tags: all checks, draft release with SHA-256 sums; agent self-update with staged rollout (6.10, 6.11). Missing: no version tag yet, so it has never run |
