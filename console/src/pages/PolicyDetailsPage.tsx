@@ -50,9 +50,9 @@ export function PolicyDetailsPage() {
   if (policy.loading && !policy.data) return <Loading label={t('Loading policy')} />;
   if (policy.error) {
     if (policy.error instanceof ApiError && policy.error.status === 404) {
-      return <ErrorState title={t('Policy not found')} message={t('This policy does not exist or belongs to another organization.')} />;
+      return <ErrorState page title={t('Policy not found')} message={t('This policy does not exist or belongs to another organization.')} />;
     }
-    return <ErrorState message={describeError(policy.error)} onRetry={policy.reload} />;
+    return <ErrorState page message={describeError(policy.error)} onRetry={policy.reload} />;
   }
   const p = policy.data;
   if (!p) return null;

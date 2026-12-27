@@ -46,13 +46,13 @@ export function DeviceDetailsPage() {
   if (device.error) {
     if (device.error instanceof ApiError && device.error.status === 404) {
       return (
-        <ErrorState
+        <ErrorState page
           title={t('Device not found')}
           message={t('This device does not exist or belongs to another organization.')}
         />
       );
     }
-    return <ErrorState message={describeError(device.error)} onRetry={device.reload} />;
+    return <ErrorState page message={describeError(device.error)} onRetry={device.reload} />;
   }
   const d = device.data;
   if (!d) return null;

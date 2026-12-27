@@ -75,9 +75,9 @@ export function RoomDetailsPage() {
   }
 
   if (room.loading && !room.data) return <Loading label={t('Loading room')} />;
-  if (room.error) return <ErrorState message={describeError(room.error)} onRetry={room.reload} />;
+  if (room.error) return <ErrorState page message={describeError(room.error)} onRetry={room.reload} />;
   const r = room.data;
-  if (!r) return <ErrorState title={t('Room not found')} message={t('This room does not exist or was deleted.')} />;
+  if (!r) return <ErrorState page title={t('Room not found')} message={t('This room does not exist or was deleted.')} />;
   const branch = branches.data?.items.find((b) => b.id === r.branchId);
   const branchName = branch?.name;
   const items = devices.data?.items ?? [];

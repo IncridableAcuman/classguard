@@ -68,10 +68,10 @@ export function GroupDetailsPage() {
   }
 
   if (group.loading && !group.data) return <Loading label={t('Loading group')} />;
-  if (group.error) return <ErrorState message={describeError(group.error)} onRetry={group.reload} />;
+  if (group.error) return <ErrorState page message={describeError(group.error)} onRetry={group.reload} />;
   const g = group.data;
   if (!g) {
-    return <ErrorState title={t('Group not found')} message={t('This group does not exist or was deleted.')} />;
+    return <ErrorState page title={t('Group not found')} message={t('This group does not exist or was deleted.')} />;
   }
 
   const items = members.data?.items ?? [];

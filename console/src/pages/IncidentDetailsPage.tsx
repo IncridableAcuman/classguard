@@ -64,7 +64,7 @@ export function IncidentDetailsPage() {
 
   if (load.loading && !incident) return <Loading label={t('Loading incident')} />;
   if (load.error || !incident) {
-    return <ErrorState message={load.error ? describeError(load.error) : t('Not found.')} onRetry={load.reload} />;
+    return <ErrorState page message={load.error ? describeError(load.error) : t('Not found.')} onRetry={load.reload} />;
   }
 
   return (

@@ -75,8 +75,8 @@ export function SiteRuleDetailsPage() {
   }
 
   if (set.loading && !s) return <Loading label={t('Loading rule set')} />;
-  if (set.error) return <ErrorState message={describeError(set.error)} onRetry={set.reload} />;
-  if (!s) return <ErrorState title={t('Rule set not found')} message={t('This rule set does not exist.')} />;
+  if (set.error) return <ErrorState page message={describeError(set.error)} onRetry={set.reload} />;
+  if (!s) return <ErrorState page title={t('Rule set not found')} message={t('This rule set does not exist.')} />;
 
   const archived = s.archivedAt !== null;
   const editable = manage && !archived;

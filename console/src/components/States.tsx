@@ -16,8 +16,11 @@ export function ErrorState({
   title,
   message,
   onRetry,
+  page = false,
 }: {
   title?: string;
+  /** The error stands for the whole page: its title is the page's h1 heading (map 20.15). */
+  page?: boolean;
   message: string;
   onRetry?: () => void;
 }) {
@@ -26,7 +29,11 @@ export function ErrorState({
       <span className="mb-1 inline-grid size-11 place-items-center rounded-full bg-destructive/10 text-destructive ring-8 ring-destructive/5">
         <CircleAlert className="size-5" aria-hidden="true" />
       </span>
-      <strong>{title ?? t('Could not load')}</strong>
+      {page ? (
+        <h1 className="m-0 text-base font-semibold">{title ?? t('Could not load')}</h1>
+      ) : (
+        <strong>{title ?? t('Could not load')}</strong>
+      )}
       <p className="text-muted-foreground">{message}</p>
       {onRetry && (
         <Button variant="outline" className="mt-2" onClick={onRetry}>

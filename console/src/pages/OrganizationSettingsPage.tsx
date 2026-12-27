@@ -29,7 +29,7 @@ export function OrganizationSettingsPage() {
   const zone = useLoad((signal) => can('policy.read') ? api.timetableSettings(signal) : Promise.resolve(null), []);
 
   if (settings.loading && !settings.data) return <Loading label={t('Loading organization')} />;
-  if (settings.error) return <ErrorState message={describeError(settings.error)} onRetry={settings.reload} />;
+  if (settings.error) return <ErrorState page message={describeError(settings.error)} onRetry={settings.reload} />;
   const s = settings.data!;
 
   return (

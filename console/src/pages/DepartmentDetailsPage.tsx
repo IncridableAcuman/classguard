@@ -41,9 +41,9 @@ export function DepartmentDetailsPage() {
     : Promise.resolve({ items: [] as ListedUser[] }), [people]);
 
   if (department.loading && !department.data) return <Loading label={t('Loading department')} />;
-  if (department.error) return <ErrorState message={describeError(department.error)} onRetry={department.reload} />;
+  if (department.error) return <ErrorState page message={describeError(department.error)} onRetry={department.reload} />;
   const d = department.data;
-  if (!d) return <ErrorState title={t('Department not found')} message={t('This department does not exist or was deleted.')} />;
+  if (!d) return <ErrorState page title={t('Department not found')} message={t('This department does not exist or was deleted.')} />;
 
   async function change(kind: 'rooms' | 'members', change: { add?: string[]; remove?: string[] }, done: string) {
     try {

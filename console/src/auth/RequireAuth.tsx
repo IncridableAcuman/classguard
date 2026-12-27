@@ -18,7 +18,7 @@ export function RequireAuth({ children, permission, signedInOnly = false }: {
   const { me, can, loadError, reload } = useAuth();
   const location = useLocation();
   if (me === undefined) return <Loading label={t('Loading your session')} />;
-  if (loadError) return <ErrorState message={describeError(loadError)} onRetry={reload} />;
+  if (loadError) return <ErrorState page message={describeError(loadError)} onRetry={reload} />;
   if (me === null) {
     return <Navigate to="/sign-in" replace state={{ from: location.pathname + location.search }} />;
   }
@@ -28,7 +28,7 @@ export function RequireAuth({ children, permission, signedInOnly = false }: {
   // Pages of the Platform Operator (SRS §5: org.manage, service.view, release.manage) need no organization.
   if (!me.organization && !(permission && OPERATOR_PERMISSIONS.includes(permission) && can(permission))) {
     return (
-      <ErrorState
+      <ErrorState page
         title={t('Not available for Platform Operators')}
         message={t('Device management belongs to organizations. Operators cannot read devices of customers.')}
       />
@@ -40,7 +40,7 @@ export function RequireAuth({ children, permission, signedInOnly = false }: {
 
 export function Forbidden() {
   return (
-    <ErrorState
+    <ErrorState page
       title={t('Not permitted')}
       message={t('Your role does not include this page. Ask an owner of your organization if you need access.')}
     />

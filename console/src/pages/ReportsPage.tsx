@@ -40,7 +40,7 @@ export function ReportsPage() {
   const [chosen, setChosen] = useState<string>('');
 
   if (catalog.loading && !catalog.data) return <Loading label={t('Loading reports')} />;
-  if (catalog.error) return <ErrorState message={describeError(catalog.error)} onRetry={catalog.reload} />;
+  if (catalog.error) return <ErrorState page message={describeError(catalog.error)} onRetry={catalog.reload} />;
   const items = catalog.data?.items ?? [];
   const current = items.find((r) => r.id === chosen) ?? items[0];
 
