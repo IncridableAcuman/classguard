@@ -98,7 +98,8 @@ class OpenApiContractTest {
     void theFileDescribesExactlyTheRoutesOfTheServer() {
         Set<String> served = new TreeSet<>();
         server.getBean("requestMappingHandlerMapping", RequestMappingHandlerMapping.class).getHandlerMethods()
-                .keySet().forEach(info -> info.getPatternValues().stream().filter(p -> p.startsWith("/api/") || p.startsWith("/agent/"))
+                .keySet().forEach(info -> info.getPatternValues().stream().filter(p -> p.startsWith("/api/") || p.startsWith("/agent/")
+                        || p.startsWith("/room-devices/"))
                         .forEach(p -> info.getMethodsCondition().getMethods()
                                 .forEach(m -> served.add(m.name() + " " + p))));
         OpenAPI file = new OpenAPIV3Parser().read(FILE.toString());

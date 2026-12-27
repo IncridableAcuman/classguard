@@ -7727,6 +7727,186 @@ paths:
         '409': {$ref: '#/components/responses/Error'}
         '422': {$ref: '#/components/responses/Error'}
         '503': {$ref: '#/components/responses/Error'}
+  /room-devices/v1/readings:
+    put:
+      tags: [devices]
+      operationId: sendRoomReading
+      summary: A room device sends its readings (AI Smart Classroom, D-277)
+      description: >-
+        Numbers only, with the room device's own key (D-276: no picture, video, face or name can be sent; unknown
+        fields are refused). Every value is optional but at least one is needed; a device sends only the values of its
+        kind (people counter: people, entries, exits; environment sensor: temperature, humidity, co2, light; camera:
+        people, entries, exits, event; gateway: all). entries and exits are added to the day's totals; at (at most one
+        day old) defaults to the server's time, and a late reading never replaces a newer value.
+      security:
+        - roomDeviceKey: []
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              type: object
+              additionalProperties: false
+              properties:
+                at: {type: string, format: date-time}
+                people: {type: integer, minimum: 0, maximum: 2000}
+                entries: {type: integer, minimum: 0, maximum: 10000}
+                exits: {type: integer, minimum: 0, maximum: 10000}
+                temperature: {type: number, minimum: -40, maximum: 80}
+                humidity: {type: number, minimum: 0, maximum: 100}
+                co2: {type: integer, minimum: 0, maximum: 10000}
+                light: {type: integer, minimum: 0, maximum: 200000}
+                event: {type: string, enum: [fall, unusual]}
+      responses:
+        '204':
+          description: Stored.
+        '400': {$ref: '#/components/responses/Error'}
+        '401': {$ref: '#/components/responses/Error'}
+        '403': {$ref: '#/components/responses/Error'}
+        '422': {$ref: '#/components/responses/Error'}
+        '503': {$ref: '#/components/responses/Error'}
+  /api/v1/room-sensors:
+    get:
+      tags: [devices]
+      operationId: listRoomSensors
+      summary: The room devices of the rooms the reader reaches (D-277)
+      security:
+        - userSession: []
+      responses:
+        '200':
+          description: The room devices, active first.
+          content:
+            application/json:
+              schema:
+                type: object
+                additionalProperties: false
+                required: [items]
+                properties:
+                  items:
+                    type: array
+                    items: {$ref: '#/components/schemas/RoomSensor'}
+        '401': {$ref: '#/components/responses/Error'}
+        '403': {$ref: '#/components/responses/Error'}
+        '503': {$ref: '#/components/responses/Error'}
+    post:
+      tags: [devices]
+      operationId: createRoomSensor
+      summary: Add a room device; its key is answered once (recorded as room.sensor_created)
+      security:
+        - userSession: []
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              type: object
+              additionalProperties: false
+              required: [roomId, name, kind]
+              properties:
+                roomId: {type: string, format: uuid}
+                name: {type: string, minLength: 1, maxLength: 100}
+                kind: {type: string, enum: [people_counter, environment, camera, gateway]}
+      responses:
+        '201':
+          description: The device and its key, shown only now.
+          content:
+            application/json:
+              schema:
+                allOf:
+                  - {$ref: '#/components/schemas/RoomSensor'}
+                  - type: object
+                    required: [key]
+                    properties:
+                      key: {type: string, pattern: '^cgr_[A-Za-z0-9_-]{43}$'}
+        '400': {$ref: '#/components/responses/Error'}
+        '401': {$ref: '#/components/responses/Error'}
+        '403': {$ref: '#/components/responses/Error'}
+        '409': {$ref: '#/components/responses/Error'}
+        '422': {$ref: '#/components/responses/Error'}
+        '503': {$ref: '#/components/responses/Error'}
+  /api/v1/room-sensors/{id}:
+    delete:
+      tags: [devices]
+      operationId: revokeRoomSensor
+      summary: Revoke a room device's key (recorded as room.sensor_revoked)
+      security:
+        - userSession: []
+      parameters:
+        - {name: id, in: path, required: true, schema: {type: string, format: uuid}}
+      responses:
+        '204':
+          description: Revoked (also when it already was).
+        '401': {$ref: '#/components/responses/Error'}
+        '403': {$ref: '#/components/responses/Error'}
+        '404': {$ref: '#/components/responses/Error'}
+        '503': {$ref: '#/components/responses/Error'}
+  /api/v1/room-conditions:
+    get:
+      tags: [devices]
+      operationId: getRoomConditions
+      summary: What the room devices report, per room the reader reaches (D-277)
+      description: >-
+        The latest values, the occupancy share of the room's capacity, today's entries and exits (organization's time
+        zone), warnings from values of the last hour (CO2 above 1000 ppm, critical above 1500; temperature outside
+        18 to 26 degrees; humidity outside 30 to 60 percent; more people than the capacity) and the safety events of
+        24 hours.
+      security:
+        - userSession: []
+      responses:
+        '200':
+          description: The rooms with a device or values, and the limits.
+          content:
+            application/json:
+              schema:
+                type: object
+                additionalProperties: false
+                required: [items, limits]
+                properties:
+                  items:
+                    type: array
+                    items: {$ref: '#/components/schemas/RoomCondition'}
+                  limits:
+                    type: object
+                    additionalProperties: false
+                    required: [co2Warning, co2Critical, temperatureMin, temperatureMax, humidityMin, humidityMax]
+                    properties:
+                      co2Warning: {type: integer}
+                      co2Critical: {type: integer}
+                      temperatureMin: {type: number}
+                      temperatureMax: {type: number}
+                      humidityMin: {type: number}
+                      humidityMax: {type: number}
+        '401': {$ref: '#/components/responses/Error'}
+        '403': {$ref: '#/components/responses/Error'}
+        '503': {$ref: '#/components/responses/Error'}
+  /api/v1/room-conditions/{roomId}/capacity:
+    put:
+      tags: [devices]
+      operationId: setRoomCapacity
+      summary: Set or clear the people a room is meant for (recorded as room.capacity_changed)
+      security:
+        - userSession: []
+      parameters:
+        - {name: roomId, in: path, required: true, schema: {type: string, format: uuid}}
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              type: object
+              additionalProperties: false
+              required: [capacity]
+              properties:
+                capacity: {type: [integer, 'null'], minimum: 1, maximum: 2000}
+      responses:
+        '204':
+          description: Stored.
+        '400': {$ref: '#/components/responses/Error'}
+        '401': {$ref: '#/components/responses/Error'}
+        '403': {$ref: '#/components/responses/Error'}
+        '404': {$ref: '#/components/responses/Error'}
+        '422': {$ref: '#/components/responses/Error'}
+        '503': {$ref: '#/components/responses/Error'}
   /api/v1/bell-settings:
     get:
       tags: [policies]
@@ -9390,6 +9570,10 @@ components:
       type: apiKey
       in: cookie
       name: __Host-cg_operator
+    roomDeviceKey:
+      type: http
+      scheme: bearer
+      description: The key cgr_... of a room device (D-277), shown once when it was added.
     apiToken:
       type: http
       scheme: bearer
@@ -10351,6 +10535,63 @@ components:
         revision: {type: integer, format: int64, minimum: 0}
         changedAt: {type: [string, 'null'], format: date-time}
         changedByName: {type: [string, 'null']}
+    RoomSensor:
+      type: object
+      additionalProperties: false
+      required: [id, roomId, roomName, name, kind, prefix, createdAt, createdByName, lastSeenAt, revokedAt]
+      properties:
+        id: {type: string, format: uuid}
+        roomId: {type: string, format: uuid}
+        roomName: {type: string}
+        name: {type: string}
+        kind: {type: string, enum: [people_counter, environment, camera, gateway]}
+        prefix: {type: string}
+        createdAt: {type: string, format: date-time}
+        createdByName: {type: string}
+        lastSeenAt: {type: [string, 'null'], format: date-time}
+        revokedAt: {type: [string, 'null'], format: date-time}
+    RoomCondition:
+      type: object
+      additionalProperties: false
+      required: [roomId, roomName, branchId, branchName, capacity, people, occupancy, peopleAt, entriesToday, exitsToday,
+        temperature, humidity, co2, light, environmentAt, warnings, events, sensors, lastSeenAt]
+      properties:
+        roomId: {type: string, format: uuid}
+        roomName: {type: string}
+        branchId: {type: string, format: uuid}
+        branchName: {type: string}
+        capacity: {type: [integer, 'null']}
+        people: {type: [integer, 'null']}
+        occupancy: {type: [integer, 'null'], description: People as a percentage of the capacity.}
+        peopleAt: {type: [string, 'null'], format: date-time}
+        entriesToday: {type: integer}
+        exitsToday: {type: integer}
+        temperature: {type: [number, 'null']}
+        humidity: {type: [number, 'null']}
+        co2: {type: [integer, 'null']}
+        light: {type: [integer, 'null']}
+        environmentAt: {type: [string, 'null'], format: date-time}
+        warnings:
+          type: array
+          items:
+            type: object
+            additionalProperties: false
+            required: [kind, level]
+            properties:
+              kind: {type: string, enum: [safety_event, over_capacity, co2_high, temperature_low, temperature_high,
+                humidity_low, humidity_high]}
+              level: {type: string, enum: [warning, critical]}
+        events:
+          type: array
+          items:
+            type: object
+            additionalProperties: false
+            required: [kind, at]
+            properties:
+              kind: {type: string, enum: [fall, unusual]}
+              at: {type: string, format: date-time}
+        sensors: {type: integer}
+        lastSeenAt: {type: [string, 'null'], format: date-time}
     BellSettings:
       type: object
       additionalProperties: false

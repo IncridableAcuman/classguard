@@ -44,6 +44,7 @@ class RouteRulesTest {
     private static final Map<String, String> SRS_ROUTES = new TreeMap<>(Map.ofEntries(
             Map.entry("GET /health", "OPEN"),
             Map.entry("GET /metrics", "OPEN"),
+            Map.entry("PUT /room-devices/v1/readings", "OPEN"),
             // Console files (ADR-003, ConsoleFiles): static pages and built assets, no data.
             Map.entry("GET /", "OPEN"),
             Map.entry("GET /sign-in", "OPEN"),
@@ -377,6 +378,11 @@ class RouteRulesTest {
             Map.entry("PUT /api/v1/web-filter-settings", "policy.manage+W"),
             Map.entry("GET /api/v1/bell-settings", "policy.read"),
             Map.entry("PUT /api/v1/bell-settings", "policy.manage+W"),
+            Map.entry("GET /api/v1/room-sensors", "device.read"),
+            Map.entry("POST /api/v1/room-sensors", "device.manage"),
+            Map.entry("DELETE /api/v1/room-sensors/{id}", "device.manage"),
+            Map.entry("GET /api/v1/room-conditions", "device.read"),
+            Map.entry("PUT /api/v1/room-conditions/{roomId}/capacity", "device.manage"),
             Map.entry("GET /api/v1/web-blocks", "policy.read"),
             // Map section 10 (D-205 to D-208): metrics of a device and the monitoring view.
             Map.entry("GET /api/v1/devices/{id}/metrics", "device.read"),

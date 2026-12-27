@@ -96,6 +96,11 @@ class At107RightsListTest {
                         // Smart Bell (0080, D-275).
                         "app.bell_setting " + ORG,
                         "app.bell_device " + ORG,
+                        // Room-device API (0081, D-277).
+                        "app.room_sensor " + ORG,
+                        "app.room_condition " + ORG,
+                        "app.room_count_day " + ORG,
+                        "app.room_event " + ORG,
                         "app.device_metric_hour " + ORG,
                         "app.device_group " + ORG,
                         "app.device_group_member " + ORG,
@@ -237,6 +242,10 @@ class At107RightsListTest {
                         "app.device_disk_health classguard_app DELETE,INSERT,SELECT",
                         "app.bell_setting classguard_app INSERT,SELECT",
                         "app.bell_device classguard_app DELETE,INSERT,SELECT",
+                        "app.room_sensor classguard_app INSERT,SELECT",
+                        "app.room_condition classguard_app INSERT,SELECT",
+                        "app.room_count_day classguard_app DELETE,INSERT,SELECT",
+                        "app.room_event classguard_app DELETE,INSERT,SELECT",
                         "app.device_metric_hour classguard_app DELETE,INSERT,SELECT",
                         "app.device_group classguard_app DELETE,INSERT,SELECT",
                         "app.branch classguard_app DELETE,INSERT,SELECT",
@@ -394,6 +403,10 @@ class At107RightsListTest {
                         "app.screen_session classguard_app UPDATE answered_at,end_reason,ended_at,inputs,state",
                         "app.bell_setting classguard_app UPDATE at_end,at_start,changed_at,changed_by_name,enabled,"
                                 + "revision,sound,warning_minutes",
+                        "app.room_sensor classguard_app UPDATE last_seen_at,revoked_at,revoked_by_name",
+                        "app.room_condition classguard_app UPDATE capacity,co2,co2_at,humidity,humidity_at,light,"
+                                + "light_at,people,people_at,temperature,temperature_at",
+                        "app.room_count_day classguard_app UPDATE entries,exits",
                         "app.device_rules_key classguard_app UPDATE key_ids,reported_at",
                         // Map section 12 (0040): alerts, organization kinds, muted kinds of a user.
                         "app.device_alert classguard_app UPDATE acknowledged_at,acknowledged_by_name,closed_at,"
@@ -559,6 +572,11 @@ class At107RightsListTest {
                         "lookup column api_token.organization_id", "lookup column api_token.id",
                         "lookup column api_token.token_hash", "lookup column api_token.revoked_at",
                         "lookup column api_token.expires_at",
+                        // Room-device API (change file 0081, D-277): an active room sensor key by hash.
+                        "function lookup.room_sensor(text) owner=classguard_lookup_owner definer=true"
+                                + " execute=classguard_app public=false",
+                        "lookup column room_sensor.organization_id", "lookup column room_sensor.id",
+                        "lookup column room_sensor.token_hash", "lookup column room_sensor.revoked_at",
                         // C-7 (change file 0032): room code by hash.
                         "function lookup.room_enrollment_code(text) owner=classguard_lookup_owner definer=true"
                                 + " execute=classguard_app public=false",

@@ -31,6 +31,8 @@ import { ServerSettingsPage } from './pages/ServerSettingsPage';
 import { SiteRulesPage } from './pages/SiteRulesPage';
 import { SiteCategoryListsPage } from './pages/SiteCategoryListsPage';
 import { SmartBellPage } from './pages/SmartBellPage';
+import { SmartClassroomPage } from './pages/SmartClassroomPage';
+import { RoomSensorsPage } from './pages/RoomSensorsPage';
 import { SoftwarePage } from './pages/SoftwarePage';
 import { FilesPage } from './pages/FilesPage';
 import { InsightsPage } from './pages/InsightsPage';
@@ -108,6 +110,8 @@ export function AppRoutes() {
         <Route path="/organizations" element={<RequireAuth permission="org.manage"><OrganizationsPage /></RequireAuth>} />
         <Route path="/backup" element={<RequireAuth permission="service.view"><BackupPage /></RequireAuth>} />
         <Route path="/agent-releases" element={<RequireAuth permission="release.manage"><AgentReleasesPage /></RequireAuth>} />
+        <Route path="/smart-classroom" element={<RequireAuth permission="device.read"><SmartClassroomPage /></RequireAuth>} />
+        <Route path="/room-sensors" element={<RequireAuth permission="device.read"><RoomSensorsPage /></RequireAuth>} />
         <Route path="/smart-bell" element={<RequireAuth permission="policy.read"><SmartBellPage /></RequireAuth>} />
         <Route path="/site-category-lists" element={<RequireAuth permission="release.manage"><SiteCategoryListsPage /></RequireAuth>} />
         <Route path="/operations" element={<RequireAuth permission="service.view"><OperationsPage /></RequireAuth>} />

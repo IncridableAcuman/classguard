@@ -236,6 +236,18 @@ class TenantIsolationTest {
                     + ", r.id, de.id FROM de, app.room r WHERE r.organization_id = " + id + ")"
                     + " INSERT INTO app.department_member (organization_id, user_id, department_id) SELECT " + id
                     + ", u.id, de.id FROM de, app.user_account u WHERE u.organization_id = " + id + ";"
+                    // Room-device API (0081, D-277): a sensor of the seed room, its values, counts and an event.
+                    + " WITH se AS (INSERT INTO app.room_sensor (organization_id, id, room_id, name, kind, prefix,"
+                    + " token_hash, created_at, created_by_name) SELECT " + id + ", gen_random_uuid(), r.id, 'Seed sensor',"
+                    + " 'camera', 'cgr_seed00', encode(sha256(gen_random_uuid()::text::bytea), 'hex'), now(), 'X'"
+                    + " FROM app.room r WHERE r.organization_id = " + id + " RETURNING id, room_id),"
+                    + " co AS (INSERT INTO app.room_condition (organization_id, room_id, people, people_at) SELECT " + id
+                    + ", se.room_id, 12, now() FROM se),"
+                    + " cd AS (INSERT INTO app.room_count_day (organization_id, room_id, day, entries, exits) SELECT " + id
+                    + ", se.room_id, current_date, 3, 1 FROM se)"
+                    + " INSERT INTO app.room_event (organization_id, id, room_id, sensor_id, kind, occurred_at,"
+                    + " received_at) SELECT " + id + ", gen_random_uuid(), se.room_id, se.id, 'unusual', now(), now()"
+                    + " FROM se;"
                     // Custom roles and scopes (0028, map section 2): a role, the seed user limited to the seed room,
                     // and a limited invitation for the same room.
                     + " INSERT INTO app.custom_role (organization_id, id, name, permissions, created_at, revision)"

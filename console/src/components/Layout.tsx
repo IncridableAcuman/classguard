@@ -39,6 +39,8 @@ import {
   TriangleAlert,
   PackageSearch,
   BellRing,
+  DoorOpen,
+  Radio,
   Moon,
   ScrollText,
   Sun,
@@ -114,7 +116,11 @@ const SECTIONS: { title: string; items: Item[] }[] = [
   {
     // AI Smart Classroom (D-275, D-276): rooms, never people.
     title: L('Smart classroom'),
-    items: [{ to: '/smart-bell', label: L('Smart bell'), icon: BellRing, permission: 'policy.read' }],
+    items: [
+      { to: '/smart-classroom', label: L('Rooms now'), icon: DoorOpen, permission: 'device.read' },
+      { to: '/room-sensors', label: L('Room devices'), icon: Radio, permission: 'device.read' },
+      { to: '/smart-bell', label: L('Smart bell'), icon: BellRing, permission: 'policy.read' },
+    ],
   },
   {
     title: L('Setup'),

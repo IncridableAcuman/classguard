@@ -1191,6 +1191,14 @@ Tests: AgentInstallersDatabaseTest 2/2, AgentReleasesDatabaseTest, database, mig
 architecture tests, console 323/323; build-msi.sh checked with a stand-in wixl (keys built in). Not built with the real
 wixl, not run on Windows, the package is still unsigned (D-177). Not accepted.
 
+**2026-12-27, room-device API (map 22.1, 22.3 to 22.5, D-277).** Cameras, counters and sensors get a key per device
+(`cgr_...`, hash only) and send numbers to `PUT /room-devices/v1/readings`; each kind only its own values, unknown
+fields refused (D-276). Change file 0081 (devices, latest values, counts per day, safety events, `lookup.room_sensor`).
+Console: "Rooms now" (people, occupancy, entries and exits, environment, warnings, capacity) and "Room devices" (key
+shown once, revoke). `qa/roomsim` simulates a room's lessons and breaks. Tests: RoomSensorsDatabaseTest, rights,
+lookup functions, tenant isolation, customer records, routes, contract and architecture tests; console page tests.
+No real device yet. Not accepted.
+
 **2026-12-27, Smart Bell (map 22.6, D-275, D-276).** The PO's section "AI Smart Classroom": devices send only
 results (no video, faces, names, no emotion detection, D-276); order Smart Bell, occupancy and entry/exit, environment,
 then safety and energy; no test hardware yet. Built: the bell setting and its computers (change file 0080,

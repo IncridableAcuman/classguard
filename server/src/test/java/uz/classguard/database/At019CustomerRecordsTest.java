@@ -270,7 +270,17 @@ class At019CustomerRecordsTest {
                     + " changed_at, changed_by_name, revision) VALUES (?, true, true, true, 0, 'chime', " + NOW
                     + ", 'X', 1)",
             "INSERT INTO app.bell_device (organization_id, device_id, added_at) VALUES (?, gen_random_uuid(), " + NOW
-                    + ")");
+                    + ")",
+            // Room-device API (0081, D-277).
+            "INSERT INTO app.room_sensor (organization_id, id, room_id, name, kind, prefix, token_hash, created_at,"
+                    + " created_by_name) VALUES (?, gen_random_uuid(), gen_random_uuid(), 'S', 'environment',"
+                    + " 'cgr_abcdef', encode(sha256(gen_random_uuid()::text::bytea), 'hex'), " + NOW + ", 'X')",
+            "INSERT INTO app.room_condition (organization_id, room_id, co2) VALUES (?, gen_random_uuid(), 500)",
+            "INSERT INTO app.room_count_day (organization_id, room_id, day, entries, exits)"
+                    + " VALUES (?, gen_random_uuid(), current_date, 1, 1)",
+            "INSERT INTO app.room_event (organization_id, id, room_id, sensor_id, kind, occurred_at, received_at)"
+                    + " VALUES (?, gen_random_uuid(), gen_random_uuid(), gen_random_uuid(), 'fall', " + NOW + ", "
+                    + NOW + ")");
 
     /** Platform tables: closed in an organization context (§3). */
     private static final List<String> PLATFORM_TABLES = List.of("app.operator_account", "app.operator_session",
@@ -365,7 +375,9 @@ class At019CustomerRecordsTest {
                 + " + (SELECT count(*) FROM app.device_setting_result)"
                 + " + (SELECT count(*) FROM app.web_filter_setting) + (SELECT count(*) FROM app.web_block_count)"
                 + " + (SELECT count(*) FROM app.device_health) + (SELECT count(*) FROM app.device_disk_health)"
-                + " + (SELECT count(*) FROM app.bell_setting) + (SELECT count(*) FROM app.bell_device);"))
+                + " + (SELECT count(*) FROM app.bell_setting) + (SELECT count(*) FROM app.bell_device)"
+                + " + (SELECT count(*) FROM app.room_sensor) + (SELECT count(*) FROM app.room_condition)"
+                + " + (SELECT count(*) FROM app.room_count_day) + (SELECT count(*) FROM app.room_event);"))
                 .isEqualTo("0");
     }
 

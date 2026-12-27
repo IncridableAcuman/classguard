@@ -34,6 +34,12 @@ class DeviceConfiguration {
     }
 
     /** Buildings, floors and the place of a room (map section 3, D-189). */
+    /** Room-device API of the AI Smart Classroom (D-277). */
+    @Bean
+    RoomSensors roomSensors(Storage storage, AuditLog audit, AuditStorageState storageState) {
+        return new RoomSensors(storage, audit, storageState, Clock.systemUTC());
+    }
+
     @Bean
     DeviceBuildings deviceBuildings(Storage storage, AuditLog audit, AuditStorageState storageState) {
         return new DeviceBuildings(storage, audit, storageState, Clock.systemUTC());
