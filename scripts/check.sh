@@ -50,9 +50,11 @@ FAILED=()
 
 step() { printf '\n== %s\n' "$1"; }
 
-gitleaks_git() { # $1: repository
+gitleaks_git() { # $1: repository. Its .gitleaksignore lists checked test values, one finding per line.
+    local ignore=()
+    [ -f "$1/.gitleaksignore" ] && ignore=(--gitleaks-ignore-path /repo/.gitleaksignore)
     docker run --rm --network none -v "$1:/repo:ro" "$GITLEAKS_IMAGE" git /repo --redact --no-banner \
-        --log-level warn --exit-code 1
+        --log-level warn --exit-code 1 "${ignore[@]}"
 }
 gitleaks_stdin() {
     docker run --rm -i --network none "$GITLEAKS_IMAGE" stdin --redact --no-banner --log-level warn --exit-code 1
