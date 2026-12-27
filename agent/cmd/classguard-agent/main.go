@@ -464,7 +464,9 @@ func prepare(dir string, log *slog.Logger) (*agent, error) {
 	state := &sysinfo.Protector{}
 	a.inventory = &inventory.Loop{Sender: c, Collect: sysinfo.CollectInventory, Protect: state.Collect,
 		Log: log.With("part", "inventory")}
-	a.metrics = &metrics.Loop{Sender: c, Read: sysinfo.ReadCounters, Log: log.With("part", "metrics")}
+	// Disk and battery health travel with the metrics about once an hour (map 10.9, D-271).
+	a.metrics = &metrics.Loop{Sender: c, Read: sysinfo.ReadCounters, Health: sysinfo.ReadHealth,
+		Log: log.With("part", "metrics")}
 	if a.rules != nil {
 		a.metrics.RulesFailing = a.rules.Failing
 		// Managed device settings of the signed rules (FR-POL-005, D-240): firewall and screen lock.

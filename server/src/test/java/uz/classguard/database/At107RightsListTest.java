@@ -90,6 +90,9 @@ class At107RightsListTest {
                         "app.organization_daily_statistic " + ORG,
                         "app.user_dashboard " + ORG,
                         "app.device_metric " + ORG,
+                        // Map 10.9 (0077, D-271): disk and battery health.
+                        "app.device_health " + ORG,
+                        "app.device_disk_health " + ORG,
                         "app.device_metric_hour " + ORG,
                         "app.device_group " + ORG,
                         "app.device_group_member " + ORG,
@@ -227,6 +230,8 @@ class At107RightsListTest {
                         "app.user_dashboard classguard_app INSERT,SELECT",
                         // Map section 10 (change file 0036, D-205 to D-208): metrics, kept 7 days and 90 days.
                         "app.device_metric classguard_app DELETE,INSERT,SELECT",
+                        "app.device_health classguard_app DELETE,INSERT,SELECT",
+                        "app.device_disk_health classguard_app DELETE,INSERT,SELECT",
                         "app.device_metric_hour classguard_app DELETE,INSERT,SELECT",
                         "app.device_group classguard_app DELETE,INSERT,SELECT",
                         "app.branch classguard_app DELETE,INSERT,SELECT",

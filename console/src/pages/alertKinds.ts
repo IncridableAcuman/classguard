@@ -11,6 +11,9 @@ export const ALERT_KINDS: { kind: AlertKind; group: string; text: string }[] = [
   { kind: 'cpu_high', group: L('Performance'), text: L('Processor above 90 % for 15 minutes') },
   { kind: 'memory_high', group: L('Performance'), text: L('Memory above 90 % for 15 minutes') },
   { kind: 'suspected_copy', group: L('Security'), text: L('Looks like a copy of another computer') },
+  // Map 10.9 (D-271).
+  { kind: 'disk_health', group: L('Storage'), text: L('A disk reports a problem (SMART)') },
+  { kind: 'battery_worn', group: L('Hardware'), text: L('Battery below half of its design capacity') },
 ];
 
 export function alertText(kind: AlertKind): string {

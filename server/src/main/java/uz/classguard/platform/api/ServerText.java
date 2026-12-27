@@ -215,6 +215,12 @@ public final class ServerText {
         text("the website rules cannot be applied", "sayt qoidalarini qo'llab bo'lmayapti",
                 "правила для сайтов не удаётся применить");
         text("the system disk is almost full", "tizim diski deyarli to'lgan", "системный диск почти заполнен");
+        // D-271: disk and battery health.
+        text("a disk reports a problem (SMART)", "disk muammo haqida xabar bermoqda (SMART)",
+                "диск сообщает о проблеме (SMART)");
+        text("the battery holds less than half of its design capacity",
+                "batareya loyihaviy sig'imining yarmidan kamini saqlaydi",
+                "батарея держит меньше половины проектной ёмкости");
         text("the processor is above 90 % for 15 minutes", "protsessor 15 daqiqa davomida 90 % dan yuqori",
                 "процессор загружен более чем на 90 % в течение 15 минут");
         text("memory is above 90 % for 15 minutes", "xotira 15 daqiqa davomida 90 % dan yuqori",

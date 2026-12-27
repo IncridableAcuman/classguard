@@ -250,6 +250,11 @@ class At019CustomerRecordsTest {
                     + " VALUES (?, true, " + NOW + ", 'X', 1)",
             "INSERT INTO app.web_block_count (organization_id, device_id, rule_set_id, day, count, received_at)"
                     + " VALUES (?, gen_random_uuid(), gen_random_uuid(), current_date, 1, " + NOW + ")",
+            // Map 10.9 (0077, D-271): disk and battery health.
+            "INSERT INTO app.device_health (organization_id, device_id, read_at, battery_charge)"
+                    + " VALUES (?, gen_random_uuid(), " + NOW + ", 50)",
+            "INSERT INTO app.device_disk_health (organization_id, device_id, position, name, status)"
+                    + " VALUES (?, gen_random_uuid(), 0, 'disk 0', 'ok')",
             // Map 9.7 (0071, D-258): a software package with one part.
             "INSERT INTO app.software_package (organization_id, id, name, version, file_type, silent, size, state,"
                     + " created_at, created_by_name) VALUES (?, gen_random_uuid(), 'P', '1', 'exe', 'quiet', 1,"
@@ -352,7 +357,8 @@ class At019CustomerRecordsTest {
                 + " + (SELECT count(*) FROM app.organization_site_rules) + (SELECT count(*) FROM app.branch_site_rules)"
                 + " + (SELECT count(*) FROM app.group_site_rules) + (SELECT count(*) FROM app.device_site_rules)"
                 + " + (SELECT count(*) FROM app.device_setting_result)"
-                + " + (SELECT count(*) FROM app.web_filter_setting) + (SELECT count(*) FROM app.web_block_count);"))
+                + " + (SELECT count(*) FROM app.web_filter_setting) + (SELECT count(*) FROM app.web_block_count)"
+                + " + (SELECT count(*) FROM app.device_health) + (SELECT count(*) FROM app.device_disk_health);"))
                 .isEqualTo("0");
     }
 

@@ -234,6 +234,15 @@ paths:
                 uptimeSeconds: {type: [integer, 'null'], format: int64, minimum: 0}
                 agentUptimeSeconds: {type: [integer, 'null'], format: int64, minimum: 0}
                 rulesFailing: {type: [boolean, 'null']}
+                health:
+                  description: 'Map 10.9 (D-271): the latest disk and battery reading, about once an hour; it replaces the stored one. 422 health.disks[n] or health.battery names a refused value.'
+                  oneOf:
+                    - {type: 'null'}
+                    - type: object
+                      additionalProperties: false
+                      properties:
+                        disks: {type: [array, 'null'], maxItems: 16, items: {$ref: '#/components/schemas/DiskHealth'}}
+                        battery: {oneOf: [{type: 'null'}, {$ref: '#/components/schemas/BatteryHealth'}]}
       responses:
         '200':
           description: Stored.
@@ -2641,7 +2650,7 @@ paths:
                         id: {type: string, format: uuid}
                         deviceId: {type: string, format: uuid}
                         deviceName: {type: string}
-                        kind: {type: string, enum: [offline_long, metrics_missing, agent_restarts, rules_failing, disk_low, cpu_high, memory_high, suspected_copy]}
+                        kind: {type: string, enum: [offline_long, metrics_missing, agent_restarts, rules_failing, disk_low, cpu_high, memory_high, suspected_copy, disk_health, battery_worn]}
                         level: {type: string, enum: [warning, critical]}
                         openedAt: {type: string, format: date-time}
                         seenAt: {type: string, format: date-time}
@@ -2707,7 +2716,7 @@ paths:
               additionalProperties: false
               required: [disabledKinds, revision]
               properties:
-                disabledKinds: {type: array, items: {type: string, enum: [offline_long, metrics_missing, agent_restarts, rules_failing, disk_low, cpu_high, memory_high, suspected_copy]}}
+                disabledKinds: {type: array, items: {type: string, enum: [offline_long, metrics_missing, agent_restarts, rules_failing, disk_low, cpu_high, memory_high, suspected_copy, disk_health, battery_worn]}}
                 escalateAfterMinutes: {type: integer, minimum: 0, maximum: 1440, description: '0, or 5 to 1440.'}
                 revision: {type: integer, minimum: 0}
       responses:
@@ -2754,7 +2763,7 @@ paths:
               additionalProperties: false
               required: [mutedKinds]
               properties:
-                mutedKinds: {type: array, items: {type: string, enum: [offline_long, metrics_missing, agent_restarts, rules_failing, disk_low, cpu_high, memory_high, suspected_copy]}}
+                mutedKinds: {type: array, items: {type: string, enum: [offline_long, metrics_missing, agent_restarts, rules_failing, disk_low, cpu_high, memory_high, suspected_copy, disk_health, battery_worn]}}
                 email: {type: boolean}
       responses:
         '200':
@@ -4592,11 +4601,22 @@ paths:
               schema:
                 type: object
                 additionalProperties: false
-                required: [range, latest, issues, points]
+                required: [range, latest, issues, health, points]
                 properties:
                   range: {type: string}
                   latest: {oneOf: [{$ref: '#/components/schemas/MetricLatest'}, {type: 'null'}]}
                   issues: {type: array, items: {$ref: '#/components/schemas/HealthIssue'}}
+                  health:
+                    description: The latest disk and battery reading (D-271), or null before the first.
+                    oneOf:
+                      - {type: 'null'}
+                      - type: object
+                        additionalProperties: false
+                        required: [readAt, battery, disks]
+                        properties:
+                          readAt: {type: string, format: date-time}
+                          battery: {oneOf: [{type: 'null'}, {$ref: '#/components/schemas/BatteryHealth'}]}
+                          disks: {type: array, items: {$ref: '#/components/schemas/DiskHealth'}}
                   points:
                     type: array
                     items:
@@ -9373,7 +9393,7 @@ components:
       additionalProperties: false
       required: [disabledKinds, escalateAfterMinutes, revision, kinds]
       properties:
-        disabledKinds: {type: array, items: {type: string, enum: [offline_long, metrics_missing, agent_restarts, rules_failing, disk_low, cpu_high, memory_high, suspected_copy]}}
+        disabledKinds: {type: array, items: {type: string, enum: [offline_long, metrics_missing, agent_restarts, rules_failing, disk_low, cpu_high, memory_high, suspected_copy, disk_health, battery_worn]}}
         escalateAfterMinutes: {type: integer, minimum: 0, maximum: 1440, description: 'Escalation delay (D-226); 0 = off; 30 while never set.'}
         revision: {type: integer, minimum: 0}
         kinds: {type: array, items: {type: string}, description: 'Every kind, in display order.'}
@@ -9382,7 +9402,7 @@ components:
       additionalProperties: false
       required: [mutedKinds, email, emailAvailable]
       properties:
-        mutedKinds: {type: array, items: {type: string, enum: [offline_long, metrics_missing, agent_restarts, rules_failing, disk_low, cpu_high, memory_high, suspected_copy]}}
+        mutedKinds: {type: array, items: {type: string, enum: [offline_long, metrics_missing, agent_restarts, rules_failing, disk_low, cpu_high, memory_high, suspected_copy, disk_health, battery_worn]}}
         email: {type: boolean, description: 'Whether the user gets alert e-mails (D-225).'}
         emailAvailable: {type: boolean, description: 'Whether the organization sends e-mail now.'}
     ApiToken:
@@ -9869,8 +9889,27 @@ components:
       additionalProperties: false
       required: [kind, level]
       properties:
-        kind: {type: string, enum: [disk_low, memory_high, cpu_high, rules_failing, agent_restarts, metrics_missing, offline_long]}
+        kind: {type: string, enum: [disk_low, memory_high, cpu_high, rules_failing, agent_restarts, metrics_missing, offline_long, disk_health, battery_worn]}
         level: {type: string, enum: [warning, critical]}
+    DiskHealth:
+      type: object
+      additionalProperties: false
+      required: [name, status]
+      properties:
+        name: {type: string, maxLength: 100}
+        model: {type: [string, 'null'], maxLength: 100}
+        status: {type: string, enum: [ok, warning, failing, unknown], description: The disk's own verdict (SMART on Linux, the storage health status on Windows).}
+        temperatureC: {type: [integer, 'null'], minimum: -40, maximum: 150}
+        wearPercent: {type: [integer, 'null'], minimum: 0, maximum: 100, description: Share of the rated life used (SSD).}
+        powerOnHours: {type: [integer, 'null'], minimum: 0}
+    BatteryHealth:
+      type: object
+      additionalProperties: false
+      properties:
+        chargePercent: {type: [integer, 'null'], minimum: 0, maximum: 100}
+        healthPercent: {type: [integer, 'null'], minimum: 0, maximum: 100, description: Full capacity against design capacity.}
+        cycles: {type: [integer, 'null'], minimum: 1}
+        onPower: {type: [boolean, 'null']}
     RuleSetRef:
       type: object
       additionalProperties: false

@@ -670,7 +670,10 @@ export type HealthKind =
   | 'rules_failing'
   | 'agent_restarts'
   | 'metrics_missing'
-  | 'offline_long';
+  | 'offline_long'
+  /** Map 10.9 (D-271). */
+  | 'disk_health'
+  | 'battery_worn';
 export interface HealthIssue {
   kind: HealthKind;
   level: 'warning' | 'critical';
@@ -697,10 +700,32 @@ export interface MetricPoint {
   netSentBytes: number | null;
   netReceivedBytes: number | null;
 }
+/** Map 10.9 (D-271): one physical disk as the computer's system reports it. */
+export interface DiskHealth {
+  name: string;
+  model: string | null;
+  status: 'ok' | 'warning' | 'failing' | 'unknown';
+  temperatureC: number | null;
+  wearPercent: number | null;
+  powerOnHours: number | null;
+}
+export interface BatteryHealth {
+  chargePercent: number | null;
+  healthPercent: number | null;
+  cycles: number | null;
+  onPower: boolean | null;
+}
+export interface DeviceHealthReading {
+  readAt: string;
+  battery: BatteryHealth | null;
+  disks: DiskHealth[];
+}
 export interface DeviceMetricSeries {
   range: MetricRange;
   latest: MetricLatest | null;
   issues: HealthIssue[];
+  /** Older servers send none. */
+  health?: DeviceHealthReading | null;
   points: MetricPoint[];
 }
 export type WatchedConnection = Exclude<Connection, 'checking'>;

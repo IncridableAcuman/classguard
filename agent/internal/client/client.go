@@ -270,6 +270,15 @@ type Inventory struct {
 	Software *[]Program `json:"software,omitempty"`
 	// Protection is the protection state (FR-INV-002, FR-INV-004); nil leaves the stored state as it is.
 	Protection *Protection `json:"protection,omitempty"`
+	// Networks is the network adapters (map 5.17, D-273); nil leaves the stored list as it is (not read this time).
+	Networks *[]Adapter `json:"networks,omitempty"`
+}
+
+// Adapter is one network adapter of an inventory report: name, hardware address and IPv4 addresses.
+type Adapter struct {
+	Name string   `json:"name"`
+	MAC  string   `json:"mac"`
+	IPv4 []string `json:"ipv4"`
 }
 
 // Protection is the protection part of an inventory report; an empty state is unknown (absent).
@@ -365,6 +374,32 @@ type Metrics struct {
 	UptimeSeconds      *uint64  `json:"uptimeSeconds,omitempty"`
 	AgentUptimeSeconds *uint64  `json:"agentUptimeSeconds,omitempty"`
 	RulesFailing       *bool    `json:"rulesFailing,omitempty"`
+	// Health is the latest disk and battery reading (map 10.9, D-271), about once an hour; absent otherwise.
+	Health *Health `json:"health,omitempty"`
+}
+
+// Health is what the system says of its disks and battery; an absent value is unknown.
+type Health struct {
+	Disks   []DiskHealth `json:"disks,omitempty"`
+	Battery *Battery     `json:"battery,omitempty"`
+}
+
+// DiskHealth is one physical disk: status ok, warning, failing or unknown (the disk's own verdict).
+type DiskHealth struct {
+	Name         string `json:"name"`
+	Model        string `json:"model,omitempty"`
+	Status       string `json:"status"`
+	TemperatureC *int   `json:"temperatureC,omitempty"`
+	WearPercent  *int   `json:"wearPercent,omitempty"`
+	PowerOnHours *int   `json:"powerOnHours,omitempty"`
+}
+
+// Battery is the computer's battery.
+type Battery struct {
+	ChargePercent *int  `json:"chargePercent,omitempty"`
+	HealthPercent *int  `json:"healthPercent,omitempty"`
+	Cycles        *int  `json:"cycles,omitempty"`
+	OnPower       *bool `json:"onPower,omitempty"`
 }
 
 // SendMetrics sends a sample (PUT /agent/v1/metrics); 429 carries RetryAfter.

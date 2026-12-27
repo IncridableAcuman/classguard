@@ -249,7 +249,7 @@ collection was not run on a real Windows computer.
 | 10.6 | Agent health | 🟢 | Problems: agent started 3 or more times in 24 hours, rules cannot be applied, online without metrics for 15 minutes (D-207) |
 | 10.7 | Heartbeat monitoring | 🟢 | Heartbeat every 30 s; online or offline, problem when offline more than 24 hours (D-207) |
 | 10.8 | Device uptime | 🟢 | System and agent uptime sent with the metrics (D-205) |
-| 10.9 | Hardware health | 🟡 | Problems: disk free below 10 % or 5 %, memory or processor above 90 % for 15 minutes (D-207). Missing: disk SMART and battery (not now, D-207) |
+| 10.9 | Hardware health | 🟡 | Problems: disk free below 10 % or 5 %, memory or processor above 90 % for 15 minutes (D-207). Disks and battery (D-271, not accepted): each disk's own verdict (SMART), temperature, wear and hours, battery charge, capacity and cycles on the device page, read hourly; alerts "a disk reports a problem" and "battery below half of its design capacity". Missing: not run on a real computer (D-175); Linux needs smartmontools for disks |
 | 10.10 | Telemetry collection | 🟢 | `PUT /agent/v1/metrics` every 5 minutes; general values only, no process names, sites or files (D-205) |
 | 10.11 | Telemetry retention | 🟢 | 5-minute samples 7 days, hourly averages and highs 90 days, older removed automatically (D-206) |
 | 10.12 | Historical metrics | 🟢 | Device page charts for 24 hours, 7 days or 90 days, with a table view (D-208) |

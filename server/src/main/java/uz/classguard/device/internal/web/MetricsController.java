@@ -39,7 +39,7 @@ class MetricsController {
     /** What the agent sends; any other field is refused by the strict reader. */
     record MetricsBody(Integer periodSeconds, Double cpuAvg, Double cpuMax, Long memoryUsedBytes,
             Long memoryTotalBytes, Long diskUsedBytes, Long diskTotalBytes, Long netSentBytes, Long netReceivedBytes,
-            Long uptimeSeconds, Long agentUptimeSeconds, Boolean rulesFailing) {
+            Long uptimeSeconds, Long agentUptimeSeconds, Boolean rulesFailing, DeviceMetrics.Health health) {
     }
 
     private final DeviceMetrics metrics;
@@ -57,7 +57,7 @@ class MetricsController {
         DeviceMetrics.Sample sample = new DeviceMetrics.Sample(body.periodSeconds(), body.cpuAvg(), body.cpuMax(),
                 body.memoryUsedBytes(), body.memoryTotalBytes(), body.diskUsedBytes(), body.diskTotalBytes(),
                 body.netSentBytes(), body.netReceivedBytes(), body.uptimeSeconds(), body.agentUptimeSeconds(),
-                body.rulesFailing());
+                body.rulesFailing(), body.health());
         return switch (metrics.report(sample, request.getAttribute(DeviceKeys.CERTIFICATE_ATTRIBUTE))) {
             case DeviceMetrics.Outcome.Stored s -> ResponseEntity.ok().cacheControl(CacheControl.noStore())
                     .body(Map.of("result", "stored"));
@@ -94,6 +94,7 @@ class MetricsController {
             answer.put("range", s.range());
             answer.put("latest", latest(s.latest()));
             answer.put("issues", issues(s.issues()));
+            answer.put("health", health(s.health()));
             answer.put("points", s.points().stream().map(p -> {
                 Map<String, Object> m = new LinkedHashMap<>();
                 m.put("at", p.at().toString());
@@ -182,6 +183,35 @@ class MetricsController {
         m.put("memoryTotalBytes", l.memoryTotalBytes());
         m.put("diskUsedBytes", l.diskUsedBytes());
         m.put("diskTotalBytes", l.diskTotalBytes());
+        return m;
+    }
+
+    /** Map 10.9 (D-271): the latest disk and battery reading, or null before the first. */
+    private static Map<String, Object> health(DeviceMetrics.HealthState h) {
+        if (h == null) {
+            return null;
+        }
+        Map<String, Object> m = new LinkedHashMap<>();
+        m.put("readAt", h.readAt().toString());
+        Map<String, Object> battery = null;
+        if (h.battery() != null) {
+            battery = new LinkedHashMap<>();
+            battery.put("chargePercent", h.battery().chargePercent());
+            battery.put("healthPercent", h.battery().healthPercent());
+            battery.put("cycles", h.battery().cycles());
+            battery.put("onPower", h.battery().onPower());
+        }
+        m.put("battery", battery);
+        m.put("disks", h.disks().stream().map(d -> {
+            Map<String, Object> disk = new LinkedHashMap<>();
+            disk.put("name", d.name());
+            disk.put("model", d.model());
+            disk.put("status", d.status());
+            disk.put("temperatureC", d.temperatureC());
+            disk.put("wearPercent", d.wearPercent());
+            disk.put("powerOnHours", d.powerOnHours());
+            return disk;
+        }).toList());
         return m;
     }
 

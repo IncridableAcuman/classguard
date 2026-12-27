@@ -25,6 +25,9 @@ const (
 	NotActiveRetry = 5 * time.Minute
 	maxBackoff     = time.Hour
 	maxPeriod      = time.Hour
+	// HealthEvery is the rhythm of the disk and battery reading (map 10.9, D-271); a reading travels with the next
+	// sample until one is stored.
+	HealthEvery = time.Hour
 )
 
 // Sender sends a sample (client.Client).
@@ -38,7 +41,9 @@ type Loop struct {
 	Read   func() sysinfo.Counters
 	// RulesFailing says whether the last write of the browser policies failed; nil without rules.
 	RulesFailing func() bool
-	Log          *slog.Logger
+	// Health reads the disks and the battery (sysinfo.ReadHealth); nil sends none.
+	Health func(ctx context.Context) *sysinfo.Health
+	Log    *slog.Logger
 	// Now and Wait are replaced in tests.
 	Now  func() time.Time
 	Wait func(ctx context.Context, d time.Duration) bool
@@ -55,6 +60,8 @@ type Loop struct {
 	nextSend  time.Time
 	notBefore time.Time // the server asked to wait
 	backoff   time.Duration
+	healthAt  time.Time      // the last disk and battery reading
+	pending   *client.Health // a reading not stored yet
 }
 
 // Run samples until ctx ends.
@@ -109,10 +116,18 @@ func (l *Loop) Step(ctx context.Context) {
 		return
 	}
 	m := l.sample(c, now, period)
+	if l.Health != nil && (l.healthAt.IsZero() || now.Sub(l.healthAt) >= HealthEvery) {
+		l.healthAt = now
+		if h := l.Health(ctx); !h.Empty() {
+			l.pending = health(h)
+		}
+	}
+	m.Health = l.pending
 	err := l.Sender.SendMetrics(ctx, m)
 	var e *client.Error
 	switch {
 	case err == nil:
+		l.pending = nil
 		l.backoff = 0
 		l.notBefore = time.Time{}
 		l.nextSend = now.Add(vary(Every))
@@ -161,6 +176,20 @@ func (l *Loop) sample(c sysinfo.Counters, now time.Time, period time.Duration) c
 		m.RulesFailing = &failing
 	}
 	return m
+}
+
+// health is the reading as the server takes it.
+func health(h *sysinfo.Health) *client.Health {
+	out := &client.Health{}
+	for _, d := range h.Disks {
+		out.Disks = append(out.Disks, client.DiskHealth{Name: d.Name, Model: d.Model, Status: d.Status,
+			TemperatureC: d.TemperatureC, WearPercent: d.WearPercent, PowerOnHours: d.PowerOnHours})
+	}
+	if b := h.Battery; b != nil {
+		out.Battery = &client.Battery{ChargePercent: b.ChargePercent, HealthPercent: b.HealthPercent, Cycles: b.Cycles,
+			OnPower: b.OnPower}
+	}
+	return out
 }
 
 func percent(v float64) float64 {

@@ -1,7 +1,7 @@
 import { useId, useMemo, useState } from 'react';
 import { api } from '../api/endpoints';
 import { describeError } from '../api/client';
-import type { HealthIssue, HealthKind, MetricLatest, MetricPoint, MetricRange } from '../api/types';
+import type { DeviceHealthReading, DiskHealth, HealthIssue, HealthKind, MetricLatest, MetricPoint, MetricRange } from '../api/types';
 import { useLoad } from '../components/useLoad';
 import { useEvery } from '../components/useEvery';
 import { ErrorState, Loading } from '../components/States';
@@ -18,6 +18,15 @@ export const ISSUE_LABEL: Record<HealthKind, string> = {
   agent_restarts: L('Agent restarted 3 or more times in 24 hours'),
   metrics_missing: L('Online but no metrics for 15 minutes'),
   offline_long: L('Offline for more than 24 hours'),
+  disk_health: L('A disk reports a problem (SMART)'),
+  battery_worn: L('Battery below half of its design capacity'),
+};
+
+const DISK_STATUS: Record<DiskHealth['status'], string> = {
+  ok: L('Healthy'),
+  warning: L('Warning'),
+  failing: L('Failing'),
+  unknown: L('Unknown'),
 };
 
 const RANGE_LABEL: Record<MetricRange, string> = { '24h': L('24 hours'), '7d': L('7 days'), '90d': L('90 days') };
@@ -92,6 +101,7 @@ export function MetricsSection({ deviceId }: { deviceId: string }) {
       ) : m ? (
         <>
           <div className="mt-3" data-testid="device-issues"><IssueList issues={m.issues} /></div>
+          {m.health && <HealthFacts health={m.health} />}
           {m.latest ? <LatestFacts latest={m.latest} /> : (
             <p className="mt-3 text-muted-foreground" data-testid="metrics-none">
               {t('No metrics yet. The ClassGuard agent sends them every 5 minutes once the computer is active.')}
@@ -118,6 +128,42 @@ export function MetricsSection({ deviceId }: { deviceId: string }) {
         </>
       ) : null}
     </Card>
+  );
+}
+
+/** Map 10.9 (D-271): disks and battery as the computer's system reports them, read about once an hour. */
+function HealthFacts({ health }: { health: DeviceHealthReading }) {
+  const b = health.battery;
+  return (
+    <div className="mt-3" data-testid="device-hardware-health">
+      <h3 className="text-sm font-medium">{t('Disks and battery')}</h3>
+      {health.disks.length > 0 && (
+        <ul className="mt-1 text-sm">
+          {health.disks.map((d) => (
+            <li key={d.name}>
+              <strong>{d.model ?? d.name}</strong>{': '}
+              <span className={d.status === 'failing' ? 'text-destructive font-medium' : undefined}>{t(DISK_STATUS[d.status])}</span>
+              {d.temperatureC !== null && <> · {t('{value} °C', { value: d.temperatureC })}</>}
+              {d.wearPercent !== null && <> · {t('{value} % of rated life used', { value: d.wearPercent })}</>}
+              {d.powerOnHours !== null && <> · {t('{value} hours powered on', { value: d.powerOnHours.toLocaleString(locale()) })}</>}
+            </li>
+          ))}
+        </ul>
+      )}
+      {b && (
+        <p className="mt-1 text-sm" data-testid="battery-health">
+          {t('Battery')}{': '}
+          {[
+            b.chargePercent !== null ? t('{value} % charged', { value: b.chargePercent }) : null,
+            b.onPower === null ? null : b.onPower ? t('on mains power') : t('on battery'),
+            b.healthPercent !== null ? t('holds {value} % of its design capacity', { value: b.healthPercent }) : null,
+            b.cycles !== null ? t('{value} charge cycles', { value: b.cycles }) : null,
+          ].filter((x) => x !== null).join(' · ')}
+        </p>
+      )}
+      {health.disks.length === 0 && !b && <p className="text-muted-foreground text-sm">{t('The computer reported no disk or battery details.')}</p>}
+      <p className="text-muted-foreground text-xs">{t('Read {time}', { time: dateTime(health.readAt) })}</p>
+    </div>
   );
 }
 

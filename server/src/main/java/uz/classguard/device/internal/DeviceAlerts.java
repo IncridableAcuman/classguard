@@ -60,7 +60,7 @@ import uz.classguard.platform.api.UserNotices;
 public class DeviceAlerts implements AutoCloseable {
 
     public static final List<String> KINDS = List.of("offline_long", "metrics_missing", "agent_restarts",
-            "rules_failing", "disk_low", "cpu_high", "memory_high", "suspected_copy");
+            "rules_failing", "disk_low", "cpu_high", "memory_high", "suspected_copy", "disk_health", "battery_worn");
     static final Duration KEEP_CLOSED = Duration.ofDays(90);
     static final Duration START_GRACE = Duration.ofMinutes(10);
     static final Duration EVERY = Duration.ofMinutes(1);
@@ -419,6 +419,8 @@ public class DeviceAlerts implements AutoCloseable {
             case "cpu_high" -> ServerText.of(language, "the processor is above 90 % for 15 minutes");
             case "memory_high" -> ServerText.of(language, "memory is above 90 % for 15 minutes");
             case "suspected_copy" -> ServerText.of(language, "the device looks like a copy of another one");
+            case "disk_health" -> ServerText.of(language, "a disk reports a problem (SMART)");
+            case "battery_worn" -> ServerText.of(language, "the battery holds less than half of its design capacity");
             default -> kind;
         };
     }

@@ -107,7 +107,13 @@ class TenantIsolationTest {
                     + " SELECT " + id + ", d.id, now(), 300, 12.5 FROM app.device d WHERE d.organization_id = " + id + ";"
                     + " INSERT INTO app.device_metric_hour (organization_id, device_id, hour_start, samples)"
                     + " SELECT " + id + ", d.id, date_trunc('hour', now()), 1 FROM app.device d"
-                    + " WHERE d.organization_id = " + id + ";");
+                    + " WHERE d.organization_id = " + id + ";"
+                    // Disk and battery health (0077, D-271) of the seed device.
+                    + " INSERT INTO app.device_health (organization_id, device_id, read_at, battery_health)"
+                    + " SELECT " + id + ", d.id, now(), 80 FROM app.device d WHERE d.organization_id = " + id + ";"
+                    + " INSERT INTO app.device_disk_health (organization_id, device_id, position, name, status)"
+                    + " SELECT " + id + ", d.id, 0, 'disk 0', 'ok' FROM app.device d WHERE d.organization_id = " + id
+                    + ";");
             // Alerts (0040, map section 12): an open alert of the seed device, the kinds and a user's muted kinds.
             sql("INSERT INTO app.device_alert (organization_id, id, device_id, kind, level, opened_at, seen_at)"
                     + " SELECT " + id + ", gen_random_uuid(), d.id, 'disk_low', 'warning', now(), now()"

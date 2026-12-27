@@ -399,7 +399,7 @@ export interface UnwantedFinding {
 
 /** Kinds of device alerts (map section 12). */
 export type AlertKind = 'offline_long' | 'metrics_missing' | 'agent_restarts' | 'rules_failing' | 'disk_low'
-  | 'cpu_high' | 'memory_high' | 'suspected_copy';
+  | 'cpu_high' | 'memory_high' | 'suspected_copy' | 'disk_health' | 'battery_worn';
 
 /** An alert on a device (GET /api/v1/alerts). */
 export interface DeviceAlert {

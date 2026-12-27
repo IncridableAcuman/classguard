@@ -47,8 +47,39 @@ public class DeviceMetrics {
     /** One sample as the agent sends it; every value but the period may be absent (could not be read). */
     public record Sample(Integer periodSeconds, Double cpuAvg, Double cpuMax, Long memoryUsedBytes,
             Long memoryTotalBytes, Long diskUsedBytes, Long diskTotalBytes, Long netSentBytes, Long netReceivedBytes,
-            Long uptimeSeconds, Long agentUptimeSeconds, Boolean rulesFailing) {
+            Long uptimeSeconds, Long agentUptimeSeconds, Boolean rulesFailing, Health health) {
+
+        /** A sample without a disk and battery reading. */
+        public Sample(Integer periodSeconds, Double cpuAvg, Double cpuMax, Long memoryUsedBytes, Long memoryTotalBytes,
+                Long diskUsedBytes, Long diskTotalBytes, Long netSentBytes, Long netReceivedBytes, Long uptimeSeconds,
+                Long agentUptimeSeconds, Boolean rulesFailing) {
+            this(periodSeconds, cpuAvg, cpuMax, memoryUsedBytes, memoryTotalBytes, diskUsedBytes, diskTotalBytes,
+                    netSentBytes, netReceivedBytes, uptimeSeconds, agentUptimeSeconds, rulesFailing, null);
+        }
     }
+
+    /** Map 10.9 (D-271): the disks and the battery as the computer's system reports them; absent parts unknown. */
+    public record Health(List<Disk> disks, Battery battery) {
+    }
+
+    /** One physical disk: its own verdict ({@link #DISK_STATES}), temperature, wear and power-on hours. */
+    public record Disk(String name, String model, String status, Integer temperatureC, Integer wearPercent,
+            Integer powerOnHours) {
+    }
+
+    public record Battery(Integer chargePercent, Integer healthPercent, Integer cycles, Boolean onPower) {
+    }
+
+    /** The latest stored reading of a device. */
+    public record HealthState(Instant readAt, Battery battery, List<Disk> disks) {
+    }
+
+    public static final List<String> DISK_STATES = List.of("ok", "warning", "failing", "unknown");
+    /** A reading older than this raises no problem any more. */
+    static final Duration HEALTH_FRESH = Duration.ofDays(3);
+    static final int WORN_DISK = 90;
+    static final int HOT_DISK = 70;
+    static final int WORN_BATTERY = 50;
 
     public sealed interface Outcome {
         record Stored() implements Outcome {
@@ -85,7 +116,7 @@ public class DeviceMetrics {
             Double cpuAvg, Long memoryUsedBytes, Long memoryTotalBytes, Long diskUsedBytes, Long diskTotalBytes) {
     }
 
-    public record Series(String range, Latest latest, List<Issue> issues, List<Point> points) {
+    public record Series(String range, Latest latest, List<Issue> issues, List<Point> points, HealthState health) {
     }
 
     /** One device of the monitoring view. */
@@ -163,7 +194,33 @@ public class DeviceMetrics {
         if (s.agentUptimeSeconds() != null && (s.agentUptimeSeconds() < 0 || s.agentUptimeSeconds() > MAX_UPTIME)) {
             return Optional.of("agentUptimeSeconds");
         }
+        return s.health() == null ? Optional.empty() : check(s.health());
+    }
+
+    static Optional<String> check(Health h) {
+        List<Disk> disks = h.disks() == null ? List.of() : h.disks();
+        if (disks.size() > 16) {
+            return Optional.of("health.disks");
+        }
+        for (int i = 0; i < disks.size(); i++) {
+            Disk d = disks.get(i);
+            if (d == null || d.name() == null || d.name().isBlank() || d.name().length() > 100
+                    || (d.model() != null && d.model().length() > 100) || !DISK_STATES.contains(d.status())
+                    || !within(d.temperatureC(), -40, 150) || !within(d.wearPercent(), 0, 100)
+                    || !within(d.powerOnHours(), 0, 1_000_000)) {
+                return Optional.of("health.disks[" + (i + 1) + "]");
+            }
+        }
+        Battery b = h.battery();
+        if (b != null && (!within(b.chargePercent(), 0, 100) || !within(b.healthPercent(), 0, 100)
+                || !within(b.cycles(), 1, 100_000))) {
+            return Optional.of("health.battery");
+        }
         return Optional.empty();
+    }
+
+    private static boolean within(Integer v, int lo, int hi) {
+        return v == null || (v >= lo && v <= hi);
     }
 
     private static boolean percent(Double v) {
@@ -217,11 +274,65 @@ public class DeviceMetrics {
                 text(m.cpuMax() != null ? m.cpuMax() : m.cpuAvg()), m.memoryUsedBytes(), m.memoryUsedBytes() == null ? 0 : 1,
                 m.memoryUsedBytes(), m.memoryTotalBytes(), m.diskUsedBytes(), m.diskTotalBytes(), m.netSentBytes(),
                 m.netReceivedBytes());
+        if (m.health() != null) {
+            storeHealth(s, organization, device.device(), m.health(), now);
+        }
         s.update("DELETE FROM app.device_metric WHERE device_id = ? AND received_at < ?", device.device(),
                 now.minus(KEEP_SAMPLES));
         s.update("DELETE FROM app.device_metric_hour WHERE device_id = ? AND hour_start < ?", device.device(),
                 now.minus(KEEP_HOURS));
         return new Outcome.Stored();
+    }
+
+    /** A new reading replaces the earlier one (D-271). */
+    private static void storeHealth(StorageSession s, OrganizationId organization, UUID device, Health h, Instant now) {
+        s.update("DELETE FROM app.device_disk_health WHERE device_id = ?", device);
+        s.update("DELETE FROM app.device_health WHERE device_id = ?", device);
+        Battery b = h.battery();
+        s.update("INSERT INTO app.device_health (organization_id, device_id, read_at, battery_charge, battery_health,"
+                + " battery_cycles, battery_on_power) VALUES (?, ?, ?, ?, ?, ?, ?)", organization, device, now,
+                b == null ? null : b.chargePercent(), b == null ? null : b.healthPercent(),
+                b == null ? null : b.cycles(), b == null ? null : b.onPower());
+        List<Disk> disks = h.disks() == null ? List.of() : h.disks();
+        for (int i = 0; i < disks.size(); i++) {
+            Disk d = disks.get(i);
+            s.update("INSERT INTO app.device_disk_health (organization_id, device_id, position, name, model, status,"
+                    + " temperature_c, wear_percent, power_on_hours) VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?)", organization,
+                    device, i, d.name().strip(), d.model() == null || d.model().isBlank() ? null : d.model().strip(),
+                    d.status(), d.temperatureC(), d.wearPercent(), d.powerOnHours());
+        }
+    }
+
+    /** The latest readings of the devices (D-271). */
+    private static Map<UUID, HealthState> health(StorageSession s, List<UUID> devices) {
+        Map<UUID, HealthState> found = new LinkedHashMap<>();
+        if (devices.isEmpty()) {
+            return found;
+        }
+        java.util.Set<UUID> wanted = new java.util.HashSet<>(devices);
+        Map<UUID, List<Disk>> disks = new LinkedHashMap<>();
+        for (Row r : s.query("SELECT * FROM app.device_disk_health ORDER BY device_id, position")) {
+            if (wanted.contains(r.getUuid("device_id"))) {
+                disks.computeIfAbsent(r.getUuid("device_id"), d -> new ArrayList<>()).add(new Disk(r.getString("name"),
+                        r.getString("model"), r.getString("status"), r.getInteger("temperature_c"),
+                        r.getInteger("wear_percent"), r.getInteger("power_on_hours")));
+            }
+        }
+        for (Row r : s.query("SELECT * FROM app.device_health")) {
+            UUID d = r.getUuid("device_id");
+            if (!wanted.contains(d)) {
+                continue;
+            }
+            Integer charge = r.getInteger("battery_charge");
+            Integer health = r.getInteger("battery_health");
+            Integer cycles = r.getInteger("battery_cycles");
+            Boolean power = r.getBoolean("battery_on_power");
+            Battery battery = charge == null && health == null && cycles == null && power == null ? null
+                    : new Battery(charge, health, cycles, power);
+            found.put(d, new HealthState(r.getInstant("read_at"), battery,
+                    List.copyOf(disks.getOrDefault(d, List.of()))));
+        }
+        return found;
     }
 
     // ---------------------------------------------------------------- reading
@@ -267,7 +378,7 @@ public class DeviceMetrics {
             Recent recent = recent(s, List.of(device), now).getOrDefault(device, Recent.NONE);
             List<Issue> issues = issues(found.get().getString("state"), found.get().getInstant("last_seen_at"),
                     recent, now);
-            return Optional.of(new Series(range, recent.latest(), issues, List.copyOf(points)));
+            return Optional.of(new Series(range, recent.latest(), issues, List.copyOf(points), recent.health()));
         });
     }
 
@@ -321,8 +432,12 @@ public class DeviceMetrics {
     // ---------------------------------------------------------------- health
 
     /** The last three samples of a device (newest first) and how often its agent started in 24 hours. */
-    record Recent(List<Row> lastThree, int agentStarts) {
-        static final Recent NONE = new Recent(List.of(), 0);
+    record Recent(List<Row> lastThree, int agentStarts, HealthState health) {
+        static final Recent NONE = new Recent(List.of(), 0, null);
+
+        Recent(List<Row> lastThree, int agentStarts) {
+            this(lastThree, agentStarts, null);
+        }
 
         Latest latest() {
             if (lastThree.isEmpty()) {
@@ -357,9 +472,10 @@ public class DeviceMetrics {
             starts.put(r.getUuid("device_id"), r.getLong("n").intValue());
         }
         java.util.Set<UUID> wanted = new java.util.HashSet<>(devices);
+        Map<UUID, HealthState> health = health(s, devices);
         for (UUID d : wanted) {
             List<Row> rows = last.getOrDefault(d, List.of());
-            found.put(d, new Recent(List.copyOf(rows), starts.getOrDefault(d, 0)));
+            found.put(d, new Recent(List.copyOf(rows), starts.getOrDefault(d, 0), health.get(d)));
         }
         return found;
     }
@@ -412,7 +528,31 @@ public class DeviceMetrics {
         if (recent.agentStarts() >= 3) {
             issues.add(new Issue("agent_restarts", "warning"));
         }
+        issues.addAll(healthIssues(recent.health(), now));
         return List.copyOf(issues);
+    }
+
+    /**
+     * D-271: a disk that reports failing is critical; one that warns, has used 90 % of its rated life or is at 70 °C or
+     * more is a warning ({@code disk_health}); a battery below half its design capacity is a warning
+     * ({@code battery_worn}). A reading older than 3 days raises nothing.
+     */
+    static List<Issue> healthIssues(HealthState h, Instant now) {
+        if (h == null || h.readAt().plus(HEALTH_FRESH).isBefore(now)) {
+            return List.of();
+        }
+        List<Issue> found = new ArrayList<>();
+        if (h.disks().stream().anyMatch(d -> "failing".equals(d.status()))) {
+            found.add(new Issue("disk_health", "critical"));
+        } else if (h.disks().stream().anyMatch(d -> "warning".equals(d.status())
+                || (d.wearPercent() != null && d.wearPercent() >= WORN_DISK)
+                || (d.temperatureC() != null && d.temperatureC() >= HOT_DISK))) {
+            found.add(new Issue("disk_health", "warning"));
+        }
+        if (h.battery() != null && h.battery().healthPercent() != null && h.battery().healthPercent() < WORN_BATTERY) {
+            found.add(new Issue("battery_worn", "warning"));
+        }
+        return found;
     }
 
     static String connection(Instant lastSeen, Instant now) {

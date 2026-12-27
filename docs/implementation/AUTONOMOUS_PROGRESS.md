@@ -1201,6 +1201,17 @@ for its own device and task id, with the signed kind and command. Fixed with it:
 packages, DeviceTasksDatabaseTest, DeviceTaskControllerTest, architecture tests, console remote actions and device
 pages 42/42. Not run on Windows. Not accepted.
 
+**2026-12-27, disk and battery health (map 10.9, D-271).** Section 4 of the PO's list compared with the map: most
+rows are built and wait for acceptance or need hardware, providers or people (real Windows, e-mail provider, screen
+reader, translators, external pentest); D-247 recovery, TLS reload, key change, server settings and log viewer are
+built; IdP and LDAP stay deferred (PO, D-231). The PO chose SMART and battery now. Agent: `sysinfo.ReadHealth`
+(Linux smartctl and /sys/class/power_supply, Windows one PowerShell call), read hourly and sent with the metrics until
+stored. Server: change file 0077 (latest reading per device, two alert kinds), `disk_health` and `battery_worn`
+problems, health in the device series. Console: disks and battery on the device page, alert texts. Tests: agent
+sysinfo and metrics (Windows and macOS vetted), DeviceHealthDatabaseTest, metrics, alerts, rights, tenant isolation,
+customer records, contract and architecture tests (101/101 on a HEAD export); console 370/370. Not run on real
+hardware (D-175). Not accepted.
+
 **2026-12-27, site categories (map 8.6 to 8.10, D-263).** The PO approved free UT1 lists blocked by the DNS filter.
 Server: change file 0072 (platform tables for uploads and lists, `draft_categories` and version `categories`),
 `SiteCategories` (catalog, upload in parts, plain, gzip or UT1 `.tar.gz` read into sorted 8-byte SHA-256 prefixes,
