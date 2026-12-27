@@ -147,3 +147,51 @@ func TestHeartbeatSendsTheAccountOnlyWithItsAdministratorFlag(t *testing.T) {
 		t.Fatalf("signed in: %s", data)
 	}
 }
+
+// Map 21.11: a 429 with Retry-After during enrollment (a room installing at once behind one address) is tried
+// again; a refusal without Retry-After, or one whose wait does not fit before the deadline, is returned at once.
+func TestEnrollTriesAgainAfterRetryAfter(t *testing.T) {
+	key, _ := devicekey.Generate()
+	var calls atomic.Int32
+	caPEM, port := serve(t, "localhost", func(w http.ResponseWriter, r *http.Request) {
+		if calls.Add(1) < 3 {
+			w.Header().Set("Retry-After", "1")
+			w.WriteHeader(429)
+			_, _ = w.Write([]byte(`{"code":"limit_reached"}`))
+			return
+		}
+		w.WriteHeader(201)
+		_, _ = w.Write([]byte(`{"deviceId":"d-1","fingerprint":"` + key.Fingerprint() + `","expiresAt":"2027-03-26T10:00:00Z"}`))
+	})
+	c, _ := New("localhost:"+port, "", caPEM, key.TLSCertificate())
+	ctx, cancel := context.WithTimeout(context.Background(), 30*time.Second)
+	defer cancel()
+	out, err := c.Enroll(ctx, EnrollRequest{Token: "t", PublicKey: key.PublicKeyBase64(), Name: "PC", OS: "windows", AgentVersion: "1"})
+	if err != nil || out.DeviceID != "d-1" || calls.Load() != 3 {
+		t.Fatalf("answer %+v, error %v, %d calls", out, err, calls.Load())
+	}
+
+	var refused atomic.Int32
+	caPEM2, port2 := serve(t, "localhost", func(w http.ResponseWriter, r *http.Request) {
+		refused.Add(1)
+		w.WriteHeader(401)
+		_, _ = w.Write([]byte(`{"code":"credential_refused"}`))
+	})
+	c2, _ := New("localhost:"+port2, "", caPEM2, key.TLSCertificate())
+	if _, err := c2.Enroll(ctx, EnrollRequest{Token: "t"}); err == nil || refused.Load() != 1 {
+		t.Fatalf("a refusal was tried again: %d calls, error %v", refused.Load(), err)
+	}
+
+	var limited atomic.Int32
+	caPEM3, port3 := serve(t, "localhost", func(w http.ResponseWriter, r *http.Request) {
+		limited.Add(1)
+		w.Header().Set("Retry-After", "600")
+		w.WriteHeader(429)
+	})
+	c3, _ := New("localhost:"+port3, "", caPEM3, key.TLSCertificate())
+	short, cancel3 := context.WithTimeout(context.Background(), 5*time.Second)
+	defer cancel3()
+	if _, err := c3.Enroll(short, EnrollRequest{Token: "t"}); err == nil || limited.Load() != 1 {
+		t.Fatalf("a wait beyond the deadline was started: %d calls, error %v", limited.Load(), err)
+	}
+}

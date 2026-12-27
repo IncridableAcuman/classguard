@@ -12,6 +12,7 @@ import (
 	"errors"
 	"fmt"
 	"io"
+	mrand "math/rand/v2"
 	"net"
 	"net/http"
 	"strconv"
@@ -120,11 +121,33 @@ type Enrolled struct {
 	ExpiresAt   time.Time `json:"expiresAt"`
 }
 
-// Enroll redeems the token for the device key of the connection.
+// enrollWaitCap bounds one wait between enrollment attempts, whatever Retry-After says.
+var enrollWaitCap = time.Minute
+
+// Enroll redeems the token for the device key of the connection. A 429 or 503 with Retry-After is tried again after
+// that time (with up to 2 s of variation) until ctx ends: the server counts enrollments still in progress against
+// the limit per network address (D-159), so a whole room installing at once behind one school address gets 429 for
+// some computers although every enrollment succeeds (found by the load test of map 21.11). Repeating is safe: the
+// same token and key again within 24 hours answers the same device (D-160).
 func (c *Client) Enroll(ctx context.Context, r EnrollRequest) (Enrolled, error) {
-	var out Enrolled
-	err := c.post(ctx, "/agent/v1/enroll", r, &out)
-	return out, err
+	for {
+		var out Enrolled
+		err := c.post(ctx, "/agent/v1/enroll", r, &out)
+		var e *Error
+		if !errors.As(err, &e) || (e.Status != http.StatusTooManyRequests && e.Status != http.StatusServiceUnavailable) ||
+			e.RetryAfter <= 0 {
+			return out, err
+		}
+		wait := min(e.RetryAfter, enrollWaitCap) + time.Duration(mrand.Int64N(int64(2*time.Second)))
+		if deadline, ok := ctx.Deadline(); ok && time.Until(deadline) < wait {
+			return out, err
+		}
+		select {
+		case <-ctx.Done():
+			return out, err
+		case <-time.After(wait):
+		}
+	}
 }
 
 // Beat is the body of POST /agent/v1/heartbeat; the device itself is known only from the TLS key.

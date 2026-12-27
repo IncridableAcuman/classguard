@@ -164,7 +164,8 @@ func enroll(args []string) error {
 	if err != nil {
 		return err
 	}
-	ctx, cancel := context.WithTimeout(context.Background(), time.Minute)
+	// Room for the waits of client.Enroll when a whole room enrolls at once behind one address (D-159).
+	ctx, cancel := context.WithTimeout(context.Background(), 10*time.Minute)
 	defer cancel()
 	enrolled, err := c.Enroll(ctx, client.EnrollRequest{
 		Token: token, RoomCode: code, PublicKey: key.PublicKeyBase64(), Name: *name, OS: sysinfo.OS,
