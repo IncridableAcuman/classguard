@@ -49,11 +49,13 @@ import { Logo } from './Logo';
 import { Avatar } from './ui/avatar';
 import { useTheme } from './Theme';
 import { Button } from './ui/button';
+import { L, t } from '../i18n';
+import { LanguageSwitcher } from './LanguageSwitcher';
 
 const ROLE: Record<string, string> = {
-  owner: 'Owner',
-  it_administrator: 'IT Administrator',
-  read_only_operator: 'Read-only Operator',
+  owner: L('Owner'),
+  it_administrator: L('IT Administrator'),
+  read_only_operator: L('Read-only Operator'),
 };
 
 interface Item {
@@ -71,62 +73,62 @@ const ORGANIZATION_MEMBER = 'organization-member';
 
 const SECTIONS: { title: string; items: Item[] }[] = [
   {
-    title: 'Fleet',
+    title: L('Fleet'),
     items: [
-      { to: '/dashboard', label: 'Dashboard', icon: LayoutDashboard, permission: ORGANIZATION_MEMBER },
-      { to: '/devices', label: 'Devices', icon: Monitor, permission: 'device.read' },
-      { to: '/alerts', label: 'Alerts', icon: TriangleAlert, permission: 'device.read' },
-      { to: '/structure', label: 'Structure', icon: Network, permission: 'device.read' },
-      { to: '/monitoring', label: 'Monitoring', icon: Activity, permission: 'device.read' },
-      { to: '/rooms', label: 'Rooms', icon: Building2, permission: 'device.read' },
-      { to: '/departments', label: 'Departments', icon: Briefcase, permission: 'device.read' },
-      { to: '/groups', label: 'Groups', icon: Users, permission: 'device.read' },
+      { to: '/dashboard', label: L('Dashboard'), icon: LayoutDashboard, permission: ORGANIZATION_MEMBER },
+      { to: '/devices', label: L('Devices'), icon: Monitor, permission: 'device.read' },
+      { to: '/alerts', label: L('Alerts'), icon: TriangleAlert, permission: 'device.read' },
+      { to: '/structure', label: L('Structure'), icon: Network, permission: 'device.read' },
+      { to: '/monitoring', label: L('Monitoring'), icon: Activity, permission: 'device.read' },
+      { to: '/rooms', label: L('Rooms'), icon: Building2, permission: 'device.read' },
+      { to: '/departments', label: L('Departments'), icon: Briefcase, permission: 'device.read' },
+      { to: '/groups', label: L('Groups'), icon: Users, permission: 'device.read' },
     ],
   },
   {
-    title: 'Protection',
+    title: L('Protection'),
     items: [
-      { to: '/site-rules', label: 'Website rules', icon: Globe, permission: 'policy.read' },
-      { to: '/site-rule-levels', label: 'Rule levels', icon: Layers, permission: 'policy.read' },
-      { to: '/site-rule-compliance', label: 'Compliance', icon: ClipboardCheck, permission: 'policy.read' },
-      { to: '/policies', label: 'Policies', icon: ScrollText, permission: 'policy.read' },
-      { to: '/unwanted-software', label: 'Unwanted software', icon: PackageSearch, permission: 'device.read',
+      { to: '/site-rules', label: L('Website rules'), icon: Globe, permission: 'policy.read' },
+      { to: '/site-rule-levels', label: L('Rule levels'), icon: Layers, permission: 'policy.read' },
+      { to: '/site-rule-compliance', label: L('Compliance'), icon: ClipboardCheck, permission: 'policy.read' },
+      { to: '/policies', label: L('Policies'), icon: ScrollText, permission: 'policy.read' },
+      { to: '/unwanted-software', label: L('Unwanted software'), icon: PackageSearch, permission: 'device.read',
         feature: 'unwanted_software' },
     ],
   },
   {
-    title: 'Setup',
-    items: [{ to: '/enrollment-tokens', label: 'Enrollment tokens', icon: KeyRound, permission: 'device.enroll' }],
+    title: L('Setup'),
+    items: [{ to: '/enrollment-tokens', label: L('Enrollment tokens'), icon: KeyRound, permission: 'device.enroll' }],
   },
   {
-    title: 'Administration',
+    title: L('Administration'),
     items: [
-      { to: '/users', label: 'Users', icon: UserCog, permission: 'user.manage' },
-      { to: '/roles', label: 'Roles', icon: ShieldCheck, permission: 'user.manage' },
-      { to: '/integrations', label: 'Integrations', icon: Plug, permission: 'user.manage' },
-      { to: '/audit', label: 'Audit log', icon: FileClock, permission: 'audit.read' },
-      { to: '/security', label: 'Security events', icon: ShieldAlert, permission: 'audit.read' },
-      { to: '/incidents', label: 'Security incidents', icon: Siren, permission: 'audit.read' },
+      { to: '/users', label: L('Users'), icon: UserCog, permission: 'user.manage' },
+      { to: '/roles', label: L('Roles'), icon: ShieldCheck, permission: 'user.manage' },
+      { to: '/integrations', label: L('Integrations'), icon: Plug, permission: 'user.manage' },
+      { to: '/audit', label: L('Audit log'), icon: FileClock, permission: 'audit.read' },
+      { to: '/security', label: L('Security events'), icon: ShieldAlert, permission: 'audit.read' },
+      { to: '/incidents', label: L('Security incidents'), icon: Siren, permission: 'audit.read' },
       // Map section 15: the page shows the reports the user's permissions allow.
-      { to: '/reports', label: 'Reports', icon: FileBarChart, permission: ORGANIZATION_MEMBER, feature: 'reports' },
+      { to: '/reports', label: L('Reports'), icon: FileBarChart, permission: ORGANIZATION_MEMBER, feature: 'reports' },
     ],
   },
   {
     // Platform Operator pages (SRS §5): organizations and the backup of the service (map section 16, D-216).
-    title: 'Platform',
+    title: L('Platform'),
     items: [
-      { to: '/organizations', label: 'Organizations', icon: Landmark, permission: 'org.manage' },
-      { to: '/inquiries', label: 'Inquiries', icon: Inbox, permission: 'org.manage' },
-      { to: '/operations', label: 'Operations', icon: Gauge, permission: 'service.view' },
-      { to: '/backup', label: 'Backup', icon: DatabaseBackup, permission: 'service.view' },
+      { to: '/organizations', label: L('Organizations'), icon: Landmark, permission: 'org.manage' },
+      { to: '/inquiries', label: L('Inquiries'), icon: Inbox, permission: 'org.manage' },
+      { to: '/operations', label: L('Operations'), icon: Gauge, permission: 'service.view' },
+      { to: '/backup', label: L('Backup'), icon: DatabaseBackup, permission: 'service.view' },
     ],
   },
   {
-    title: 'Account',
+    title: L('Account'),
     items: [
       // Map 4.12: every console user of an organization (no permission); not for a platform operator.
-      { to: '/directory', label: 'Directory', icon: Contact, permission: ORGANIZATION_MEMBER },
-      { to: '/profile', label: 'Profile', icon: CircleUser, permission: '' },
+      { to: '/directory', label: L('Directory'), icon: Contact, permission: ORGANIZATION_MEMBER },
+      { to: '/profile', label: L('Profile'), icon: CircleUser, permission: '' },
     ],
   },
 ];
@@ -169,7 +171,7 @@ export function Layout() {
         className="sr-only z-50 rounded-lg bg-card px-3 py-2 text-sm font-medium shadow-lg ring-1 ring-border focus:not-sr-only focus:absolute focus:top-3 focus:left-3"
         href="#main"
       >
-        Skip to content
+        {t('Skip to content')}
       </a>
 
       <AnimatePresence>
@@ -198,7 +200,7 @@ export function Layout() {
             variant="ghost"
             size="icon"
             className="size-8 lg:hidden"
-            aria-label="Close menu"
+            aria-label={t('Close menu')}
             onClick={() => setMenuOpen(false)}
           >
             <X aria-hidden="true" />
@@ -212,18 +214,18 @@ export function Layout() {
             </span>
             <span className="min-w-0 flex-1">
               <span className="block text-[0.68rem] font-medium uppercase tracking-wider text-muted-foreground">
-                Organization
+                {t('Organization')}
               </span>
               <span className="block truncate text-sm font-semibold">{me.organization.name}</span>
             </span>
           </div>
         )}
 
-        <nav className="flex-1 overflow-y-auto px-3 py-3" aria-label="Main">
+        <nav className="flex-1 overflow-y-auto px-3 py-3" aria-label={t('Main')}>
           {sections.map((section) => (
             <div key={section.title} className="mb-5">
               <p className="mb-1.5 px-3 text-[0.68rem] font-semibold uppercase tracking-[0.12em] text-muted-foreground/80">
-                {section.title}
+                {t(section.title)}
               </p>
               <ul className="m-0 flex list-none flex-col gap-0.5 p-0">
                 {section.items.map((item) => (
@@ -253,7 +255,7 @@ export function Layout() {
                               isActive ? 'text-primary' : 'text-muted-foreground group-hover:text-foreground',
                             )}
                           />
-                          <span className="relative">{item.label}</span>
+                          <span className="relative">{t(item.label)}</span>
                         </>
                       )}
                     </NavLink>
@@ -270,7 +272,7 @@ export function Layout() {
               <Avatar name={me.user.name} />
               <span className="min-w-0 flex-1">
                 <span className="block truncate text-sm font-semibold">{me.user.name}</span>
-                <span className="block truncate text-xs text-muted-foreground">{ROLE[me.role] ?? me.role}</span>
+                <span className="block truncate text-xs text-muted-foreground">{ROLE[me.role] ? t(ROLE[me.role]!) : me.role}</span>
               </span>
             </div>
             <div className="mt-1 flex gap-1.5">
@@ -280,15 +282,15 @@ export function Layout() {
                 onClick={onSignOut}
               >
                 <LogOut aria-hidden="true" />
-                Sign out
+                {t('Sign out')}
               </Button>
               <Button
                 variant="ghost"
                 size="icon"
                 className="text-muted-foreground"
                 onClick={toggle}
-                aria-label={theme === 'dark' ? 'Use light theme' : 'Use dark theme'}
-                title={theme === 'dark' ? 'Light theme' : 'Dark theme'}
+                aria-label={theme === 'dark' ? t('Use light theme') : t('Use dark theme')}
+                title={theme === 'dark' ? t('Light theme') : t('Dark theme')}
               >
                 {theme === 'dark' ? <Sun aria-hidden="true" /> : <Moon aria-hidden="true" />}
               </Button>
@@ -303,7 +305,7 @@ export function Layout() {
             variant="ghost"
             size="icon"
             className="size-8 lg:hidden"
-            aria-label="Open menu"
+            aria-label={t('Open menu')}
             aria-expanded={menuOpen}
             onClick={() => setMenuOpen(true)}
           >
@@ -316,17 +318,20 @@ export function Layout() {
                 <ChevronRight className="hidden size-4 sm:inline" />
                 <span className="flex items-center gap-1.5 truncate font-medium text-foreground">
                   <current.icon className="size-4 text-muted-foreground" />
-                  {current.label}
+                  {t(current.label)}
                 </span>
               </>
             )}
           </div>
-          {me?.organization && (
-            <div className="ml-auto flex items-center gap-2">
-              {can('device.read') && <AlertIndicator />}
-              <NoticeBell />
-            </div>
-          )}
+          <div className="ml-auto flex items-center gap-2">
+            <LanguageSwitcher />
+            {me?.organization && (
+              <>
+                {can('device.read') && <AlertIndicator />}
+                <NoticeBell />
+              </>
+            )}
+          </div>
         </header>
 
         <main id="main" className="w-full max-w-[1400px] flex-1 px-4 py-6 outline-none sm:px-8 sm:py-8" tabIndex={-1}>
