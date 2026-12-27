@@ -17,7 +17,7 @@ States:
 "Not accepted" in a note: built, but not yet accepted by the Product Owner.
 
 Only the sections the Product Owner has given in this repository's sessions are listed so far: 1, 2, 3, 4, 5, 6, 7,
-8, 15, 17, 19 and 20 (added 2026-12-27). The other sections are added as they are given.
+8, 9, 15, 17, 19 and 20 (added 2026-12-27). The other sections are added as they are given.
 
 ## 1. Identity & Authentication
 
@@ -207,6 +207,28 @@ is active (D-172). No visited or blocked site is collected (D-166, D-210).
 | 8.14 | Filtering event logs | 🔴 | Not built: browsers do not tell the agent which address they blocked, and browsing stays private (D-166, WEB-06). Events that are logged: browsers stopped, rules refused |
 | 8.15 | Filtering reports | 🟡 | Dashboard web filtering figures from the settings only: rule sets, lists, assignments, computers following them (D-210). Missing: reports of blocked sites (8.14) |
 | 8.16 | Policy synchronization | 🟢 | Signed rules with ETag; the heartbeat says when rules changed and the agent reports the applied checksum (C-4 to C-6) |
+
+## 9. Application Management
+
+Qurilmalardagi dasturlarni nazorat qilish.
+
+The agent collects installed software on Windows (compiled and checked, not yet run on a real Windows computer) and on
+Linux. Blocking and software deployment were not chosen for now (D-168; D-18 `OPEN`, release 2).
+
+| № | Funksiya | Holati | Izoh |
+|---|---|---|---|
+| 9.1 | Installed application inventory | 🟢 | "Installed software" on the device page with a search; sent with the inventory (FR-INV-001) |
+| 9.2 | Application blocking | 🔴 | Not built: application blocking was not chosen (D-168, APP-02) |
+| 9.3 | Application allowlist | 🔴 | Not built (APP-03, D-168) |
+| 9.4 | Application blocklist | 🟡 | "Unwanted software" page: a list of names, computers that have them are found. Missing: nothing is blocked (D-168) |
+| 9.5 | Application version tracking | 🟢 | Each program's version; the device history names version changes |
+| 9.6 | Unauthorized software detection | 🟢 | Computers with unwanted software listed on the Unwanted software page (APP-01). Detection only |
+| 9.7 | Software installation | 🔴 | Not built: software deployment is release 2 (D-18 `OPEN`, SWD-01) |
+| 9.8 | Software update | 🔴 | Not built (D-18 `OPEN`, SWD-02) |
+| 9.9 | Software removal | 🔴 | Not built (D-18 `OPEN`, SWD-03) |
+| 9.10 | Package repository management | 🔴 | Not built (D-18 `OPEN`, SWD-04) |
+| 9.11 | Deployment status | 🔴 | Not built: no deployment (9.7) |
+| 9.12 | Installation history | 🟡 | The device history names installs, version changes and removals seen in the inventory. Missing: history of deployments (9.7) |
 
 ## 15. Reports
 
