@@ -136,4 +136,70 @@ class InsightRulesTest {
         assertThat(InsightRules.question("Как состояние компьютеров?", rooms, devices).intent()).isEqualTo("health");
         assertThat(InsightRules.question("Salom", rooms, devices).intent()).isEqualTo("unknown");
     }
+
+    private static InsightRules.Stats signals(InsightRules.Stats s, InsightRules.Signals x) {
+        return new InsightRules.Stats(s.id(), s.name(), s.os(), s.state(), s.roomId(), s.roomName(), s.recentCpu(),
+                s.recentHours(), s.baseCpu(), s.baseCpuSd(), s.baseHours(), s.recentMemory(), s.baseMemory(),
+                s.baseMemorySd(), s.recentNet(), s.baseNet(), s.cpu30(), s.cpuPeak30(), s.memory30(),
+                s.memoryHighShare30(), s.memoryTotal(), s.diskUsed(), s.diskTotal(), s.diskSlopePerDay(),
+                s.cpuTrendPerDay(), s.batteryHealth(), s.disks(), s.alerts(), x);
+    }
+
+    private static InsightRules.Signals quiet() {
+        return new InsightRules.Signals(6, 20.0, 0.0, 2.0, 0.0, 18.0, List.of(), List.of(), List.of());
+    }
+
+    @Test
+    void theNetworkQualityTellsTheLocalNetworkFromThePathToTheServer() {
+        assertThat(InsightRules.health(signals(calm("PC-1"), quiet())).findings()).isEmpty();
+        // The gateway loses echoes: the room's own network.
+        InsightRules.DeviceHealth local = InsightRules.health(signals(calm("PC-1"),
+                new InsightRules.Signals(6, 400.0, 30.0, 40.0, 33.0, 18.0, List.of(), List.of(), List.of())));
+        assertThat(kinds(local)).containsExactly("network_local");
+        assertThat(local.findings().get(0).advice()).containsExactly("check_cable", "check_switch");
+        // The gateway answers quickly, the server is slow against its usual time: beyond the school.
+        InsightRules.DeviceHealth far = InsightRules.health(signals(calm("PC-1"),
+                new InsightRules.Signals(6, 120.0, 0.0, 2.0, 0.0, 20.0, List.of(), List.of(), List.of())));
+        assertThat(kinds(far)).containsExactly("network_server");
+        assertThat(far.findings().get(0).fixes()).containsExactly("flush_dns", "diagnose");
+        // Too few samples say nothing.
+        assertThat(InsightRules.health(signals(calm("PC-1"),
+                new InsightRules.Signals(2, 900.0, 100.0, null, null, null, List.of(), List.of(), List.of())))
+                .findings()).isEmpty();
+    }
+
+    @Test
+    void programsErrorsAndARecentUpdateExplainASlowRoom() {
+        InsightRules.Signals busy = new InsightRules.Signals(6, 20.0, 0.0, 2.0, 0.0, 18.0,
+                List.of(new InsightRules.ProgramUse("game.exe", 55, 1L << 30),
+                        new InsightRules.ProgramUse("chrome.exe", 4, 3L << 30)),
+                List.of(new InsightRules.RecentUpdate("KB5048667", 1.2), new InsightRules.RecentUpdate("KB1", 6)),
+                List.of(new InsightRules.ErrorBurst("Application Error", 1000, 4, 0.2),
+                        new InsightRules.ErrorBurst("Microsoft-Windows-Kernel-Power", 41, 1, 0),
+                        new InsightRules.ErrorBurst("disk", 153, 2, 0),
+                        new InsightRules.ErrorBurst("Service Control Manager", 7000, 60, 1)));
+        InsightRules.DeviceHealth h = InsightRules.health(signals(calm("PC-1"), busy));
+        assertThat(kinds(h)).containsExactly("disk_errors", "system_crashes", "heavy_program", "app_crashes",
+                "error_burst", "recent_update");
+        InsightRules.Finding update = h.findings().get(5);
+        assertThat(update.values()).containsEntry("update", "KB5048667").containsEntry("count", 1L);
+        assertThat(h.findings().get(4).values()).containsEntry("count", 67).containsEntry("source",
+                "Service Control Manager");
+        // An update with nothing wrong after it is no finding; a program using much memory is.
+        InsightRules.DeviceHealth memory = InsightRules.health(signals(calm("PC-2"), new InsightRules.Signals(6, 20.0,
+                0.0, 2.0, 0.0, 18.0, List.of(new InsightRules.ProgramUse("java.exe", 3, 4L << 30)),
+                List.of(), List.of())));
+        assertThat(kinds(memory)).containsExactly("heavy_program");
+        assertThat(InsightRules.health(signals(calm("PC-3"), new InsightRules.Signals(6, 20.0, 0.0, 2.0, 0.0, 18.0,
+                List.of(), List.of(new InsightRules.RecentUpdate("KB2", 0.5)), List.of()))).findings()).isEmpty();
+        // Three computers with the same game and the same update: causes of the room.
+        List<InsightRules.DeviceHealth> room = List.of(h, InsightRules.health(signals(calm("PC-4"), busy)),
+                InsightRules.health(signals(calm("PC-5"), busy)), InsightRules.health(calm("PC-6")));
+        List<InsightRules.Cause> causes = InsightRules.causes(room);
+        assertThat(causes).extracting(InsightRules.Cause::kind).contains("room_heavy_program", "room_recent_update");
+        assertThat(causes.stream().filter(c -> c.kind().equals("room_heavy_program")).findFirst().orElseThrow()
+                .values()).containsEntry("program", "game.exe");
+        assertThat(causes.stream().filter(c -> c.kind().equals("heavy_program")).findFirst().orElseThrow().values())
+                .isEmpty();
+    }
 }

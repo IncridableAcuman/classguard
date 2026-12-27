@@ -1,7 +1,9 @@
 // Package metrics sends the technical metrics of the device every 5 minutes (map section 10, D-205): processor use
 // (average and highest of 30-second readings), memory, system disk, network bytes of the period, system uptime, agent
-// uptime and whether applying the website rules fails. Nothing about processes, sites, files or accounts. A sample
-// that is not stored is dropped; the next period starts where it ended.
+// uptime and whether applying the website rules fails. D-281 (the PO's answer of 2026-12-27, changing D-205 for these
+// parts): the network quality to the server and the gateway, the busiest programs of the period by name only, and
+// about once an hour the updates of 30 days and the error counts by source and number. Nothing about sites, files,
+// window titles or accounts. A sample that is not stored is dropped; the next period starts where it ended.
 package metrics
 
 import (
@@ -28,6 +30,8 @@ const (
 	// HealthEvery is the rhythm of the disk and battery reading (map 10.9, D-271); a reading travels with the next
 	// sample until one is stored.
 	HealthEvery = time.Hour
+	// EventsEvery is the rhythm of the update and error reading (D-281).
+	EventsEvery = time.Hour
 )
 
 // Sender sends a sample (client.Client).
@@ -43,7 +47,14 @@ type Loop struct {
 	RulesFailing func() bool
 	// Health reads the disks and the battery (sysinfo.ReadHealth); nil sends none.
 	Health func(ctx context.Context) *sysinfo.Health
-	Log    *slog.Logger
+	// D-281: Quality measures the network (sysinfo.MeasureQuality with the server address); Processes reads the
+	// programs' use (sysinfo.ReadProcesses) on CPUs processors; Events reads updates and errors since a time
+	// (sysinfo.ReadEvents). Each may be nil.
+	Quality   func(ctx context.Context) sysinfo.Quality
+	Processes func() map[string]sysinfo.ProcUse
+	CPUs      int
+	Events    func(ctx context.Context, since time.Time) *sysinfo.Events
+	Log       *slog.Logger
 	// Now and Wait are replaced in tests.
 	Now  func() time.Time
 	Wait func(ctx context.Context, d time.Duration) bool
@@ -60,8 +71,12 @@ type Loop struct {
 	nextSend  time.Time
 	notBefore time.Time // the server asked to wait
 	backoff   time.Duration
-	healthAt  time.Time      // the last disk and battery reading
-	pending   *client.Health // a reading not stored yet
+	healthAt  time.Time                  // the last disk and battery reading
+	pending   *client.Health             // a reading not stored yet
+	procs     map[string]sysinfo.ProcUse // the programs' use at the start of the period
+	eventsAt  time.Time                  // the last update and error reading
+	eventsTo  time.Time                  // the end of the last stored error span
+	events    *client.Events             // a reading not stored yet
 }
 
 // Run samples until ctx ends.
@@ -83,6 +98,9 @@ func (l *Loop) Begin() {
 	now := l.Now()
 	l.started = now
 	l.reset(l.Read(), now)
+	if l.Processes != nil {
+		l.procs = l.Processes()
+	}
 	l.nextSend = now.Add(vary(Every))
 }
 
@@ -123,11 +141,35 @@ func (l *Loop) Step(ctx context.Context) {
 		}
 	}
 	m.Health = l.pending
+	var procs map[string]sysinfo.ProcUse
+	if l.Processes != nil {
+		procs = l.Processes()
+		for _, p := range sysinfo.TopPrograms(l.procs, procs, period, max(l.CPUs, 1)) {
+			m.Programs = append(m.Programs, client.BusyProgram{Name: p.Name, CPU: p.CPU, MemoryBytes: p.MemoryBytes})
+		}
+	}
+	if l.Quality != nil {
+		m.Quality = quality(l.Quality(ctx))
+	}
+	if l.Events != nil && l.events == nil && (l.eventsAt.IsZero() || now.Sub(l.eventsAt) >= EventsEvery) {
+		l.eventsAt = now
+		if e := l.Events(ctx, l.eventsTo); e != nil {
+			l.events = events(e)
+		}
+	}
+	m.Events = l.events
 	err := l.Sender.SendMetrics(ctx, m)
+	if procs != nil {
+		l.procs = procs
+	}
 	var e *client.Error
 	switch {
 	case err == nil:
 		l.pending = nil
+		if l.events != nil {
+			l.eventsTo = l.events.Until
+			l.events = nil
+		}
 		l.backoff = 0
 		l.notBefore = time.Time{}
 		l.nextSend = now.Add(vary(Every))
@@ -188,6 +230,29 @@ func health(h *sysinfo.Health) *client.Health {
 	if b := h.Battery; b != nil {
 		out.Battery = &client.Battery{ChargePercent: b.ChargePercent, HealthPercent: b.HealthPercent, Cycles: b.Cycles,
 			OnPower: b.OnPower}
+	}
+	return out
+}
+
+// quality is the measurement as the server takes it.
+func quality(q sysinfo.Quality) *client.Quality {
+	out := &client.Quality{ServerMs: q.ServerMs, ServerLoss: q.ServerLoss}
+	if q.HasGateway {
+		loss := q.GatewayLoss
+		out.GatewayMs, out.GatewayLoss = q.GatewayMs, &loss
+	}
+	return out
+}
+
+// events is the reading as the server takes it.
+func events(e *sysinfo.Events) *client.Events {
+	out := &client.Events{Since: e.Since.UTC(), Until: e.Until.UTC(), Updates: []client.Update{},
+		Errors: []client.ErrorCount{}}
+	for _, u := range e.Updates {
+		out.Updates = append(out.Updates, client.Update{Name: u.Name, InstalledAt: u.InstalledAt.UTC()})
+	}
+	for _, c := range e.Errors {
+		out.Errors = append(out.Errors, client.ErrorCount{Source: c.Source, ID: c.ID, Count: c.Count})
 	}
 	return out
 }

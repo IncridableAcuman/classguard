@@ -376,6 +376,47 @@ type Metrics struct {
 	RulesFailing       *bool    `json:"rulesFailing,omitempty"`
 	// Health is the latest disk and battery reading (map 10.9, D-271), about once an hour; absent otherwise.
 	Health *Health `json:"health,omitempty"`
+	// D-281: network quality of the sample, the busiest programs of the period, and about once an hour the updates
+	// and error counts.
+	Quality  *Quality      `json:"quality,omitempty"`
+	Programs []BusyProgram `json:"programs,omitempty"`
+	Events   *Events       `json:"events,omitempty"`
+}
+
+// Quality is the connection time and loss to the server and to the gateway.
+type Quality struct {
+	ServerMs    *float64 `json:"serverMs,omitempty"`
+	ServerLoss  int      `json:"serverLoss"`
+	GatewayMs   *float64 `json:"gatewayMs,omitempty"`
+	GatewayLoss *int     `json:"gatewayLoss,omitempty"`
+}
+
+// BusyProgram is one of the busiest programs of a period, by name only.
+type BusyProgram struct {
+	Name        string  `json:"name"`
+	CPU         float64 `json:"cpu"`
+	MemoryBytes uint64  `json:"memoryBytes"`
+}
+
+// Events are the updates of the last 30 days and the error counts of a time span.
+type Events struct {
+	Since   time.Time    `json:"since"`
+	Until   time.Time    `json:"until"`
+	Updates []Update     `json:"updates"`
+	Errors  []ErrorCount `json:"errors"`
+}
+
+// Update is one installed update.
+type Update struct {
+	Name        string    `json:"name"`
+	InstalledAt time.Time `json:"installedAt"`
+}
+
+// ErrorCount is the number of errors of one source and event number.
+type ErrorCount struct {
+	Source string `json:"source"`
+	ID     int    `json:"id"`
+	Count  int    `json:"count"`
 }
 
 // Health is what the system says of its disks and battery; an absent value is unknown.

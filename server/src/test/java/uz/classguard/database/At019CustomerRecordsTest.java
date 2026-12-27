@@ -255,6 +255,13 @@ class At019CustomerRecordsTest {
                     + " VALUES (?, gen_random_uuid(), " + NOW + ", 50)",
             "INSERT INTO app.device_disk_health (organization_id, device_id, position, name, status)"
                     + " VALUES (?, gen_random_uuid(), 0, 'disk 0', 'ok')",
+            // Map 23 part 2 (0083, D-281): a busy program, an update and an error count.
+            "INSERT INTO app.device_program_sample (organization_id, device_id, received_at, name, cpu, memory_bytes)"
+                    + " VALUES (?, gen_random_uuid(), " + NOW + ", 'app.exe', 1, 1)",
+            "INSERT INTO app.device_update (organization_id, device_id, name, installed_at)"
+                    + " VALUES (?, gen_random_uuid(), 'KB1', " + NOW + ")",
+            "INSERT INTO app.device_error_count (organization_id, device_id, received_at, span_start, source, event_id,"
+                    + " count) VALUES (?, gen_random_uuid(), " + NOW + ", " + NOW + ", 'disk', 7, 1)",
             // Map 9.7 (0071, D-258): a software package with one part.
             "INSERT INTO app.software_package (organization_id, id, name, version, file_type, silent, size, state,"
                     + " created_at, created_by_name) VALUES (?, gen_random_uuid(), 'P', '1', 'exe', 'quiet', 1,"
@@ -375,6 +382,8 @@ class At019CustomerRecordsTest {
                 + " + (SELECT count(*) FROM app.device_setting_result)"
                 + " + (SELECT count(*) FROM app.web_filter_setting) + (SELECT count(*) FROM app.web_block_count)"
                 + " + (SELECT count(*) FROM app.device_health) + (SELECT count(*) FROM app.device_disk_health)"
+                + " + (SELECT count(*) FROM app.device_program_sample) + (SELECT count(*) FROM app.device_update)"
+                + " + (SELECT count(*) FROM app.device_error_count)"
                 + " + (SELECT count(*) FROM app.bell_setting) + (SELECT count(*) FROM app.bell_device)"
                 + " + (SELECT count(*) FROM app.room_sensor) + (SELECT count(*) FROM app.room_condition)"
                 + " + (SELECT count(*) FROM app.room_count_day) + (SELECT count(*) FROM app.room_event);"))

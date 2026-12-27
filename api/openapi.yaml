@@ -243,6 +243,60 @@ paths:
                       properties:
                         disks: {type: [array, 'null'], maxItems: 16, items: {$ref: '#/components/schemas/DiskHealth'}}
                         battery: {oneOf: [{type: 'null'}, {$ref: '#/components/schemas/BatteryHealth'}]}
+                quality:
+                  description: 'Map 23 part 2 (D-281): average connection time in milliseconds and percent of failed attempts (3 tries) to the server and to the local gateway; 422 quality.'
+                  oneOf:
+                    - {type: 'null'}
+                    - type: object
+                      additionalProperties: false
+                      properties:
+                        serverMs: {type: [number, 'null'], minimum: 0, maximum: 60000}
+                        serverLoss: {type: [integer, 'null'], minimum: 0, maximum: 100}
+                        gatewayMs: {type: [number, 'null'], minimum: 0, maximum: 60000}
+                        gatewayLoss: {type: [integer, 'null'], minimum: 0, maximum: 100}
+                programs:
+                  description: 'D-281: the busiest programs of the period by program name only (no titles, files or users), kept 7 days; 422 programs or programs[n].'
+                  type: [array, 'null']
+                  maxItems: 8
+                  items:
+                    type: object
+                    additionalProperties: false
+                    required: [name, cpu, memoryBytes]
+                    properties:
+                      name: {type: string, minLength: 1, maxLength: 100}
+                      cpu: {type: number, minimum: 0, maximum: 100}
+                      memoryBytes: {type: integer, format: int64, minimum: 0}
+                events:
+                  description: 'D-281, about once an hour: the updates installed in the last 30 days (kept 90 days) and the error counts by source and event number from since to until (at most 25 hours, kept 30 days); never a message text. 422 events, events.updates[n] or events.errors[n].'
+                  oneOf:
+                    - {type: 'null'}
+                    - type: object
+                      additionalProperties: false
+                      required: [since, until]
+                      properties:
+                        since: {type: string, format: date-time}
+                        until: {type: string, format: date-time}
+                        updates:
+                          type: [array, 'null']
+                          maxItems: 20
+                          items:
+                            type: object
+                            additionalProperties: false
+                            required: [name, installedAt]
+                            properties:
+                              name: {type: string, minLength: 1, maxLength: 100}
+                              installedAt: {type: string, format: date-time}
+                        errors:
+                          type: [array, 'null']
+                          maxItems: 30
+                          items:
+                            type: object
+                            additionalProperties: false
+                            required: [source, id, count]
+                            properties:
+                              source: {type: string, minLength: 1, maxLength: 100}
+                              id: {type: integer, minimum: 0}
+                              count: {type: integer, minimum: 1, maximum: 1000000}
       responses:
         '200':
           description: Stored.

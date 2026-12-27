@@ -31,6 +31,8 @@ export interface Cause {
   deviceIds: string[];
   fixes: string[];
   advice: string[];
+  /** D-281: the program or update a room cause is about; a single computer's finding values. */
+  values?: Record<string, string | number>;
 }
 
 export interface Causes {

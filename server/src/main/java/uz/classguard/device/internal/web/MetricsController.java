@@ -39,7 +39,8 @@ class MetricsController {
     /** What the agent sends; any other field is refused by the strict reader. */
     record MetricsBody(Integer periodSeconds, Double cpuAvg, Double cpuMax, Long memoryUsedBytes,
             Long memoryTotalBytes, Long diskUsedBytes, Long diskTotalBytes, Long netSentBytes, Long netReceivedBytes,
-            Long uptimeSeconds, Long agentUptimeSeconds, Boolean rulesFailing, DeviceMetrics.Health health) {
+            Long uptimeSeconds, Long agentUptimeSeconds, Boolean rulesFailing, DeviceMetrics.Health health,
+            DeviceMetrics.Quality quality, List<DeviceMetrics.BusyProgram> programs, DeviceMetrics.Events events) {
     }
 
     private final DeviceMetrics metrics;
@@ -57,7 +58,9 @@ class MetricsController {
         DeviceMetrics.Sample sample = new DeviceMetrics.Sample(body.periodSeconds(), body.cpuAvg(), body.cpuMax(),
                 body.memoryUsedBytes(), body.memoryTotalBytes(), body.diskUsedBytes(), body.diskTotalBytes(),
                 body.netSentBytes(), body.netReceivedBytes(), body.uptimeSeconds(), body.agentUptimeSeconds(),
-                body.rulesFailing(), body.health());
+                body.rulesFailing(), body.health(), body.quality() == null && body.programs() == null
+                        && body.events() == null ? null
+                        : new DeviceMetrics.Insight(body.quality(), body.programs(), body.events()));
         return switch (metrics.report(sample, request.getAttribute(DeviceKeys.CERTIFICATE_ATTRIBUTE))) {
             case DeviceMetrics.Outcome.Stored s -> ResponseEntity.ok().cacheControl(CacheControl.noStore())
                     .body(Map.of("result", "stored"));

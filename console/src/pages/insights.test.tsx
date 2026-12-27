@@ -71,4 +71,38 @@ describe('AI insights', () => {
     await userEvent.setup().click(within(assistant).getByRole('button', { name: 'Is there unusual activity?' }));
     expect(await within(assistant).findByText(/I could not tell what the question asks/)).toBeInTheDocument();
   });
+
+  it('names the room network, a program on many computers and an update, with nothing left uncollected (D-281)', async () => {
+    const program: Cause = {
+      kind: 'room_heavy_program', severity: 'warning', devices: 3, of: 3, examples: ['PC-1', 'PC-2', 'PC-3'],
+      deviceIds: ['d-1', 'd-2', 'd-3'], fixes: ['restart'], advice: ['close_program'], values: { program: 'game.exe' },
+    };
+    const network: Cause = {
+      kind: 'room_network_local', severity: 'critical', devices: 2, of: 3, examples: ['PC-1', 'PC-2'],
+      deviceIds: ['d-1', 'd-2'], fixes: ['diagnose'], advice: ['check_switch'], values: {},
+    };
+    const slow: DeviceHealth = {
+      id: 'd-1', name: 'PC-1', roomId: 'r-1', roomName: '203', score: 60, level: 'fair',
+      findings: [
+        { kind: 'network_local', severity: 'warning', weight: 15, values: { gatewayLoss: 100, serverMs: 40, serverLoss: 0 }, fixes: ['diagnose'], advice: ['check_cable'] },
+        { kind: 'recent_update', severity: 'info', weight: 5, values: { update: 'KB5048667', days: 1.2, count: 1 }, fixes: [], advice: ['check_update'] },
+      ],
+    };
+    server({
+      'GET /api/v1/insights': { status: 200, body: { devices: [slow], causes: [network, program] } },
+      'POST /api/v1/insights/ask': { status: 200, body: { ...answer, causes: { ...answer.causes!, causes: [network, program], notCollected: [] } } },
+    });
+    renderAt('/insights');
+    const health = await screen.findByRole('region', { name: 'Computer health' });
+    expect(await within(health).findByText('The local network loses data: 100% of the checks to the router were lost')).toBeInTheDocument();
+    expect(within(health).getByText('Update KB5048667 was installed 1.2 days ago; the problems may have started with it')).toBeInTheDocument();
+    const assistant = screen.getByRole('region', { name: 'Assistant' });
+    const user = userEvent.setup();
+    await user.type(within(assistant).getByRole('textbox', { name: 'Your question' }), 'Why is room 203 slow?');
+    await user.click(within(assistant).getByRole('button', { name: 'Ask' }));
+    expect(await within(assistant).findByText('One program loads many computers: game.exe')).toBeInTheDocument();
+    expect(within(assistant).getByText("The room's network equipment (switch or cable) loses data")).toBeInTheDocument();
+    expect(within(assistant).getByText('Check the network switch and the router of the room')).toBeInTheDocument();
+    expect(within(assistant).queryByText(/Not collected yet/)).not.toBeInTheDocument();
+  });
 });

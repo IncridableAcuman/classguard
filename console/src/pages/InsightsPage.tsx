@@ -34,6 +34,18 @@ const FINDING: Record<string, string> = {
   agent_restarts: L('The ClassGuard agent restarted many times'),
   rules_failing: L('Rules cannot be applied on this computer'),
   metrics_missing: L('Online but sends no measurements'),
+  // D-281: network quality, programs, errors and updates.
+  network_local: L('The local network loses or delays data: {gatewayLoss}% of the checks to the router were lost, {gatewayMs} ms'),
+  network_local_lost: L('The local network loses data: {gatewayLoss}% of the checks to the router were lost'),
+  network_server: L('The connection to the ClassGuard server is slow: {serverMs} ms ({serverLoss}% failed, usually {usualServerMs} ms)'),
+  network_server_plain: L('The connection to the ClassGuard server is slow: {serverMs} ms ({serverLoss}% failed)'),
+  network_server_lost: L('The connection to the ClassGuard server fails: {serverLoss}% of attempts failed'),
+  heavy_program: L('{program} uses {cpu}% of the processor and {memoryGb} GB of memory'),
+  disk_errors: L('The disk failed to read or write {count} times in the last 24 hours'),
+  system_crashes: L('The computer stopped unexpectedly {count} times in the last 24 hours'),
+  app_crashes: L('Programs crashed {count} times in the last 24 hours'),
+  error_burst: L('{count} system errors in the last 24 hours (usually {usualPerDay} a day), most from {source}'),
+  recent_update: L('Update {update} was installed {days} days ago; the problems may have started with it'),
 };
 
 /** The title of a cause over several computers. */
@@ -57,6 +69,17 @@ const CAUSE: Record<string, string> = {
   metrics_missing: L('No measurements'),
   shared_network: L("The room's shared network is busy"),
   room_memory_short: L('Most computers of the room have too little memory'),
+  network_local: L('Local network problems'),
+  network_server: L('Slow connection to the server'),
+  heavy_program: L('Programs that load the computer'),
+  disk_errors: L('Disk read and write errors'),
+  system_crashes: L('Unexpected stops of the computer'),
+  app_crashes: L('Program crashes'),
+  error_burst: L('Many system errors'),
+  recent_update: L('A recent update'),
+  room_network_local: L("The room's network equipment (switch or cable) loses data"),
+  room_heavy_program: L('One program loads many computers: {program}'),
+  room_recent_update: L('Problems after the same update on many computers: {update}'),
 };
 
 const ADVICE: Record<string, string> = {
@@ -72,6 +95,13 @@ const ADVICE: Record<string, string> = {
   check_network: L('Check the network switch and the internet line'),
   check_downloads: L('Look for large downloads or updates in the room'),
   check_power: L('Check that the computer is on and connected'),
+  check_cable: L('Check the network cable or the Wi-Fi signal of the computer'),
+  check_switch: L('Check the network switch and the router of the room'),
+  check_internet: L('Check the internet line and the connection to the server'),
+  close_program: L('Close or limit that program'),
+  reinstall_program: L('Update or reinstall the program that crashes'),
+  check_drivers: L('Check the power supply and update the drivers'),
+  check_update: L('Check the update; remove it if the problems started with it'),
 };
 
 export const FIX: Record<string, string> = {
@@ -110,8 +140,24 @@ const SEVERITY: Record<Severity, string> = { critical: L('Critical'), warning: L
 
 /** The sentence of a finding. */
 export function findingText(f: Finding): string {
-  const text = FINDING[f.kind];
-  return text ? t(text, Object.fromEntries(Object.entries(f.values).map(([k, v]) => [k, String(v)]))) : f.kind;
+  // A network finding without a time (every check lost) or without a usual time has its own sentence.
+  let kind = f.kind;
+  if (kind === 'network_local' && f.values.gatewayMs === undefined) kind = 'network_local_lost';
+  if (kind === 'network_server') {
+    kind = f.values.serverMs === undefined ? 'network_server_lost'
+      : f.values.usualServerMs === undefined ? 'network_server_plain' : kind;
+  }
+  const text = FINDING[kind];
+  return text ? t(text, strings(f.values)) : f.kind;
+}
+
+const strings = (values: Record<string, string | number> | undefined) =>
+  Object.fromEntries(Object.entries(values ?? {}).map(([k, v]) => [k, String(v)]));
+
+/** The title of a cause, with the program or update it is about. */
+function causeTitle(c: Cause): string {
+  const text = CAUSE[c.kind];
+  return text ? t(text, strings(c.values)) : c.kind;
 }
 
 const label = (table: Record<string, string>, key: string) => (table[key] ? t(table[key]) : key);
@@ -224,7 +270,8 @@ function AnswerView({ answer, onFix }: { answer: Answer; onFix?: (fix: string, i
           <CauseList causes={answer.causes.causes} onFix={onFix} />
           <p className="text-muted-foreground mt-2 text-sm">
             {t('Looked at: {areas}.', { areas: answer.causes.checked.map((a) => label(AREA, a)).join(', ') })}{' '}
-            {t('Not collected yet: {areas}.', { areas: answer.causes.notCollected.map((a) => label(AREA, a)).join(', ') })}
+            {answer.causes.notCollected.length > 0
+              && t('Not collected yet: {areas}.', { areas: answer.causes.notCollected.map((a) => label(AREA, a)).join(', ') })}
           </p>
         </>
       )}
@@ -255,7 +302,7 @@ function CauseList({ causes, onFix }: { causes: Cause[]; onFix?: (fix: string, i
         <li key={c.kind} className="rounded-lg border p-3">
           <div className="flex flex-wrap items-center gap-2">
             <Badge variant={SEVERITY_VARIANT[c.severity]}>{t(SEVERITY[c.severity])}</Badge>
-            <strong>{label(CAUSE, c.kind)}</strong>
+            <strong>{causeTitle(c)}</strong>
             <span className="text-muted-foreground text-sm">
               {t('{count} of {total} computers', { count: String(c.devices), total: String(c.of) })}: {c.examples.join(', ')}
               {c.devices > c.examples.length ? ' …' : ''}

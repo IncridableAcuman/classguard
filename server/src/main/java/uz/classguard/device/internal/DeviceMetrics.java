@@ -47,16 +47,55 @@ public class DeviceMetrics {
     /** One sample as the agent sends it; every value but the period may be absent (could not be read). */
     public record Sample(Integer periodSeconds, Double cpuAvg, Double cpuMax, Long memoryUsedBytes,
             Long memoryTotalBytes, Long diskUsedBytes, Long diskTotalBytes, Long netSentBytes, Long netReceivedBytes,
-            Long uptimeSeconds, Long agentUptimeSeconds, Boolean rulesFailing, Health health) {
+            Long uptimeSeconds, Long agentUptimeSeconds, Boolean rulesFailing, Health health, Insight insight) {
+
+        /** A sample without the data of D-281. */
+        public Sample(Integer periodSeconds, Double cpuAvg, Double cpuMax, Long memoryUsedBytes, Long memoryTotalBytes,
+                Long diskUsedBytes, Long diskTotalBytes, Long netSentBytes, Long netReceivedBytes, Long uptimeSeconds,
+                Long agentUptimeSeconds, Boolean rulesFailing, Health health) {
+            this(periodSeconds, cpuAvg, cpuMax, memoryUsedBytes, memoryTotalBytes, diskUsedBytes, diskTotalBytes,
+                    netSentBytes, netReceivedBytes, uptimeSeconds, agentUptimeSeconds, rulesFailing, health, null);
+        }
 
         /** A sample without a disk and battery reading. */
         public Sample(Integer periodSeconds, Double cpuAvg, Double cpuMax, Long memoryUsedBytes, Long memoryTotalBytes,
                 Long diskUsedBytes, Long diskTotalBytes, Long netSentBytes, Long netReceivedBytes, Long uptimeSeconds,
                 Long agentUptimeSeconds, Boolean rulesFailing) {
             this(periodSeconds, cpuAvg, cpuMax, memoryUsedBytes, memoryTotalBytes, diskUsedBytes, diskTotalBytes,
-                    netSentBytes, netReceivedBytes, uptimeSeconds, agentUptimeSeconds, rulesFailing, null);
+                    netSentBytes, netReceivedBytes, uptimeSeconds, agentUptimeSeconds, rulesFailing, null, null);
         }
     }
+
+    /**
+     * Map 23 part 2 (D-281): the network quality of the sample, the busiest programs of the period and, about once an
+     * hour, the updates and error counts; each part may be absent.
+     */
+    public record Insight(Quality quality, List<BusyProgram> programs, Events events) {
+    }
+
+    /** Connection time (milliseconds) and the percent of failed attempts to the server and to the gateway. */
+    public record Quality(Double serverMs, Integer serverLoss, Double gatewayMs, Integer gatewayLoss) {
+    }
+
+    /** One of the busiest programs, by name only, with its processor percent and memory. */
+    public record BusyProgram(String name, Double cpu, Long memoryBytes) {
+    }
+
+    /** The updates of the last 30 days and the error counts from {@code since} to {@code until}. */
+    public record Events(Instant since, Instant until, List<Update> updates, List<ErrorCount> errors) {
+    }
+
+    public record Update(String name, Instant installedAt) {
+    }
+
+    public record ErrorCount(String source, Integer id, Integer count) {
+    }
+
+    static final int MAX_BUSY_PROGRAMS = 8;
+    static final int MAX_UPDATES = 20;
+    static final int MAX_ERROR_SOURCES = 30;
+    static final Duration KEEP_UPDATES = Duration.ofDays(90);
+    static final Duration KEEP_ERRORS = Duration.ofDays(30);
 
     /** Map 10.9 (D-271): the disks and the battery as the computer's system reports them; absent parts unknown. */
     public record Health(List<Disk> disks, Battery battery) {
@@ -194,7 +233,72 @@ public class DeviceMetrics {
         if (s.agentUptimeSeconds() != null && (s.agentUptimeSeconds() < 0 || s.agentUptimeSeconds() > MAX_UPTIME)) {
             return Optional.of("agentUptimeSeconds");
         }
-        return s.health() == null ? Optional.empty() : check(s.health());
+        if (s.health() != null) {
+            Optional<String> bad = check(s.health());
+            if (bad.isPresent()) {
+                return bad;
+            }
+        }
+        return s.insight() == null ? Optional.empty() : check(s.insight());
+    }
+
+    static Optional<String> check(Insight x) {
+        Quality q = x.quality();
+        if (q != null && (!milliseconds(q.serverMs()) || !within(q.serverLoss(), 0, 100)
+                || !milliseconds(q.gatewayMs()) || !within(q.gatewayLoss(), 0, 100))) {
+            return Optional.of("quality");
+        }
+        List<BusyProgram> programs = x.programs() == null ? List.of() : x.programs();
+        if (programs.size() > MAX_BUSY_PROGRAMS) {
+            return Optional.of("programs");
+        }
+        java.util.Set<String> names = new java.util.HashSet<>();
+        for (int i = 0; i < programs.size(); i++) {
+            BusyProgram p = programs.get(i);
+            if (p == null || !name(p.name()) || !names.add(p.name().strip()) || p.cpu() == null || !percent(p.cpu())
+                    || p.memoryBytes() == null || !bytes(p.memoryBytes(), true)) {
+                return Optional.of("programs[" + (i + 1) + "]");
+            }
+        }
+        Events e = x.events();
+        if (e == null) {
+            return Optional.empty();
+        }
+        if (e.since() == null || e.until() == null || e.since().isAfter(e.until())
+                || Duration.between(e.since(), e.until()).compareTo(Duration.ofHours(25)) > 0) {
+            return Optional.of("events");
+        }
+        List<Update> updates = e.updates() == null ? List.of() : e.updates();
+        if (updates.size() > MAX_UPDATES) {
+            return Optional.of("events.updates");
+        }
+        for (int i = 0; i < updates.size(); i++) {
+            Update u = updates.get(i);
+            if (u == null || !name(u.name()) || u.installedAt() == null) {
+                return Optional.of("events.updates[" + (i + 1) + "]");
+            }
+        }
+        List<ErrorCount> errors = e.errors() == null ? List.of() : e.errors();
+        if (errors.size() > MAX_ERROR_SOURCES) {
+            return Optional.of("events.errors");
+        }
+        java.util.Set<String> keys = new java.util.HashSet<>();
+        for (int i = 0; i < errors.size(); i++) {
+            ErrorCount c = errors.get(i);
+            if (c == null || !name(c.source()) || c.id() == null || c.id() < 0 || c.count() == null || c.count() < 1
+                    || c.count() > 1_000_000 || !keys.add(c.source().strip() + "\u0000" + c.id())) {
+                return Optional.of("events.errors[" + (i + 1) + "]");
+            }
+        }
+        return Optional.empty();
+    }
+
+    private static boolean name(String v) {
+        return v != null && !v.isBlank() && v.strip().length() <= 100 && v.chars().noneMatch(c -> c < 0x20 || c == 0x7f);
+    }
+
+    private static boolean milliseconds(Double v) {
+        return v == null || (!v.isNaN() && v >= 0 && v <= 60_000);
     }
 
     static Optional<String> check(Health h) {
@@ -248,11 +352,15 @@ public class DeviceMetrics {
         }
         s.update("INSERT INTO app.device_metric (organization_id, device_id, received_at, period_seconds, cpu_avg,"
                 + " cpu_max, memory_used_bytes, memory_total_bytes, disk_used_bytes, disk_total_bytes, net_sent_bytes,"
-                + " net_received_bytes, uptime_seconds, agent_uptime_seconds, rules_failing)"
-                + " VALUES (?, ?, ?, ?, ?::float8, ?::float8, ?, ?, ?, ?, ?, ?, ?, ?, ?)", organization, device.device(),
-                now, m.periodSeconds(), text(m.cpuAvg()), text(m.cpuMax()), m.memoryUsedBytes(), m.memoryTotalBytes(),
-                m.diskUsedBytes(), m.diskTotalBytes(), m.netSentBytes(), m.netReceivedBytes(), m.uptimeSeconds(),
-                m.agentUptimeSeconds(), m.rulesFailing());
+                + " net_received_bytes, uptime_seconds, agent_uptime_seconds, rules_failing, server_ms, server_loss,"
+                + " gateway_ms, gateway_loss)"
+                + " VALUES (?, ?, ?, ?, ?::float8, ?::float8, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?::real, ?, ?::real, ?)",
+                organization, device.device(), now, m.periodSeconds(), text(m.cpuAvg()), text(m.cpuMax()),
+                m.memoryUsedBytes(), m.memoryTotalBytes(), m.diskUsedBytes(), m.diskTotalBytes(), m.netSentBytes(),
+                m.netReceivedBytes(), m.uptimeSeconds(), m.agentUptimeSeconds(), m.rulesFailing(),
+                text(quality(m) == null ? null : quality(m).serverMs()), quality(m) == null ? null : quality(m).serverLoss(),
+                text(quality(m) == null ? null : quality(m).gatewayMs()),
+                quality(m) == null ? null : quality(m).gatewayLoss());
         s.update("INSERT INTO app.device_metric_hour AS h (organization_id, device_id, hour_start, samples, cpu_sum,"
                 + " cpu_count, cpu_max, memory_used_sum, memory_count, memory_used_max, memory_total_bytes,"
                 + " disk_used_max, disk_total_bytes, net_sent_bytes, net_received_bytes)"
@@ -277,11 +385,50 @@ public class DeviceMetrics {
         if (m.health() != null) {
             storeHealth(s, organization, device.device(), m.health(), now);
         }
+        if (m.insight() != null) {
+            storeInsight(s, organization, device.device(), m.insight(), now);
+        }
+        s.update("DELETE FROM app.device_program_sample WHERE device_id = ? AND received_at < ?", device.device(),
+                now.minus(KEEP_SAMPLES));
+        s.update("DELETE FROM app.device_error_count WHERE device_id = ? AND received_at < ?", device.device(),
+                now.minus(KEEP_ERRORS));
+        s.update("DELETE FROM app.device_update WHERE device_id = ? AND installed_at < ?", device.device(),
+                now.minus(KEEP_UPDATES));
         s.update("DELETE FROM app.device_metric WHERE device_id = ? AND received_at < ?", device.device(),
                 now.minus(KEEP_SAMPLES));
         s.update("DELETE FROM app.device_metric_hour WHERE device_id = ? AND hour_start < ?", device.device(),
                 now.minus(KEEP_HOURS));
         return new Outcome.Stored();
+    }
+
+    private static Quality quality(Sample m) {
+        return m.insight() == null ? null : m.insight().quality();
+    }
+
+    /** D-281: the programs of the sample, the error counts of the span and the updates not known yet. */
+    private static void storeInsight(StorageSession s, OrganizationId organization, UUID device, Insight x,
+            Instant now) {
+        for (BusyProgram p : x.programs() == null ? List.<BusyProgram>of() : x.programs()) {
+            s.update("INSERT INTO app.device_program_sample (organization_id, device_id, received_at, name, cpu,"
+                    + " memory_bytes) VALUES (?, ?, ?, ?, ?::real, ?)", organization, device, now, p.name().strip(),
+                    text(p.cpu()), p.memoryBytes());
+        }
+        Events e = x.events();
+        if (e == null) {
+            return;
+        }
+        Instant start = e.since().isAfter(now) ? now : e.since();
+        for (ErrorCount c : e.errors() == null ? List.<ErrorCount>of() : e.errors()) {
+            s.update("INSERT INTO app.device_error_count (organization_id, device_id, received_at, span_start, source,"
+                    + " event_id, count) VALUES (?, ?, ?, ?, ?, ?, ?)", organization, device, now, start,
+                    c.source().strip(), c.id(), c.count());
+        }
+        for (Update u : e.updates() == null ? List.<Update>of() : e.updates()) {
+            Instant at = u.installedAt().isAfter(now) ? now : u.installedAt();
+            s.update("INSERT INTO app.device_update (organization_id, device_id, name, installed_at)"
+                    + " VALUES (?, ?, ?, ?) ON CONFLICT (organization_id, device_id, name) DO NOTHING", organization,
+                    device, u.name().strip(), at);
+        }
     }
 
     /** A new reading replaces the earlier one (D-271). */

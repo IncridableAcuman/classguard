@@ -51,10 +51,10 @@ public class DeviceInsights {
         }
     }
 
-    /** What the rules looked at, and what the agents do not send yet (part 2 of D-278). */
+    /** What the rules looked at, and what the agents do not send (since D-281 nothing of the PO's list). */
     static final List<String> CHECKED = List.of("processor", "memory", "disk_space", "disk_health", "battery",
-            "network_traffic", "agent_problems");
-    static final List<String> NOT_COLLECTED = List.of("updates", "error_logs", "network_quality", "processes");
+            "network_traffic", "network_quality", "processes", "updates", "error_logs", "agent_problems");
+    static final List<String> NOT_COLLECTED = List.of();
     static final int MAX_FIX_DEVICES = 200;
 
     private final Storage storage;
@@ -144,9 +144,10 @@ public class DeviceInsights {
                     InsightRules.causes(health), CHECKED, NOT_COLLECTED), null, null);
             case "health" -> new Answer("health", scope, id, name, null, health, null);
             case "predictions" -> new Answer("predictions", scope, id, name, null, only(health, Set.of("disk_failing",
-                    "disk_warning", "disk_worn", "disk_hot", "disk_old", "disk_full_soon", "battery_worn")), null);
+                    "disk_warning", "disk_worn", "disk_hot", "disk_old", "disk_full_soon", "battery_worn",
+                    "disk_errors", "system_crashes")), null);
             case "anomalies" -> new Answer("anomalies", scope, id, name, null, only(health, Set.of("anomaly_cpu",
-                    "anomaly_memory", "anomaly_network")), null);
+                    "anomaly_memory", "anomaly_network", "network_server", "error_burst")), null);
             case "capacity" -> new Answer("capacity", scope, id, name, null, null, q.roomId() == null
                     ? capacity(reader)
                     : capacity(reader).stream().filter(c -> c.roomId().equals(q.roomId())).toList());
@@ -276,6 +277,7 @@ public class DeviceInsights {
                     alerts.computeIfAbsent(r.getUuid("device_id"), k -> new HashSet<>()).add(r.getString("kind"));
                 }
             }
+            Map<UUID, InsightRules.Signals> signals = signals(s, wanted);
             List<InsightRules.Stats> out = new ArrayList<>();
             for (Row d : shown) {
                 UUID id = d.getUuid("id");
@@ -289,7 +291,8 @@ public class DeviceInsights {
                         number(n, "cpu30"), number(n, "cpu_peak30"), number(n, "memory30"), number(n, "memory_high30"),
                         n == null ? null : n.getLong("memory_total"), n == null ? null : n.getLong("disk_used"),
                         n == null ? null : n.getLong("disk_total"), number(n, "disk_slope"), number(n, "cpu_trend"),
-                        battery.get(id), disks.getOrDefault(id, List.of()), alerts.getOrDefault(id, Set.of())));
+                        battery.get(id), disks.getOrDefault(id, List.of()), alerts.getOrDefault(id, Set.of()),
+                        signals.get(id)));
             }
             return List.copyOf(out);
         });
@@ -342,6 +345,76 @@ public class DeviceInsights {
             if (wanted.contains(r.getUuid("device_id"))) {
                 out.put(r.getUuid("device_id"), r);
             }
+        }
+        return out;
+    }
+
+    /**
+     * D-281: per computer the network quality of the last 6 hours and the usual connection time of the week, the
+     * programs' average use over the samples of the last 6 hours, the updates of the last 7 days and the errors of the
+     * last 24 hours against a usual day of the 7 days before.
+     */
+    private static Map<UUID, InsightRules.Signals> signals(StorageSession s, Set<UUID> wanted) {
+        Map<UUID, Row> quality = new HashMap<>();
+        for (Row r : s.query("SELECT device_id,"
+                + " count(*) FILTER (WHERE received_at >= now() - interval '6 hours' AND server_loss IS NOT NULL)::int"
+                + " AS samples,"
+                + " avg(server_ms) FILTER (WHERE received_at >= now() - interval '6 hours')::double precision AS server_ms,"
+                + " avg(server_loss) FILTER (WHERE received_at >= now() - interval '6 hours')::double precision"
+                + " AS server_loss,"
+                + " avg(gateway_ms) FILTER (WHERE received_at >= now() - interval '6 hours')::double precision"
+                + " AS gateway_ms,"
+                + " avg(gateway_loss) FILTER (WHERE received_at >= now() - interval '6 hours')::double precision"
+                + " AS gateway_loss,"
+                + " percentile_cont(0.5) WITHIN GROUP (ORDER BY server_ms) FILTER (WHERE received_at < now()"
+                + " - interval '6 hours') AS usual_server_ms"
+                + " FROM app.device_metric WHERE received_at >= now() - interval '7 days' GROUP BY device_id")) {
+            if (wanted.contains(r.getUuid("device_id"))) {
+                quality.put(r.getUuid("device_id"), r);
+            }
+        }
+        Map<UUID, List<InsightRules.ProgramUse>> programs = new HashMap<>();
+        for (Row r : s.query("WITH p AS (SELECT * FROM app.device_program_sample"
+                + " WHERE received_at >= now() - interval '6 hours'),"
+                + " n AS (SELECT device_id, count(DISTINCT received_at)::double precision AS samples FROM p"
+                + " GROUP BY device_id)"
+                + " SELECT p.device_id, p.name, (sum(p.cpu) / n.samples)::double precision AS cpu,"
+                + " (sum(p.memory_bytes) / n.samples)::bigint AS memory"
+                + " FROM p JOIN n ON n.device_id = p.device_id GROUP BY p.device_id, p.name, n.samples"
+                + " ORDER BY p.device_id, cpu DESC, p.name")) {
+            if (wanted.contains(r.getUuid("device_id"))) {
+                programs.computeIfAbsent(r.getUuid("device_id"), k -> new ArrayList<>()).add(
+                        new InsightRules.ProgramUse(r.getString("name"), number(r, "cpu"), r.getLong("memory")));
+            }
+        }
+        Map<UUID, List<InsightRules.RecentUpdate>> updates = new HashMap<>();
+        for (Row r : s.query("SELECT device_id, name, (extract(epoch FROM now() - installed_at) / 86400)::double"
+                + " precision AS days FROM app.device_update WHERE installed_at >= now() - interval '7 days'"
+                + " ORDER BY device_id, installed_at DESC, name")) {
+            if (wanted.contains(r.getUuid("device_id"))) {
+                updates.computeIfAbsent(r.getUuid("device_id"), k -> new ArrayList<>()).add(
+                        new InsightRules.RecentUpdate(r.getString("name"), number(r, "days")));
+            }
+        }
+        Map<UUID, List<InsightRules.ErrorBurst>> errors = new HashMap<>();
+        for (Row r : s.query("SELECT device_id, source, event_id,"
+                + " coalesce(sum(count) FILTER (WHERE received_at >= now() - interval '24 hours'), 0)::int AS recent,"
+                + " (coalesce(sum(count) FILTER (WHERE received_at < now() - interval '24 hours'), 0) / 7.0)::double"
+                + " precision AS usual"
+                + " FROM app.device_error_count WHERE received_at >= now() - interval '8 days'"
+                + " GROUP BY device_id, source, event_id ORDER BY device_id, recent DESC, source, event_id")) {
+            if (wanted.contains(r.getUuid("device_id"))) {
+                errors.computeIfAbsent(r.getUuid("device_id"), k -> new ArrayList<>()).add(new InsightRules.ErrorBurst(
+                        r.getString("source"), r.getInteger("event_id"), r.getInteger("recent"), number(r, "usual")));
+            }
+        }
+        Map<UUID, InsightRules.Signals> out = new HashMap<>();
+        for (UUID d : wanted) {
+            Row q = quality.get(d);
+            out.put(d, new InsightRules.Signals(integer(q, "samples"), number(q, "server_ms"), number(q, "server_loss"),
+                    number(q, "gateway_ms"), number(q, "gateway_loss"), number(q, "usual_server_ms"),
+                    programs.getOrDefault(d, List.of()), updates.getOrDefault(d, List.of()),
+                    errors.getOrDefault(d, List.of())));
         }
         return out;
     }

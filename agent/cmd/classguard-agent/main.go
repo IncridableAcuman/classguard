@@ -24,6 +24,7 @@ import (
 	"fmt"
 	"io"
 	"log/slog"
+	"net"
 	"os"
 	"os/signal"
 	"path/filepath"
@@ -484,6 +485,18 @@ func prepare(dir string, log *slog.Logger) (*agent, error) {
 	// Disk and battery health travel with the metrics about once an hour (map 10.9, D-271).
 	a.metrics = &metrics.Loop{Sender: c, Read: sysinfo.ReadCounters, Health: sysinfo.ReadHealth,
 		Log: log.With("part", "metrics")}
+	// D-281: network quality to the agent endpoint and the gateway, the busiest programs, updates and errors.
+	probeAt := s.Server
+	if s.Address != "" {
+		probeAt = s.Address
+	}
+	if _, _, err := net.SplitHostPort(probeAt); err != nil {
+		probeAt = net.JoinHostPort(probeAt, "443")
+	}
+	a.metrics.Quality = func(ctx context.Context) sysinfo.Quality { return sysinfo.MeasureQuality(ctx, probeAt) }
+	a.metrics.Processes = sysinfo.ReadProcesses
+	a.metrics.CPUs = runtime.NumCPU()
+	a.metrics.Events = sysinfo.ReadEvents
 	if a.rules != nil {
 		a.metrics.RulesFailing = a.rules.Failing
 		// Managed device settings of the signed rules (FR-POL-005, D-240): firewall and screen lock.

@@ -1304,3 +1304,12 @@ under `/api/v1/insights`; no change file. Console: "AI insights" page with the a
 room resources, confirmation dialog for fixes. Tests: InsightRulesTest (6), DeviceInsightsDatabaseTest (the PO's
 example question, reach of a limited user, confirmed fixes and audit), route and contract tests, console insights
 tests and the whole console suite (386). Not accepted.
+
+**2026-12-27, AI IT operations part 2 (map 23.3, 23.6, D-281, change file 0083).** The agent sends the network
+quality to the server and the gateway with every sample, the busiest programs by name only, and about once an hour
+the updates of 30 days and the error counts by source and number. The server checks, stores and keeps them for 7, 90
+and 30 days; the insight rules name the local network or the path to the server, a heavy program, program and system
+crashes, disk errors, error bursts and an update next to a problem, also as room causes. Tests: agent collectors
+(routes, /proc stat, Windows event JSON, dpkg, journal, top programs, the loop), InsightRulesTest, the new
+DeviceInsightDataDatabaseTest through DeviceMetrics.report. Windows parts not run on a real Windows computer. Not
+accepted.

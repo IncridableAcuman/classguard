@@ -151,7 +151,7 @@ class DeviceInsightsDatabaseTest {
         assertThat(answer.causes().devices()).isEqualTo(3);
         assertThat(answer.causes().causes()).extracting(InsightRules.Cause::kind)
                 .startsWith("disk_failing").contains("memory_pressure", "anomaly_cpu", "room_memory_short");
-        assertThat(answer.causes().notCollected()).contains("updates", "error_logs");
+        assertThat(answer.causes().notCollected()).isEmpty();
         InsightRules.Cause memory = answer.causes().causes().stream().filter(c -> c.kind().equals("memory_pressure"))
                 .findFirst().orElseThrow();
         assertThat(memory.deviceIds()).containsExactlyInAnyOrder(slow1, slow2);

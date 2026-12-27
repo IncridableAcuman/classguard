@@ -93,6 +93,10 @@ class At107RightsListTest {
                         // Map 10.9 (0077, D-271): disk and battery health.
                         "app.device_health " + ORG,
                         "app.device_disk_health " + ORG,
+                        // Map 23 part 2 (0083, D-281): programs, updates, error counts.
+                        "app.device_program_sample " + ORG,
+                        "app.device_update " + ORG,
+                        "app.device_error_count " + ORG,
                         // Smart Bell (0080, D-275).
                         "app.bell_setting " + ORG,
                         "app.bell_device " + ORG,
@@ -240,6 +244,9 @@ class At107RightsListTest {
                         "app.device_metric classguard_app DELETE,INSERT,SELECT",
                         "app.device_health classguard_app DELETE,INSERT,SELECT",
                         "app.device_disk_health classguard_app DELETE,INSERT,SELECT",
+                        "app.device_program_sample classguard_app DELETE,INSERT,SELECT",
+                        "app.device_update classguard_app DELETE,INSERT,SELECT",
+                        "app.device_error_count classguard_app DELETE,INSERT,SELECT",
                         "app.bell_setting classguard_app INSERT,SELECT",
                         "app.bell_device classguard_app DELETE,INSERT,SELECT",
                         "app.room_sensor classguard_app INSERT,SELECT",

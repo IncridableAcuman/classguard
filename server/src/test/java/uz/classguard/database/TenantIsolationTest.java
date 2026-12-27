@@ -114,6 +114,15 @@ class TenantIsolationTest {
                     + " INSERT INTO app.device_disk_health (organization_id, device_id, position, name, status)"
                     + " SELECT " + id + ", d.id, 0, 'disk 0', 'ok' FROM app.device d WHERE d.organization_id = " + id
                     + ";"
+                    // Map 23 part 2 (0083, D-281): a busy program, an update and an error count of the seed device.
+                    + " INSERT INTO app.device_program_sample (organization_id, device_id, received_at, name, cpu,"
+                    + " memory_bytes) SELECT " + id + ", d.id, now(), 'app.exe', 1, 1 FROM app.device d"
+                    + " WHERE d.organization_id = " + id + ";"
+                    + " INSERT INTO app.device_update (organization_id, device_id, name, installed_at)"
+                    + " SELECT " + id + ", d.id, 'KB1', now() FROM app.device d WHERE d.organization_id = " + id + ";"
+                    + " INSERT INTO app.device_error_count (organization_id, device_id, received_at, span_start, source,"
+                    + " event_id, count) SELECT " + id + ", d.id, now(), now(), 'disk', 7, 1 FROM app.device d"
+                    + " WHERE d.organization_id = " + id + ";"
                     // Smart Bell (0080, D-275): the setting and the seed device as a bell computer.
                     + " INSERT INTO app.bell_setting (organization_id, enabled, at_start, at_end, warning_minutes, sound,"
                     + " changed_at, changed_by_name, revision) VALUES (" + id + ", true, true, true, 5, 'bell', now(),"
