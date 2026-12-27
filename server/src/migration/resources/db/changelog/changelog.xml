@@ -79,4 +79,5 @@
     <include file="0067-agent-installer.sql" relativeToChangelogFile="true"/>
     <include file="0068-web-filter-dns.sql" relativeToChangelogFile="true"/>
     <include file="0069-app-rules.sql" relativeToChangelogFile="true"/>
+    <include file="0070-agent-installer-linux.sql" relativeToChangelogFile="true"/>
 </databaseChangeLog>

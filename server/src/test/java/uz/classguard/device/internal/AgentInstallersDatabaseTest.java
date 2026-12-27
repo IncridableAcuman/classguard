@@ -62,7 +62,7 @@ class AgentInstallersDatabaseTest {
     }
 
     private static Installer upload(String version, byte[] file) {
-        Installer started = ((Change.Done) installers.start(version, (long) file.length, "Pilot", OPERATOR))
+        Installer started = ((Change.Done) installers.start(null, version, (long) file.length, "Pilot", OPERATOR))
                 .installer();
         assertThat(started.state()).isEqualTo("uploading");
         for (int i = 0; i < started.partsExpected(); i++) {
@@ -76,10 +76,10 @@ class AgentInstallersDatabaseTest {
 
     @Test
     void anUploadedInstallerReplacesTheEarlierOneAndIsDownloadedWhole() throws Exception {
-        assertThat(installers.ready()).isEmpty();
+        assertThat(installers.ready("windows")).isEmpty();
         byte[] first = msi(AgentInstallers.PART_SIZE + 100, 1);
         Installer one = upload("0.2.0", first);
-        assertThat(installers.ready()).isEmpty();
+        assertThat(installers.ready("windows")).isEmpty();
         Installer readyOne = ((Change.Done) installers.complete(one.id(), OPERATOR)).installer();
         assertThat(readyOne.state()).isEqualTo("ready");
         assertThat(readyOne.sha256()).isEqualTo(HexFormat.of().formatHex(
@@ -96,7 +96,7 @@ class AgentInstallersDatabaseTest {
                 .orElseThrow().getLong("n"));
         assertThat(left).isZero();
 
-        Installer ready = installers.ready().orElseThrow();
+        Installer ready = installers.ready("windows").orElseThrow();
         ByteArrayOutputStream out = new ByteArrayOutputStream();
         installers.write(ready, out);
         assertThat(out.toByteArray()).isEqualTo(second);
@@ -105,22 +105,71 @@ class AgentInstallersDatabaseTest {
         installers.downloadDone();
 
         assertThat(installers.delete(ready.id(), OPERATOR)).isInstanceOf(Change.Done.class);
-        assertThat(installers.ready()).isEmpty();
+        assertThat(installers.ready("windows")).isEmpty();
         assertThat(database.admin("classguard", "SELECT string_agg(DISTINCT action, ',' ORDER BY action) FROM"
                 + " audit.platform_record WHERE action LIKE 'agent.installer_%'"))
                 .isEqualTo("agent.installer_deleted,agent.installer_uploaded");
     }
 
+    private static byte[] deb(int size) {
+        byte[] data = msi(size, 3);
+        byte[] start = "!<arch>\ndebian-binary".getBytes(java.nio.charset.StandardCharsets.US_ASCII);
+        System.arraycopy(start, 0, data, 0, start.length);
+        return data;
+    }
+
+    private static Installer uploadLinux(String version, byte[] file) {
+        Installer started = ((Change.Done) installers.start("linux", version, (long) file.length, null, OPERATOR))
+                .installer();
+        for (int i = 0; i < started.partsExpected(); i++) {
+            byte[] part = Arrays.copyOfRange(file, i * AgentInstallers.PART_SIZE,
+                    Math.min(file.length, (i + 1) * AgentInstallers.PART_SIZE));
+            assertThat(installers.storePart(started.id(), i, Base64.getEncoder().encodeToString(part)))
+                    .isInstanceOf(Change.Done.class);
+        }
+        return started;
+    }
+
+    @Test
+    void theLinuxPackageIsReadyBesideTheWindowsInstallerAndReplacesOnlyItsOwnSystem() throws Exception {
+        Installer windows = ((Change.Done) installers.complete(upload("0.2.0", msi(500, 2)).id(), OPERATOR))
+                .installer();
+        byte[] first = deb(AgentInstallers.PART_SIZE + 10);
+        Installer linux = ((Change.Done) installers.complete(uploadLinux("0.2.0", first).id(), OPERATOR))
+                .installer();
+        assertThat(linux.system()).isEqualTo("linux");
+        assertThat(linux.fileName()).isEqualTo("classguard-agent_0.2.0_amd64.deb");
+        assertThat(linux.contentType()).isEqualTo("application/vnd.debian.binary-package");
+        assertThat(installers.ready("windows").orElseThrow().id()).isEqualTo(windows.id());
+        assertThat(installers.ready("linux").orElseThrow().id()).isEqualTo(linux.id());
+
+        byte[] second = deb(300);
+        assertThat(installers.complete(uploadLinux("0.3.0", second).id(), OPERATOR)).isInstanceOf(Change.Done.class);
+        assertThat(installers.ready("linux").orElseThrow().version()).isEqualTo("0.3.0");
+        assertThat(installers.ready("windows").orElseThrow().id()).isEqualTo(windows.id());
+        ByteArrayOutputStream out = new ByteArrayOutputStream();
+        installers.write(installers.ready("linux").orElseThrow(), out);
+        assertThat(out.toByteArray()).isEqualTo(second);
+
+        // An MSI is not a Debian package, and an unknown system is refused.
+        assertThat(installers.complete(uploadLinux("0.4.0", msi(300, 1)).id(), OPERATOR))
+                .isEqualTo(new Change.Conflict("not_deb"));
+        assertThat(installers.start("macos", "1.0.0", 100L, null, OPERATOR)).isEqualTo(new Change.Invalid("system"));
+        for (Installer i : installers.list()) {
+            installers.delete(i.id(), OPERATOR);
+        }
+    }
+
     @Test
     void wrongInputAndFilesThatAreNotAnInstallerAreRefused() {
-        assertThat(installers.start("1.2", 10L, null, OPERATOR)).isEqualTo(new Change.Invalid("version"));
-        assertThat(installers.start("256.0.0", 10L, null, OPERATOR)).isEqualTo(new Change.Invalid("version"));
-        assertThat(installers.start("1.0.0", 0L, null, OPERATOR)).isEqualTo(new Change.Invalid("size"));
-        assertThat(installers.start("1.0.0", AgentInstallers.MAX_SIZE + 1, null, OPERATOR))
+        assertThat(installers.start(null, "1.2", 10L, null, OPERATOR)).isEqualTo(new Change.Invalid("version"));
+        assertThat(installers.start(null, "256.0.0", 10L, null, OPERATOR)).isEqualTo(new Change.Invalid("version"));
+        assertThat(installers.start(null, "1.0.0", 0L, null, OPERATOR)).isEqualTo(new Change.Invalid("size"));
+        assertThat(installers.start(null, "1.0.0", AgentInstallers.MAX_SIZE + 1, null, OPERATOR))
                 .isEqualTo(new Change.Invalid("size"));
-        assertThat(installers.start("1.0.0", 10L, "x".repeat(501), OPERATOR)).isEqualTo(new Change.Invalid("notes"));
+        assertThat(installers.start(null, "1.0.0", 10L, "x".repeat(501), OPERATOR)).isEqualTo(new Change.Invalid("notes"));
 
-        Installer started = ((Change.Done) installers.start("1.0.0", 20L, null, OPERATOR)).installer();
+        Installer started = ((Change.Done) installers.start(null, "1.0.0", 20L, null, OPERATOR)).installer();
         assertThat(installers.complete(started.id(), OPERATOR)).isEqualTo(new Change.Conflict("parts_missing"));
         assertThat(installers.storePart(started.id(), 1, "AAAA")).isEqualTo(new Change.Invalid("part"));
         assertThat(installers.storePart(started.id(), 0, "AAAA")).isEqualTo(new Change.Invalid("data"));

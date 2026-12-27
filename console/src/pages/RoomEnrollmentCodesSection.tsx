@@ -1,6 +1,6 @@
 import { useState, type FormEvent } from 'react';
 import { api } from '../api/endpoints';
-import { agentInstallerApi, msiCommand } from '../api/agentReleases';
+import { agentInstallerApi, debCommand, msiCommand, type InstallerSystem } from '../api/agentReleases';
 import { ApiError, describeError } from '../api/client';
 import type { CreatedRoomEnrollmentCode, RoomEnrollmentCode, RoomEnrollmentCodeState } from '../api/types';
 import { useLoad } from '../components/useLoad';
@@ -196,14 +196,17 @@ function Reveal({ code, onDone }: { code: CreatedRoomEnrollmentCode; onDone: () 
   const [copied, setCopied] = useState<string | null>(null);
   const command = `classguard-agent.exe enroll -server <agent server name> -ca <certificate authority file> -room-code ${code.code}`;
   // Map 6.4 (D-177): the Windows installer of this server, when the Platform Operator uploaded one.
-  const installer = useLoad((signal) => agentInstallerApi.ready(signal), []);
+  const installer = useLoad((signal) => agentInstallerApi.ready('windows', signal), []);
   const msi = installer.data ? msiCommand(installer.data.fileName, code.code) : null;
+  // Map 6.4 (D-264): the Linux package, when one was uploaded.
+  const linux = useLoad((signal) => agentInstallerApi.ready('linux', signal), []);
+  const deb = linux.data ? debCommand(linux.data.fileName, code.code) : null;
   const [downloading, setDownloading] = useState(false);
 
-  async function downloadInstaller() {
+  async function downloadInstaller(system: InstallerSystem) {
     setDownloading(true);
     try {
-      await agentInstallerApi.download();
+      await agentInstallerApi.download(system);
     } catch (failure) {
       toast('error', describeError(failure));
     } finally {
@@ -242,7 +245,7 @@ function Reveal({ code, onDone }: { code: CreatedRoomEnrollmentCode; onDone: () 
             {t('Download the Windows installer, copy it to each computer and run there, as an administrator:')}
           </p>
           <div className="my-2 flex flex-wrap items-center gap-2.5">
-            <Button size="sm" onClick={() => void downloadInstaller()} disabled={downloading}>
+            <Button size="sm" onClick={() => void downloadInstaller('windows')} disabled={downloading}>
               {t('Download {name}', { name: installer.data.fileName })}
             </Button>
           </div>
@@ -251,6 +254,25 @@ function Reveal({ code, onDone }: { code: CreatedRoomEnrollmentCode; onDone: () 
               aria-label={t('Installation command')}>{msi}</code>
             <Button variant="outline" size="sm" onClick={() => copy('msi', msi)}>
               {copied === 'msi' ? t('Copied') : t('Copy command')}
+            </Button>
+          </div>
+        </div>
+      )}
+      {deb && linux.data && (
+        <div data-testid="deb-install">
+          <p className="text-muted-foreground text-sm">
+            {t('On Linux computers (Ubuntu, Debian, Mint), download the package, copy it to each computer and run there:')}
+          </p>
+          <div className="my-2 flex flex-wrap items-center gap-2.5">
+            <Button size="sm" variant="outline" onClick={() => void downloadInstaller('linux')} disabled={downloading}>
+              {t('Download {name}', { name: linux.data.fileName })}
+            </Button>
+          </div>
+          <div className="my-2 flex flex-wrap items-center gap-2.5">
+            <code className="rounded-md border bg-muted/40 px-3 py-1.5 font-mono text-xs break-all select-all"
+              aria-label={t('Linux installation command')}>{deb}</code>
+            <Button variant="outline" size="sm" onClick={() => copy('deb', deb)}>
+              {copied === 'deb' ? t('Copied') : t('Copy command')}
             </Button>
           </div>
         </div>

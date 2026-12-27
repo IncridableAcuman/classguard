@@ -92,7 +92,9 @@ describe('installation codes of a room', () => {
   it('offers the Windows installer of the server with the msiexec command (map 6.4)', async () => {
     server([], {
       'POST /api/v1/rooms/r-1/enrollment-codes': { status: 201, body: { id: 'c-1', roomId: 'r-1', code: CODE, label: null, maxUses: 30, expiresAt: '2027-01-02T08:00:00Z' } },
-      'GET /api/v1/agent-installer': { status: 200, body: { version: '0.3.0', fileName: 'ClassGuardAgent-0.3.0.msi', size: 10, sha256: 'a'.repeat(64), readyAt: '2026-12-27T08:00:00Z' } },
+      'GET /api/v1/agent-installer': (call) => call.query.get('system') === 'linux'
+        ? { status: 200, body: { system: 'linux', version: '0.4.0', fileName: 'classguard-agent_0.4.0_amd64.deb', size: 10, sha256: 'c'.repeat(64), readyAt: '2026-12-27T08:00:00Z' } }
+        : { status: 200, body: { system: 'windows', version: '0.3.0', fileName: 'ClassGuardAgent-0.3.0.msi', size: 10, sha256: 'a'.repeat(64), readyAt: '2026-12-27T08:00:00Z' } },
     });
     renderAt('/rooms/r-1');
     const user = userEvent.setup();
@@ -103,6 +105,10 @@ describe('installation codes of a room', () => {
       .toHaveTextContent(`msiexec /i ClassGuardAgent-0.3.0.msi /qn ROOMCODE=${CODE}`);
     expect(screen.getByRole('button', { name: 'Download ClassGuardAgent-0.3.0.msi' })).toBeInTheDocument();
     expect(screen.getByLabelText('Enrollment command')).toHaveTextContent(`-room-code ${CODE}`);
+    // Map 6.4 (D-264): the Linux package with its apt command.
+    expect(await screen.findByLabelText('Linux installation command'))
+      .toHaveTextContent(`sudo CLASSGUARD_ROOM_CODE=${CODE} apt install ./classguard-agent_0.4.0_amd64.deb`);
+    expect(screen.getByRole('button', { name: 'Download classguard-agent_0.4.0_amd64.deb' })).toBeInTheDocument();
   });
 
   it('cancels a code and reports the limit of open codes', async () => {

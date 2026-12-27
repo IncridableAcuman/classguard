@@ -23,6 +23,7 @@ import org.springframework.web.bind.annotation.PathVariable;
 import org.springframework.web.bind.annotation.PostMapping;
 import org.springframework.web.bind.annotation.PutMapping;
 import org.springframework.web.bind.annotation.RequestBody;
+import org.springframework.web.bind.annotation.RequestParam;
 import org.springframework.web.bind.annotation.RestController;
 import tools.jackson.databind.json.JsonMapper;
 import uz.classguard.device.internal.AgentInstallers;
@@ -36,21 +37,23 @@ import uz.classguard.platform.api.RouteRule;
 import uz.classguard.platform.api.RouteRules;
 
 /**
- * The Windows installer of this server (map 6.4, D-177).
+ * The installers of this server (map 6.4, D-177): the Windows MSI and the Linux Debian package (D-264).
  * <ul>
- * <li>Platform Operator ({@code release.manage}): {@code GET /api/v1/agent-installers}; {@code POST} {@code {version,
- * size, notes?}} starts an upload (201); {@code PUT .../{id}/parts/{part}} {@code {data}} (base64, 512 KiB parts);
- * {@code POST .../{id}/completion} (409 {@code parts_missing}, {@code not_msi}, {@code state_conflict}) makes it the
+ * <li>Platform Operator ({@code release.manage}): {@code GET /api/v1/agent-installers}; {@code POST} {@code {system?,
+ * version, size, notes?}} starts an upload (201; system windows, the default, or linux); {@code PUT .../{id}/parts/{part}} {@code {data}} (base64, 512 KiB parts);
+ * {@code POST .../{id}/completion} (409 {@code parts_missing}, {@code not_msi}, {@code not_deb},
+ * {@code state_conflict}) makes it the
  * installer organizations get; {@code DELETE .../{id}}.</li>
  * <li>Organization users who may enroll computers ({@code device.enroll}): {@code GET /api/v1/agent-installer} (404
- * {@code not_found} when none is ready) and {@code GET /api/v1/agent-installer/file} (the MSI; 503 {@code overloaded}
- * with Retry-After while too many downloads run).</li>
+ * {@code not_found} when none is ready) and {@code GET /api/v1/agent-installer/file} (the file; 503 {@code overloaded}
+ * with Retry-After while too many downloads run), both with {@code ?system=windows} (the default) or
+ * {@code linux}.</li>
  * </ul>
  */
 @RestController
 class AgentInstallerController {
 
-    record StartBody(String version, Long size, String notes) {
+    record StartBody(String system, String version, Long size, String notes) {
     }
 
     record PartBody(String data) {
@@ -79,7 +82,7 @@ class AgentInstallerController {
         if (body == null) {
             return DeviceAnswers.malformed();
         }
-        return answer(installers.start(body.version(), body.size(), body.notes(), actor(principal, request)),
+        return answer(installers.start(body.system(), body.version(), body.size(), body.notes(), actor(principal, request)),
                 HttpStatus.CREATED);
     }
 
@@ -123,9 +126,14 @@ class AgentInstallerController {
     }
 
     @GetMapping(path = "/api/v1/agent-installer", produces = MediaType.APPLICATION_JSON_VALUE)
-    ResponseEntity<?> ready() {
-        return installers.ready().<ResponseEntity<?>>map(i -> {
+    ResponseEntity<?> ready(@RequestParam(name = "system", required = false) String system) {
+        String sys = system == null ? "windows" : system;
+        if (!AgentInstallers.SYSTEMS.contains(sys)) {
+            return DeviceAnswers.invalid("system");
+        }
+        return installers.ready(sys).<ResponseEntity<?>>map(i -> {
             Map<String, Object> m = new LinkedHashMap<>();
+            m.put("system", i.system());
             m.put("version", i.version());
             m.put("fileName", i.fileName());
             m.put("size", i.size());
@@ -136,8 +144,14 @@ class AgentInstallerController {
     }
 
     @GetMapping(path = "/api/v1/agent-installer/file")
-    void file(HttpServletResponse response) throws IOException {
-        Optional<Installer> ready = installers.ready();
+    void file(@RequestParam(name = "system", required = false) String system, HttpServletResponse response)
+            throws IOException {
+        String sys = system == null ? "windows" : system;
+        if (!AgentInstallers.SYSTEMS.contains(sys)) {
+            write(response, HttpStatus.UNPROCESSABLE_CONTENT, DeviceAnswers.invalid("system").getBody());
+            return;
+        }
+        Optional<Installer> ready = installers.ready(sys);
         if (ready.isEmpty()) {
             write(response, HttpStatus.NOT_FOUND, ApiError.of("not_found", "No installer has been uploaded yet."));
             return;
@@ -151,7 +165,7 @@ class AgentInstallerController {
         try {
             Installer i = ready.get();
             response.setStatus(200);
-            response.setContentType("application/x-msi");
+            response.setContentType(i.contentType());
             response.setContentLengthLong(i.size());
             response.setHeader("Cache-Control", "no-store");
             response.setHeader("Content-Disposition", "attachment; filename=\"" + i.fileName() + "\"");
@@ -183,6 +197,7 @@ class AgentInstallerController {
                     switch (c.code()) {
                         case "parts_missing" -> "Parts of the installer are missing.";
                         case "not_msi" -> "The file is not a Windows Installer package.";
+                        case "not_deb" -> "The file is not a Debian package.";
                         default -> "The installer is not in a state that allows this.";
                     }, null, RequestNumber.current()));
             case Change.Invalid i -> DeviceAnswers.invalid(i.field());
@@ -192,6 +207,7 @@ class AgentInstallerController {
     private static Map<String, Object> installer(Installer i) {
         Map<String, Object> m = new LinkedHashMap<>();
         m.put("id", i.id().toString());
+        m.put("system", i.system());
         m.put("version", i.version());
         m.put("fileName", i.fileName());
         m.put("size", i.size());

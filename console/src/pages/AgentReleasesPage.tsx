@@ -1,7 +1,7 @@
 import { useRef, useState, type FormEvent } from 'react';
 import { ApiError, describeError } from '../api/client';
 import {
-  agentInstallerApi, agentReleaseApi, installerVersionOk, nextStage, parseSignedRelease, partBase64, type AgentRelease, type KeyId, type ReleaseCounts,
+  agentInstallerApi, agentReleaseApi, type InstallerSystem, installerVersionOk, nextStage, parseSignedRelease, partBase64, type AgentRelease, type KeyId, type ReleaseCounts,
   type ReleaseOverview, type ReleaseState,
 } from '../api/agentReleases';
 import { Dialog } from '../components/Dialog';
@@ -39,6 +39,7 @@ export function releaseProblem(failure: unknown): string {
       case 'no_answer_unconfirmed': return t('Confirm the number of computers without an answer.');
       case 'repeat_used': return t('The stopped stage was repeated once already.');
       case 'not_msi': return t('The file is not a Windows Installer package.');
+      case 'not_deb': return t('The file is not a Debian package.');
       case 'state_conflict': return t('The release is not in a state that allows this.');
       case 'revision_conflict': return t('Changed by someone else. Refresh and try again.');
       case 'invalid_value':
@@ -80,7 +81,8 @@ export function AgentReleasesPage() {
       ) : o ? (
         <>
           <KeysCard overview={o} onChanged={overview.reload} />
-          <InstallerCard />
+          <InstallerCard system="windows" />
+          <InstallerCard system="linux" />
           <Card className="mb-5" aria-labelledby="versions-title" role="region">
             <h2 id="versions-title">{t('Versions in use')}</h2>
             {o.versionsInUse.length === 0 ? (
@@ -475,12 +477,39 @@ function ActionDialog({ release: r, action, onClose, onDone }: {
   );
 }
 
+/** What differs between the Windows MSI (D-177) and the Linux Debian package (D-264). */
+const INSTALLER_KIND: Record<InstallerSystem, {
+  title: () => string; about: () => string; none: () => string; extension: string; label: () => string;
+  choose: () => string; file: RegExp;
+}> = {
+  windows: {
+    title: () => t('Windows installer'),
+    about: () => t('The MSI built with build-msi.sh for this server. Schools download it next to their room code.'),
+    none: () => t('No installer uploaded. Schools see only the manual command.'),
+    extension: '.msi',
+    label: () => t('Installer file (.msi)'),
+    choose: () => t('Choose the .msi file built with build-msi.sh.'),
+    file: /(\d+\.\d+\.\d+)\.msi$/i,
+  },
+  linux: {
+    title: () => t('Linux package'),
+    about: () => t('The Debian package (amd64) built with build-deb.sh for this server, for Ubuntu, Debian and Mint. Schools download it next to their room code.'),
+    none: () => t('No Linux package uploaded. Schools see only the Windows installer and the manual command.'),
+    extension: '.deb',
+    label: () => t('Package file (.deb)'),
+    choose: () => t('Choose the .deb file built with build-deb.sh.'),
+    file: /_(\d+\.\d+\.\d+)_amd64\.deb$/i,
+  },
+};
+
 /**
- * Map 6.4 (D-177): the Windows installer of this server, built with build-msi.sh. Schools download it next to their
- * room code; a new upload replaces the earlier one.
+ * Map 6.4: an installer of this server, the Windows MSI (D-177) or the Linux Debian package (D-264). Schools download
+ * it next to their room code; a new upload replaces the earlier one of the same system.
  */
-function InstallerCard() {
-  const list = useLoad((signal) => agentInstallerApi.list(signal), []);
+function InstallerCard({ system }: { system: InstallerSystem }) {
+  const kind = INSTALLER_KIND[system];
+  const all = useLoad((signal) => agentInstallerApi.list(signal), []);
+  const list = { ...all, data: all.data && { ...all.data, items: all.data.items.filter((i) => i.system === system) } };
   const [adding, setAdding] = useState(false);
   const [removing, setRemoving] = useState<string | null>(null);
   const [problem, setProblem] = useState<string | null>(null);
@@ -503,13 +532,11 @@ function InstallerCard() {
   }
 
   return (
-    <Card className="mb-5" role="region" aria-labelledby="installer-title">
+    <Card className="mb-5" role="region" aria-labelledby={`installer-title-${system}`}>
       <div className="flex flex-wrap items-start justify-between gap-2">
         <div>
-          <h2 id="installer-title">{t('Windows installer')}</h2>
-          <p className="text-muted-foreground text-sm">
-            {t('The MSI built with build-msi.sh for this server. Schools download it next to their room code.')}
-          </p>
+          <h2 id={`installer-title-${system}`}>{kind.title()}</h2>
+          <p className="text-muted-foreground text-sm">{kind.about()}</p>
         </div>
         {list.data && (
           <Button size="sm" onClick={() => setAdding(true)}>{ready ? t('Replace installer') : t('Upload installer')}</Button>
@@ -522,7 +549,7 @@ function InstallerCard() {
       ) : (
         <>
           {ready ? (
-            <div className="mt-2 text-sm" data-testid="ready-installer">
+            <div className="mt-2 text-sm" data-testid={`ready-installer-${system}`}>
               <strong>{ready.fileName}</strong>
               <span className="text-muted-foreground">
                 {' · '}{t('{size} bytes, uploaded by {name} {time}', {
@@ -535,7 +562,7 @@ function InstallerCard() {
                 onClick={() => void remove(ready.id)}>{t('Delete')}</Button>
             </div>
           ) : (
-            <p className="text-muted-foreground mt-2 text-sm">{t('No installer uploaded. Schools see only the manual command.')}</p>
+            <p className="text-muted-foreground mt-2 text-sm">{kind.none()}</p>
           )}
           {unfinished.map((i) => (
             <div key={i.id} className="mt-2 flex flex-wrap items-center gap-2 text-sm">
@@ -550,14 +577,17 @@ function InstallerCard() {
         </>
       )}
       {adding && list.data && (
-        <InstallerDialog partSize={list.data.partSize} onClose={() => setAdding(false)}
+        <InstallerDialog system={system} partSize={list.data.partSize} onClose={() => setAdding(false)}
           onDone={() => { setAdding(false); list.reload(); }} />
       )}
     </Card>
   );
 }
 
-function InstallerDialog({ partSize, onClose, onDone }: { partSize: number; onClose: () => void; onDone: () => void }) {
+function InstallerDialog({ system, partSize, onClose, onDone }: {
+  system: InstallerSystem; partSize: number; onClose: () => void; onDone: () => void;
+}) {
+  const kind = INSTALLER_KIND[system];
   const [file, setFile] = useState<File | null>(null);
   const [version, setVersion] = useState('');
   const [notes, setNotes] = useState('');
@@ -568,14 +598,14 @@ function InstallerDialog({ partSize, onClose, onDone }: { partSize: number; onCl
 
   function choose(f: File | null) {
     setFile(f);
-    const found = f && /(\d+\.\d+\.\d+)\.msi$/i.exec(f.name);
+    const found = f && kind.file.exec(f.name);
     if (found?.[1] && !version) setVersion(found[1]);
   }
 
   async function onSubmit(event: FormEvent) {
     event.preventDefault();
-    if (!file || !/\.msi$/i.test(file.name)) {
-      setProblem(t('Choose the .msi file built with build-msi.sh.'));
+    if (!file || !file.name.toLowerCase().endsWith(kind.extension)) {
+      setProblem(kind.choose());
       return;
     }
     if (!installerVersionOk(version)) {
@@ -585,7 +615,7 @@ function InstallerDialog({ partSize, onClose, onDone }: { partSize: number; onCl
     setBusy(true);
     setProblem(null);
     try {
-      const started = await agentInstallerApi.start(version, file.size, notes);
+      const started = await agentInstallerApi.start(system, version, file.size, notes);
       for (let i = 0; i < started.partsExpected; i++) {
         setProgress(t('Sending part {done} of {all}', { done: i + 1, all: started.partsExpected }));
         await agentInstallerApi.part(started.id, i, await partBase64(file, i, partSize));
@@ -601,11 +631,11 @@ function InstallerDialog({ partSize, onClose, onDone }: { partSize: number; onCl
   }
 
   return (
-    <Dialog title={t('Upload installer')} onClose={onClose} busy={busy}>
+    <Dialog title={system === 'linux' ? t('Upload Linux package') : t('Upload installer')} onClose={onClose} busy={busy}>
       <form onSubmit={onSubmit} noValidate>
         <Field>
-          <span>{t('Installer file (.msi)')}</span>
-          <Input type="file" accept=".msi" onChange={(e) => choose(e.target.files?.[0] ?? null)} />
+          <span>{kind.label()}</span>
+          <Input type="file" accept={kind.extension} onChange={(e) => choose(e.target.files?.[0] ?? null)} />
         </Field>
         <Field>
           <span>{t('Version')}</span>

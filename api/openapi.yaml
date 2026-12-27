@@ -3192,10 +3192,10 @@ paths:
     get:
       tags: [platform]
       operationId: listAgentInstallers
-      summary: The Windows installer of this server and unfinished uploads (map 6.4)
+      summary: The Windows and Linux installers of this server and unfinished uploads (map 6.4)
       description: >-
-        release.manage (Platform Operator). At most one installer is ready (the one organizations download); uploads
-        not finished are listed after it. partSize is the size of an upload part.
+        release.manage (Platform Operator). At most one installer per system is ready (the one organizations
+        download); uploads not finished are listed after them. partSize is the size of an upload part.
       security:
         - operatorSession: []
       responses:
@@ -3215,9 +3215,10 @@ paths:
     post:
       tags: [platform]
       operationId: startAgentInstaller
-      summary: Start the upload of a Windows installer (map 6.4, D-177)
+      summary: Start the upload of a Windows or Linux installer (map 6.4, D-177, D-264)
       description: >-
-        release.manage. The MSI built with agent/packaging/windows/build-msi.sh for this server. version is the
+        release.manage. system windows (the default): the MSI built with agent/packaging/windows/build-msi.sh;
+        linux: the Debian package (amd64) built with agent/packaging/linux/build-deb.sh, for this server. version is the
         package version (major and minor at most 255, build at most 65535), size its bytes (at most 64 MiB). The file
         follows in parts.
       security:
@@ -3231,6 +3232,7 @@ paths:
               additionalProperties: false
               required: [version, size]
               properties:
+                system: {type: [string, 'null'], enum: [windows, linux, null]}
                 version: {type: string}
                 size: {type: integer}
                 notes: {type: [string, 'null'], maxLength: 500}
@@ -3297,10 +3299,10 @@ paths:
     post:
       tags: [platform]
       operationId: completeAgentInstaller
-      summary: Finish the upload; the installer replaces the earlier one
+      summary: Finish the upload; the installer replaces the earlier one of its system
       description: >-
-        release.manage. 409 parts_missing while a part is missing; 409 not_msi when the file does not start like a
-        Windows Installer file (its parts are deleted). Audited with size and SHA-256.
+        release.manage. 409 parts_missing while a part is missing; 409 not_msi when a Windows file does not start like
+        a Windows Installer file, not_deb when a Linux file is not a Debian package (its parts are deleted). Audited with size and SHA-256.
       security:
         - operatorSession: []
       responses:
@@ -3317,12 +3319,15 @@ paths:
     get:
       tags: [enrollment]
       operationId: getAgentInstaller
-      summary: The Windows installer to download (map 6.4, D-176, D-177)
+      summary: The Windows or Linux installer to download (map 6.4, D-176, D-177, D-264)
       description: >-
         device.enroll. The installer the Platform Operator uploaded for this server; it is run with a room code:
-        msiexec /i <fileName> /qn ROOMCODE=<code>. 404 not_found while none is ready.
+        msiexec /i <fileName> /qn ROOMCODE=<code> on Windows, sudo CLASSGUARD_ROOM_CODE=<code> apt install
+        ./<fileName> on Linux. 404 not_found while none is ready; 422 field system for another system.
       security:
         - userSession: []
+      parameters:
+        - {name: system, in: query, required: false, schema: {type: string, enum: [windows, linux], default: windows}}
       responses:
         '200':
           description: The ready installer.
@@ -3331,8 +3336,9 @@ paths:
               schema:
                 type: object
                 additionalProperties: false
-                required: [version, fileName, size, sha256, readyAt]
+                required: [system, version, fileName, size, sha256, readyAt]
                 properties:
+                  system: {type: string, enum: [windows, linux]}
                   version: {type: string}
                   fileName: {type: string}
                   size: {type: integer}
@@ -3341,27 +3347,33 @@ paths:
         '401': {$ref: '#/components/responses/Error'}
         '403': {$ref: '#/components/responses/Error'}
         '404': {$ref: '#/components/responses/Error'}
+        '422': {$ref: '#/components/responses/Error'}
   /api/v1/agent-installer/file:
     get:
       tags: [enrollment]
       operationId: downloadAgentInstaller
-      summary: Download the Windows installer
+      summary: Download the Windows or Linux installer
       description: >-
-        device.enroll. The MSI file, saved under its file name. 404 not_found while none is ready; 503 overloaded with
-        Retry-After while too many downloads run.
+        device.enroll. The MSI or Debian package, saved under its file name. 404 not_found while none is ready; 422
+        field system for another system; 503 overloaded with Retry-After while too many downloads run.
       security:
         - userSession: []
+      parameters:
+        - {name: system, in: query, required: false, schema: {type: string, enum: [windows, linux], default: windows}}
       responses:
         '200':
-          description: The MSI file.
+          description: The installer file.
           headers:
             Content-Disposition: {schema: {type: string}}
           content:
             application/x-msi:
               schema: {type: string, contentEncoding: binary}
+            application/vnd.debian.binary-package:
+              schema: {type: string, contentEncoding: binary}
         '401': {$ref: '#/components/responses/Error'}
         '403': {$ref: '#/components/responses/Error'}
         '404': {$ref: '#/components/responses/Error'}
+        '422': {$ref: '#/components/responses/Error'}
         '503': {$ref: '#/components/responses/Error'}
   /api/v1/agent-releases:
     get:
@@ -8149,9 +8161,10 @@ components:
     AgentInstaller:
       type: object
       additionalProperties: false
-      required: [id, version, fileName, size, sha256, notes, state, createdAt, createdByName, readyAt, partsExpected, partsStored]
+      required: [id, system, version, fileName, size, sha256, notes, state, createdAt, createdByName, readyAt, partsExpected, partsStored]
       properties:
         id: {type: string, format: uuid}
+        system: {type: string, enum: [windows, linux]}
         version: {type: string}
         fileName: {type: string}
         size: {type: integer}

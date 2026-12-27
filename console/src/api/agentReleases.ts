@@ -118,9 +118,12 @@ export const agentReleaseApi = {
     request<AgentRelease>(`${BASE}/${id}/repeat`, { method: 'POST', body: { reason, revision } }),
 };
 
-/** Map 6.4 (D-177): the Windows installer of this server. */
+/** Map 6.4: the installers of this server, the Windows MSI (D-177) and the Linux Debian package (D-264). */
+export type InstallerSystem = 'windows' | 'linux';
+
 export interface AgentInstaller {
   id: string;
+  system: InstallerSystem;
   version: string;
   fileName: string;
   size: number;
@@ -136,6 +139,7 @@ export interface AgentInstaller {
 
 /** What organization users see of the ready installer. */
 export interface ReadyInstaller {
+  system: InstallerSystem;
   version: string;
   fileName: string;
   size: number;
@@ -146,6 +150,11 @@ export interface ReadyInstaller {
 /** The command that installs the agent with a room code (D-176). */
 export function msiCommand(fileName: string, code: string): string {
   return `msiexec /i ${fileName} /qn ROOMCODE=${code}`;
+}
+
+/** The command that installs the Linux package with a room code (D-176, D-264). */
+export function debCommand(fileName: string, code: string): string {
+  return `sudo CLASSGUARD_ROOM_CODE=${code} apt install ./${fileName}`;
 }
 
 /** Windows Installer versions: major and minor at most 255, build at most 65535. */
@@ -159,20 +168,20 @@ const INSTALLERS = '/api/v1/agent-installers';
 export const agentInstallerApi = {
   list: (signal?: AbortSignal) =>
     request<{ items: AgentInstaller[]; partSize: number }>(INSTALLERS, { signal }),
-  start: (version: string, size: number, notes: string) =>
-    request<AgentInstaller>(INSTALLERS, { method: 'POST', body: { version: version.trim(), size, notes: notes.trim() || null } }),
+  start: (system: InstallerSystem, version: string, size: number, notes: string) =>
+    request<AgentInstaller>(INSTALLERS, { method: 'POST', body: { system, version: version.trim(), size, notes: notes.trim() || null } }),
   part: (id: string, part: number, data: string) =>
     request<void>(`${INSTALLERS}/${id}/parts/${part}`, { method: 'PUT', body: { data } }),
   complete: (id: string) => request<AgentInstaller>(`${INSTALLERS}/${id}/completion`, { method: 'POST' }),
   remove: (id: string) => request<void>(`${INSTALLERS}/${id}`, { method: 'DELETE' }),
   /** The ready installer, or null when none was uploaded. */
-  ready: async (signal?: AbortSignal): Promise<ReadyInstaller | null> => {
+  ready: async (system: InstallerSystem, signal?: AbortSignal): Promise<ReadyInstaller | null> => {
     try {
-      return await request<ReadyInstaller>('/api/v1/agent-installer', { signal });
+      return await request<ReadyInstaller>(`/api/v1/agent-installer?system=${system}`, { signal });
     } catch (failure) {
       if (failure instanceof ApiError && failure.status === 404) return null;
       throw failure;
     }
   },
-  download: () => download('/api/v1/agent-installer/file'),
+  download: (system: InstallerSystem) => download(`/api/v1/agent-installer/file?system=${system}`),
 };

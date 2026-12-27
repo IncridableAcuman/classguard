@@ -28,7 +28,9 @@ import uz.classguard.platform.api.Row;
 import uz.classguard.platform.api.Storage;
 
 /**
- * The Windows installer of this server (map 6.4, D-177, D-176). The Platform Operator builds the MSI with
+ * The installers of this server (map 6.4, D-177, D-176; Linux D-264): one ready Windows MSI and one ready Linux
+ * Debian package (amd64, {@code agent/packaging/linux/build-deb.sh}), each replaced by a newer upload of its system.
+ * The Windows installer: The Platform Operator builds the MSI with
  * {@code agent/packaging/windows/build-msi.sh} (server name, certificate authority, rules key and update keys built in)
  * and uploads it here in parts; once its size and SHA-256 are checked and it starts like a Windows Installer file, it
  * replaces the earlier one. Organization users who may enroll computers ({@code device.enroll}) download it and run it
@@ -41,14 +43,23 @@ public class AgentInstallers {
     public static final int PART_SIZE = 1 << 19;
     /** The first bytes of every Windows Installer file (an OLE compound file). */
     private static final byte[] MSI_START = HexFormat.of().parseHex("d0cf11e0a1b11ae1");
+    /** The first bytes of every Debian package: an ar archive whose first member is debian-binary. */
+    private static final byte[] DEB_START = "!<arch>\ndebian-binary".getBytes(java.nio.charset.StandardCharsets.US_ASCII);
+    public static final List<String> SYSTEMS = List.of("windows", "linux");
     /** Windows Installer product versions: major and minor at most 255, build at most 65535. */
     private static final Pattern VERSION = Pattern.compile("(0|[1-9][0-9]{0,2})\\.(0|[1-9][0-9]{0,2})\\.(0|[1-9][0-9]{0,4})");
 
-    public record Installer(UUID id, String version, long size, String sha256, String notes, String state,
-            Instant createdAt, String createdByName, Instant readyAt, int partsExpected, int partsStored) {
+    public record Installer(UUID id, String system, String version, long size, String sha256, String notes,
+            String state, Instant createdAt, String createdByName, Instant readyAt, int partsExpected,
+            int partsStored) {
 
         public String fileName() {
-            return "ClassGuardAgent-" + version + ".msi";
+            return "linux".equals(system) ? "classguard-agent_" + version + "_amd64.deb"
+                    : "ClassGuardAgent-" + version + ".msi";
+        }
+
+        public String contentType() {
+            return "linux".equals(system) ? "application/vnd.debian.binary-package" : "application/x-msi";
         }
     }
 
@@ -81,30 +92,34 @@ public class AgentInstallers {
         this.downloads = new Semaphore(parallelDownloads);
     }
 
-    /** Every installer, the ready one first: at most one ready and the uploads not finished. */
+    /** Every installer, the ready ones first: at most one ready per system and the uploads not finished. */
     public List<Installer> list() {
         return storage.inPlatform(Access.READ_ONLY, s -> s.query("""
                 SELECT i.*, (SELECT count(*) FROM app.agent_installer_part p WHERE p.installer_id = i.id) AS stored
-                  FROM app.agent_installer i ORDER BY i.state = 'ready' DESC, i.created_at DESC""")
+                  FROM app.agent_installer i ORDER BY i.state = 'ready' DESC, i.system DESC, i.created_at DESC""")
                 .stream().map(AgentInstallers::installer).toList());
     }
 
-    /** The installer organization users download, if one is ready. */
-    public Optional<Installer> ready() {
+    /** The installer of the system (windows or linux) organization users download, if one is ready. */
+    public Optional<Installer> ready(String system) {
         return storage.inPlatform(Access.READ_ONLY, s -> s.queryOne("""
                 SELECT i.*, (SELECT count(*) FROM app.agent_installer_part p WHERE p.installer_id = i.id) AS stored
-                  FROM app.agent_installer i WHERE i.state = 'ready'""")
+                  FROM app.agent_installer i WHERE i.state = 'ready' AND i.system = ?""", system)
                 .map(AgentInstallers::installer));
     }
 
-    /** Starts an upload of a new installer: its version, size and optional notes. */
-    public Change start(String version, Long size, String notes, OperatorActor actor) {
+    /** Starts an upload of a new installer: its system (null: windows), version, size and optional notes. */
+    public Change start(String system, String version, Long size, String notes, OperatorActor actor) {
+        String sys = system == null ? "windows" : system;
+        if (!SYSTEMS.contains(sys)) {
+            return new Change.Invalid("system");
+        }
         Matcher m = version == null ? null : VERSION.matcher(version);
         if (m == null || !m.matches() || Integer.parseInt(m.group(1)) > 255 || Integer.parseInt(m.group(2)) > 255
                 || Integer.parseInt(m.group(3)) > 65535) {
             return new Change.Invalid("version");
         }
-        if (size == null || size < MSI_START.length || size > MAX_SIZE) {
+        if (size == null || size < ("linux".equals(sys) ? DEB_START : MSI_START).length || size > MAX_SIZE) {
             return new Change.Invalid("size");
         }
         String note = notes == null || notes.isBlank() ? null : notes.strip();
@@ -117,8 +132,10 @@ public class AgentInstallers {
         Instant now = clock.instant();
         return storage.inPlatform(Access.READ_WRITE, s -> {
             s.update("""
-                    INSERT INTO app.agent_installer (id, version, size, notes, state, created_at, created_by_name)
-                    VALUES (?, ?, ?, ?, 'uploading', ?, ?)""", id, version, size, note, now, actor.operatorName());
+                    INSERT INTO app.agent_installer (id, system, version, size, notes, state, created_at,
+                                                     created_by_name)
+                    VALUES (?, ?, ?, ?, ?, 'uploading', ?, ?)""", id, sys, version, size, note, now,
+                    actor.operatorName());
             return (Change) new Change.Done(get(s, id));
         });
     }
@@ -156,8 +173,8 @@ public class AgentInstallers {
     }
 
     /**
-     * Checks the stored file (every part there, a Windows Installer file) and makes it the installer organizations
-     * download; the earlier ready installer is deleted.
+     * Checks the stored file (every part there, a Windows Installer file or a Debian package as its system says) and
+     * makes it the installer organizations download; the earlier ready installer of the same system is deleted.
      */
     public Change complete(UUID id, OperatorActor actor) {
         storageState.refuseOrdinaryChange();
@@ -172,7 +189,9 @@ public class AgentInstallers {
         long size = row.get().getLong("size");
         int expected = parts(size);
         MessageDigest digest = sha256();
-        boolean msi = false;
+        String system = row.get().getString("system");
+        byte[] start = "linux".equals(system) ? DEB_START : MSI_START;
+        boolean recognized = false;
         for (int part = 0; part < expected; part++) {
             int p = part;
             Optional<byte[]> data = storage.inPlatform(Access.READ_ONLY, s -> s.queryOne(
@@ -182,15 +201,15 @@ public class AgentInstallers {
                 return new Change.Conflict("parts_missing");
             }
             if (part == 0) {
-                msi = data.get().length >= MSI_START.length
-                        && Arrays.equals(Arrays.copyOf(data.get(), MSI_START.length), MSI_START);
+                recognized = data.get().length >= start.length
+                        && Arrays.equals(Arrays.copyOf(data.get(), start.length), start);
             }
             digest.update(data.get());
         }
-        if (!msi) {
+        if (!recognized) {
             storage.inPlatform(Access.READ_WRITE, s -> s.update(
                     "DELETE FROM app.agent_installer_part WHERE installer_id = ?", id));
-            return new Change.Conflict("not_msi");
+            return new Change.Conflict("linux".equals(system) ? "not_deb" : "not_msi");
         }
         String sha = HexFormat.of().formatHex(digest.digest());
         Instant now = clock.instant();
@@ -202,13 +221,13 @@ public class AgentInstallers {
             if (!"uploading".equals(locked.get().getString("state"))) {
                 return new Change.Conflict("state_conflict");
             }
-            s.update("DELETE FROM app.agent_installer WHERE state = 'ready'");
+            s.update("DELETE FROM app.agent_installer WHERE state = 'ready' AND system = ?", system);
             s.update("UPDATE app.agent_installer SET state = 'ready', sha256 = ?, ready_at = ? WHERE id = ?", sha, now,
                     id);
             TreeMap<String, String> details = new TreeMap<>(Map.of("version", locked.get().getString("version"),
-                    "size", Long.toString(size), "sha256", sha));
-            audit.recordInPlatform(s, record(actor, "agent.installer_uploaded", id,
-                    locked.get().getString("version"), details));
+                    "size", Long.toString(size), "sha256", sha, "system", system));
+            audit.recordInPlatform(s, record(actor, "agent.installer_uploaded", id, installer(locked.get(), 0)
+                    .fileName(), details));
             return new Change.Done(get(s, id));
         });
     }
@@ -222,8 +241,9 @@ public class AgentInstallers {
                 return (Change) new Change.NotFound();
             }
             s.update("DELETE FROM app.agent_installer WHERE id = ?", id);
-            audit.recordInPlatform(s, record(actor, "agent.installer_deleted", id, row.get().getString("version"),
-                    new TreeMap<>(Map.of("state", row.get().getString("state")))));
+            audit.recordInPlatform(s, record(actor, "agent.installer_deleted", id, installer(row.get(), 0).fileName(),
+                    new TreeMap<>(Map.of("state", row.get().getString("state"), "system",
+                            row.get().getString("system")))));
             return new Change.Done(null);
         });
     }
@@ -261,11 +281,14 @@ public class AgentInstallers {
     }
 
     private static Installer installer(Row r) {
+        return installer(r, r.getLong("stored").intValue());
+    }
+
+    private static Installer installer(Row r, int stored) {
         long size = r.getLong("size");
-        return new Installer(r.getUuid("id"), r.getString("version"), size, r.getString("sha256"),
-                r.getString("notes"), r.getString("state"), r.getInstant("created_at"),
-                r.getString("created_by_name"), r.getInstant("ready_at"), parts(size),
-                r.getLong("stored").intValue());
+        return new Installer(r.getUuid("id"), r.getString("system"), r.getString("version"), size,
+                r.getString("sha256"), r.getString("notes"), r.getString("state"), r.getInstant("created_at"),
+                r.getString("created_by_name"), r.getInstant("ready_at"), parts(size), stored);
     }
 
     private static byte[] decode(String base64) {
@@ -291,10 +314,10 @@ public class AgentInstallers {
         }
     }
 
-    private static AuditRecord record(OperatorActor actor, String action, UUID targetId, String version,
+    private static AuditRecord record(OperatorActor actor, String action, UUID targetId, String fileName,
             TreeMap<String, String> details) {
         return new AuditRecord(actor.requestId(), ActorKind.OPERATOR, actor.operatorId(), actor.operatorName(),
                 actor.networkAddress(), action, AuditResult.SUCCESS, "agent_installer", targetId,
-                "ClassGuardAgent-" + version + ".msi", details);
+                fileName, details);
     }
 }

@@ -2,7 +2,7 @@ import { screen, waitFor, within } from '@testing-library/react';
 import userEvent from '@testing-library/user-event';
 import { describe, expect, it } from 'vitest';
 import {
-  installerVersionOk, msiCommand, nextStage, parseSignedRelease, type AgentInstaller, partBase64, type AgentRelease, type ReleaseCounts, type ReleaseOverview,
+  debCommand, installerVersionOk, msiCommand, nextStage, parseSignedRelease, type AgentInstaller, partBase64, type AgentRelease, type ReleaseCounts, type ReleaseOverview,
 } from '../api/agentReleases';
 import { renderAt } from '../test/render';
 import { error, fakeServer, me } from '../test/server';
@@ -47,6 +47,7 @@ describe('agent release rules', () => {
     expect(installerVersionOk('256.0.0')).toBe(false);
     expect(installerVersionOk('1.2')).toBe(false);
     expect(msiCommand('A.msi', 'X')).toBe('msiexec /i A.msi /qn ROOMCODE=X');
+    expect(debCommand('a_1.0.0_amd64.deb', 'X')).toBe('sudo CLASSGUARD_ROOM_CODE=X apt install ./a_1.0.0_amd64.deb');
   });
 });
 
@@ -166,14 +167,47 @@ describe('agent releases page (map 6.10, 6.11)', () => {
     expect(within(dialog).getByLabelText('Version')).toHaveValue('0.3.0');
     await user.click(within(dialog).getByRole('button', { name: 'Upload' }));
     expect(await within(card).findByText('ClassGuardAgent-0.3.0.msi')).toBeInTheDocument();
-    expect(s.callsTo('POST /api/v1/agent-installers')[0]?.body).toEqual({ version: '0.3.0', size: 3, notes: null });
+    expect(s.callsTo('POST /api/v1/agent-installers')[0]?.body).toEqual({ system: 'windows', version: '0.3.0', size: 3, notes: null });
     expect(s.callsTo('PUT /api/v1/agent-installers/i-1/parts/1')[0]?.body).toEqual({ data: 'EQ==' });
+    // The Linux card is separate and still empty.
+    expect(within(screen.getByRole('region', { name: 'Linux package' })).getByText(/No Linux package uploaded/)).toBeInTheDocument();
+  });
+
+  it('uploads the Linux package beside the Windows installer (map 6.4, D-264)', async () => {
+    const windows = installer();
+    const deb = installer({ id: 'i-2', system: 'linux', fileName: 'classguard-agent_0.4.0_amd64.deb', version: '0.4.0' });
+    let items: unknown[] = [windows];
+    const s = fakeServer({
+      'GET /api/v1/me': { status: 200, body: OPERATOR },
+      'GET /api/v1/agent-releases': { status: 200, body: overview([]) },
+      'GET /api/v1/agent-installers': () => ({ status: 200, body: { items, partSize: 2 } }),
+      'POST /api/v1/agent-installers': { status: 201, body: { ...deb, state: 'uploading', partsExpected: 1, partsStored: 0 } },
+      'PUT /api/v1/agent-installers/i-2/parts/0': { status: 204 },
+      'POST /api/v1/agent-installers/i-2/completion': () => {
+        items = [windows, deb];
+        return { status: 200, body: deb };
+      },
+    });
+    renderAt('/agent-releases');
+    const user = userEvent.setup();
+    const card = await screen.findByRole('region', { name: 'Linux package' });
+    await user.click(await within(card).findByRole('button', { name: 'Upload installer' }));
+    const dialog = screen.getByRole('dialog', { name: 'Upload Linux package' });
+    await user.upload(within(dialog).getByLabelText('Package file (.deb)'),
+      new File([new Uint8Array([0x21, 0x3c])], 'classguard-agent_0.4.0_amd64.deb'));
+    expect(within(dialog).getByLabelText('Version')).toHaveValue('0.4.0');
+    await user.click(within(dialog).getByRole('button', { name: 'Upload' }));
+    expect(await within(card).findByText('classguard-agent_0.4.0_amd64.deb')).toBeInTheDocument();
+    expect(s.callsTo('POST /api/v1/agent-installers')[0]?.body).toEqual({ system: 'linux', version: '0.4.0', size: 2, notes: null });
+    const windowsCard = screen.getByRole('region', { name: 'Windows installer' });
+    expect(within(windowsCard).getByText('ClassGuardAgent-0.3.0.msi')).toBeInTheDocument();
+    expect(within(windowsCard).queryByText('classguard-agent_0.4.0_amd64.deb')).not.toBeInTheDocument();
   });
 });
 
 function installer(overrides: Partial<AgentInstaller> = {}): AgentInstaller {
   return {
-    id: 'i-1', version: '0.3.0', fileName: 'ClassGuardAgent-0.3.0.msi', size: 3, sha256: 'b'.repeat(64), notes: null,
+    id: 'i-1', system: 'windows', version: '0.3.0', fileName: 'ClassGuardAgent-0.3.0.msi', size: 3, sha256: 'b'.repeat(64), notes: null,
     state: 'ready', createdAt: '2026-12-27T08:00:00Z', createdByName: 'Op', readyAt: '2026-12-27T08:05:00Z',
     partsExpected: 2, partsStored: 2, ...overrides,
   };
