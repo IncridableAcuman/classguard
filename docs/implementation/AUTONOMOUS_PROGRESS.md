@@ -1025,3 +1025,15 @@ Not accepted by the Product Owner.
 
 2026-12-27. Protection state (disk encryption, firewall, screen lock), missing OS updates and inventory on request, across change file 0056, server, Go agent and console. The server files went into the owner snapshot 2596650; this commit adds the agent, the console and the notes. Checks: DeviceInventoryTest, DeviceInventoryDatabaseTest (native PostgreSQL 18), DeviceTask tests, MigrationProgramTest, At107RightsListTest, RouteRulesTest, OpenApiContract, architecture, TimeZoneIndependentChecks pass; agent `go test ./...` and `go vet` pass, Windows build and test compilation pass; console deviceDetails 29/29 and the whole suite 291 tests (8 timeouts under parallel load pass when run alone). Not checked on a real Windows computer. Next: policy results (FR-POL-004). Not accepted (D-239 `PROPOSED`).
 
+
+### D-236: texts the server writes follow the organization's language (2026-12-27)
+
+The Product Owner chose the organization's language. Change file 0054 adds `app.organization.language` (uz, ru, en;
+Uzbek by default); the Owner sets it on the organization page (`PATCH /api/v1/organization`, revision, audited).
+`platform/api/ServerText` holds the Uzbek and Russian server texts keyed by English (Russian plural forms);
+`ServerTextTest` fails when a literal text lacks a translation or a placeholder. Alert, escalation, test and report
+e-mails, report titles, sections, columns, fixed cell texts and CSV headers follow the language; data and audit codes
+stay as they are, audit records keep the English report title. Commits 4a3e881, 4c55c7f, 29e62cc. Checks on HEAD
+exports with native PostgreSQL: OrganizationLanguageDatabaseTest 2/2, DeviceAlertsDatabaseTest 4/4,
+ReportsDatabaseTest and the report, route, OpenAPI and architecture tests (87 tests, 0 failures), console 287 tests.
+Not accepted.
