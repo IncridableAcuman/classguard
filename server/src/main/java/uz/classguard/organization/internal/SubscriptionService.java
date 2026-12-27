@@ -228,9 +228,11 @@ public class SubscriptionService implements Licensing {
 
     @Override
     public Optional<String> refuseEnrollment(StorageSession s, Instant now) {
-        organizationOf(s);
+        OrganizationId organization = s.organization()
+                .orElseThrow(() -> new IllegalStateException("licensing: not in an organization context"));
         // The lock on the subscription row serializes the enrollments of this organization until the end of the
-        // transaction (the last free place); without a subscription there is no limit and nothing to serialize.
+        // transaction (the last free place). A module may not call pg_advisory_xact_lock (SqlTextCheck refuses it:
+        // every enrollment answered 500, found by the load test of map 21.11).
         Optional<Row> row = s.queryOne("SELECT device_limit, ends_at FROM app.subscription FOR UPDATE");
         if (row.isEmpty()) {
             return Optional.empty();
@@ -294,7 +296,7 @@ public class SubscriptionService implements Licensing {
                 .map(SubscriptionService::plan).toList());
     }
 
-    public PlanChange createPlan(PlanInput input, OperatorActor actor) {
+    public Plan createPlan(PlanInput input, OperatorActor actor) {
         storageState.refuseOrdinaryChange();
         PlanInput p = checkPlan(input);
         UUID id = UUID.randomUUID();
@@ -308,12 +310,12 @@ public class SubscriptionService implements Licensing {
                         p.priceUzs(), now, now, actor.operatorName());
                 audit.recordInPlatform(s, operatorRecord(actor, "subscription.plan_created", "subscription_plan", id,
                         p.name(), planDetails(p)));
-                return (PlanChange) new PlanChange.Done(new Plan(id, p.name(), p.deviceLimit(), p.periodDays(),
-                        p.priceUzs(), false, now, actor.operatorName(), 1));
+                return new Plan(id, p.name(), p.deviceLimit(), p.periodDays(), p.priceUzs(), false, now,
+                        actor.operatorName(), 1);
             });
         } catch (StorageException.Conflict e) {
             if ("23505".equals(e.sqlState())) {
-                return new PlanChange.NameUsed();
+                throw new InvalidInput("name");
             }
             throw e;
         }

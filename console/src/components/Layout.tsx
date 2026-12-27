@@ -12,8 +12,6 @@ import {
   Contact,
   ShieldCheck,
   Plug,
-  BadgeCheck,
-  Receipt,
   ShieldAlert,
   Gauge,
   Siren,
@@ -44,7 +42,6 @@ import { goToLanding } from '../lib/landing';
 import { useAuth } from '../auth/AuthContext';
 import type { Feature } from '../api/operations';
 import { MaintenanceBanner, ServiceStateContext, useLoadedServiceState } from './ServiceState';
-import { SubscriptionBanner } from './SubscriptionBanner';
 import { useToast } from './Toasts';
 import { describeError } from '../api/client';
 import { cn } from '../lib/utils';
@@ -109,8 +106,6 @@ const SECTIONS: { title: string; items: Item[] }[] = [
       { to: '/users', label: L('Users'), icon: UserCog, permission: 'user.manage' },
       { to: '/roles', label: L('Roles'), icon: ShieldCheck, permission: 'user.manage' },
       { to: '/integrations', label: L('Integrations'), icon: Plug, permission: 'user.manage' },
-      // Map section 17 (D-218 to D-221): the own subscription; the owner enters activation codes there.
-      { to: '/subscription', label: L('Subscription'), icon: BadgeCheck, permission: 'organization.manage' },
       { to: '/audit', label: L('Audit log'), icon: FileClock, permission: 'audit.read' },
       { to: '/security', label: L('Security events'), icon: ShieldAlert, permission: 'audit.read' },
       { to: '/incidents', label: L('Security incidents'), icon: Siren, permission: 'audit.read' },
@@ -124,7 +119,6 @@ const SECTIONS: { title: string; items: Item[] }[] = [
     items: [
       { to: '/organizations', label: L('Organizations'), icon: Landmark, permission: 'org.manage' },
       { to: '/inquiries', label: L('Inquiries'), icon: Inbox, permission: 'org.manage' },
-      { to: '/subscriptions', label: L('Subscriptions'), icon: Receipt, permission: 'org.manage' },
       { to: '/operations', label: L('Operations'), icon: Gauge, permission: 'service.view' },
       { to: '/backup', label: L('Backup'), icon: DatabaseBackup, permission: 'service.view' },
     ],
@@ -168,7 +162,7 @@ export function Layout() {
     ) })).filter(
     (s) => s.items.length > 0,
   );
-  const current = SECTIONS.flatMap((s) => s.items).find((i) => location.pathname === i.to || location.pathname.startsWith(`${i.to}/`));
+  const current = SECTIONS.flatMap((s) => s.items).find((i) => location.pathname.startsWith(i.to));
 
   return (
     <ServiceStateContext.Provider value={service}>
@@ -348,7 +342,6 @@ export function Layout() {
             transition={{ duration: 0.28, ease: [0.22, 1, 0.36, 1] }}
           >
             <MaintenanceBanner />
-            <SubscriptionBanner />
             <Outlet />
           </motion.div>
         </main>

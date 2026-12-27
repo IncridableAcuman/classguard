@@ -166,11 +166,6 @@ export function describeError(error: unknown): string {
       return t('Your organization is suspended. Contact ClassGuard support or your organization owner.');
     case 'not_found':
       return t('Not found. It may have been removed, or it belongs to another organization.');
-    case 'subscription_expired':
-      return t('The subscription of your organization has ended: the console is read-only. The owner can renew it on the Subscription page.');
-    case 'device_limit_reached':
-      return t('All computers of the plan are in use. Retire a computer or move to a larger plan.');
-    case 'revision_conflict':
     case 'old_revision':
       return t('Someone else changed this in the meantime. The latest data has been loaded; check it and try again.');
     case 'state_conflict':

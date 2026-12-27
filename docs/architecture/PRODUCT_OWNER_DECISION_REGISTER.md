@@ -644,14 +644,6 @@ Owner.
 |---|---|---|---|---|
 | D-233 | How is the agent limit of NFR-SEC-005 enforced, and what does the operator see (map 18.7)? | **100 requests per device key in a sliding 10 minutes** (10 a minute on average; a normal agent sends about 6), checked before any route work: above it 429 `limit_reached` with `Retry-After`, which the agent already honours. The operations view lists every limit (console 300 per user per minute, agent, enrollment 10 failures per network in 15 minutes, contact form 5 per network per hour) with the requests it refused in the running hour and the last 24 hours | In memory (ADR-014), lost on restart; counts only, never an account, address or device; enrollment keeps its own limit per network; at most 20,000 device keys held, beyond that 503 `overloaded`; values are starting values (SRS §1), not settings | `PROPOSED` |
 
-### 1.47 Map 18.8: API documentation for other programs
-
-Built on 2026-12-27 on top of the API description of D-227 (map 19.2). Not yet accepted by the Product Owner.
-
-| ID | Question | Decision | Conditions | Status |
-|---|---|---|---|---|
-| D-234 | What API documentation does an organization get (map 18.8)? | **The served description says what each route needs, and the console documents it**: `GET /api/v1/api-description` adds `x-classguard-access` to every operation (access kind, permission, verification, whole organization, and whether an API token may call it), taken from the route rules the server enforces. The Integrations page has a getting-started guide (token, `Authorization` header, an example `curl`, pages, errors, the limit of 300 requests a minute) and an API reference where each route opens to its access, parameters, request fields and answers; routes for tokens can be filtered; the whole description downloads as JSON | The file `api/openapi.yaml` is not changed by this; nothing new is public (the description stays for signed-in users and tokens); example answers per route are not written | `PROPOSED` |
-
 ## 2. Not decided
 
 | ID | Question | Recommendation or answer | Latest point | Status |

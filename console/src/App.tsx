@@ -42,9 +42,6 @@ import { UsersPage } from './pages/UsersPage';
 import { RolesPage } from './pages/RolesPage';
 import { ProfilePage } from './pages/ProfilePage';
 import { IntegrationsPage } from './pages/IntegrationsPage';
-import { SubscriptionPage } from './pages/SubscriptionPage';
-import { SubscriptionsPage } from './pages/SubscriptionsPage';
-import { SubscriptionDetailPage } from './pages/SubscriptionDetailPage';
 import { DirectoryPage } from './pages/DirectoryPage';
 import { t } from './i18n';
 
@@ -85,9 +82,6 @@ export function AppRoutes() {
         <Route path="/roles" element={<RequireAuth permission="user.manage"><RolesPage /></RequireAuth>} />
         <Route path="/organization" element={<RequireAuth permission="device.read"><OrganizationSettingsPage /></RequireAuth>} />
         <Route path="/integrations" element={<RequireAuth permission="user.manage"><IntegrationsPage /></RequireAuth>} />
-        <Route path="/subscription" element={<RequireAuth><SubscriptionPage /></RequireAuth>} />
-        <Route path="/subscriptions" element={<RequireAuth permission="org.manage"><SubscriptionsPage /></RequireAuth>} />
-        <Route path="/subscriptions/:id" element={<RequireAuth permission="org.manage"><SubscriptionDetailPage /></RequireAuth>} />
         <Route path="/audit" element={<RequireAuth permission="audit.read"><AuditPage /></RequireAuth>} />
         <Route path="/security" element={<RequireAuth permission="audit.read"><SecurityPage /></RequireAuth>} />
         <Route path="/incidents" element={<RequireAuth permission="audit.read"><IncidentsPage /></RequireAuth>} />

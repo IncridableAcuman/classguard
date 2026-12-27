@@ -113,24 +113,6 @@ class TenantIsolationTest {
                     + " INSERT INTO app.user_alert_preference (organization_id, user_id, muted_kinds)"
                     + " SELECT " + id + ", u.id, '{}' FROM app.user_account u WHERE u.organization_id = " + id
                     + " LIMIT 1;");
-            // API tokens (0051, map 19.1): one active token.
-            sql("INSERT INTO app.api_token (organization_id, id, name, prefix, token_hash, permissions, created_by,"
-                    + " created_by_name, created_at, expires_at) VALUES (" + id + ", gen_random_uuid(), 'Seed',"
-                    + " 'cg_abcdef', md5(random()::text) || md5(random()::text), '{device.read}', gen_random_uuid(),"
-                    + " 'Seed', now(), now() + interval '30 days');");
-            // Webhooks and SIEM export (0052, map 19.4, 19.7): one address with one delivery, the cursor, the SIEM.
-            sql("INSERT INTO app.webhook_endpoint (organization_id, id, name, url, events, enabled, secret_version,"
-                    + " created_at, created_by_name, changed_at, revision) VALUES (" + id + ", gen_random_uuid(),"
-                    + " 'Seed', 'https://example.org/h', '{alert.opened}', true, 1, now(), 'Seed', now(), 1);"
-                    + " INSERT INTO app.webhook_delivery (organization_id, id, endpoint_id, event_key, event_type,"
-                    + " payload, created_at, state, next_attempt_at) SELECT " + id + ", gen_random_uuid(), e.id, 'k',"
-                    + " 'test', '{}', now(), 'queued', now() FROM app.webhook_endpoint e WHERE e.organization_id = "
-                    + id + ";"
-                    + " INSERT INTO app.integration_cursor (organization_id, audit_position, alert_since) VALUES ("
-                    + id + ", 0, now());"
-                    + " INSERT INTO app.siem_setting (organization_id, enabled, host, port, changed_at, revision,"
-                    + " audit_position, alert_since) VALUES (" + id + ", false, 'siem.example.org', 6514, now(), 1,"
-                    + " 0, now());");
             // E-mail of alerts (0046, map 12.7): the SMTP server and one queued e-mail.
             sql("INSERT INTO app.email_setting (organization_id, enabled, host, port, security, from_address,"
                     + " changed_at, revision) VALUES (" + id + ", false, 'smtp.example.org', 587, 'starttls',"
@@ -151,16 +133,6 @@ class TenantIsolationTest {
                     + " INSERT INTO app.user_dashboard (organization_id, user_id, widgets, changed_at, revision)"
                     + " SELECT " + id + ", u.id, '{devices}', now(), 1 FROM app.user_account u"
                     + " WHERE u.organization_id = " + id + " LIMIT 1;");
-            // Subscription (0049, map section 17): the trial and its event come with the organization; a code and
-            // an invoice here.
-            sql("INSERT INTO app.activation_code (organization_id, id, code_hash, plan_id, plan_name, device_limit,"
-                    + " period_days, state, created_at, created_by_name, expires_at) VALUES (" + id
-                    + ", gen_random_uuid(), encode(sha256(gen_random_uuid()::text::bytea), 'hex'), gen_random_uuid(),"
-                    + " 'P', 10, 30, 'open', now(), 'O', now() + interval '30 days');"
-                    + " INSERT INTO app.invoice (organization_id, id, number, issued_at, plan_id, plan_name,"
-                    + " device_limit, period_days, periods, amount_uzs, state, issued_by_name, revision) VALUES (" + id
-                    + ", gen_random_uuid(), 'CG-20261226-' || upper(substr(md5(random()::text), 1, 6)), now(),"
-                    + " gen_random_uuid(), 'P', 10, 30, 1, 0, 'issued', 'O', 1);");
             // Unwanted software list (0037, APP-01).
             sql("INSERT INTO app.unwanted_software (organization_id, id, pattern, created_at, created_by_name)"
                     + " VALUES (" + id + ", gen_random_uuid(), 'Seed', now(), 'Seed');");
@@ -291,9 +263,6 @@ class TenantIsolationTest {
                 + " revision) VALUES (gen_random_uuid(), 'op@example.org', 'Op', 'active',"
                 + " chr(36) || 'argon2id' || chr(36) || 'v=19', now(), now(), 1);"
                 + " INSERT INTO app.job (name, next_start_at) VALUES ('tenant_check', now()) ON CONFLICT DO NOTHING;"
-                + " INSERT INTO app.subscription_plan (id, name, device_limit, period_days, price_uzs, archived,"
-                + " created_at, changed_at, changed_by_name, revision) VALUES (gen_random_uuid(), 'Seed plan', 10,"
-                + " 30, 0, false, now(), now(), 'Op', 1);"
                 + " INSERT INTO app.operator_setup_link (id, operator_id, token_hash, created_at, expires_at, state)"
                 + " SELECT gen_random_uuid(), id, repeat('b', 64), now(), now() + interval '1 hour', 'open'"
                 + " FROM app.operator_account;"

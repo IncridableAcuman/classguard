@@ -17,7 +17,6 @@ import { Textarea } from '../components/ui/textarea';
 import { PageHeader } from '../components/ui/page-header';
 import { useAuth } from '../auth/AuthContext';
 import { AuditCheckCard } from '../components/AuditChain';
-import { OrganizationFeaturesDialog } from './OrganizationFeaturesDialog';
 import { Table, TableBody, TableCell, TableHead, TableHeader, TableRow } from '../components/ui/table';
 
 const SIGN_IN_NAME = /^[a-z0-9-]{3,40}$/;
@@ -32,7 +31,6 @@ export function OrganizationsPage() {
   const cursor = cursors[cursors.length - 1];
   const list = useLoad((signal) => api.organizations(cursor, signal), [cursor]);
   const [changing, setChanging] = useState<ListedOrganization | null>(null);
-  const [features, setFeatures] = useState<ListedOrganization | null>(null);
   const items = list.data?.items ?? [];
   const { can } = useAuth();
 
@@ -73,10 +71,7 @@ export function OrganizationsPage() {
                   <TableCell><code>{o.signInName}</code></TableCell>
                   <TableCell>{o.deviceCount}</TableCell>
                   <TableCell><Badge variant={o.state === 'active' ? 'success' : 'warning'}>{o.state}</Badge></TableCell>
-                  <TableCell className="flex flex-wrap gap-2">
-                    <Button size="sm" variant="outline" onClick={() => setFeatures(o)} aria-label={`Features of ${o.name}`}>
-                      Features…
-                    </Button>
+                  <TableCell>
                     <Button size="sm" variant={o.state === 'active' ? 'destructive' : 'outline'} onClick={() => setChanging(o)}
                       aria-label={`${o.state === 'active' ? 'Suspend' : 'Reactivate'} ${o.name}`}>
                       {o.state === 'active' ? 'Suspend…' : 'Reactivate…'}
@@ -96,7 +91,6 @@ export function OrganizationsPage() {
         </Card>
       )}
       {changing && <StateDialog organization={changing} onClose={() => setChanging(null)} onDone={list.reload} />}
-      {features && <OrganizationFeaturesDialog organization={features} onClose={() => setFeatures(null)} />}
     </section>
   );
 }

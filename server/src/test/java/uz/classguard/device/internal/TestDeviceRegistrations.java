@@ -12,9 +12,4 @@ public final class TestDeviceRegistrations {
     public static DeviceRegistration real(AuditLog audit) {
         return new DeviceEnrollment(audit);
     }
-
-    /** With the subscription check of map section 17 (D-220). */
-    public static DeviceRegistration licensed(AuditLog audit, uz.classguard.organization.api.Licensing licensing) {
-        return new DeviceEnrollment(audit, licensing);
-    }
 }

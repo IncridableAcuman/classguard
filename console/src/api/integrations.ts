@@ -22,43 +22,9 @@ export interface CreatedApiToken extends ApiToken {
   value: string;
 }
 
-/** A schema of the OpenAPI description, as far as the console reads it. */
-export interface OpenApiSchema {
-  $ref?: string;
-  type?: string | string[];
-  format?: string;
-  enum?: unknown[];
-  items?: OpenApiSchema;
-  properties?: Record<string, OpenApiSchema>;
-  required?: string[];
-  description?: string;
-  oneOf?: OpenApiSchema[];
-  anyOf?: OpenApiSchema[];
-}
-
-/** Map 18.8 (D-234): what a route needs, added by the server from the route rules it enforces. */
-export interface RouteAccess {
-  access: 'open' | 'session' | 'permission' | 'device_key';
-  permission: string | null;
-  verification: boolean;
-  wholeOrganization: boolean;
-  apiToken: boolean;
-}
-
-export interface OpenApiOperation {
-  summary?: string;
-  description?: string;
-  tags?: string[];
-  parameters?: { $ref?: string; name?: string; in?: string; required?: boolean; description?: string; schema?: OpenApiSchema }[];
-  requestBody?: { $ref?: string; content?: Record<string, { schema?: OpenApiSchema }> };
-  responses?: Record<string, { $ref?: string; description?: string; content?: Record<string, { schema?: OpenApiSchema }> }>;
-  'x-classguard-access'?: RouteAccess;
-}
-
 export interface ApiDescription {
   info?: { title?: string; version?: string; description?: string };
-  paths?: Record<string, Record<string, OpenApiOperation>>;
-  components?: Record<string, unknown>;
+  paths?: Record<string, Record<string, { summary?: string; description?: string; tags?: string[] }>>;
 }
 
 export const integrations = {
