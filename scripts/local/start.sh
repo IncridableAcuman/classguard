@@ -73,8 +73,14 @@ password_encryption = scram-sha-256
 CONF
     cat > "$DIR/pg/pg_hba.conf" <<HBA
 local   all        postgres                                         trust
-hostssl classguard classguard_app,classguard_migration 127.0.0.1/32 scram-sha-256
+hostssl classguard classguard_app,classguard_migration,classguard_operator_setup 127.0.0.1/32 scram-sha-256
 HBA
+fi
+# D-246: clusters made before the operator setup command get its sign-in line.
+if ! grep -q classguard_operator_setup "$DIR/pg/pg_hba.conf"; then
+    sed -i 's/classguard_app,classguard_migration /classguard_app,classguard_migration,classguard_operator_setup /' \
+        "$DIR/pg/pg_hba.conf"
+    "$PG/pg_ctl" -D "$DIR/pg" reload >/dev/null 2>&1 || true
 fi
 "$PG/pg_ctl" -D "$DIR/pg" status >/dev/null 2>&1 || "$PG/pg_ctl" -D "$DIR/pg" -l "$DIR/pg.log" -w start >/dev/null
 PSQL=(psql -X -q -v ON_ERROR_STOP=1 -h "$DIR" -p "$PGPORT" -U postgres)
@@ -91,8 +97,9 @@ else
     # Roles added later (such as classguard_operator_setup, D-246) before the change files that need them.
     "${PSQL[@]}" -d classguard < "$ROOT/database/setup/roles.sql" >/dev/null
 fi
-for role in app migration; do
-    printf "ALTER ROLE classguard_%s PASSWORD '%s';\n" "$role" "$(cat "$S/$role-db")" | "${PSQL[@]}" -d classguard
+[ -s "$S/operator-setup-db" ] || head -c 24 /dev/urandom | base64 | tr -d '/+=\n' > "$S/operator-setup-db"
+for role in app migration operator-setup; do
+    printf "ALTER ROLE classguard_%s PASSWORD '%s';\n" "${role//-/_}" "$(cat "$S/$role-db")" | "${PSQL[@]}" -d classguard
 done
 java -jar "$DIST/classguard-insecure-test-migrate.jar" \
     --classguard.migration.url=jdbc:postgresql://127.0.0.1:$PGPORT/classguard \
@@ -141,6 +148,12 @@ cat <<INFO
            https://localhost:$PORT/sign-in?operator
            e-mail        $OPERATOR_EMAIL
            password      $(cat "$DIR/operator-password")
+  New operator (D-246, prints a one-time password):
+           java -jar $DIST/classguard-insecure-test-operator-setup.jar --action=create --email=<e-mail> --name=<name> \\
+             --classguard.operator-setup.url=jdbc:postgresql://127.0.0.1:$PGPORT/classguard \\
+             --classguard.operator-setup.username=classguard_operator_setup \\
+             --classguard.operator-setup.password-file=$S/operator-setup-db \\
+             --classguard.operator-setup.ca-certificate-file=$S/ca.crt
   Stop: Ctrl+C here, then scripts/local/stop.sh for the database.
   Agent: server $AGENT_NAME:$PORT, CA $S/ca.crt, rules key $S/rules-public.pem
 
