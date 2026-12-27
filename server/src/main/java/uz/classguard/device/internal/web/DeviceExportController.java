@@ -70,7 +70,7 @@ class DeviceExportController {
                     .orElseGet(() -> ResponseEntity.status(HttpStatus.FORBIDDEN)
                             .body(new ApiError("forbidden", "Not permitted.", null, RequestNumber.current())));
         } catch (DeviceExport.TooMany e) {
-            return ResponseEntity.status(422).body(new ApiError("export_too_large",
+            return ResponseEntity.unprocessableContent().body(new ApiError("export_too_large",
                     "More than " + DeviceExport.MAX_DEVICES + " devices match; narrow the filter.", null,
                     RequestNumber.current()));
         }

@@ -17,6 +17,8 @@ class DeviceTaskRoutes implements RouteRules {
         return List.of(
                 RouteRule.permission("GET", "/api/v1/devices/{id}/tasks", "device.read"),
                 RouteRule.verified("POST", "/api/v1/devices/{id}/tasks", "device.manage"),
+                // FR-INV-001 on request (D-239): SRS §6.3 asks for no fresh verification here.
+                RouteRule.permission("POST", "/api/v1/devices/{id}/inventory-request", "device.manage"),
                 RouteRule.verified("POST", "/api/v1/rooms/{id}/tasks", "device.manage"),
                 RouteRule.permission("POST", "/api/v1/device-tasks/{id}/cancel", "device.manage"),
                 RouteRule.enrollment("GET", "/agent/v1/tasks"),

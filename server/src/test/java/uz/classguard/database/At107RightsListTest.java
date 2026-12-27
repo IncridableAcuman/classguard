@@ -296,9 +296,10 @@ class At107RightsListTest {
                                 + "disk_used_max,memory_count,memory_total_bytes,memory_used_max,memory_used_sum,"
                                 + "net_received_bytes,net_sent_bytes,samples",
                         "app.device_inventory classguard_app UPDATE architecture,collected_at,confirmed_at,"
-                                + "disk_bytes,disk_free_bytes,host_name,manufacturer,memory_bytes,model,processor,"
-                                + "processor_cores,received_at,serial_number,software_count,system_build,"
-                                + "system_name,system_version,unknown",
+                                + "disk_bytes,disk_encryption,disk_free_bytes,firewall,host_name,manufacturer,"
+                                + "memory_bytes,model,processor,processor_cores,protection_at,protection_unknown,"
+                                + "received_at,screen_lock,serial_number,software_count,system_build,"
+                                + "system_name,system_version,unknown,updates_checked_at,updates_missing",
                         // Identity completion (0027): second factor, step, notices, networks.
                         "app.operator_recovery_code classguard_app UPDATE used_at",
                         "app.operator_second_factor classguard_app UPDATE confirmed_at,created_at,key_id,"

@@ -305,6 +305,7 @@ class RouteRulesTest {
             Map.entry("POST /agent/v1/tasks/{id}/result", "DEVICE_KEY"),
             Map.entry("GET /api/v1/devices/{id}/tasks", "device.read"),
             Map.entry("POST /api/v1/devices/{id}/tasks", "device.manage+V"),
+            Map.entry("POST /api/v1/devices/{id}/inventory-request", "device.manage"),
             Map.entry("POST /api/v1/rooms/{id}/tasks", "device.manage+V"),
             Map.entry("POST /api/v1/device-tasks/{id}/cancel", "device.manage"),
             Map.entry("PUT /agent/v1/metrics", "DEVICE_KEY"),

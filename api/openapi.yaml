@@ -254,7 +254,7 @@ paths:
                       required: [id, kind, command, expiresInSeconds]
                       properties:
                         id: {type: string, format: uuid}
-                        kind: {type: string, enum: [lock, restart, shutdown, sign_out, diagnose, command]}
+                        kind: {type: string, enum: [lock, restart, shutdown, sign_out, diagnose, command, inventory]}
                         command: {type: [string, 'null'], enum: [network_config, route_table, server_connection, disk_space, running_services, flush_dns, null]}
                         expiresInSeconds: {type: integer, minimum: 1}
                   serverTime: {type: string, format: date-time}
@@ -443,6 +443,23 @@ paths:
                       name: {type: string, minLength: 1, maxLength: 200}
                       version: {type: [string, 'null'], maxLength: 100}
                       publisher: {type: [string, 'null'], maxLength: 200}
+                protection:
+                  description: >-
+                    FR-INV-002, FR-INV-004 (D-239): disk encryption, firewall and screen lock on or off, the number of
+                    missing system updates with the device's time of the search. A part that could not be read is
+                    absent, optionally with a reason in unknown. Absent or null keeps the stored state.
+                  type: [object, 'null']
+                  additionalProperties: false
+                  properties:
+                    diskEncryption: {type: [string, 'null'], enum: ['on', 'off', null]}
+                    firewall: {type: [string, 'null'], enum: ['on', 'off', null]}
+                    screenLock: {type: [string, 'null'], enum: ['on', 'off', null]}
+                    updatesMissing: {type: [integer, 'null'], minimum: 0, maximum: 100000}
+                    updatesCheckedAt: {type: [string, 'null'], format: date-time, description: Required with updatesMissing; not after collectedAt.}
+                    unknown:
+                      type: [object, 'null']
+                      propertyNames: {enum: [diskEncryption, firewall, screenLock, updates]}
+                      additionalProperties: {type: string, minLength: 1, maxLength: 200}
       responses:
         '200':
           description: Stored or confirmed.
@@ -3632,6 +3649,35 @@ paths:
         '401': {$ref: '#/components/responses/Error'}
         '403': {$ref: '#/components/responses/Error'}
         '404': {$ref: '#/components/responses/Error'}
+        '503': {$ref: '#/components/responses/Error'}
+  /api/v1/devices/{id}/inventory-request:
+    post:
+      tags: [devices]
+      operationId: requestDeviceInventory
+      summary: Ask the agent for its inventory now (FR-INV-001, FR-AGENT-006, D-239)
+      description: >-
+        device.manage, no fresh verification (SRS §6.3). Creates a device task of kind inventory (15 minutes to
+        live); the agent reports within a few minutes while online. Only an active device that is not a suspected
+        copy: otherwise 409 device_not_active. Recorded as device.task_created.
+      security:
+        - userSession: []
+      parameters:
+        - {name: id, in: path, required: true, schema: {type: string, format: uuid}}
+      responses:
+        '201':
+          description: The task was created.
+          content:
+            application/json:
+              schema:
+                type: object
+                additionalProperties: false
+                required: [taskId]
+                properties:
+                  taskId: {type: string, format: uuid}
+        '401': {$ref: '#/components/responses/Error'}
+        '403': {$ref: '#/components/responses/Error'}
+        '404': {$ref: '#/components/responses/Error'}
+        '409': {$ref: '#/components/responses/Error'}
         '503': {$ref: '#/components/responses/Error'}
   /api/v1/devices/{id}/revoke:
     post:
@@ -7129,7 +7175,7 @@ components:
     DeviceInventory:
       type: object
       additionalProperties: false
-      required: [collectedAt, receivedAt, confirmedAt, hostName, manufacturer, model, serialNumber, processor, processorCores, memoryBytes, diskBytes, diskFreeBytes, systemName, systemVersion, systemBuild, architecture, unknown]
+      required: [collectedAt, receivedAt, confirmedAt, hostName, manufacturer, model, serialNumber, processor, processorCores, memoryBytes, diskBytes, diskFreeBytes, systemName, systemVersion, systemBuild, architecture, unknown, protection]
       properties:
         collectedAt: {type: string, format: date-time}
         receivedAt: {type: string, format: date-time}
@@ -7148,6 +7194,21 @@ components:
         systemBuild: {type: [string, 'null']}
         architecture: {type: [string, 'null']}
         unknown: {type: object, additionalProperties: {type: string}}
+        protection:
+          description: FR-INV-002, FR-INV-004 (D-239); null before the agent reported one. A null part is unknown.
+          oneOf:
+            - {type: 'null'}
+            - type: object
+              additionalProperties: false
+              required: [receivedAt, diskEncryption, firewall, screenLock, updatesMissing, updatesCheckedAt, unknown]
+              properties:
+                receivedAt: {type: string, format: date-time}
+                diskEncryption: {type: [string, 'null'], enum: ['on', 'off', null]}
+                firewall: {type: [string, 'null'], enum: ['on', 'off', null]}
+                screenLock: {type: [string, 'null'], enum: ['on', 'off', null]}
+                updatesMissing: {type: [integer, 'null']}
+                updatesCheckedAt: {type: [string, 'null'], format: date-time}
+                unknown: {type: object, additionalProperties: {type: string}}
     DeviceEvent:
       type: object
       additionalProperties: false
@@ -7733,7 +7794,7 @@ components:
       additionalProperties: false
       required: [kind]
       properties:
-        kind: {type: string, enum: [lock, restart, shutdown, sign_out, diagnose, command]}
+        kind: {type: string, enum: [lock, restart, shutdown, sign_out, diagnose, command, inventory]}
         command: {type: [string, 'null'], enum: [network_config, route_table, server_connection, disk_space, running_services, flush_dns, null]}
     DeviceTask:
       type: object
@@ -7743,7 +7804,7 @@ components:
         id: {type: string, format: uuid}
         deviceId: {type: string, format: uuid}
         batchId: {type: [string, 'null'], format: uuid}
-        kind: {type: string, enum: [lock, restart, shutdown, sign_out, diagnose, command]}
+        kind: {type: string, enum: [lock, restart, shutdown, sign_out, diagnose, command, inventory]}
         command: {type: [string, 'null']}
         state: {type: string, enum: [waiting, delivered, succeeded, failed, cancelled, expired]}
         createdAt: {type: string, format: date-time}

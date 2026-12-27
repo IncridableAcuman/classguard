@@ -39,7 +39,12 @@ class AgentInventoryController {
     record InventoryBody(String collectedAt, Boolean unchanged, String hostName, String manufacturer, String model,
             String serialNumber, String processor, Integer processorCores, Long memoryBytes, Long diskBytes,
             Long diskFreeBytes, String systemName, String systemVersion, String systemBuild, String architecture,
-            Map<String, String> unknown, List<ProgramBody> software) {
+            Map<String, String> unknown, List<ProgramBody> software, ProtectionBody protection) {
+    }
+
+    /** The protection state (FR-INV-002, FR-INV-004, D-239); any other field is refused as well. */
+    record ProtectionBody(String diskEncryption, String firewall, String screenLock, Integer updatesMissing,
+            String updatesCheckedAt, Map<String, String> unknown) {
     }
 
     /** One installed program (AC-07.2). */
@@ -72,7 +77,8 @@ class AgentInventoryController {
                 || body.serialNumber() != null || body.processor() != null || body.processorCores() != null
                 || body.memoryBytes() != null || body.diskBytes() != null || body.diskFreeBytes() != null
                 || body.systemName() != null || body.systemVersion() != null || body.systemBuild() != null
-                || body.architecture() != null || body.unknown() != null || body.software() != null;
+                || body.architecture() != null || body.unknown() != null || body.software() != null
+                || body.protection() != null;
         DeviceInventory.Facts facts = unchanged && !anyFact ? null : new DeviceInventory.Facts(body.hostName(),
                 body.manufacturer(), body.model(), body.serialNumber(), body.processor(), body.processorCores(),
                 body.memoryBytes(), body.diskBytes(), body.diskFreeBytes(), body.systemName(), body.systemVersion(),
@@ -80,8 +86,20 @@ class AgentInventoryController {
         List<DeviceInventory.Program> software = body.software() == null ? null : body.software().stream()
                 .map(p -> p == null ? null : new DeviceInventory.Program(p.name(), p.version(), p.publisher()))
                 .toList();
+        DeviceInventory.Protection protection = null;
+        if (body.protection() != null) {
+            ProtectionBody p = body.protection();
+            Instant checked;
+            try {
+                checked = p.updatesCheckedAt() == null ? null : Instant.parse(p.updatesCheckedAt());
+            } catch (DateTimeParseException e) {
+                return invalid("protection.updatesCheckedAt");
+            }
+            protection = new DeviceInventory.Protection(p.diskEncryption(), p.firewall(), p.screenLock(),
+                    p.updatesMissing(), checked, p.unknown());
+        }
         DeviceInventory.Outcome outcome = inventory.report(new DeviceInventory.Report(collected, unchanged, facts,
-                software),
+                software, protection),
                 request.getAttribute(DeviceKeys.CERTIFICATE_ATTRIBUTE));
         return switch (outcome) {
             case DeviceInventory.Outcome.Stored s -> ResponseEntity.ok().cacheControl(CacheControl.noStore())
@@ -168,6 +186,20 @@ class AgentInventoryController {
         m.put("systemBuild", f.systemBuild());
         m.put("architecture", f.architecture());
         m.put("unknown", f.unknown());
+        DeviceInventory.Protection p = s.protection();
+        if (p == null) {
+            m.put("protection", null);
+        } else {
+            Map<String, Object> protection = new LinkedHashMap<>();
+            protection.put("receivedAt", s.protectionAt().toString());
+            protection.put("diskEncryption", p.diskEncryption());
+            protection.put("firewall", p.firewall());
+            protection.put("screenLock", p.screenLock());
+            protection.put("updatesMissing", p.updatesMissing());
+            protection.put("updatesCheckedAt", p.updatesCheckedAt() == null ? null : p.updatesCheckedAt().toString());
+            protection.put("unknown", p.unknown());
+            m.put("protection", protection);
+        }
         return m;
     }
 

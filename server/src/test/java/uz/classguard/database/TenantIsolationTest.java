@@ -310,7 +310,13 @@ class TenantIsolationTest {
                 + " failure_key_hash, created_at, expires_at) SELECT gen_random_uuid(), repeat('e', 64), id, 'verify',"
                 + " email, repeat('f', 64), now(), now() + interval '5 minutes' FROM app.operator_account;"
                 + " INSERT INTO app.platform_audit_window (window_start, first_at, last_at) VALUES (to_timestamp(0),"
-                + " to_timestamp(0), to_timestamp(0));");
+                + " to_timestamp(0), to_timestamp(0));"
+                // 0045 (map 18): an inquiry from the public page; a platform table.
+                + " INSERT INTO app.inquiry (id, created_at, name, phone, language, state, revision) VALUES"
+                + " (gen_random_uuid(), now(), 'Seed', '+998 90 123 45 67', 'uz', 'new', 1);"
+                // 0050 (D-224): a feature the Platform Operator turned off for organization A.
+                + " INSERT INTO app.organization_feature_off (organization_id, feature, turned_off_at,"
+                + " turned_off_by_name) VALUES ('" + a.value() + "', 'reports', now(), 'Op');");
         for (String row : sql("""
                 SELECT n.nspname || '.' || c.relname || '|' || coalesce((SELECT a.attname FROM pg_attribute a
                          WHERE a.attrelid = c.oid AND a.attname = 'organization_id' AND NOT a.attisdropped), '')

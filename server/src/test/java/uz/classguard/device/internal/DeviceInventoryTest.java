@@ -126,4 +126,42 @@ class DeviceInventoryTest {
         assertThat(text.length()).isLessThanOrEqualTo(DeviceInventory.MAX_SUMMARY);
         assertThat(text).startsWith("Software changed: installed Program number 0 1.0;").matches(".* \\(\\+\\d+ more\\)\\.");
     }
+
+    private static String protection(DeviceInventory.Protection p) {
+        return field(new DeviceInventory.Report(NOW, false, facts("M", 4, 100L, 50L, null), null, p));
+    }
+
+    /** FR-INV-002, FR-INV-004 (D-239): only on, off or absent; a count with its time; a reason only when absent. */
+    @Test
+    void theProtectionPartIsChecked() {
+        Map<String, String> none = Map.of();
+        assertThat(protection(new DeviceInventory.Protection("on", "off", null, 2, NOW.minusSeconds(60),
+                Map.of("screenLock", "can be changed by the user")))).isEqualTo("valid");
+        assertThat(protection(new DeviceInventory.Protection("ON", null, null, null, null, none)))
+                .isEqualTo("protection.diskEncryption");
+        assertThat(protection(new DeviceInventory.Protection(null, "yes", null, null, null, none)))
+                .isEqualTo("protection.firewall");
+        assertThat(protection(new DeviceInventory.Protection(null, null, null, 2, null, none)))
+                .isEqualTo("protection.updatesMissing");
+        assertThat(protection(new DeviceInventory.Protection(null, null, null, -1, NOW, none)))
+                .isEqualTo("protection.updatesMissing");
+        assertThat(protection(new DeviceInventory.Protection(null, null, null, 1, NOW.plusSeconds(1), none)))
+                .isEqualTo("protection.updatesCheckedAt");
+        assertThat(protection(new DeviceInventory.Protection("on", null, null, null, null, Map.of("diskEncryption",
+                "x")))).isEqualTo("protection.unknown.diskEncryption");
+        assertThat(protection(new DeviceInventory.Protection(null, null, null, null, null, Map.of("bios", "x"))))
+                .isEqualTo("protection.unknown.field");
+        // "unchanged" carries no protection part.
+        assertThat(field(new DeviceInventory.Report(NOW, true, null, null,
+                new DeviceInventory.Protection(null, null, null, null, null, none)))).isEqualTo("unchanged");
+    }
+
+    @Test
+    void protectionChangesNameEachChangedPartOrNothing() {
+        DeviceInventory.Protection a = new DeviceInventory.Protection("on", "on", null, 3, NOW, Map.of());
+        assertThat(DeviceInventory.protectionChanges(a, a)).isNull();
+        assertThat(DeviceInventory.protectionChanges(a, new DeviceInventory.Protection("off", "on", "on", null,
+                null, Map.of()))).isEqualTo("Protection changed: disk encryption on → off, screen lock unknown → on,"
+                        + " missing updates 3 → unknown.");
+    }
 }

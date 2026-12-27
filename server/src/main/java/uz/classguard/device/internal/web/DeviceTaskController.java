@@ -31,6 +31,9 @@ import uz.classguard.platform.api.RequestNumber;
  * device; 409 {@code device_not_active}; 422 {@code invalid_value} for kind or command.</li>
  * <li>{@code POST /api/v1/rooms/{id}/tasks} {@code {kind}}: 201 with the tasks and the number of skipped devices; 409
  * {@code device_not_active} when no device of the room is active.</li>
+ * <li>{@code POST /api/v1/devices/{id}/inventory-request} (FR-INV-001, D-239; {@code device.manage} without a fresh
+ * verification, SRS §6.3): a task of kind {@code inventory}; 201 {@code {taskId}}, 404, 409 {@code device_not_active}.
+ * The agent reports within a few minutes while online; the inventory card then shows the new collection time.</li>
  * <li>{@code GET /api/v1/devices/{id}/tasks}: the last 50 tasks with results; {@code POST
  * /api/v1/device-tasks/{id}/cancel}: 200, 404, 409 {@code state_conflict} when it is no longer waiting.</li>
  * <li>{@code GET /agent/v1/tasks}, {@code POST /agent/v1/tasks/{id}/result} {@code {result, message?, output?}}: on the
@@ -66,6 +69,21 @@ class DeviceTaskController {
         }
         return created(tasks.forDevice(principal, device, body.kind(), body.command(), RequestNumber.current(),
                 request.getRemoteAddr()), false);
+    }
+
+    @PostMapping(path = "/api/v1/devices/{id}/inventory-request", produces = MediaType.APPLICATION_JSON_VALUE)
+    ResponseEntity<?> inventoryRequest(@PathVariable("id") String id,
+            @AuthenticationPrincipal ConsolePrincipal principal, HttpServletRequest request) {
+        UUID device = DeviceAnswers.uuid(id);
+        if (device == null) {
+            return DeviceAnswers.notFound();
+        }
+        DeviceTasks.Creation creation = tasks.forDevice(principal, device, "inventory", null,
+                RequestNumber.current(), request.getRemoteAddr());
+        if (creation instanceof DeviceTasks.Creation.Created c) {
+            return ResponseEntity.status(HttpStatus.CREATED).body(Map.of("taskId", c.tasks().get(0).id().toString()));
+        }
+        return created(creation, false);
     }
 
     @PostMapping(path = "/api/v1/rooms/{id}/tasks", consumes = MediaType.APPLICATION_JSON_VALUE,

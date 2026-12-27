@@ -253,4 +253,39 @@ class DeviceInventoryDatabaseTest {
         assertThat(sql("SELECT suspected_copy::text || '|' || (earlier_device_id IS NULL) FROM app.device"
                 + " WHERE id = '" + renewed + "';")).isEqualTo("false|true");
     }
+
+    /** FR-INV-002, FR-INV-004 (D-239): the protection part is stored, kept when absent, and changes go to history. */
+    @Test
+    void theProtectionStateIsStoredKeptWhenAbsentAndItsChangesGoToTheHistory() {
+        DeviceKeyMaterial.Key key = keys.p256();
+        UUID id = device(a, key, "active", false);
+        Instant at = Instant.now().minusSeconds(60).truncatedTo(java.time.temporal.ChronoUnit.SECONDS);
+        report(key, new DeviceInventory.Report(at, false, facts("X", 1), null));
+        assertThat(inventory.read(reader(a), id).orElseThrow().orElseThrow().protection()).isNull();
+
+        DeviceInventory.Protection first = new DeviceInventory.Protection("on", "on", null, 3, at.minusSeconds(30),
+                java.util.Map.of("screenLock", "can be changed by the user"));
+        report(key, new DeviceInventory.Report(at, false, facts("X", 1), null, first));
+        DeviceInventory.Stored stored = inventory.read(reader(a), id).orElseThrow().orElseThrow();
+        assertThat(stored.protection()).isEqualTo(first);
+        assertThat(stored.protectionAt()).isNotNull();
+
+        // Absent: the stored state stays and nothing is written.
+        report(key, new DeviceInventory.Report(Instant.now(), false, facts("X", 1), null));
+        assertThat(inventory.read(reader(a), id).orElseThrow().orElseThrow().protection()).isEqualTo(first);
+
+        report(key, new DeviceInventory.Report(Instant.now(), false, facts("X", 1), null,
+                new DeviceInventory.Protection("on", "off", null, 0, Instant.now().minusSeconds(5),
+                        java.util.Map.of())));
+        assertThat(events(id)).contains("protection_received:Protection state received: disk encryption on,"
+                + " firewall on, screen lock unknown, missing updates 3.")
+                .endsWith("protection_changed:Protection changed: firewall on → off, missing updates 3 → 0.");
+    }
+
+    /** FR-INV-001 on request (D-239): the database accepts a task of kind inventory. */
+    @Test
+    void theTaskKindInventoryIsAllowed() {
+        assertThat(sql("SELECT pg_get_constraintdef(oid) FROM pg_constraint WHERE conname = 'device_task_kind_check';"))
+                .contains("'inventory'::text", "'command'::text");
+    }
 }

@@ -28,7 +28,8 @@ import uz.classguard.platform.api.StorageSession;
  * <ul>
  * <li><b>Console</b>: a holder of {@code device.manage} with a fresh verification (route rule) creates a task for one
  * device it reaches (D-186) or for every device of a room it reaches. Kinds: {@code lock}, {@code restart},
- * {@code shutdown}, {@code sign_out}, {@code diagnose} and {@code command} with one name of {@link #CATALOG}; a room
+ * {@code shutdown}, {@code sign_out}, {@code diagnose}, {@code inventory} (D-239) and {@code command} with one name of
+ * {@link #CATALOG}; a room
  * takes only the first four. Only an {@code active} device that is not a suspected copy (FR-DEV-003) gets a task. One
  * audit record {@code device.task_created} per task, {@code device.task_cancelled} for a cancellation of a waiting
  * task. {@code device.read} lists the last tasks of a device with their results.</li>
@@ -43,7 +44,9 @@ import uz.classguard.platform.api.StorageSession;
 public class DeviceTasks {
 
     public static final Duration LIFETIME = Duration.ofMinutes(15);
-    public static final Set<String> KINDS = Set.of("lock", "restart", "shutdown", "sign_out", "diagnose", "command");
+    /** {@code inventory} (D-239): report the inventory at once (FR-INV-001 "on request"). */
+    public static final Set<String> KINDS = Set.of("lock", "restart", "shutdown", "sign_out", "diagnose", "command",
+            "inventory");
     public static final Set<String> ROOM_KINDS = Set.of("lock", "restart", "shutdown", "sign_out");
     /** D-201: the named, read-only commands the agent knows; never free text. */
     public static final List<String> CATALOG = List.of("network_config", "route_table", "server_connection",

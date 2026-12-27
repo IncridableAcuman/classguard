@@ -37,8 +37,14 @@ import uz.classguard.platform.api.StorageSession;
  * "software received", later installs, removals and version changes one "software changed" history entry.
  * {@code GET /api/v1/devices/{id}/software} lists it, optionally filtered by a name search.</li>
  * </ul>
- * <b>Not built:</b> basic health (FR-INV-002), missing updates (FR-INV-004) and the
- * on-request collection through a task (FR-AGENT-006); the agent reports after its start and every 24 hours.
+ * <li>Protection state (FR-INV-002, FR-INV-004, D-239): the optional {@code protection} part of a full report gives
+ * disk encryption, firewall and screen lock as {@code on} or {@code off} and the number of missing system updates with
+ * the device's time of the search; a part the agent could not read is absent, optionally with a reason in its own
+ * {@code unknown}. Absent, the stored state stays. A change of a stored state writes one "protection changed" history
+ * entry; the first part writes "protection state received".</li>
+ * <li>On request (FR-INV-001 main flow 1, FR-AGENT-006): a device task of kind {@code inventory}
+ * ({@code POST /api/v1/devices/{id}/inventory-request}) makes the agent report at once.</li>
+ * </ul>
  */
 public class DeviceInventory {
 
@@ -105,10 +111,38 @@ public class DeviceInventory {
     public record Program(String name, String version, String publisher) {
     }
 
-    /** One report: {@code unchanged} without facts, or the facts with the installed software when collected. */
-    public record Report(Instant collectedAt, boolean unchanged, Facts facts, List<Program> software) {
+    /** Parts of the protection state that may be named in its {@code unknown}. */
+    static final List<String> PROTECTION_PARTS = List.of("diskEncryption", "firewall", "screenLock", "updates");
+
+    /**
+     * The protection state of §7.3 (FR-INV-002, FR-INV-004): {@code on} or {@code off} per part, absent when unknown;
+     * {@code updatesMissing} with the device's time of the search; reasons for unknown parts.
+     */
+    public record Protection(String diskEncryption, String firewall, String screenLock, Integer updatesMissing,
+            Instant updatesCheckedAt, Map<String, String> unknown) {
+
+        String state(String part) {
+            return switch (part) {
+                case "diskEncryption" -> diskEncryption;
+                case "firewall" -> firewall;
+                case "screenLock" -> screenLock;
+                default -> throw new IllegalArgumentException(part);
+            };
+        }
+    }
+
+    /**
+     * One report: {@code unchanged} without facts, or the facts with the installed software and the protection
+     * state when collected.
+     */
+    public record Report(Instant collectedAt, boolean unchanged, Facts facts, List<Program> software,
+            Protection protection) {
+        public Report(Instant collectedAt, boolean unchanged, Facts facts, List<Program> software) {
+            this(collectedAt, unchanged, facts, software, null);
+        }
+
         public Report(Instant collectedAt, boolean unchanged, Facts facts) {
-            this(collectedAt, unchanged, facts, null);
+            this(collectedAt, unchanged, facts, null, null);
         }
     }
 
@@ -146,14 +180,20 @@ public class DeviceInventory {
         }
     }
 
-    /** What the console shows. */
-    public record Stored(Facts facts, Instant collectedAt, Instant receivedAt, Instant confirmedAt) {
+    /** What the console shows; {@code protection} and {@code protectionAt} are null before the first part. */
+    public record Stored(Facts facts, Instant collectedAt, Instant receivedAt, Instant confirmedAt,
+            Protection protection, Instant protectionAt) {
+        public Stored(Facts facts, Instant collectedAt, Instant receivedAt, Instant confirmedAt) {
+            this(facts, collectedAt, receivedAt, confirmedAt, null, null);
+        }
     }
 
     private static final JsonMapper JSON = JsonMapper.builder().build();
     private static final String COLUMNS = "collected_at, received_at, confirmed_at, host_name, manufacturer, model,"
             + " serial_number, processor, processor_cores, memory_bytes, disk_bytes, disk_free_bytes, system_name,"
-            + " system_version, system_build, architecture, unknown::text AS unknown, software_count";
+            + " system_version, system_build, architecture, unknown::text AS unknown, software_count, disk_encryption,"
+            + " firewall, screen_lock, updates_missing, updates_checked_at, protection_unknown::text AS"
+            + " protection_unknown, protection_at";
 
     private final Storage storage;
     private final AgentIdentity identity;
@@ -235,6 +275,7 @@ public class DeviceInventory {
             history(s, organization, device.device(), now, "inventory_received",
                     "First hardware and system inventory received.");
             software(s, organization, device.device(), now, false, report.software());
+            protection(s, organization, device.device(), now, null, report.protection());
         } else {
             changed = changes(facts(before.get()), f);
             List<Object> parameters = new ArrayList<>(List.of(collected, now, now));
@@ -252,8 +293,80 @@ public class DeviceInventory {
             }
             software(s, organization, device.device(), now, before.get().getLong("software_count") != null,
                     report.software());
+            protection(s, organization, device.device(), now, protectionOf(before.get()), report.protection());
         }
         return new Outcome.Stored(before.isEmpty(), changed);
+    }
+
+    /** Stores a reported protection state and writes the history entry of what changed. */
+    private static void protection(StorageSession s, OrganizationId organization, UUID device, Instant now,
+            Protection before, Protection after) {
+        if (after == null) {
+            return;
+        }
+        Instant checked = after.updatesCheckedAt() == null ? null
+                : after.updatesCheckedAt().isAfter(now) ? now : after.updatesCheckedAt();
+        s.update("UPDATE app.device_inventory SET disk_encryption = ?, firewall = ?, screen_lock = ?,"
+                + " updates_missing = ?, updates_checked_at = ?, protection_unknown = CAST(? AS jsonb),"
+                + " protection_at = ? WHERE device_id = ?", after.diskEncryption(), after.firewall(),
+                after.screenLock(), after.updatesMissing(), checked,
+                JSON.writeValueAsString(new TreeMap<>(after.unknown())), now, device);
+        if (before == null) {
+            history(s, organization, device, now, "protection_received", "Protection state received: "
+                    + protectionText(after) + ".");
+            return;
+        }
+        String changes = protectionChanges(before, after);
+        if (changes != null) {
+            history(s, organization, device, now, "protection_changed", changes);
+        }
+    }
+
+    private static final Map<String, String> PART_LABELS = Map.of("diskEncryption", "disk encryption",
+            "firewall", "firewall", "screenLock", "screen lock");
+
+    static String protectionText(Protection p) {
+        List<String> parts = new ArrayList<>();
+        for (String part : List.of("diskEncryption", "firewall", "screenLock")) {
+            parts.add(PART_LABELS.get(part) + " " + (p.state(part) == null ? "unknown" : p.state(part)));
+        }
+        parts.add("missing updates " + (p.updatesMissing() == null ? "unknown" : p.updatesMissing()));
+        return String.join(", ", parts);
+    }
+
+    /** "Protection changed: firewall on → off, ..." or {@code null} when no state and no update count changed. */
+    static String protectionChanges(Protection before, Protection after) {
+        List<String> changed = new ArrayList<>();
+        for (String part : List.of("diskEncryption", "firewall", "screenLock")) {
+            if (!Objects.equals(before.state(part), after.state(part))) {
+                changed.add(PART_LABELS.get(part) + " " + shownState(before.state(part)) + " → "
+                        + shownState(after.state(part)));
+            }
+        }
+        if (!Objects.equals(before.updatesMissing(), after.updatesMissing())) {
+            changed.add("missing updates " + shownCount(before.updatesMissing()) + " → "
+                    + shownCount(after.updatesMissing()));
+        }
+        return changed.isEmpty() ? null : "Protection changed: " + String.join(", ", changed) + ".";
+    }
+
+    private static String shownState(String state) {
+        return state == null ? "unknown" : state;
+    }
+
+    private static String shownCount(Integer count) {
+        return count == null ? "unknown" : count.toString();
+    }
+
+    @SuppressWarnings("unchecked")
+    private static Protection protectionOf(Row r) {
+        if (r.getInstant("protection_at") == null) {
+            return null;
+        }
+        Map<String, String> unknown = JSON.readValue(r.getString("protection_unknown"), TreeMap.class);
+        Integer missing = r.getLong("updates_missing") == null ? null : r.getLong("updates_missing").intValue();
+        return new Protection(r.getString("disk_encryption"), r.getString("firewall"), r.getString("screen_lock"),
+                missing, r.getInstant("updates_checked_at"), Map.copyOf(unknown));
     }
 
     /** Replaces the stored software list with a reported one and writes the history entry. */
@@ -396,7 +509,7 @@ public class DeviceInventory {
             }
             return Optional.of(s.queryOne("SELECT " + COLUMNS + " FROM app.device_inventory WHERE device_id = ?",
                     device).map(r -> new Stored(facts(r), r.getInstant("collected_at"), r.getInstant("received_at"),
-                    r.getInstant("confirmed_at"))));
+                    r.getInstant("confirmed_at"), protectionOf(r), r.getInstant("protection_at"))));
         });
     }
 
@@ -440,7 +553,7 @@ public class DeviceInventory {
             throw new DeviceRegistration.InvalidFact("collectedAt");
         }
         if (r.unchanged()) {
-            if (r.facts() != null || r.software() != null) {
+            if (r.facts() != null || r.software() != null || r.protection() != null) {
                 throw new DeviceRegistration.InvalidFact("unchanged");
             }
             return r;
@@ -491,7 +604,46 @@ public class DeviceInventory {
                 throw new DeviceRegistration.InvalidFact("unknown." + field);
             }
         }
-        return new Report(r.collectedAt(), false, normalized, programs(r.software()));
+        return new Report(r.collectedAt(), false, normalized, programs(r.software()), protection(r.protection(),
+                r.collectedAt()));
+    }
+
+    /**
+     * Checks a protection part: each state {@code on}, {@code off} or absent; a missing-update count from 0 to 100,000
+     * only with the time of its search, which is not after the collection time; a reason only for an absent part.
+     */
+    static Protection protection(Protection p, Instant collectedAt) {
+        if (p == null) {
+            return null;
+        }
+        for (String part : List.of("diskEncryption", "firewall", "screenLock")) {
+            String state = p.state(part);
+            if (state != null && !state.equals("on") && !state.equals("off")) {
+                throw new DeviceRegistration.InvalidFact("protection." + part);
+            }
+        }
+        if (p.updatesMissing() != null && (p.updatesMissing() < 0 || p.updatesMissing() > 100_000
+                || p.updatesCheckedAt() == null)) {
+            throw new DeviceRegistration.InvalidFact("protection.updatesMissing");
+        }
+        if (p.updatesCheckedAt() != null && (p.updatesMissing() == null
+                || p.updatesCheckedAt().isAfter(collectedAt))) {
+            throw new DeviceRegistration.InvalidFact("protection.updatesCheckedAt");
+        }
+        Map<String, String> unknown = new TreeMap<>();
+        Map<String, String> given = p.unknown() == null ? Map.of() : p.unknown();
+        for (Map.Entry<String, String> e : given.entrySet()) {
+            String reason = e.getValue() == null ? "" : e.getValue().strip();
+            boolean part = PROTECTION_PARTS.contains(e.getKey());
+            boolean absent = part && (e.getKey().equals("updates") ? p.updatesMissing() == null
+                    : p.state(e.getKey()) == null);
+            if (!part || !absent || reason.isEmpty() || reason.length() > MAX_REASON || control(reason)) {
+                throw new DeviceRegistration.InvalidFact("protection.unknown." + (part ? e.getKey() : "field"));
+            }
+            unknown.put(e.getKey(), reason);
+        }
+        return new Protection(p.diskEncryption(), p.firewall(), p.screenLock(), p.updatesMissing(),
+                p.updatesCheckedAt(), Map.copyOf(unknown));
     }
 
     /**
