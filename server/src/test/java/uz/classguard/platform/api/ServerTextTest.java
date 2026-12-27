@@ -17,10 +17,13 @@ import org.junit.jupiter.api.Test;
 /** D-236 (map 20.16): every text the server writes for people has an Uzbek and a Russian translation. */
 class ServerTextTest {
 
-    private static final Pattern CALL = Pattern.compile("ServerText\\.of\\(");
+    private static final Pattern CALL = Pattern.compile("ServerText\\.(of|key)\\(");
     private static final Pattern LITERAL = Pattern.compile("\\s*\"((?:[^\"\\\\]|\\\\.)*)\"\\s*(\\+)?");
 
-    /** The literal texts given to ServerText.of(language, "..." + "..."), joined as the compiler joins them. */
+    /**
+     * The literal texts given to ServerText.of(language, "..." + "...") and ServerText.key("..." + "..."), joined as
+     * the compiler joins them.
+     */
     static List<String> usedTexts() throws IOException {
         List<String> found = new ArrayList<>();
         try (Stream<Path> files = Files.walk(Path.of("src/main/java"))) {
@@ -28,9 +31,10 @@ class ServerTextTest {
                 String source = Files.readString(file);
                 Matcher call = CALL.matcher(source);
                 while (call.find()) {
-                    int i = call.end();
+                    boolean key = "key".equals(call.group(1));
+                    int i = key ? call.end() - 1 : call.end();
                     int depth = 0;
-                    while (i < source.length() && !(depth == 0 && source.charAt(i) == ',')) {
+                    while (!key && i < source.length() && !(depth == 0 && source.charAt(i) == ',')) {
                         char c = source.charAt(i);
                         depth += c == '(' ? 1 : c == ')' ? -1 : 0;
                         if (depth < 0) {
@@ -69,7 +73,9 @@ class ServerTextTest {
     void everyTextHasUzbekAndRussian() throws IOException {
         List<String> used = usedTexts();
         assertThat(used).contains("ClassGuard: test e-mail", "the system disk is almost full",
-                "Nobody acknowledged these alerts for {minutes} minutes:");
+                "Nobody acknowledged these alerts for {minutes} minutes:", "Devices", "generated {time}",
+                "Every computer with its state, connection, room, hardware, free disk space and open alerts.",
+                "Failed and unusual sign-ins, refused access, suspected copies, revoked devices and account resets.");
         TreeSet<String> missing = new TreeSet<>();
         for (String text : used) {
             if (!ServerText.translated(text)) {

@@ -16,8 +16,10 @@ public interface ReportSource {
     /** Stable identifier, lower case words joined by hyphens, for example {@code devices}. */
     String id();
 
+    /** The English title; audit records store it, and people see it through {@code ServerText.of}. */
     String title();
 
+    /** The English description, translated like the title. */
     String description();
 
     /** The permission a reader needs. */
@@ -26,8 +28,12 @@ public interface ReportSource {
     /** Whether the report covers a period ({@code from} to {@code to}); otherwise it shows the state now. */
     boolean periodic();
 
-    /** Builds the report for the reader; {@code from} and {@code to} are null for a report of the state now. */
-    List<Section> build(ConsolePrincipal reader, Instant from, Instant to);
+    /**
+     * Builds the report for the reader; {@code from} and {@code to} are null for a report of the state now. Section
+     * titles, column names and fixed cell texts are written in {@code language} (D-236: {@code uz}, {@code ru} or
+     * {@code en}); data such as names, versions and times stays as it is.
+     */
+    List<Section> build(ConsolePrincipal reader, Instant from, Instant to, String language);
 
     /** One table of a report: its title, column names and rows of display texts ({@code null} for no value). */
     record Section(String title, List<String> columns, List<List<String>> rows) {

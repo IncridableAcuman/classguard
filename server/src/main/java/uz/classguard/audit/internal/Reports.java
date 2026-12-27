@@ -67,8 +67,9 @@ public class Reports implements AutoCloseable {
 
     private static final Logger LOG = LoggerFactory.getLogger(Reports.class);
 
+    /** A built report; {@code language} is the organization's language it is written in (D-236). */
     public record Built(ReportSource source, Instant from, Instant to, Instant generatedAt,
-            List<ReportSource.Section> sections) {
+            List<ReportSource.Section> sections, String language) {
         public int rows() {
             return sections.stream().mapToInt(s -> s.rows().size()).sum();
         }
@@ -197,6 +198,15 @@ public class Reports implements AutoCloseable {
         return sources.stream().filter(s -> may(reader, s)).toList();
     }
 
+    /** The language of the reader's organization (D-236); Uzbek for a reader without one. */
+    public String language(ConsolePrincipal reader) {
+        return reader == null || reader.organization() == null ? "uz" : language(reader.organization());
+    }
+
+    private String language(OrganizationId organization) {
+        return storage.inOrganization(organization, Access.READ_ONLY, s -> ServerText.language(s, organization));
+    }
+
     public Optional<ReportSource> source(String id) {
         return sources.stream().filter(s -> s.id().equals(id)).findFirst();
     }
@@ -225,14 +235,21 @@ public class Reports implements AutoCloseable {
                 throw new InvalidPeriod("from");
             }
         }
-        return Optional.of(new Built(s, f, t, now, s.build(reader, f, t)));
+        String language = language(reader);
+        return Optional.of(new Built(s, f, t, now, s.build(reader, f, t, language), language));
     }
 
-    /** The report as CSV (UTF-8 with a byte order mark): a title line, then each section with its columns. */
+    /**
+     * The report as CSV (UTF-8 with a byte order mark): a title line, then each section with its columns, in the
+     * report's language.
+     */
     public static String csv(Built b) {
+        String language = b.language();
         StringBuilder csv = new StringBuilder("\uFEFF");
-        csv.append(Csv.row(b.source().title(), "generated " + b.generatedAt(),
-                b.from() == null ? "state now" : "from " + b.from() + " to " + b.to()));
+        csv.append(Csv.row(ServerText.of(language, b.source().title()),
+                ServerText.of(language, "generated {time}", Map.of("time", b.generatedAt())),
+                b.from() == null ? ServerText.of(language, "state now")
+                        : ServerText.of(language, "from {from} to {to}", Map.of("from", b.from(), "to", b.to()))));
         for (ReportSource.Section section : b.sections()) {
             csv.append("\r\n").append(Csv.row(section.title()));
             csv.append(Csv.row(section.columns().toArray(String[]::new)));
@@ -595,6 +612,7 @@ public class Reports implements AutoCloseable {
                     + " WHERE next_run_at <= now() ORDER BY next_run_at, id");
         });
         int stored = 0;
+        String language = due.isEmpty() ? null : language(organization);
         for (Row r : due) {
             Optional<ReportSource> source = source(r.getString("report_id"));
             UUID schedule = r.getUuid("id");
@@ -609,10 +627,11 @@ public class Reports implements AutoCloseable {
                     now.plusSeconds(600), now, AccessScope.ORGANIZATION);
             Instant from = source.get().periodic() ? now.minus(r.getLong("period_days"), ChronoUnit.DAYS) : null;
             Built b = new Built(source.get(), from, source.get().periodic() ? now : null, now,
-                    source.get().build(runner, from, source.get().periodic() ? now : null));
+                    source.get().build(runner, from, source.get().periodic() ? now : null, language), language);
             String content = csv(b);
             if (content.length() > MAX_CONTENT) {
-                content = content.substring(0, MAX_CONTENT - 60) + "\r\n\"(cut: the report is larger than stored)\"\r\n";
+                content = content.substring(0, MAX_CONTENT - 60) + "\r\n\""
+                        + ServerText.of(language, "(cut: the report is larger than stored)") + "\"\r\n";
             }
             String text = content;
             UUID run = UUID.randomUUID();

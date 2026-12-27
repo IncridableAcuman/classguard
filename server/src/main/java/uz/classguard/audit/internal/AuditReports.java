@@ -9,6 +9,7 @@ import uz.classguard.platform.api.Access;
 import uz.classguard.platform.api.ConsoleAuthentication.ConsolePrincipal;
 import uz.classguard.platform.api.ReportSource;
 import uz.classguard.platform.api.Row;
+import uz.classguard.platform.api.ServerText;
 import uz.classguard.platform.api.Storage;
 
 /**
@@ -65,16 +66,17 @@ final class AuditReports {
 
         @Override
         public String title() {
-            return "User activity";
+            return ServerText.key("User activity");
         }
 
         @Override
         public String description() {
-            return "Sign-ins, changes and refused actions of each console user in the period, from the audit log.";
+            return ServerText.key("Sign-ins, changes and refused actions of each console user in the period, from the"
+                    + " audit log.");
         }
 
         @Override
-        public List<Section> build(ConsolePrincipal reader, Instant from, Instant to) {
+        public List<Section> build(ConsolePrincipal reader, Instant from, Instant to, String language) {
             check(reader, from, to);
             return storage.inOrganization(reader.organization(), Access.READ_WRITE, s -> {
                 reading.recordRead(s, reader);
@@ -99,9 +101,12 @@ final class AuditReports {
                         + " LIMIT 100", from, to)) {
                     actions.add(List.of(r.getString("action"), r.getLong("n").toString()));
                 }
-                return List.of(new Section("Console users", List.of("User", "Sign-ins", "Changes",
-                        "Refused or failed", "Last activity"), users),
-                        new Section("Actions", List.of("Action", "Records"), actions));
+                return List.of(new Section(ServerText.of(language, "Console users"), List.of(
+                        ServerText.of(language, "User"), ServerText.of(language, "Sign-ins"),
+                        ServerText.of(language, "Changes"), ServerText.of(language, "Refused or failed"),
+                        ServerText.of(language, "Last activity")), users),
+                        new Section(ServerText.of(language, "Actions"), List.of(ServerText.of(language, "Action"),
+                                ServerText.of(language, "Records")), actions));
             });
         }
     }
@@ -119,16 +124,17 @@ final class AuditReports {
 
         @Override
         public String title() {
-            return "Security";
+            return ServerText.key("Security");
         }
 
         @Override
         public String description() {
-            return "Failed and unusual sign-ins, refused access, suspected copies, revoked devices and account resets.";
+            return ServerText.key("Failed and unusual sign-ins, refused access, suspected copies, revoked devices and"
+                    + " account resets.");
         }
 
         @Override
-        public List<Section> build(ConsolePrincipal reader, Instant from, Instant to) {
+        public List<Section> build(ConsolePrincipal reader, Instant from, Instant to, String language) {
             check(reader, from, to);
             List<String> actions = AuditReading.SECURITY_ACTIONS;
             String in = String.join(", ", Collections.nCopies(actions.size(), "?"));
@@ -156,9 +162,12 @@ final class AuditReports {
                                     : r.getString("target_name"),
                             r.getString("network_address")));
                 }
-                return List.of(new Section("Summary", List.of("Event", "Records"), summary),
-                        new Section("Events", List.of("Time", "Event", "Result", "Who", "Target", "Address"),
-                                events));
+                return List.of(new Section(ServerText.of(language, "Summary"), List.of(
+                        ServerText.of(language, "Event"), ServerText.of(language, "Records")), summary),
+                        new Section(ServerText.of(language, "Events"), List.of(ServerText.of(language, "Time"),
+                                ServerText.of(language, "Event"), ServerText.of(language, "Result"),
+                                ServerText.of(language, "Who"), ServerText.of(language, "Target"),
+                                ServerText.of(language, "Address")), events));
             });
         }
     }

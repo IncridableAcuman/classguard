@@ -53,6 +53,9 @@ class ReportsDatabaseTest {
         reports = new Reports(storage, audit, () -> false, sources, Clock.systemUTC());
         a = organization("report-a");
         b = organization("report-b");
+        // The assertions below read the English texts (D-236: a new organization writes in Uzbek).
+        language(a, "en");
+        language(b, "en");
     }
 
     @AfterAll
@@ -70,6 +73,10 @@ class ReportsDatabaseTest {
 
     private static String sql(String query) {
         return database.admin("classguard", query);
+    }
+
+    private static void language(OrganizationId org, String language) {
+        sql("UPDATE app.organization SET language = '" + language + "' WHERE id = '" + org.value() + "';");
     }
 
     private static UUID device(OrganizationId org, String name) {
@@ -191,6 +198,44 @@ class ReportsDatabaseTest {
         assertThat(audited(c, "report.schedule_removed")).isEqualTo("1");
         // The run stays after its schedule is removed.
         assertThat(reports.runs(admin)).hasSize(1).first().extracting(Reports.Run::scheduleId).isNull();
+    }
+
+    @Test
+    void reportsAndStoredRunsFollowTheOrganizationLanguage() {
+        OrganizationId r = organization("report-ru");
+        device(r, "Lab-PC-11");
+        UUID me = owner(r);
+        ConsolePrincipal admin = user(r, me, AccessScope.ORGANIZATION, "device.read", "data.export");
+
+        language(r, "ru");
+        assertThat(reports.language(admin)).isEqualTo("ru");
+        Reports.Built devices = reports.build(admin, "devices", null, null).orElseThrow();
+        assertThat(devices.language()).isEqualTo("ru");
+        assertThat(devices.sections().get(0).title()).isEqualTo("Устройства");
+        assertThat(devices.sections().get(0).columns()).startsWith("Название", "Операционная система", "Состояние",
+                "Подключение");
+        assertThat(devices.sections().get(0).rows().get(0)).startsWith("Lab-PC-11", "windows", "активен", "в сети");
+        Reports.Built overview = reports.build(admin, "organization", null, null).orElseThrow();
+        assertThat(overview.sections()).extracting(ReportSource.Section::title)
+                .containsExactly("Компьютеры", "Операционные системы", "Структура", "Открытые оповещения");
+        assertThat(overview.sections().get(0).rows().get(0)).containsExactly("Все компьютеры", "1");
+        assertThat(Reports.csv(devices)).startsWith("\uFEFFУстройства,построен " + devices.generatedAt()
+                + ",текущее состояние\r\n");
+
+        reports.createSchedule(admin, "devices", "daily", null, "r", "192.0.2.1");
+        assertThat(reports.runDue(r)).isEqualTo(1);
+        Reports.Run run = reports.runs(admin).get(0);
+        assertThat(reports.runContent(admin, run.id(), "r", "192.0.2.1")).hasValueSatisfying(text -> assertThat(text)
+                .startsWith("\uFEFFУстройства,построен ").contains(",текущее состояние\r\n", "Название,"));
+
+        language(r, "en");
+        Reports.Built english = reports.build(admin, "devices", null, null).orElseThrow();
+        assertThat(english.sections().get(0).title()).isEqualTo("Devices");
+        assertThat(english.sections().get(0).columns()).startsWith("Name", "Operating system", "State",
+                "Connection");
+        assertThat(english.sections().get(0).rows().get(0)).startsWith("Lab-PC-11", "windows", "active", "online");
+        assertThat(Reports.csv(english)).startsWith("\uFEFFDevices,generated " + english.generatedAt()
+                + ",state now\r\n");
     }
 
     @Test

@@ -8,6 +8,7 @@ import uz.classguard.platform.api.Access;
 import uz.classguard.platform.api.ConsoleAuthentication.ConsolePrincipal;
 import uz.classguard.platform.api.ReportSource;
 import uz.classguard.platform.api.Row;
+import uz.classguard.platform.api.ServerText;
 import uz.classguard.platform.api.Storage;
 import uz.classguard.platform.api.StorageSession;
 
@@ -46,18 +47,18 @@ public final class DeviceReports {
         }
 
         @Override
-        public List<Section> build(ConsolePrincipal reader, Instant from, Instant to) {
+        public List<Section> build(ConsolePrincipal reader, Instant from, Instant to, String language) {
             if (reader == null || reader.organization() == null || !reader.permissions().contains(permission())) {
                 throw new IllegalStateException("device reports: not a user with " + permission());
             }
             return storage.inOrganization(reader.organization(), Access.READ_ONLY, s -> {
                 String reach = DeviceScope.limited(reader) ? DeviceScope.IN_REACH : "";
                 Object[] parameters = reach.isEmpty() ? new Object[0] : new Object[] {reader.actor()};
-                return sections(s, reach, parameters);
+                return sections(s, reach, parameters, language);
             });
         }
 
-        abstract List<Section> sections(StorageSession s, String reach, Object[] parameters);
+        abstract List<Section> sections(StorageSession s, String reach, Object[] parameters, String language);
     }
 
     /** 15.1: every reached device with its state, place, inventory and open alerts. */
@@ -73,16 +74,17 @@ public final class DeviceReports {
 
         @Override
         public String title() {
-            return "Devices";
+            return ServerText.key("Devices");
         }
 
         @Override
         public String description() {
-            return "Every computer with its state, connection, room, hardware, free disk space and open alerts.";
+            return ServerText.key("Every computer with its state, connection, room, hardware, free disk space and open"
+                    + " alerts.");
         }
 
         @Override
-        List<Section> sections(StorageSession s, String reach, Object[] parameters) {
+        List<Section> sections(StorageSession s, String reach, Object[] parameters, String language) {
             List<List<String>> rows = new ArrayList<>();
             for (Row r : s.query("SELECT d.name, d.os, d.state, d.last_seen_at, d.agent_version, d.suspected_copy,"
                     + " (d.last_seen_at IS NOT NULL AND d.last_seen_at > now() - interval '90 seconds') AS online,"
@@ -101,20 +103,27 @@ public final class DeviceReports {
                 String system = r.getString("system_name") == null ? null
                         : r.getString("system_name") + (r.getString("system_version") == null ? ""
                                 : " " + r.getString("system_version"));
-                rows.add(Arrays.asList(r.getString("name"), r.getString("os"), r.getString("state"),
-                        r.getInstant("last_seen_at") == null ? "never connected"
-                                : Boolean.TRUE.equals(r.getBoolean("online")) ? "online" : "offline",
+                rows.add(Arrays.asList(r.getString("name"), r.getString("os"), state(r.getString("state"), language),
+                        r.getInstant("last_seen_at") == null ? ServerText.of(language, "never connected")
+                                : Boolean.TRUE.equals(r.getBoolean("online")) ? ServerText.of(language, "online")
+                                        : ServerText.of(language, "offline"),
                         text(r.getInstant("last_seen_at")), r.getString("branch"), r.getString("room"),
                         r.getString("agent_version"), r.getString("manufacturer"), r.getString("model"),
                         r.getString("serial_number"), system,
                         disk == null || free == null || disk == 0 ? null : Long.toString(Math.round(free * 100.0 / disk)),
                         r.getLong("software_count") == null ? null : r.getLong("software_count").toString(),
-                        r.getLong("alerts").toString(), Boolean.TRUE.equals(r.getBoolean("suspected_copy")) ? "yes"
-                                : "no"));
+                        r.getLong("alerts").toString(), Boolean.TRUE.equals(r.getBoolean("suspected_copy"))
+                                ? ServerText.of(language, "yes") : ServerText.of(language, "no")));
             }
-            return List.of(new Section("Devices", List.of("Name", "Operating system", "State", "Connection",
-                    "Last seen", "Branch", "Room", "Agent version", "Manufacturer", "Model", "Serial number", "System",
-                    "Free disk %", "Programs", "Open alerts", "Suspected copy"), rows));
+            return List.of(new Section(ServerText.of(language, "Devices"), List.of(ServerText.of(language, "Name"),
+                    ServerText.of(language, "Operating system"), ServerText.of(language, "State"),
+                    ServerText.of(language, "Connection"), ServerText.of(language, "Last seen"),
+                    ServerText.of(language, "Branch"), ServerText.of(language, "Room"),
+                    ServerText.of(language, "Agent version"), ServerText.of(language, "Manufacturer"),
+                    ServerText.of(language, "Model"), ServerText.of(language, "Serial number"),
+                    ServerText.of(language, "System"), ServerText.of(language, "Free disk %"),
+                    ServerText.of(language, "Programs"), ServerText.of(language, "Open alerts"),
+                    ServerText.of(language, "Suspected copy")), rows));
         }
     }
 
@@ -131,16 +140,16 @@ public final class DeviceReports {
 
         @Override
         public String title() {
-            return "Organization overview";
+            return ServerText.key("Organization overview");
         }
 
         @Override
         public String description() {
-            return "Computers by state, connection and system, the structure, and open alerts by kind.";
+            return ServerText.key("Computers by state, connection and system, the structure, and open alerts by kind.");
         }
 
         @Override
-        List<Section> sections(StorageSession s, String reach, Object[] parameters) {
+        List<Section> sections(StorageSession s, String reach, Object[] parameters, String language) {
             List<List<String>> computers = new ArrayList<>();
             Row c = s.queryOne("SELECT count(*) AS total,"
                     + " count(*) FILTER (WHERE d.state = 'active') AS active,"
@@ -153,9 +162,13 @@ public final class DeviceReports {
                     + " AS offline,"
                     + " count(*) FILTER (WHERE d.suspected_copy) AS copies FROM app.device d WHERE true" + reach,
                     parameters).orElseThrow();
-            for (String[] m : new String[][] {{"All computers", "total"}, {"Active", "active"},
-                {"Waiting for approval", "pending"}, {"Revoked", "revoked"}, {"Retired", "retired"},
-                {"Active and online", "online"}, {"Active and offline", "offline"}, {"Suspected copies", "copies"}}) {
+            for (String[] m : new String[][] {{ServerText.of(language, "All computers"), "total"},
+                {ServerText.of(language, "Active"), "active"},
+                {ServerText.of(language, "Waiting for approval"), "pending"},
+                {ServerText.of(language, "Revoked"), "revoked"}, {ServerText.of(language, "Retired"), "retired"},
+                {ServerText.of(language, "Active and online"), "online"},
+                {ServerText.of(language, "Active and offline"), "offline"},
+                {ServerText.of(language, "Suspected copies"), "copies"}}) {
                 computers.add(List.of(m[0], c.getLong(m[1]).toString()));
             }
             List<List<String>> systems = new ArrayList<>();
@@ -164,8 +177,9 @@ public final class DeviceReports {
                 systems.add(List.of(r.getString("os"), r.getLong("n").toString()));
             }
             List<List<String>> structure = new ArrayList<>();
-            for (String[] t : new String[][] {{"Branches", "app.branch"}, {"Rooms", "app.room"},
-                {"Static groups", "app.device_group"}}) {
+            for (String[] t : new String[][] {{ServerText.of(language, "Branches"), "app.branch"},
+                {ServerText.of(language, "Rooms"), "app.room"},
+                {ServerText.of(language, "Static groups"), "app.device_group"}}) {
                 structure.add(List.of(t[0], s.queryOne("SELECT count(*) AS n FROM " + t[1]).orElseThrow()
                         .getLong("n").toString()));
             }
@@ -173,12 +187,17 @@ public final class DeviceReports {
             for (Row r : s.query("SELECT a.kind, count(*) AS n FROM app.device_alert a JOIN app.device d"
                     + " ON d.organization_id = a.organization_id AND d.id = a.device_id WHERE a.closed_at IS NULL"
                     + reach + " GROUP BY a.kind ORDER BY a.kind", parameters)) {
-                alerts.add(List.of(DeviceAlerts.label(r.getString("kind")), r.getLong("n").toString()));
+                alerts.add(List.of(DeviceAlerts.label(r.getString("kind"), language), r.getLong("n").toString()));
             }
-            return List.of(new Section("Computers", List.of("Measure", "Computers"), computers),
-                    new Section("Operating systems", List.of("System", "Computers"), systems),
-                    new Section("Structure", List.of("Part", "Number"), structure),
-                    new Section("Open alerts", List.of("Alert", "Computers"), alerts));
+            String computersColumn = ServerText.of(language, "Computers");
+            return List.of(new Section(ServerText.of(language, "Computers"),
+                    List.of(ServerText.of(language, "Measure"), computersColumn), computers),
+                    new Section(ServerText.of(language, "Operating systems"),
+                            List.of(ServerText.of(language, "System"), computersColumn), systems),
+                    new Section(ServerText.of(language, "Structure"),
+                            List.of(ServerText.of(language, "Part"), ServerText.of(language, "Number")), structure),
+                    new Section(ServerText.of(language, "Open alerts"),
+                            List.of(ServerText.of(language, "Alert"), computersColumn), alerts));
         }
     }
 
@@ -195,16 +214,17 @@ public final class DeviceReports {
 
         @Override
         public String title() {
-            return "Applications";
+            return ServerText.key("Applications");
         }
 
         @Override
         public String description() {
-            return "Installed programs by number of computers, their versions, and unwanted software found.";
+            return ServerText.key("Installed programs by number of computers, their versions, and unwanted software"
+                    + " found.");
         }
 
         @Override
-        List<Section> sections(StorageSession s, String reach, Object[] parameters) {
+        List<Section> sections(StorageSession s, String reach, Object[] parameters, String language) {
             List<List<String>> programs = new ArrayList<>();
             for (Row r : s.query("SELECT w.name, count(DISTINCT w.device_id) AS computers,"
                     + " string_agg(DISTINCT nullif(w.version, ''), ', ') AS versions FROM app.device_software w"
@@ -229,13 +249,29 @@ public final class DeviceReports {
                     + " count(*) AS total FROM app.device d LEFT JOIN app.device_inventory i"
                     + " ON i.organization_id = d.organization_id AND i.device_id = d.id WHERE d.state = 'active'"
                     + reach, parameters).orElseThrow();
-            return List.of(new Section("Coverage", List.of("Measure", "Computers"), List.of(
-                    List.of("Active computers", c.getLong("total").toString()),
-                    List.of("With a program list", c.getLong("listed").toString()))),
-                    new Section("Programs", List.of("Program", "Computers", "Versions"), programs),
-                    new Section("Unwanted software found", List.of("Listed name", "Computer", "Program", "Version"),
+            String computersColumn = ServerText.of(language, "Computers");
+            return List.of(new Section(ServerText.of(language, "Coverage"),
+                    List.of(ServerText.of(language, "Measure"), computersColumn), List.of(
+                    List.of(ServerText.of(language, "Active computers"), c.getLong("total").toString()),
+                    List.of(ServerText.of(language, "With a program list"), c.getLong("listed").toString()))),
+                    new Section(ServerText.of(language, "Programs"), List.of(ServerText.of(language, "Program"),
+                            computersColumn, ServerText.of(language, "Versions")), programs),
+                    new Section(ServerText.of(language, "Unwanted software found"),
+                            List.of(ServerText.of(language, "Listed name"), ServerText.of(language, "Computer"),
+                                    ServerText.of(language, "Program"), ServerText.of(language, "Version")),
                             unwanted));
         }
+    }
+
+    /** A device state in the language; an unknown state stays as it is. */
+    static String state(String state, String language) {
+        return state == null ? null : switch (state) {
+            case "active" -> ServerText.of(language, "active");
+            case "pending" -> ServerText.of(language, "pending");
+            case "revoked" -> ServerText.of(language, "revoked");
+            case "retired" -> ServerText.of(language, "retired");
+            default -> state;
+        };
     }
 
     static String text(Instant value) {

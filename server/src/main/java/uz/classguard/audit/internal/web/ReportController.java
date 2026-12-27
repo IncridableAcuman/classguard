@@ -27,6 +27,7 @@ import uz.classguard.platform.api.ApiError;
 import uz.classguard.platform.api.ConsoleAuthentication.ConsolePrincipal;
 import uz.classguard.platform.api.ReportSource;
 import uz.classguard.platform.api.RequestNumber;
+import uz.classguard.platform.api.ServerText;
 
 /** Map section 15: the report catalog, a report as JSON or CSV, scheduled reports and their stored runs. */
 @RestController
@@ -40,7 +41,8 @@ class ReportController {
 
     @GetMapping(path = "/api/v1/reports", produces = MediaType.APPLICATION_JSON_VALUE)
     Map<String, Object> catalog(@AuthenticationPrincipal ConsolePrincipal principal) {
-        List<Map<String, Object>> items = reports.catalog(principal).stream().map(ReportController::entry).toList();
+        String language = reports.language(principal);
+        List<Map<String, Object>> items = reports.catalog(principal).stream().map(s -> entry(s, language)).toList();
         return Map.of("items", items, "canExport", principal.permissions().contains("data.export"),
                 "canSchedule", principal.scope().organizationWide() && principal.organization() != null);
     }
@@ -54,7 +56,7 @@ class ReportController {
             return notFound();
         }
         Reports.Built b = built.get();
-        Map<String, Object> answer = new LinkedHashMap<>(entry(b.source()));
+        Map<String, Object> answer = new LinkedHashMap<>(entry(b.source(), b.language()));
         answer.put("from", b.from() == null ? null : b.from().toString());
         answer.put("to", b.to() == null ? null : b.to().toString());
         answer.put("generatedAt", b.generatedAt().toString());
@@ -166,12 +168,14 @@ class ReportController {
 
     @GetMapping(path = "/api/v1/report-runs", produces = MediaType.APPLICATION_JSON_VALUE)
     Map<String, Object> runs(@AuthenticationPrincipal ConsolePrincipal principal) {
+        String language = reports.language(principal);
         return Map.of("items", reports.runs(principal).stream().map(r -> {
             Map<String, Object> item = new LinkedHashMap<>();
             item.put("id", r.id().toString());
             item.put("scheduleId", r.scheduleId() == null ? null : r.scheduleId().toString());
             item.put("reportId", r.reportId());
-            item.put("title", reports.source(r.reportId()).map(ReportSource::title).orElse(r.reportId()));
+            item.put("title", reports.source(r.reportId()).map(s -> ServerText.of(language, s.title()))
+                    .orElse(r.reportId()));
             item.put("from", r.from() == null ? null : r.from().toString());
             item.put("to", r.to() == null ? null : r.to().toString());
             item.put("generatedAt", r.generatedAt().toString());
@@ -195,11 +199,12 @@ class ReportController {
                 .cacheControl(CacheControl.noStore()).body(content);
     }
 
-    private static Map<String, Object> entry(ReportSource s) {
+    /** A catalog entry, its title and description in the organization's language (D-236). */
+    private static Map<String, Object> entry(ReportSource s, String language) {
         Map<String, Object> m = new LinkedHashMap<>();
         m.put("id", s.id());
-        m.put("title", s.title());
-        m.put("description", s.description());
+        m.put("title", ServerText.of(language, s.title()));
+        m.put("description", ServerText.of(language, s.description()));
         m.put("permission", s.permission());
         m.put("periodic", s.periodic());
         return m;

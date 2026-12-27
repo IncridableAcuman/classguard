@@ -11,7 +11,7 @@ import java.util.regex.Pattern;
  * organization's language ({@code uz} Latin, {@code ru}, {@code en}). The English text is the key; {@code {name}} is
  * replaced by the value of the same name. A Russian text may give three forms {@code one|few|many}, chosen by the
  * value {@code count}. A text without a translation is written in English. {@code ServerTextTest} checks that every
- * literal text given to {@link #of} has both translations.
+ * literal text given to {@link #of} or {@link #key} has both translations.
  */
 public final class ServerText {
 
@@ -27,6 +27,14 @@ public final class ServerText {
     public static String language(StorageSession session, OrganizationId organization) {
         return session.queryOne("SELECT language FROM app.organization WHERE id = ?", organization)
                 .map(r -> r.getString("language")).filter(LANGUAGES::contains).orElse("uz");
+    }
+
+    /**
+     * Marks an English text that is stored or returned in English (a report title kept in audit records) and
+     * translated later with {@link #of}; {@code ServerTextTest} checks its translations too.
+     */
+    public static String key(String english) {
+        return english;
     }
 
     public static String of(String language, String english) {
@@ -149,5 +157,143 @@ public final class ServerText {
                         + " oladi.",
                 "Отчёт приложен файлом CSV. Вы получили его, потому что {name} запланировал его в ClassGuard;"
                         + " пользователь с правом экспорта может изменить получателей на странице «Отчёты».");
+
+        // Reports (map section 15)
+        text("generated {time}", "tuzilgan {time}", "построен {time}");
+        text("state now", "hozirgi holat", "текущее состояние");
+        text("from {from} to {to}", "{from} dan {to} gacha", "с {from} по {to}");
+        text("(cut: the report is larger than stored)", "(qisqartirildi: hisobot saqlanadigan hajmdan katta)",
+                "(обрезано: отчёт больше сохраняемого объёма)");
+        text("Devices", "Qurilmalar", "Устройства");
+        text("Every computer with its state, connection, room, hardware, free disk space and open alerts.",
+                "Har bir kompyuter: holati, ulanishi, xonasi, jihozlari, bo'sh disk joyi va ochiq ogohlantirishlari.",
+                "Каждый компьютер: состояние, подключение, кабинет, оборудование, свободное место на диске и открытые"
+                        + " оповещения.");
+        text("Name", "Nomi", "Название");
+        text("Operating system", "Operatsion tizim", "Операционная система");
+        text("State", "Holati", "Состояние");
+        text("Connection", "Ulanish", "Подключение");
+        text("Last seen", "Oxirgi aloqa", "Последняя связь");
+        text("Branch", "Filial", "Филиал");
+        text("Room", "Xona", "Кабинет");
+        text("Agent version", "Agent versiyasi", "Версия агента");
+        text("Manufacturer", "Ishlab chiqaruvchi", "Производитель");
+        text("Model", "Model", "Модель");
+        text("Serial number", "Seriya raqami", "Серийный номер");
+        text("System", "Tizim", "Система");
+        text("Free disk %", "Bo'sh disk %", "Свободно на диске, %");
+        text("Programs", "Dasturlar", "Программы");
+        text("Open alerts", "Ochiq ogohlantirishlar", "Открытые оповещения");
+        text("Suspected copy", "Nusxa gumoni", "Подозрение на копию");
+        text("never connected", "hech qachon ulanmagan", "ни разу не подключался");
+        text("online", "onlayn", "в сети");
+        text("offline", "oflayn", "не в сети");
+        text("yes", "ha", "да");
+        text("no", "yo'q", "нет");
+        text("active", "faol", "активен");
+        text("pending", "tasdiq kutmoqda", "ожидает подтверждения");
+        text("revoked", "bekor qilingan", "отозван");
+        text("retired", "foydalanishdan chiqarilgan", "выведен из эксплуатации");
+        text("Organization overview", "Tashkilot bo'yicha umumiy ma'lumot", "Обзор организации");
+        text("Computers by state, connection and system, the structure, and open alerts by kind.",
+                "Kompyuterlar holati, ulanishi va tizimi bo'yicha, tuzilma hamda turlari bo'yicha ochiq"
+                        + " ogohlantirishlar.",
+                "Компьютеры по состоянию, подключению и системе, структура и открытые оповещения по видам.");
+        text("All computers", "Barcha kompyuterlar", "Все компьютеры");
+        text("Active", "Faol", "Активные");
+        text("Waiting for approval", "Tasdiq kutayotganlar", "Ожидают подтверждения");
+        text("Revoked", "Bekor qilinganlar", "Отозванные");
+        text("Retired", "Foydalanishdan chiqarilganlar", "Выведенные из эксплуатации");
+        text("Active and online", "Faol va onlayn", "Активные и в сети");
+        text("Active and offline", "Faol va oflayn", "Активные и не в сети");
+        text("Suspected copies", "Nusxa deb gumon qilinganlar", "Подозреваемые копии");
+        text("Branches", "Filiallar", "Филиалы");
+        text("Rooms", "Xonalar", "Кабинеты");
+        text("Static groups", "Statik guruhlar", "Статические группы");
+        text("Computers", "Kompyuterlar", "Компьютеры");
+        text("Operating systems", "Operatsion tizimlar", "Операционные системы");
+        text("Structure", "Tuzilma", "Структура");
+        text("Measure", "Ko'rsatkich", "Показатель");
+        text("Part", "Qism", "Элемент");
+        text("Number", "Soni", "Количество");
+        text("Alert", "Ogohlantirish", "Оповещение");
+        text("Applications", "Ilovalar", "Приложения");
+        text("Installed programs by number of computers, their versions, and unwanted software found.",
+                "O'rnatilgan dasturlar kompyuterlar soni bo'yicha, ularning versiyalari va topilgan keraksiz"
+                        + " dasturlar.",
+                "Установленные программы по числу компьютеров, их версии и найденное нежелательное ПО.");
+        text("Coverage", "Qamrov", "Охват");
+        text("Active computers", "Faol kompyuterlar", "Активные компьютеры");
+        text("With a program list", "Dasturlar ro'yxati bilan", "Со списком программ");
+        text("Program", "Dastur", "Программа");
+        text("Versions", "Versiyalar", "Версии");
+        text("Unwanted software found", "Topilgan keraksiz dasturlar", "Найденное нежелательное ПО");
+        text("Listed name", "Ro'yxatdagi nom", "Название в списке");
+        text("Computer", "Kompyuter", "Компьютер");
+        text("Version", "Versiya", "Версия");
+        text("Policy compliance", "Siyosatga muvofiqlik", "Соответствие политике");
+        text("Whether every computer applies its current website rules, and where its rules come from.",
+                "Har bir kompyuter joriy sayt qoidalarini qo'llayaptimi va qoidalari qayerdan kelgan.",
+                "Применяет ли каждый компьютер текущие правила для сайтов и откуда эти правила.");
+        text("applies the current rules", "joriy qoidalarni qo'llaydi", "применяет текущие правила");
+        text("applies older rules", "eskiroq qoidalarni qo'llaydi", "применяет устаревшие правила");
+        text("has not reported yet", "hali xabar bermagan", "ещё не сообщил");
+        text("nothing delivered (no signing key)", "hech narsa yetkazilmagan (imzo kaliti yo'q)",
+                "ничего не доставлено (нет ключа подписи)");
+        text("none", "yo'q", "нет");
+        text("device", "qurilma", "устройство");
+        text("group", "guruh", "группа");
+        text("room", "xona", "кабинет");
+        text("branch", "filial", "филиал");
+        text("organization", "tashkilot", "организация");
+        text("Summary", "Xulosa", "Сводка");
+        text("Rules", "Qoidalar", "Правила");
+        text("Applied at", "Qo'llangan vaqti", "Применены");
+        text("Rule set (level)", "Qoidalar to'plami (daraja)", "Набор правил (уровень)");
+        text("Web filtering", "Veb-filtrlash", "Веб-фильтрация");
+        text("Website rule sets, their rooms and how many computers apply them. Browsing is not recorded.",
+                "Sayt qoidalari to'plamlari, ularning xonalari va ularni nechta kompyuter qo'llashi. Saytlarga"
+                        + " kirishlar yozib olinmaydi.",
+                "Наборы правил для сайтов, их кабинеты и сколько компьютеров их применяют. Посещения сайтов не"
+                        + " записываются.");
+        text("allow only listed sites", "faqat ro'yxatdagi saytlarga ruxsat", "разрешать только сайты из списка");
+        text("block listed sites", "ro'yxatdagi saytlarni bloklash", "блокировать сайты из списка");
+        text("not published", "e'lon qilinmagan", "не опубликован");
+        text("version {version}", "{version}-versiya", "версия {version}");
+        text("Rule sets", "Qoidalar to'plamlari", "Наборы правил");
+        text("Rule set", "Qoidalar to'plami", "Набор правил");
+        text("Mode", "Rejim", "Режим");
+        text("Sites", "Saytlar", "Сайты");
+        text("Published", "E'lon qilingan", "Опубликован");
+        text("Computers following", "Unga amal qiluvchi kompyuterlar", "Компьютеры с этим набором");
+        text("Applying the current version", "Joriy versiyani qo'llayotganlar", "Применяют текущую версию");
+        text("Computers without website rules", "Sayt qoidalarisiz kompyuterlar", "Компьютеры без правил для сайтов");
+        text("User activity", "Foydalanuvchilar faoliyati", "Активность пользователей");
+        text("Sign-ins, changes and refused actions of each console user in the period, from the audit log.",
+                "Davr mobaynida har bir konsol foydalanuvchisining kirishlari, o'zgarishlari va rad etilgan amallari"
+                        + " (audit jurnalidan).",
+                "Входы, изменения и отклонённые действия каждого пользователя консоли за период, по журналу аудита.");
+        text("Console users", "Konsol foydalanuvchilari", "Пользователи консоли");
+        text("User", "Foydalanuvchi", "Пользователь");
+        text("Sign-ins", "Kirishlar", "Входы");
+        text("Changes", "O'zgarishlar", "Изменения");
+        text("Refused or failed", "Rad etilgan yoki muvaffaqiyatsiz", "Отклонено или с ошибкой");
+        text("Last activity", "Oxirgi faollik", "Последняя активность");
+        text("Actions", "Amallar", "Действия");
+        text("Action", "Amal", "Действие");
+        text("Records", "Yozuvlar", "Записи");
+        text("Security", "Xavfsizlik", "Безопасность");
+        text("Failed and unusual sign-ins, refused access, suspected copies, revoked devices and account resets.",
+                "Muvaffaqiyatsiz va g'ayrioddiy kirishlar, rad etilgan kirishlar, nusxa gumonlari, bekor qilingan"
+                        + " qurilmalar va hisoblarni tiklashlar.",
+                "Неудачные и необычные входы, отказы в доступе, подозрения на копии, отозванные устройства и сбросы"
+                        + " учётных записей.");
+        text("Event", "Hodisa", "Событие");
+        text("Events", "Hodisalar", "События");
+        text("Time", "Vaqt", "Время");
+        text("Result", "Natija", "Результат");
+        text("Who", "Kim", "Кто");
+        text("Target", "Obyekt", "Объект");
+        text("Address", "Manzil", "Адрес");
     }
 }
