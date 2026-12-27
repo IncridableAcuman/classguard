@@ -891,8 +891,10 @@ with real data, and a NAS. The owner's WIP commit f9f1d16 holds the second step.
 - 21.13 disaster recovery drill `scripts/qa/dr-drill.sh`: hard crash with the data folder lost, restore with the
   offline key: RPO 0 (106 of 106 confirmed writes back), RTO 12 s, old session ended, 2,200 devices back.
 - Not done: the QA stack and the Playwright E2E (21.5) in CI (needs PostgreSQL 18 on the runner); an outside
-  (human) penetration test; the load test was run before D-233 (agent request limit per device, 6e67c26) was in the
-  build. Not accepted.
+  (human) penetration test. Not accepted.
+- Repeated on HEAD c220b8a (with D-233, the agent request limit per device): 500 devices with 16 enrollments at once,
+  all 500 enrolled (54 answers 429 waited out with Retry-After, so enrollment took minutes), 1,506 heartbeats with
+  0 errors, p95 23 ms; penetration test 60 attacks, 0 got through.
 
 ### Map 20.16: console in Uzbek, Russian and English (2026-12-27)
 
