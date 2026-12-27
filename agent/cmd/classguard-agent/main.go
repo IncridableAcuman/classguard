@@ -424,7 +424,7 @@ func prepare(dir string, log *slog.Logger) (*agent, error) {
 	if trial {
 		log.Info("this version is on trial: no credential renewal and no changed rules until a heartbeat is accepted")
 	}
-	if publicKey, err := rules.LoadKey(dir); err == nil {
+	if publicKey, err := rules.LoadKeys(dir); err == nil {
 		a.rules = &apply.Loop{Fetcher: c, System: enforce.Default(), Dir: dir, Device: s.DeviceID, Key: publicKey,
 			Log: log.With("part", "rules"), Hold: a.update.Trial}
 	} else {

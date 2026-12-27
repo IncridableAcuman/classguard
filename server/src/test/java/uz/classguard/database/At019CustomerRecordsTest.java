@@ -76,6 +76,9 @@ class At019CustomerRecordsTest {
             // Installed software (0035, FR-INV-001 AC-07.2).
             "INSERT INTO app.device_software (organization_id, device_id, name, version)"
                     + " VALUES (?, gen_random_uuid(), 'P', '1')",
+            // Trusted rules keys (0066, map 7.17).
+            "INSERT INTO app.device_rules_key (organization_id, device_id, key_ids, reported_at)"
+                    + " VALUES (?, gen_random_uuid(), '0123456789abcdef', " + NOW + ")",
             // Typed device tasks (0039, map section 11).
             "INSERT INTO app.device_task (organization_id, id, device_id, kind, state, created_at, created_by,"
                     + " created_by_name, expires_at) VALUES (?, gen_random_uuid(), gen_random_uuid(), 'lock', 'waiting', "

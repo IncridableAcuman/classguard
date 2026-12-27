@@ -949,6 +949,7 @@ The conversion does not depend on the language settings of server or browser. Th
 | POST `/api/v1/organizations/{id}/access-recovery` | Platform Operator | Session, V | `org.manage` | `ownerEmail` (existing active owner), `lost` (`password`, `factor`, `both`), `contactNote` (how the contact was reached) | `id`, `earliestCompletion`, `waitHours`, `code` (once; useless before that time, D-247) | 409 recovery already open, contact missing or changed less than 7 days ago; 422 not an active owner | FR-IAM-006 |
 | GET `/api/v1/access-recoveries` | Owner | Session | `organization.manage` | — | `items` | — | FR-IAM-006 |
 | DELETE `/api/v1/access-recoveries/{id}` | Owner | Session | `organization.manage` | — | — | 409 no longer open | FR-IAM-006 |
+| GET `/api/v1/platform/rules-key` | Platform Operator | Session | `service.view` | — | `signing`, `keyId`, `nextKeyId`, `computers`, `trustCurrent`, `trustNext`, `notReporting` | — | Map 7.17 (D-249) |
 | GET `/api/v1/users` | Owner | Session | `user.manage` | `cursor` | `id`, `name`, `email`, `role`, `state`, `revision` | — | FR-ORG-003 |
 | PATCH `/api/v1/users/{id}` | Owner | Session, V | `user.manage` | `role` or `state`, `revision` | user | 409 last owner or old revision | FR-ORG-003 |
 | POST `/api/v1/users/{id}/factor-reset` | Owner | Session, V | `user.manage` | `reason` | `effectiveAt` | 409 own account | FR-IAM-006 |

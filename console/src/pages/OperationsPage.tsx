@@ -16,6 +16,7 @@ import { Field } from '../components/ui/field';
 import { PageActions, PageHeader } from '../components/ui/page-header';
 import { Table, TableBody, TableCell, TableHead, TableHeader, TableRow } from '../components/ui/table';
 import { Textarea } from '../components/ui/textarea';
+import { RulesKeyCard } from '../components/RulesKeyCard';
 
 /** What each background job does, for the operator. */
 export const JOBS: Record<string, string> = {
@@ -106,6 +107,7 @@ export function OperationsPage() {
               {t('“Run now” starts the job at its next check, within a few minutes. A paused job does not run on any server until it is resumed.')}
             </p>
           </Card>
+          <RulesKeyCard />
           <RequestLimitsCard limits={v.requestLimits ?? []} />
           <MonitoringCard prometheus={v.monitoring?.prometheus ?? false} />
           <MaintenanceCard maintenance={v.maintenance} manage={manage} onChanged={load.reload} />

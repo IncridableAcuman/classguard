@@ -665,6 +665,14 @@ paths:
         suspected_copy for a device marked as a suspected copy (FR-DEV-003): no new rules until it is revoked.
       parameters:
         - {name: If-None-Match, in: header, required: false, schema: {type: string}}
+        - name: ClassGuard-Rules-Keys
+          in: header
+          required: false
+          description: >-
+            Map 7.17 (D-249): the ids of the rules keys the agent trusts, comma separated (up to 4 ids of 16
+            hexadecimal characters); kept per device so the operator sees when every computer knows the next key.
+            During a key change the document also holds nextKey {keyId, publicKey}.
+          schema: {type: string, maxLength: 100}
       responses:
         '200':
           description: The signed document.
@@ -7380,6 +7388,36 @@ paths:
         '404': {$ref: '#/components/responses/Error'}
         '422': {$ref: '#/components/responses/Error'}
         '503': {$ref: '#/components/responses/Error'}
+  /api/v1/platform/rules-key:
+    get:
+      tags: [operations]
+      operationId: getRulesKey
+      summary: Key change of the rules signing key (map 7.17, D-249)
+      description: >-
+        service.view. The key that signs the rules, the next key during a key change, and of the computers
+        that fetched rules in the last 7 days how many trust each; notReporting counts active computers whose
+        agent named no keys (older agents).
+      security:
+        - operatorSession: []
+      responses:
+        '200':
+          description: The state.
+          content:
+            application/json:
+              schema:
+                type: object
+                additionalProperties: false
+                required: [signing, keyId, nextKeyId, computers, trustCurrent, trustNext, notReporting]
+                properties:
+                  signing: {type: boolean}
+                  keyId: {type: [string, 'null']}
+                  nextKeyId: {type: [string, 'null']}
+                  computers: {type: integer, minimum: 0}
+                  trustCurrent: {type: integer, minimum: 0}
+                  trustNext: {type: integer, minimum: 0}
+                  notReporting: {type: integer, minimum: 0}
+        '401': {$ref: '#/components/responses/Error'}
+        '403': {$ref: '#/components/responses/Error'}
   /api/v1/operations:
     get:
       tags: [operations]

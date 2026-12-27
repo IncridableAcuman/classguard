@@ -85,11 +85,13 @@ type Document struct {
 	// Settings are the managed device settings (D-240): firewall and screenLockMinutes, each absent while no policy
 	// manages it. Older servers send none.
 	Settings map[string]Setting `json:"settings"`
+	// NextKey announces the key the server will sign with next (map 7.17, D-249); absent outside a key change.
+	NextKey *NextKey `json:"nextKey"`
 
 	location *time.Location
 }
 
-// ErrSignature means that the document is not signed by the key of this installation.
+// ErrSignature means that the document is not signed by a key this installation trusts.
 var ErrSignature = errors.New("rules: signature does not verify")
 
 // ErrOtherDevice means that the document is signed for another device.
@@ -136,12 +138,16 @@ func ParsePublicKey(data []byte) (ed25519.PublicKey, error) {
 	return ed25519.PublicKey(raw), nil
 }
 
-// Verify checks the signature with key, then reads the document and checks that it is for device, in a known format,
-// names its rule sets and time zone correctly.
-func Verify(s Signed, key ed25519.PublicKey, device string) (*Document, error) {
+// Verify checks the signature with the trusted key of the document's key id (D-249), then reads the document and
+// checks that it is for device, in a known format, names its rule sets and time zone correctly.
+func Verify(s Signed, keys Keys, device string) (*Document, error) {
 	data, err := base64.StdEncoding.DecodeString(s.Document)
 	if err != nil {
 		return nil, fmt.Errorf("rules: document is not base64: %w", err)
+	}
+	key, ok := keys.forID(s.KeyID)
+	if !ok {
+		return nil, ErrSignature
 	}
 	signature, err := base64.StdEncoding.DecodeString(s.Signature)
 	if err != nil || !ed25519.Verify(key, data, signature) {

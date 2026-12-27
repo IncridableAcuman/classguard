@@ -141,7 +141,7 @@ public class EffectiveRules implements uz.classguard.device.api.RulesChecksum {
                 .filter(p -> RuleLevels.reaches(reader, p)).map(p -> {
             RuleLevels.Snapshot snap = RuleLevels.Snapshot.load(s, groups);
             RuleLevels.Resolution resolution = snap.resolve(s, p);
-            Map<String, Object> content = content(s, organization, p, resolution);
+            Map<String, Object> content = keyed(content(s, organization, p, resolution));
             return new Preview(content, checksum(content), key.available() ? key.keyId() : null,
                     p.appliedChecksum(), p.appliedAt(), resolution);
         }));
@@ -227,13 +227,29 @@ public class EffectiveRules implements uz.classguard.device.api.RulesChecksum {
         if (p.appliedChecksum() == null) {
             return RulesState.WAITING;
         }
-        return p.appliedChecksum().equals(checksum(content(s, organization, p, resolution)))
+        return p.appliedChecksum().equals(checksum(keyed(content(s, organization, p, resolution))))
                 ? RulesState.CURRENT : RulesState.OUTDATED;
     }
 
     /** The content of a device's rules now, in the caller's transaction. */
     Map<String, Object> content(StorageSession s, OrganizationId organization, RoomReach.Placement p) {
-        return content(s, organization, p, RuleLevels.Snapshot.load(s, groups).resolve(s, p));
+        return keyed(content(s, organization, p, RuleLevels.Snapshot.load(s, groups).resolve(s, p)));
+    }
+
+    /**
+     * Map 7.17 (D-249): during a key change the content also announces the next key, so it is signed by the current
+     * key and part of the checksum: every agent fetches it once, and a device that applied it has learnt the key.
+     */
+    Map<String, Object> keyed(Map<String, Object> content) {
+        if (!key.available() || key.nextKeyId() == null) {
+            return content;
+        }
+        Map<String, Object> next = new TreeMap<>();
+        next.put("keyId", key.nextKeyId());
+        next.put("publicKey", java.util.Base64.getEncoder().encodeToString(key.nextPublicKey()));
+        Map<String, Object> keyed = new TreeMap<>(content);
+        keyed.put("nextKey", next);
+        return keyed;
     }
 
     /** For the heartbeat: the checksum the device would get now, or empty while no signing key is configured. */
@@ -249,6 +265,14 @@ public class EffectiveRules implements uz.classguard.device.api.RulesChecksum {
      * The signed rules for the agent of the connection; {@code knownChecksum} is the ETag the agent sent (If-None-Match).
      */
     public Delivery deliver(Object connectionCertificates, String knownChecksum) {
+        return deliver(connectionCertificates, knownChecksum, null);
+    }
+
+    /**
+     * As {@link #deliver(Object, String)}; {@code trustedKeys} is the header ClassGuard-Rules-Keys of the agent: the
+     * ids of the rules keys it trusts, kept per device for the key change (map 7.17, D-249).
+     */
+    public Delivery deliver(Object connectionCertificates, String knownChecksum, String trustedKeys) {
         Optional<AgentIdentity.Claim> claim = agents.claim(connectionCertificates);
         if (claim.isEmpty()) {
             return new Delivery.Refused();
@@ -264,6 +288,8 @@ public class EffectiveRules implements uz.classguard.device.api.RulesChecksum {
             if (valid.suspectedCopy()) {
                 return new Delivery.Withheld();
             }
+            RulesKeyChange.record(s, claim.get().organization(), claim.get().device(), trustedKeys,
+                    clock.instant().truncatedTo(ChronoUnit.MICROS));
             if (!key.available()) {
                 return new Delivery.Unavailable();
             }

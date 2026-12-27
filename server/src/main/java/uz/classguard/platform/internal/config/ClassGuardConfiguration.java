@@ -14,14 +14,23 @@ public record ClassGuardConfiguration(
         Path databaseCaCertificateFile,
         Path signInFailureKeyFile,
         AgentName agent,
-        Path rulesSigningKeyFile) {
+        Path rulesSigningKeyFile,
+        Path rulesSigningNextKeyFile) {
+
+    /** Without a key change of the rules signing key (map 7.17, D-249). */
+    public ClassGuardConfiguration(String serverAddress, int serverPort, Path tlsCertificateFile, Path tlsPrivateKeyFile,
+            DatabaseAccount applicationDatabase, Path databaseCaCertificateFile, Path signInFailureKeyFile,
+            AgentName agent, Path rulesSigningKeyFile) {
+        this(serverAddress, serverPort, tlsCertificateFile, tlsPrivateKeyFile, applicationDatabase,
+                databaseCaCertificateFile, signInFailureKeyFile, agent, rulesSigningKeyFile, null);
+    }
 
     /** Without the rules signing key (C-4), as before it existed. */
     public ClassGuardConfiguration(String serverAddress, int serverPort, Path tlsCertificateFile, Path tlsPrivateKeyFile,
             DatabaseAccount applicationDatabase, Path databaseCaCertificateFile, Path signInFailureKeyFile,
             AgentName agent) {
         this(serverAddress, serverPort, tlsCertificateFile, tlsPrivateKeyFile, applicationDatabase,
-                databaseCaCertificateFile, signInFailureKeyFile, agent, null);
+                databaseCaCertificateFile, signInFailureKeyFile, agent, null, null);
     }
 
     /**

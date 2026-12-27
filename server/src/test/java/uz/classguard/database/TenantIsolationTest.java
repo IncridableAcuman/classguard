@@ -284,6 +284,10 @@ class TenantIsolationTest {
                     + " INSERT INTO app.room_enrollment_code_use (organization_id, device_id, code_id, used_at)"
                     + " SELECT " + id + ", d.id, c.id, now() FROM c, app.device d WHERE d.organization_id = " + id
                     + " LIMIT 1;"
+                    // Trusted rules keys (0066, map 7.17) of the seed device.
+                    + " INSERT INTO app.device_rules_key (organization_id, device_id, key_ids, reported_at) SELECT "
+                    + id + ", d.id, '0123456789abcdef', now() FROM app.device d WHERE d.organization_id = " + id
+                    + " LIMIT 1;"
                     // Typed device tasks (0039, map section 11): a lock task of the seed device.
                     + " INSERT INTO app.device_task (organization_id, id, device_id, kind, state, created_at,"
                     + " created_by, created_by_name, expires_at) SELECT " + id + ", gen_random_uuid(), d.id, 'lock',"

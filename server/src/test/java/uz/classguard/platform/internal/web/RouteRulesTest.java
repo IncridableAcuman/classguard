@@ -260,6 +260,8 @@ class RouteRulesTest {
             Map.entry("GET /api/v1/organizations/{id}/access-recovery", "org.manage"),
             Map.entry("POST /api/v1/organizations/{id}/access-recovery", "org.manage+V"),
             Map.entry("GET /api/v1/access-recoveries", "organization.manage+W"),
+            // Map 7.17 (D-249): key change of the rules signing key.
+            Map.entry("GET /api/v1/platform/rules-key", "service.view"),
             Map.entry("DELETE /api/v1/access-recoveries/{id}", "organization.manage+W"),
             Map.entry("POST /api/v1/branches/{id}/buildings", "group.manage"),
             Map.entry("PATCH /api/v1/buildings/{id}", "group.manage"),

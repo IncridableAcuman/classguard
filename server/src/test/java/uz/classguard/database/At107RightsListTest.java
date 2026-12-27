@@ -65,6 +65,7 @@ class At107RightsListTest {
                         "app.device_setting_result " + ORG,
                         "app.device_software " + ORG,
                         "app.device_task " + ORG,
+                        "app.device_rules_key " + ORG,
                         "app.unwanted_software " + ORG,
                         "app.security_incident " + ORG,
                         "app.security_incident_note " + ORG,
@@ -179,6 +180,7 @@ class At107RightsListTest {
                         "app.device_software classguard_app DELETE,INSERT,SELECT",
                         // Map section 11 (change file 0039, D-200): typed device tasks.
                         "app.device_task classguard_app INSERT,SELECT",
+                        "app.device_rules_key classguard_app INSERT,SELECT",
                         "app.unwanted_software classguard_app DELETE,INSERT,SELECT",
                         // Device map 13.15 (change file 0047): incidents and notes, notes are only added.
                         "app.security_incident classguard_app INSERT,SELECT",
@@ -349,6 +351,7 @@ class At107RightsListTest {
                         "app.department_member classguard_app UPDATE department_id",
                         "app.department_room classguard_app UPDATE department_id",
                         "app.device_task classguard_app UPDATE delivered_at,finished_at,output,result_message,state",
+                        "app.device_rules_key classguard_app UPDATE key_ids,reported_at",
                         // Map section 12 (0040): alerts, organization kinds, muted kinds of a user.
                         "app.device_alert classguard_app UPDATE acknowledged_at,acknowledged_by_name,closed_at,"
                                 + "escalated_at,level,seen_at",
