@@ -1200,3 +1200,13 @@ for its own device and task id, with the signed kind and command. Fixed with it:
 `agent_log` (map 6.14), so it refused that command. The device page says whether tasks are signed. Tests: agent all
 packages, DeviceTasksDatabaseTest, DeviceTaskControllerTest, architecture tests, console remote actions and device
 pages 42/42. Not run on Windows. Not accepted.
+
+**2026-12-27, DNS filter and blocked-site counts (map 8.13 to 8.15, D-261, D-262).** The PO's list "Saytlarni
+bloklash va internet nazorati" compared with section 8. Linux application of website rules (item 1) was built by the
+agent session (D-253). The PO chose "DNS filter + counts" and free open category lists. Built: the agent's DNS filter
+(`agent/internal/dnsfilter`, 4f94153) with the computer's DNS pointed at it and given back. The server switch, block
+counts and statistics (change file 0068, `PUT /agent/v1/web-blocks`, `/api/v1/web-filter-settings`,
+`/api/v1/web-blocks`, a1aacc0). The Website rules page cards (8136a01). Firefox DoH is locked by the agent session
+(12e367c). Tests: agent all packages (Windows and macOS vetted), WebBlocks unit and database tests, routes, rights,
+tenant isolation, customer records, contract and architecture tests on a HEAD export (96/96), console 5/5 new plus
+website rules and i18n. Not run on a real Windows computer (D-175). Not accepted. Next: categories (8.6, D-263).
