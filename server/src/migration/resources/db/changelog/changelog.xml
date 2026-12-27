@@ -72,4 +72,5 @@
     <include file="0060-operator-setup.sql" relativeToChangelogFile="true"/>
     <include file="0061-delayed-reset.sql" relativeToChangelogFile="true"/>
     <include file="0062-access-recovery.sql" relativeToChangelogFile="true"/>
+    <include file="0063-replaced-device-key.sql" relativeToChangelogFile="true"/>
 </databaseChangeLog>

@@ -52,9 +52,10 @@ import uz.classguard.platform.api.StorageSession;
  * {@code device.suspected_copy}. A suspected copy keeps sending heartbeats but its answer never says
  * {@code policyChanged} and the rules route withholds new rules; only revocation and a new enrollment end it.
  * A heartbeat without a counter (an older agent) is not compared.
- * <b>Not built:</b> tasks (FR-AGENT-006) come later, so the answer has no task; the replaced-key signal of FR-DEV-003
- * main flow 3 waits for credential renewal. A heartbeat writes no audit record except the activation and the copy
- * mark.
+ * A key that a renewal replaced is refused like any ended key; {@link DeviceReplacedKeys} first marks its device as a
+ * suspected copy when that is still meaningful (FR-DEV-003 main flow 3, map 5.19).
+ * <b>Not built:</b> tasks (FR-AGENT-006) come later, so the answer has no task. A heartbeat writes no audit record
+ * except the activation and the copy mark.
  */
 public class DeviceHeartbeat {
 
@@ -120,6 +121,7 @@ public class DeviceHeartbeat {
     private final AuditLog audit;
     private final AuditStorageState storageState;
     private final RulesChecksum rules;
+    private final DeviceReplacedKeys replacedKeys;
 
     public DeviceHeartbeat(Storage storage, AuditLog audit, AuditStorageState storageState) {
         this(storage, audit, storageState, RulesChecksum.NONE);
@@ -130,6 +132,7 @@ public class DeviceHeartbeat {
         this.audit = audit;
         this.storageState = storageState;
         this.rules = rules;
+        this.replacedKeys = new DeviceReplacedKeys(storage, audit, storageState);
     }
 
     /**
@@ -152,6 +155,7 @@ public class DeviceHeartbeat {
         Optional<Row> found = storage.inPlatform(Access.READ_ONLY, s -> s.queryOne(
                 "SELECT organization_id, device_id FROM lookup.device_credential(?)", fingerprint));
         if (found.isEmpty()) {
+            replacedKeys.refused(fingerprint, address, requestId);
             return new Outcome.Refused();
         }
         OrganizationId organization = new OrganizationId(found.get().getUuid("organization_id"));

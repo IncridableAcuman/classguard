@@ -80,6 +80,7 @@ class At107RightsListTest {
                         "app.email_message " + ORG,
                         "app.email_verification " + ORG,
                         "app.pending_reset " + ORG,
+                        "app.access_recovery " + ORG,
                         "app.report_schedule " + ORG,
                         "app.report_run " + ORG,
                         "app.organization_daily_statistic " + ORG,
@@ -193,6 +194,7 @@ class At107RightsListTest {
                         "app.email_message classguard_app DELETE,INSERT,SELECT",
                         "app.email_verification classguard_app DELETE,INSERT,SELECT",
                         "app.pending_reset classguard_app INSERT,SELECT",
+                        "app.access_recovery classguard_app INSERT,SELECT",
                         // Map section 15 (0041): report schedules and their stored runs.
                         "app.report_schedule classguard_app DELETE,INSERT,SELECT",
                         "app.report_run classguard_app DELETE,INSERT,SELECT",
@@ -324,7 +326,7 @@ class At107RightsListTest {
                         "app.operator_recovery_code classguard_app UPDATE used_at",
                         "app.operator_second_factor classguard_app UPDATE confirmed_at,created_at,key_id,"
                                 + "last_used_step,secret_ciphertext",
-                        "app.sign_in_challenge classguard_app UPDATE ended_at,failures",
+                        "app.sign_in_challenge classguard_app UPDATE ended_at,failures,step",
                         "app.user_notice classguard_app UPDATE email_state,read_at",
                         "app.user_recovery_code classguard_app UPDATE used_at",
                         "app.user_second_factor classguard_app UPDATE confirmed_at,created_at,key_id,"
@@ -350,6 +352,8 @@ class At107RightsListTest {
                         "app.email_message classguard_app UPDATE attempts,failure,finished_at,next_attempt_at,state",
                         "app.email_verification classguard_app UPDATE failures",
                         "app.pending_reset classguard_app UPDATE finished_at,finished_by_name,password_hash,state",
+                        "app.access_recovery classguard_app UPDATE checked_at,code_hash,finished_at,finished_by_name,"
+                                + "ready_at,state,wait_from",
                         "app.api_token classguard_app UPDATE last_used_at,revoked_at,revoked_by_name",
                         "app.webhook_endpoint classguard_app UPDATE changed_at,enabled,events,failures_in_row,"
                                 + "last_failure,last_failure_at,last_success_at,name,revision,secret_version,url",
@@ -405,7 +409,8 @@ class At107RightsListTest {
                         "app.operator_session classguard_app UPDATE end_reason,ended_at,last_activity_at,"
                                 + "last_verified_at",
                         "app.operator_setup_link classguard_app UPDATE state",
-                        "app.organization classguard_app UPDATE display_name,language,recovery_contact,revision,state",
+                        "app.organization classguard_app UPDATE display_name,language,recovery_contact,"
+                                + "recovery_contact_changed_at,revision,state",
                         "app.organization_audit_window classguard_app UPDATE blocked,combined_start,enrollment_refused,last_at,no_wait,over_limit,overflow,summarized",
                         "app.organization_chain classguard_app UPDATE last_position,last_value",
                         "app.platform_audit_window classguard_app UPDATE blocked,combined_start,enrollment_refused,last_at,no_wait,over_limit,overflow,summarized",
@@ -497,6 +502,11 @@ class At107RightsListTest {
                                 + " execute=classguard_app public=false",
                         "lookup column device_credential.organization_id", "lookup column device_credential.device_id",
                         "lookup column device_credential.fingerprint", "lookup column device_credential.ended_at",
+                        // Change file 0063 (FR-DEV-003/4, map 5.19): the device of a renewed credential, so a replaced
+                        // key can mark its device as a suspected copy before it is refused.
+                        "function lookup.replaced_device_credential(text) owner=classguard_lookup_owner definer=true"
+                                + " execute=classguard_app public=false",
+                        "lookup column device_credential.end_reason",
                         // Change file 0028: rooms a limited user reaches (named rooms and the rooms of named
                         // branches); security_invoker, so it runs with the caller's rights and row rules.
                         "view app.user_room_scope",

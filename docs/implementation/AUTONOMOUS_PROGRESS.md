@@ -1131,3 +1131,16 @@ those numbers).
   At107, TenantIsolationTest, MigrationProgramTest, PasswordResetsTest, ServerTextTest; console 302/302.
 - Open: the waiting password reset keeps the user's sessions until it takes effect (only then they end). Not tried
   in a browser or with a real authenticator app scanning the code. Nothing here is accepted.
+
+### Device map 5.19: copy signal through a replaced key (FR-DEV-003/4, AT-106, 2026-12-27)
+
+PO asked for it on 2026-12-27 (it was the gap left in "Device map 5.19 and 5.20"). Change file 0063:
+`lookup.replaced_device_credential` finds the device of a credential ended as `renewed`. A heartbeat with such a key is
+still refused with 401 (`DeviceReplacedKeys`, called from `DeviceHeartbeat.beat`); before that, a pending or active
+device whose successor key was first used less than 90 days ago is marked as a suspected copy once (history entry,
+`device.suspected_copy` with `reason = replaced_key`); the existing quarantine and alert then apply. An older key or a
+key of a revoked or retired device is only refused and recorded as history `replaced_key_refused` (at most once per
+device and hour). A restored server still holds the earlier key as not ended and accepts it. Tests:
+DeviceCredentialRenewalDatabaseTest 5/5 (two new), DeviceHeartbeatDatabaseTest 8/8, MigrationProgramTest 8/8,
+AuditSchemaTest, ApplicationRoleSecurityTest 29/29, At107 (my entries; three failures from 0062 were reported to its
+session). Not tried with two real agents. Not accepted.

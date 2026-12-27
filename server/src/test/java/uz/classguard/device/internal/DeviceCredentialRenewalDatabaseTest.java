@@ -24,7 +24,10 @@ import uz.classguard.support.TestDatabase;
 import uz.classguard.support.TestMaterial;
 import uz.classguard.support.TestStorage;
 
-/** FR-AGENT-004 against PostgreSQL (device map 13.14): renewal, first use, refusals. */
+/**
+ * FR-AGENT-004 against PostgreSQL (device map 13.14): renewal, first use, refusals; FR-DEV-003/4 and AT-106 (device map
+ * 5.19): a replaced key marks a suspected copy.
+ */
 class DeviceCredentialRenewalDatabaseTest {
 
     private static TestMaterial material;
@@ -168,5 +171,60 @@ class DeviceCredentialRenewalDatabaseTest {
         assertThat(beat(old)).isInstanceOf(DeviceHeartbeat.Outcome.Refused.class);
         assertThat(sql("SELECT string_agg(coalesce(end_reason, 'open'), ',' ORDER BY started_at, end_reason)"
                 + " FROM app.device_credential WHERE device_id = '" + id + "';")).isEqualTo("renewed,replaced,open");
+    }
+
+    private static UUID renewedDevice(DeviceKeyMaterial.Key old, DeviceKeyMaterial.Key fresh) throws Exception {
+        UUID id = device(old, "active", "40 days");
+        assertThat(renew(old, fresh, proof(fresh, id, old, fresh)))
+                .isInstanceOf(DeviceCredentialRenewal.Outcome.Renewed.class);
+        assertThat(beat(fresh)).isInstanceOf(DeviceHeartbeat.Outcome.Accepted.class);
+        return id;
+    }
+
+    @Test
+    void aReplacedKeyMarksTheDeviceAsASuspectedCopyOnceAndIsStillRefused() throws Exception {
+        // AT-106: the copy renews first; the real computer still has the earlier key.
+        DeviceKeyMaterial.Key old = keys.p256();
+        DeviceKeyMaterial.Key copy = keys.p256();
+        UUID id = renewedDevice(old, copy);
+
+        assertThat(beat(old)).isInstanceOf(DeviceHeartbeat.Outcome.Refused.class);
+        assertThat(sql("SELECT suspected_copy FROM app.device WHERE id = '" + id + "';")).isEqualTo("t");
+        assertThat(beat(old)).isInstanceOf(DeviceHeartbeat.Outcome.Refused.class);
+        assertThat(sql("SELECT count(*) FROM audit.organization_record WHERE target_id = '" + id
+                + "' AND action = 'device.suspected_copy';")).isEqualTo("1");
+        assertThat(sql("SELECT details->>'reason' FROM audit.organization_record WHERE target_id = '" + id
+                + "' AND action = 'device.suspected_copy';")).isEqualTo("replaced_key");
+        assertThat(sql("SELECT count(*) FROM app.device_event WHERE device_id = '" + id
+                + "' AND type = 'suspected_copy';")).isEqualTo("1");
+        // The marked device keeps its heartbeat but gets no new rules (FR-DEV-003 alternative flow).
+        assertThat(beat(copy)).isInstanceOf(DeviceHeartbeat.Outcome.Accepted.class);
+    }
+
+    @Test
+    void anOldReplacedKeyAndAKeyOfARevokedDeviceAreOnlyRefusedAndRecorded() throws Exception {
+        DeviceKeyMaterial.Key old = keys.p256();
+        DeviceKeyMaterial.Key fresh = keys.p256();
+        UUID id = renewedDevice(old, fresh);
+        sql("UPDATE app.device_credential SET started_at = now() - interval '130 days', ended_at = now() - interval '91 days' WHERE device_id = '" + id
+                + "' AND end_reason = 'renewed';");
+        assertThat(beat(old)).isInstanceOf(DeviceHeartbeat.Outcome.Refused.class);
+        assertThat(beat(old)).isInstanceOf(DeviceHeartbeat.Outcome.Refused.class);
+        assertThat(sql("SELECT suspected_copy FROM app.device WHERE id = '" + id + "';")).isEqualTo("f");
+        assertThat(sql("SELECT count(*) FROM app.device_event WHERE device_id = '" + id
+                + "' AND type = 'replaced_key_refused';")).isEqualTo("1");
+
+        DeviceKeyMaterial.Key revokedOld = keys.p256();
+        DeviceKeyMaterial.Key revokedFresh = keys.p256();
+        UUID revoked = renewedDevice(revokedOld, revokedFresh);
+        sql("UPDATE app.device SET state = 'revoked', revoked_at = now() WHERE id = '" + revoked + "';"
+                + " UPDATE app.device_credential SET ended_at = now(), end_reason = 'revoked' WHERE device_id = '"
+                + revoked + "' AND ended_at IS NULL;");
+        assertThat(beat(revokedOld)).isInstanceOf(DeviceHeartbeat.Outcome.Refused.class);
+        assertThat(sql("SELECT suspected_copy FROM app.device WHERE id = '" + revoked + "';")).isEqualTo("f");
+        assertThat(sql("SELECT count(*) FROM app.device_event WHERE device_id = '" + revoked
+                + "' AND type = 'replaced_key_refused';")).isEqualTo("1");
+        assertThat(sql("SELECT count(*) FROM audit.organization_record WHERE target_id = '" + revoked
+                + "' AND action = 'device.suspected_copy';")).isEqualTo("0");
     }
 }
