@@ -17,7 +17,7 @@ States:
 "Not accepted" in a note: built, but not yet accepted by the Product Owner.
 
 Only the sections the Product Owner has given in this repository's sessions are listed so far: 1, 2, 3, 4, 5, 6, 7,
-8, 9, 15, 17, 19 and 20 (added 2026-12-27). The other sections are added as they are given.
+8, 9, 10, 15, 17, 19 and 20 (added 2026-12-27). The other sections are added as they are given.
 
 ## 1. Identity & Authentication
 
@@ -229,6 +229,29 @@ Linux. Blocking and software deployment were not chosen for now (D-168; D-18 `OP
 | 9.10 | Package repository management | 🔴 | Not built (D-18 `OPEN`, SWD-04) |
 | 9.11 | Deployment status | 🔴 | Not built: no deployment (9.7) |
 | 9.12 | Installation history | 🟡 | The device history names installs, version changes and removals seen in the inventory. Missing: history of deployments (9.7) |
+
+## 10. Monitoring & Telemetry
+
+Qurilmalar va agentlarning texnik holatini kuzatish.
+
+Built on 2026-12-26 (D-205 to D-208), not accepted. The charts were not looked at in a browser, and the agent's
+collection was not run on a real Windows computer.
+
+| № | Funksiya | Holati | Izoh |
+|---|---|---|---|
+| 10.1 | Live device status | 🟢 | Monitoring page: online and offline counts, computers with problems first, branch and room filter (D-208); room live state |
+| 10.2 | CPU monitoring | 🟢 | Average and highest processor use per 5 minutes (D-205); chart on the device page |
+| 10.3 | RAM monitoring | 🟢 | Memory used and total (D-205); chart on the device page |
+| 10.4 | Disk monitoring | 🟢 | System disk used and total (D-205); chart on the device page |
+| 10.5 | Network monitoring | 🟢 | Bytes sent and received per period (D-205); chart on the device page |
+| 10.6 | Agent health | 🟢 | Problems: agent started 3 or more times in 24 hours, rules cannot be applied, online without metrics for 15 minutes (D-207) |
+| 10.7 | Heartbeat monitoring | 🟢 | Heartbeat every 30 s; online or offline, problem when offline more than 24 hours (D-207) |
+| 10.8 | Device uptime | 🟢 | System and agent uptime sent with the metrics (D-205) |
+| 10.9 | Hardware health | 🟡 | Problems: disk free below 10 % or 5 %, memory or processor above 90 % for 15 minutes (D-207). Missing: disk SMART and battery (not now, D-207) |
+| 10.10 | Telemetry collection | 🟢 | `PUT /agent/v1/metrics` every 5 minutes; general values only, no process names, sites or files (D-205) |
+| 10.11 | Telemetry retention | 🟢 | 5-minute samples 7 days, hourly averages and highs 90 days, older removed automatically (D-206) |
+| 10.12 | Historical metrics | 🟢 | Device page charts for 24 hours, 7 days or 90 days, with a table view (D-208) |
+| 10.13 | Monitoring dashboard | 🟢 | Monitoring page; problems also become alerts on the Alerts page (map 12) |
 
 ## 15. Reports
 
