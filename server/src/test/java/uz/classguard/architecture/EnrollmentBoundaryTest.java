@@ -60,10 +60,11 @@ class EnrollmentBoundaryTest {
                 .filter(v -> v.startsWith("/") && (v.contains("/agent") || v.contains("enroll")))
                 .sorted().toList();
         // C-5a (D-157 approved 2026-12-26): the heartbeat is the second agent route; C-4 adds the signed rules.
-        // FR-AGENT-004 adds the credential renewal; map section 11 the device tasks.
+        // FR-AGENT-004 adds the credential renewal; map section 11 the device tasks; D-240 the setting results.
         assertThat(routes).containsExactly("/agent/v1/credential", "/agent/v1/credential/confirm",
                 "/agent/v1/enroll", "/agent/v1/heartbeat",
-                "/agent/v1/inventory", "/agent/v1/metrics", "/agent/v1/rules", "/agent/v1/tasks",
+                "/agent/v1/inventory", "/agent/v1/metrics", "/agent/v1/policy-results", "/agent/v1/rules",
+                "/agent/v1/tasks",
                 "/agent/v1/tasks/{id}/result",
                 "/api/v1/enrollment-tokens",
                 "/api/v1/enrollment-tokens", "/api/v1/enrollment-tokens/{id}",
