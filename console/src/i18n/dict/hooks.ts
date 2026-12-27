@@ -27,7 +27,7 @@ const part: Part = {
     'No webhooks yet': "Hali webhooklar yo'q",
     'Addresses you add appear here.': "Siz qo'shgan manzillar shu yerda ko'rinadi.",
     Events: 'Hodisalar',
-    'Webhook turned off.': "Webhook o'chirildi.",
+    'Webhook turned off.': "Webhook o'chirib qo'yildi.",
     'Webhook turned on.': 'Webhook yoqildi.',
     'Remove webhook': "Webhookni o'chirish",
     'Remove the webhook {name} and its deliveries? This cannot be undone.':
@@ -95,10 +95,10 @@ const part: Part = {
     'The TLS connection failed (certificate or protocol).': 'Не удалось установить TLS-соединение (сертификат или протокол).',
     'No answer within 10 seconds.': 'Нет ответа в течение 10 секунд.',
     'The connection failed.': 'Не удалось подключиться.',
-    'The answer was not HTTP.': 'Ответ не был HTTP.',
+    'The answer was not HTTP.': 'Получен ответ не по протоколу HTTP.',
     'The address is not allowed.': 'Этот адрес не разрешён.',
     'The certificate is not valid PEM.': 'Сертификат не является корректным PEM.',
-    'The address answered HTTP {status}.': 'Адрес ответил HTTP {status}.',
+    'The address answered HTTP {status}.': 'Адрес ответил кодом HTTP {status}.',
     'Enter an address that starts with https://.': 'Введите адрес, начинающийся с https://.',
     'The address cannot hold a user name, password or #part.':
       'Адрес не может содержать имя пользователя, пароль или часть после #.',
@@ -115,7 +115,7 @@ const part: Part = {
     'Webhook turned on.': 'Вебхук включён.',
     'Remove webhook': 'Удалить вебхук',
     'Remove the webhook {name} and its deliveries? This cannot be undone.':
-      'Удалить вебхук {name} и его доставки? Это нельзя отменить.',
+      'Удалить вебхук {name} и историю его доставок? Это нельзя отменить.',
     'Keep webhook': 'Оставить вебхук',
     'Webhook removed.': 'Вебхук удалён.',
     Failing: 'С ошибками',
@@ -134,7 +134,7 @@ const part: Part = {
     'This organization already has 10 webhooks. Remove one first.':
       'У этой организации уже 10 вебхуков. Сначала удалите один.',
     'This address is not allowed: it must be https and reach a public address.':
-      'Этот адрес не разрешён: он должен быть https и вести на публичный адрес.',
+      'Этот адрес не разрешён: он должен использовать https и вести на публичный адрес.',
     'Add webhook': 'Добавить вебхук',
     'For example: Help desk': 'Например: служба поддержки',
     'Address (https)': 'Адрес (https)',
@@ -165,7 +165,7 @@ const part: Part = {
     'Send a test message': 'Отправить тестовое сообщение',
     'Prometheus metrics': 'Метрики Prometheus',
     'A monitoring system reads GET /metrics with the monitoring token as “Authorization: Bearer”. It shows platform totals only, never names of organizations or users.':
-      'Система мониторинга читает GET /metrics с токеном мониторинга в заголовке «Authorization: Bearer». Там только общие показатели платформы, без названий организаций и имён пользователей.',
+      'Система мониторинга читает GET /metrics с токеном мониторинга в заголовке «Authorization: Bearer». Метрики содержат только общие показатели платформы, без названий организаций и имён пользователей.',
     'To turn it on, give the server classguard.monitoring.token-file: a file with a token of at least 32 characters, readable only by the server account. Then restart the server.':
       'Чтобы включить, укажите серверу classguard.monitoring.token-file: файл с токеном не короче 32 символов, доступный для чтения только учётной записи сервера. Затем перезапустите сервер.',
     'Health without a token: GET /health.': 'Проверка состояния без токена: GET /health.',

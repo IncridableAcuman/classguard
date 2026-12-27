@@ -6,6 +6,7 @@ import static org.assertj.core.api.Assertions.assertThatThrownBy;
 import java.time.Clock;
 import java.time.Instant;
 import java.util.List;
+import java.util.Map;
 import java.util.Set;
 import java.util.UUID;
 import org.junit.jupiter.api.AfterAll;
@@ -19,6 +20,7 @@ import uz.classguard.organization.api.CreationResult;
 import uz.classguard.organization.api.NewOrganization;
 import uz.classguard.organization.api.OperatorActor;
 import uz.classguard.organization.internal.TestOrganizations;
+import uz.classguard.platform.api.Access;
 import uz.classguard.platform.api.AccessScope;
 import uz.classguard.platform.api.ConsoleAuthentication.ConsolePrincipal;
 import uz.classguard.platform.api.OrganizationId;
@@ -388,5 +390,51 @@ class RuleLevelsDatabaseTest {
         assertThat(effective.compliance(admin(org), null, room).devices()).hasSize(2);
         assertThat(effective.compliance(admin(org), branch, null).devices()).hasSize(2);
         assertThat(effective.compliance(limited(org, Set.of(), Set.of(room)), null, null).devices()).hasSize(2);
+    }
+
+    /** A published policy with the given settings (null: not managed), assigned to the group. */
+    private static UUID policy(OrganizationId org, String name, Boolean firewall, Integer lock, UUID group,
+            boolean archived) {
+        UUID id = UUID.randomUUID();
+        sql("INSERT INTO app.policy (organization_id, id, name, draft_changed_at, draft_changed_by_name, created_at,"
+                + " revision) VALUES ('" + org.value() + "', '" + id + "', '" + name + "', now(), 'X', now(), 1);"
+                + " INSERT INTO app.policy_version (organization_id, policy_id, version, published_at, published_by,"
+                + " published_by_name, firewall, screen_lock_minutes) VALUES ('" + org.value() + "', '" + id
+                + "', 1, now(), gen_random_uuid(), 'X', " + firewall + ", " + lock + ");"
+                + " INSERT INTO app.policy_version (organization_id, policy_id, version, published_at, published_by,"
+                + " published_by_name, firewall, screen_lock_minutes) VALUES ('" + org.value() + "', '" + id
+                + "', 2, now(), gen_random_uuid(), 'X', " + firewall + ", " + lock + ");"
+                + " UPDATE app.policy SET current_version = 2" + (archived ? ", archived_at = now()" : "")
+                + " WHERE id = '" + id + "';"
+                + " INSERT INTO app.policy_assignment (organization_id, policy_id, group_id, assigned_at) VALUES ('"
+                + org.value() + "', '" + id + "', '" + group + "', now());");
+        return id;
+    }
+
+    /** D-240, AC-12.5, D-152: the stricter value wins, every policy giving it is named, sorted, with its version. */
+    @Test
+    void effectiveSettingsTakeTheStricterValueAndNameEverySource() {
+        OrganizationId a = organization();
+        UUID g1 = group(a);
+        UUID g2 = group(a);
+        UUID pc = device(a, null);
+        UUID other = device(a, null);
+        member(a, g1, pc);
+        member(a, g2, pc);
+        policy(a, "Zeta " + pc, true, 15, g1, false);
+        UUID alpha = policy(a, "Alpha " + pc, true, 5, g2, false);
+        UUID beta = policy(a, "Beta " + pc, null, 5, g1, false);
+        policy(a, "Old " + pc, null, 1, g2, true);
+        Map<String, EffectiveSettings.Setting> settings = storage.inOrganization(a, Access.READ_ONLY,
+                s -> EffectiveSettings.of(s, pc));
+        assertThat(settings.get(EffectiveSettings.FIREWALL).value()).isEqualTo(true);
+        assertThat(settings.get(EffectiveSettings.FIREWALL).sources()).extracting(EffectiveSettings.Source::name)
+                .containsExactly("Alpha " + pc, "Zeta " + pc);
+        assertThat(settings.get(EffectiveSettings.SCREEN_LOCK)).isEqualTo(new EffectiveSettings.Setting(5, List.of(
+                new EffectiveSettings.Source(alpha, "Alpha " + pc, 2), new EffectiveSettings.Source(beta, "Beta " + pc,
+                        2))));
+        Map<String, EffectiveSettings.Setting> none = storage.inOrganization(a, Access.READ_ONLY,
+                s -> EffectiveSettings.of(s, other));
+        assertThat(none).isEmpty();
     }
 }

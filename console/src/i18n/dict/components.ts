@@ -187,9 +187,9 @@ const part: Part = {
 
     unknown: 'неизвестно',
     'Unusual sign-in of {email} from a new browser ({browser}) and a new network ({network}).':
-      'Необычный вход {email} из нового браузера ({browser}) и новой сети ({network}).',
+      'Необычный вход в учётную запись {email} из нового браузера ({browser}) и новой сети ({network}).',
     'Unusual sign-in of {email} from a new browser and a new network ({network}).':
-      'Необычный вход {email} из нового браузера и новой сети ({network}).',
+      'Необычный вход в учётную запись {email} из нового браузера и новой сети ({network}).',
     'Unusual sign-in from a new browser ({browser}) and a new network ({network}).':
       'Необычный вход из нового браузера ({browser}) и новой сети ({network}).',
     'Unusual sign-in from a new browser and a new network ({network}).':
@@ -237,7 +237,7 @@ const part: Part = {
     '{count} new alerts': ['{count} новое оповещение', '{count} новых оповещения', '{count} новых оповещений'],
 
     Legend: 'Легенда',
-    'Show as table': 'Показать таблицей',
+    'Show as table': 'Показать в виде таблицы',
     Day: 'День',
     Console: 'Консоль',
 

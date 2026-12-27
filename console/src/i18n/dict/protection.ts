@@ -111,7 +111,7 @@ const part: Part = {
     'A published version can never be changed; a later change needs a new version.':
       "E'lon qilingan versiyani hech qachon o'zgartirib bo'lmaydi; keyingi o'zgarish uchun yangi versiya kerak.",
     'The policy is not assigned, so no device is meant to receive it yet.':
-      'Siyosat biriktirilmagan, shuning uchun hali hech bir qurilma uni olmasligi kerak.',
+      "Siyosat biriktirilmagan, shuning uchun hozircha uni olishi kerak bo'lgan qurilma yo'q.",
     'It becomes the version meant for the devices of {count} assigned group. Delivery needs the agent, which is not available yet.':
       "U {count} ta biriktirilgan guruh qurilmalari uchun mo'ljallangan versiyaga aylanadi. Yetkazish uchun agent kerak, u hali mavjud emas.",
     'It becomes the version meant for the devices of {count} assigned groups. Delivery needs the agent, which is not available yet.':
@@ -220,8 +220,8 @@ const part: Part = {
     'Rooms saved.': 'Xonalar saqlandi.',
     'Choose rooms': 'Xonalarni tanlash',
     'No rooms yet. Create rooms first.': "Hali xonalar yo'q. Avval xonalar yarating.",
-    '(uses {name})': '({name} ishlatadi)',
-    '(moves from {name})': "({name} dan ko'chadi)",
+    '(uses {name})': '({name} ishlatilmoqda)',
+    '(moves from {name})': "({name}dan ko'chadi)",
     'Save rooms': 'Xonalarni saqlash',
 
     // Rule levels
@@ -292,7 +292,7 @@ const part: Part = {
       "Dastur nomining bir qismini qo'shing, masalan \"Roblox\" yoki \"Steam\".",
     'Name contains': 'Nomida bor',
     "Added by": "Kim qo'shgan",
-    'Remove {name}': '{name} ni olib tashlash',
+    'Remove {name}': '{name}ni olib tashlash',
     'Found on computers': 'Kompyuterlarda topilgan',
     'Loading findings': 'Topilmalar yuklanmoqda',
     "No listed program was found on the computers you can see. Lists come from the agent's daily inventory.":
@@ -501,9 +501,9 @@ const part: Part = {
     'Too many pages: at most 1000 sites in one rule set.':
       'Слишком много страниц: в одном наборе правил не более 1000 сайтов.',
     'Line {line} of domains is not a domain: “{value}”. Write it like youtube.com.':
-      'Строка {line} доменов не является доменом: «{value}». Укажите его в виде youtube.com.',
+      'Строка {line} в списке доменов не является доменом: «{value}». Укажите домен в виде youtube.com.',
     'Line {line} of pages is not a page address: “{value}”. Write it like youtube.com/watch?v=… .':
-      'Строка {line} страниц не является адресом страницы: «{value}». Укажите его в виде youtube.com/watch?v=… .',
+      'Строка {line} в списке страниц не является адресом страницы: «{value}». Укажите адрес в виде youtube.com/watch?v=… .',
     'Add at least one domain or page before publishing.': 'Перед публикацией добавьте хотя бы один домен или страницу.',
     'At most 1000 sites in one rule set.': 'В одном наборе правил не более 1000 сайтов.',
     'Publishing needs a sign-in within the last 5 minutes. Sign in again and retry. Nothing was published.':
@@ -606,7 +606,7 @@ const part: Part = {
 
     '"{pattern}" removed from the list.': '«{pattern}» удалено из списка.',
     'Find games and other programs that should not be on school computers. ClassGuard only shows where they are installed; it does not block or remove them.':
-      'Находите игры и другие программы, которым не место на школьных компьютерах. ClassGuard только показывает, где они установлены, и не блокирует и не удаляет их.',
+      'Находите игры и другие программы, которым не место на школьных компьютерах. ClassGuard только показывает, где они установлены, но не блокирует и не удаляет их.',
     'Listed programs': 'Программы в списке',
     'Loading the list': 'Загрузка списка',
     'Nothing listed yet': 'Список пока пуст',

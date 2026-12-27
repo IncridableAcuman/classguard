@@ -102,11 +102,12 @@ public final class ServerText {
                         + " «Оповещения», «Мои уведомления»).");
         text("ClassGuard: alert not handled for {minutes} minutes",
                 "ClassGuard: ogohlantirish {minutes} daqiqa davomida ko'rib chiqilmadi",
-                "ClassGuard: оповещение не обработано {minutes} мин");
+                "ClassGuard: оповещение не обработано в течение {minutes} мин");
         text("ClassGuard: {count} alerts not handled for {minutes} minutes",
                 "ClassGuard: {count} ta ogohlantirish {minutes} daqiqa davomida ko'rib chiqilmadi",
-                "ClassGuard: {count} оповещение не обработано {minutes} мин|ClassGuard: {count} оповещения не"
-                        + " обработаны {minutes} мин|ClassGuard: {count} оповещений не обработаны {minutes} мин");
+                "ClassGuard: {count} оповещение не обработано в течение {minutes} мин|ClassGuard: {count}"
+                        + " оповещения не обработаны в течение {minutes} мин|ClassGuard: {count} оповещений не"
+                        + " обработано в течение {minutes} мин");
         text("Nobody acknowledged these alerts for {minutes} minutes:",
                 "Bu ogohlantirishlarni {minutes} daqiqa davomida hech kim tasdiqlamadi:",
                 "Эти оповещения никто не подтвердил за {minutes} мин:");
@@ -152,11 +153,12 @@ public final class ServerText {
         text("Rows: {count}", "Qatorlar: {count}", "Строк: {count}");
         text("The report is attached as a CSV file. You receive it because {name} scheduled it in ClassGuard; a user"
                 + " with the export permission can change the recipients on the Reports page.",
-                "Hisobot CSV fayl sifatida ilova qilingan. U sizga {name} uni ClassGuard'da jadvalga qo'ygani uchun"
-                        + " keldi; eksport huquqi bor foydalanuvchi oluvchilarni Hisobotlar sahifasida o'zgartira"
+                "Hisobot CSV fayl sifatida ilova qilingan. Siz uni {name} ClassGuard'da rejalashtirgani uchun"
+                        + " olyapsiz; eksport huquqi bor foydalanuvchi oluvchilarni Hisobotlar sahifasida o'zgartira"
                         + " oladi.",
-                "Отчёт приложен файлом CSV. Вы получили его, потому что {name} запланировал его в ClassGuard;"
-                        + " пользователь с правом экспорта может изменить получателей на странице «Отчёты».");
+                "Отчёт приложен файлом CSV. Вы получили его, потому что его отправку в ClassGuard запланировал"
+                        + " пользователь {name}; изменить получателей на странице «Отчёты» может пользователь с"
+                        + " правом экспорта.");
 
         // Reports (map section 15)
         text("generated {time}", "tuzilgan {time}", "построен {time}");
@@ -248,7 +250,7 @@ public final class ServerText {
         text("organization", "tashkilot", "организация");
         text("Summary", "Xulosa", "Сводка");
         text("Rules", "Qoidalar", "Правила");
-        text("Applied at", "Qo'llangan vaqti", "Применены");
+        text("Applied at", "Qo'llangan vaqti", "Время применения");
         text("Rule set (level)", "Qoidalar to'plami (daraja)", "Набор правил (уровень)");
         text("Web filtering", "Veb-filtrlash", "Веб-фильтрация");
         text("Website rule sets, their rooms and how many computers apply them. Browsing is not recorded.",
@@ -284,8 +286,8 @@ public final class ServerText {
         text("Records", "Yozuvlar", "Записи");
         text("Security", "Xavfsizlik", "Безопасность");
         text("Failed and unusual sign-ins, refused access, suspected copies, revoked devices and account resets.",
-                "Muvaffaqiyatsiz va g'ayrioddiy kirishlar, rad etilgan kirishlar, nusxa gumonlari, bekor qilingan"
-                        + " qurilmalar va hisoblarni tiklashlar.",
+                "Muvaffaqiyatsiz va g'ayrioddiy kirishlar, ruxsat berilmagan urinishlar, nusxa gumonlari, bekor"
+                        + " qilingan qurilmalar va hisoblarni tiklashlar.",
                 "Неудачные и необычные входы, отказы в доступе, подозрения на копии, отозванные устройства и сбросы"
                         + " учётных записей.");
         text("Event", "Hodisa", "Событие");

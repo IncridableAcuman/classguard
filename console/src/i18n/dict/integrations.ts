@@ -30,7 +30,7 @@ const part: Part = {
     'For example: Power BI report': 'Masalan: Power BI hisoboti',
     'Valid for (days)': 'Amal qilish muddati (kun)',
     'Create token': 'Token yaratish',
-    'New API token “{name}”': '“{name}” yangi API tokeni',
+    'New API token “{name}”': '“{name}” nomli yangi API tokeni',
     "Copy this token now. It is shown only this once; ClassGuard stores only a fingerprint. Whoever has it can read this organization's data with its permissions until {time} or until it is revoked.":
       "Bu tokenni hozir nusxalang. U faqat shu bir marta ko'rsatiladi; ClassGuard faqat uning izini saqlaydi. Kimda u bo'lsa, {time} gacha yoki bekor qilinguncha tashkilot ma'lumotlarini uning ruxsatlari bilan o'qiy oladi.",
     'Token value': 'Token qiymati',
@@ -44,14 +44,14 @@ const part: Part = {
     'Revoke token': 'Tokenni bekor qilish',
     'API reference': "API ma'lumotnomasi",
     'Every route is under {v1} and every answer carries {version}. A change that breaks callers gets {v2}; {v1} then stays at least 12 months and announces its end with the {deprecation} and {sunset} headers.':
-      "Barcha yo'llar {v1} ostida va har bir javobda {version} bor. Chaqiruvchilarni buzadigan o'zgarish {v2} ga o'tadi; shundan keyin {v1} kamida 12 oy ishlaydi va tugashini {deprecation} hamda {sunset} sarlavhalari bilan e'lon qiladi.",
+      "Barcha yo'llar {v1} ostida va har bir javobda {version} bor. Moslikni buzadigan o'zgarish {v2} ga o'tadi; shundan keyin {v1} kamida 12 oy ishlaydi va tugashini {deprecation} hamda {sunset} sarlavhalari bilan e'lon qiladi.",
     'Show the API reference': "API ma'lumotnomasini ko'rsatish",
     'Loading the API reference': "API ma'lumotnomasi yuklanmoqda",
-    'Filter routes': "Yo'llarni saralash",
+    'Filter routes': "Yo'llarni filtrlash",
     'For example: devices': 'Masalan: devices',
     '{count} routes': "{count} ta yo'l",
     'API routes': "API yo'llari",
-    Method: 'Usul',
+    Method: 'Metod',
     Path: "Yo'l",
 
     // First own password
@@ -68,7 +68,7 @@ const part: Part = {
     'Only you will know the new password. You can change it again any time on your profile page.':
       "Yangi parolni faqat siz bilasiz. Uni istalgan vaqtda profil sahifangizda yana o'zgartirishingiz mumkin.",
     'One-time password': 'Bir martalik parol',
-    'At least 12 characters and not a common password.': "Kamida 12 ta belgi va keng tarqalgan parol bo'lmasin.",
+    'At least 12 characters and not a common password.': "Kamida 12 ta belgi; keng tarqalgan parol bo'lmasligi kerak.",
     'Save and open the console': 'Saqlash va konsolni ochish',
 
     // Organization features
@@ -80,14 +80,14 @@ const part: Part = {
     Close: 'Yopish',
 
     // Maintenance banner
-    'Maintenance since {time}.': '{time} dan beri texnik xizmat.',
+    'Maintenance since {time}.': "{time} dan beri texnik xizmat ko'rsatilmoqda.",
     'You can look at everything, but changes are not possible until it ends.':
       "Hamma narsani ko'rishingiz mumkin, lekin u tugaguncha o'zgartirib bo'lmaydi.",
   },
   ru: {
     // Integrations page
     'Connect other programs to ClassGuard: read data through the REST API with a token.':
-      'Подключайте другие программы к ClassGuard: читайте данные через REST API с токеном.',
+      'Подключайте другие программы к ClassGuard: читайте данные через REST API с помощью токена.',
     'API tokens': 'API-токены',
     'A token reads only (GET requests), reaches the whole organization with the permissions chosen for it, and ends at its expiry or when it is revoked. Send it as {header}.':
       'Токен только читает (запросы GET), имеет доступ ко всей организации с выбранными для него правами и перестаёт действовать по истечении срока или после отзыва. Передавайте его как {header}.',
@@ -126,7 +126,7 @@ const part: Part = {
     'Revoke token': 'Отозвать токен',
     'API reference': 'Справочник API',
     'Every route is under {v1} and every answer carries {version}. A change that breaks callers gets {v2}; {v1} then stays at least 12 months and announces its end with the {deprecation} and {sunset} headers.':
-      'Все маршруты находятся под {v1}, и каждый ответ содержит {version}. Несовместимое изменение получает {v2}; после этого {v1} работает ещё не менее 12 месяцев и сообщает о своём завершении заголовками {deprecation} и {sunset}.',
+      'Все маршруты начинаются с {v1}, и каждый ответ содержит {version}. Несовместимое изменение получает {v2}; после этого {v1} работает ещё не менее 12 месяцев и сообщает о своём завершении заголовками {deprecation} и {sunset}.',
     'Show the API reference': 'Показать справочник API',
     'Loading the API reference': 'Загрузка справочника API',
     'Filter routes': 'Фильтр маршрутов',
@@ -150,7 +150,7 @@ const part: Part = {
     'Only you will know the new password. You can change it again any time on your profile page.':
       'Новый пароль будете знать только вы. Его можно сменить в любое время на странице профиля.',
     'One-time password': 'Одноразовый пароль',
-    'At least 12 characters and not a common password.': 'Не менее 12 символов, не распространённый пароль.',
+    'At least 12 characters and not a common password.': 'Не менее 12 символов; пароль не должен быть распространённым.',
     'Save and open the console': 'Сохранить и открыть консоль',
 
     // Organization features

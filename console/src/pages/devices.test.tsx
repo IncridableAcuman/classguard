@@ -124,8 +124,11 @@ describe('device list', () => {
   });
 
   it('shows a loading state while the server answers', async () => {
+    // The gate exists before the request: on a busy machine the loading text may show before the fake server
+    // sees the request, and a release function set by the server would then still be a no-op.
     let release: () => void = () => {};
-    base(() => new Promise((resolve) => { release = () => resolve(page([device()])); }));
+    const gate = new Promise<void>((resolve) => { release = resolve; });
+    base(() => gate.then(() => page([device()])));
     renderAt('/devices');
     expect(await screen.findByText(/Loading devices/)).toBeInTheDocument();
     release();

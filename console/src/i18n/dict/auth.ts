@@ -16,7 +16,7 @@ const part: Part = {
       "Tashkilotingizning qurilmalari, xonalari, sayt qoidalari va dars jadvallarini bitta konsoldan boshqaring.",
     'Every computer and its connection at a glance': "Har bir kompyuter va uning ulanishi bir qarashda",
     'Website rules that follow the lesson timetable': "Dars jadvaliga moslashadigan sayt qoidalari",
-    'Every change recorded in the audit trail': "Har bir o'zgarish audit tarixida qayd etiladi",
+    'Every change recorded in the audit trail': "Har bir o'zgarish audit jurnalida qayd etiladi",
     'Operator sign-in': 'Operator sifatida kirish',
     'Sign in': 'Kirish',
     'Sign in to manage the ClassGuard platform.': 'ClassGuard platformasini boshqarish uchun tizimga kiring.',
@@ -45,7 +45,7 @@ const part: Part = {
     'Copy key': 'Kalitni nusxalash',
     'Open in authenticator app': 'Autentifikator ilovasida ochish',
     'Choose "time-based", 6 digits, every 30 seconds. Keep this key secret; it is shown only now.':
-      "\"Vaqtga asoslangan\", 6 xona, har 30 soniyada variantini tanlang. Kalitni sir saqlang: u faqat hozir ko'rsatiladi.",
+      "\"Vaqtga asoslangan\" turini, 6 xonali kodni va 30 soniyalik davrni tanlang. Kalitni sir saqlang: u faqat hozir ko'rsatiladi.",
     'Preparing a new key…': 'Yangi kalit tayyorlanmoqda…',
     'Enter the current code from your authenticator app. Without your phone, enter one of your recovery codes; each works only once.':
       "Autentifikator ilovasidagi joriy kodni kiriting. Telefoningiz yo'q bo'lsa, tiklash kodlaringizdan birini kiriting; har biri faqat bir marta ishlaydi.",
@@ -71,7 +71,7 @@ const part: Part = {
     'Sign-in paused after failures': "Xatolardan so'ng kirish to'xtatildi",
     'Signed out': 'Tizimdan chiqdi',
     'Session ended': 'Seans tugadi',
-    'Signed out everywhere by an administrator': 'Administrator barcha qurilmalardan chiqardi',
+    'Signed out everywhere by an administrator': 'Administrator barcha seanslarni tugatdi',
     'Remembered browser forgotten': 'Eslab qolingan brauzer unutildi',
     'Unusual sign-in': "G'ayrioddiy kirish",
     'Whole organization': 'Butun tashkilot',
@@ -147,12 +147,12 @@ const part: Part = {
     'Sign-in refused. Check the e-mail address and password.': 'Вход отклонён. Проверьте адрес электронной почты и пароль.',
     'Sign-in refused. Check the sign-in name, e-mail address and password.':
       'Вход отклонён. Проверьте имя для входа, адрес электронной почты и пароль.',
-    'Calm, focused classrooms on every school computer.': 'Спокойные, сосредоточенные уроки на каждом школьном компьютере.',
+    'Calm, focused classrooms on every school computer.': 'Спокойные уроки без отвлечений на каждом школьном компьютере.',
     'Manage devices, rooms, website rules and lesson timetables of your organization from one console.':
       'Управляйте устройствами, кабинетами, правилами для сайтов и расписанием уроков организации из одной консоли.',
     'Every computer and its connection at a glance': 'Все компьютеры и их подключение — с первого взгляда',
-    'Website rules that follow the lesson timetable': 'Правила для сайтов, которые следуют расписанию уроков',
-    'Every change recorded in the audit trail': 'Каждое изменение записывается в историю аудита',
+    'Website rules that follow the lesson timetable': 'Правила для сайтов, которые работают по расписанию уроков',
+    'Every change recorded in the audit trail': 'Каждое изменение записывается в журнал аудита',
     'Operator sign-in': 'Вход оператора',
     'Sign in': 'Войти',
     'Sign in to manage the ClassGuard platform.': 'Войдите, чтобы управлять платформой ClassGuard.',

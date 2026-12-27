@@ -37,7 +37,8 @@ const (
 )
 
 // Kinds are the task kinds the agent knows.
-var Kinds = []string{"lock", "restart", "shutdown", "sign_out", "diagnose", "command"}
+// inventory (D-239) sends the inventory report at once (FR-INV-001 "on request").
+var Kinds = []string{"lock", "restart", "shutdown", "sign_out", "diagnose", "command", "inventory"}
 
 // Catalog is the fixed list of read-only commands (D-201).
 var Catalog = []string{"network_config", "route_table", "server_connection", "disk_space", "running_services",

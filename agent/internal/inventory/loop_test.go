@@ -93,3 +93,26 @@ func TestRunWaitsLongerWhileTheDeviceIsNotActive(t *testing.T) {
 		t.Fatalf("waits %v", waits)
 	}
 }
+
+func TestTheProtectionStateGoesWithAFullReportAndAChangeOfItSendsEverything(t *testing.T) {
+	inv := sysinfo.Inventory{Model: "A"}
+	s := &fakeSender{}
+	l := loop(s, &inv)
+	missing := 2
+	at := time.Date(2026, 12, 26, 9, 0, 0, 0, time.UTC)
+	p := sysinfo.Protection{DiskEncryption: "on", Firewall: "off", UpdatesMissing: &missing, UpdatesCheckedAt: at,
+		Unknown: map[string]string{"screenLock": "can be changed by the user"}}
+	l.Protect = func(context.Context) sysinfo.Protection { return p }
+	_ = l.Report(context.Background())
+	_ = l.Report(context.Background())
+	p.Firewall = "on"
+	_ = l.Report(context.Background())
+	got := s.sent[0].Protection
+	if got == nil || got.DiskEncryption != "on" || got.Firewall != "off" || got.ScreenLock != "" ||
+		*got.UpdatesMissing != 2 || !got.UpdatesCheckedAt.Equal(at) || got.Unknown["screenLock"] == "" {
+		t.Fatalf("first %+v", got)
+	}
+	if !s.sent[1].Unchanged || s.sent[1].Protection != nil || s.sent[2].Unchanged || s.sent[2].Protection.Firewall != "on" {
+		t.Fatalf("sent %+v", s.sent)
+	}
+}

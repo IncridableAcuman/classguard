@@ -23,7 +23,7 @@ const part: Part = {
     'The token was not given the permission this route needs.': "Tokenga bu yo'l uchun kerakli ruxsat berilmagan.",
     'A value is wrong; field names it.': "Qiymatlardan biri noto'g'ri; field uni ko'rsatadi.",
     'More than 300 requests in a minute; wait the seconds in Retry-After.':
-      "Bir daqiqada 300 dan ortiq so'rov; Retry-After dagi soniyalar o'tguncha kuting.",
+      "Bir daqiqada 300 dan ortiq so'rov; Retry-After sarlavhasidagi soniyalar o'tguncha kuting.",
     'one of {values}': 'quyidagilardan biri: {values}',
     'array of {type}': '{type} massivi',
     'Needs the permission {permission}': '{permission} ruxsati kerak',
@@ -31,8 +31,8 @@ const part: Part = {
     'No sign-in': 'Tizimga kirish shart emas',
     'Only the agent on a computer': 'Faqat kompyuterdagi agent',
     'the whole organization': 'butun tashkilot',
-    'a fresh verification': 'yangi tasdiqlash',
-    'also needs': 'yana kerak',
+    'a fresh verification': 'qayta tasdiqlash',
+    'also needs': "qo'shimcha talab:",
     'An API token may call it': 'API token bilan chaqirish mumkin',
     'Not for API tokens': 'API tokenlar uchun emas',
     Parameters: 'Parametrlar',
@@ -56,7 +56,7 @@ const part: Part = {
     'Lists come in pages: send {next} of an answer as {cursor} to read the next page, and {limit} for the page size.':
       'Списки отдаются страницами: чтобы прочитать следующую, передайте {next} из ответа как {cursor}, а размер страницы — в {limit}.',
     'A token only reads. In the reference below, routes marked "Token" accept it, and each route names the permission it needs.':
-      'Токен только читает. В справочнике ниже маршруты с отметкой «Token» принимают его, и у каждого маршрута указано нужное право.',
+      'Токен только читает. В справочнике ниже маршруты с отметкой «Токен» принимают его, и у каждого маршрута указано нужное право.',
     'Every error answer is JSON with {code} and {message}; give {requestId} when you ask for help.':
       'Каждый ответ с ошибкой — JSON с полями {code} и {message}; при обращении в поддержку назовите {requestId}.',
     'Common errors': 'Частые ошибки',
@@ -66,8 +66,8 @@ const part: Part = {
     'The token is unknown, revoked or expired.': 'Токен неизвестен, отозван или истёк.',
     'Tokens cannot call this route: they only read, never change.':
       'Этот маршрут недоступен токенам: они только читают и ничего не меняют.',
-    'The token was not given the permission this route needs.': 'Токену не дано право, нужное этому маршруту.',
-    'A value is wrong; field names it.': 'Неверное значение; его называет field.',
+    'The token was not given the permission this route needs.': 'У токена нет права, нужного для этого маршрута.',
+    'A value is wrong; field names it.': 'Неверное значение; какое именно — указано в field.',
     'More than 300 requests in a minute; wait the seconds in Retry-After.':
       'Больше 300 запросов в минуту; подождите столько секунд, сколько указано в Retry-After.',
     'one of {values}': 'одно из: {values}',
@@ -77,8 +77,8 @@ const part: Part = {
     'No sign-in': 'Без входа',
     'Only the agent on a computer': 'Только агент на компьютере',
     'the whole organization': 'вся организация',
-    'a fresh verification': 'свежее подтверждение',
-    'also needs': 'также нужно',
+    'a fresh verification': 'повторное подтверждение',
+    'also needs': 'также нужно:',
     'An API token may call it': 'Доступно API-токену',
     'Not for API tokens': 'Не для API-токенов',
     Parameters: 'Параметры',

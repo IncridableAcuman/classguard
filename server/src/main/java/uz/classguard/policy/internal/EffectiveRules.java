@@ -41,6 +41,9 @@ import uz.classguard.platform.api.StorageSession;
  * Map section 7 (D-196 to D-199): the set outside lessons comes from the nearest level ({@link RuleLevels}): the
  * device's exception, its group with the highest priority, its room, its branch, the organization; {@code source}
  * names that level. A device exception gets no lessons (it wins also during lessons).
+ * <p>
+ * D-240: {@code settings} carries the effective device settings ({@link EffectiveSettings}: firewall, screen-lock
+ * time, each with its winning value and source policies), so policies reach the agent with the rules.
  */
 public class EffectiveRules implements uz.classguard.device.api.RulesChecksum {
 
@@ -335,6 +338,9 @@ public class EffectiveRules implements uz.classguard.device.api.RulesChecksum {
         content.put("outsideLessons", outside);
         content.put("lessons", lessons);
         content.put("ruleSets", sets);
+        // D-240: the effective device settings travel in the same signed document (FR-POL-003); older agents ignore
+        // the field. Absent settings are not managed.
+        content.put("settings", EffectiveSettings.document(EffectiveSettings.of(s, placement.device())));
         return content;
     }
 

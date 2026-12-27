@@ -6,7 +6,7 @@ const part: Part = {
     'Inventory requested. The computer reports within a few minutes while it is online.':
       "Inventarizatsiya so'raldi. Kompyuter onlayn bo'lsa, bir necha daqiqada xabar beradi.",
     'Requesting…': "So'ralmoqda…",
-    'Collect inventory now': "Inventarizatsiyani hozir yig'ish",
+    'Collect inventory now': "Inventarizatsiyani hozir o'tkazish",
     'Not reported yet. Agents of this version report it with the inventory.':
       "Hali xabar qilinmagan. Ushbu versiyadagi agentlar uni inventarizatsiya bilan birga yuboradi.",
     'Missing system updates': "O'rnatilmagan tizim yangilanishlari",
@@ -18,9 +18,9 @@ const part: Part = {
     'Inventory requested. The computer reports within a few minutes while it is online.':
       'Инвентаризация запрошена. Если компьютер в сети, он сообщит данные в течение нескольких минут.',
     'Requesting…': 'Запрос…',
-    'Collect inventory now': 'Собрать инвентаризацию сейчас',
+    'Collect inventory now': 'Провести инвентаризацию сейчас',
     'Not reported yet. Agents of this version report it with the inventory.':
-      'Пока не передано. Агенты этой версии передают это вместе с инвентаризацией.',
+      'Пока не передано. Агенты этой версии передают эти данные вместе с инвентаризацией.',
     'Missing system updates': 'Неустановленные обновления системы',
     'checked {time}': 'проверено {time}',
     'Reported {time}': 'Передано {time}',

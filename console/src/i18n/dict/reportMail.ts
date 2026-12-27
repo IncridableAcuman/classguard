@@ -12,7 +12,7 @@ const part: Part = {
     'E-mail each run to': 'Har bir natijani pochtaga yuborish',
     'E-mailed to': 'Pochtaga yuboriladi',
     'No longer allowed to get this report': "Endi bu hisobotni olishga ruxsati yo'q",
-    'Change who gets {report} by e-mail': '{report} hisobotini pochtada kim olishini o‘zgartirish',
+    'Change who gets {report} by e-mail': "{report} hisobotini pochtada kim olishini o'zgartirish",
     'Who gets {report} by e-mail': '{report} hisobotini pochtada kim oladi',
     '{report} is no longer e-mailed.': '{report} endi pochtaga yuborilmaydi.',
     'Recipients of {report} saved.': '{report} oluvchilari saqlandi.',
