@@ -57,6 +57,24 @@ describe('device list', () => {
     expect(screen.getByText(/Showing members of group/)).toHaveTextContent('Room 101');
   });
 
+  it('takes a branch from the address, as the dashboard links do, and clears the room with a new branch (map 20.2)', async () => {
+    const server = base(page([device()]));
+    server.set('GET /api/v1/branches', { status: 200, body: { items: [
+      { id: '11111111-1111-4111-8111-111111111111', name: 'North', revision: 1, rooms: [
+        { id: '22222222-2222-4222-8222-222222222222', branchId: '11111111-1111-4111-8111-111111111111', name: 'N1', revision: 1 }] },
+      { id: '33333333-3333-4333-8333-333333333333', name: 'South', revision: 1, rooms: [] },
+    ] } });
+    renderAt('/devices?roomId=22222222-2222-4222-8222-222222222222&state=active');
+    await screen.findAllByRole('row');
+    await waitFor(() => expect(server.callsTo('GET /api/v1/devices').at(-1)?.query.get('roomId'))
+      .toBe('22222222-2222-4222-8222-222222222222'));
+    await userEvent.selectOptions(await screen.findByLabelText('Branch'), 'South');
+    await waitFor(() => expect(server.callsTo('GET /api/v1/devices').at(-1)?.query.get('branchId'))
+      .toBe('33333333-3333-4333-8333-333333333333'));
+    expect(server.callsTo('GET /api/v1/devices').at(-1)?.query.get('roomId')).toBeNull();
+    expect(server.callsTo('GET /api/v1/devices').at(-1)?.query.get('state')).toBe('active');
+  });
+
   it('pages forward with the cursor of the server and back again', async () => {
     const server = base((call) =>
       call.query.get('cursor') === 'c2'

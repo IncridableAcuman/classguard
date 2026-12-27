@@ -42,9 +42,17 @@ public class DeviceDirectory {
 
     public enum Sort { NAME, LAST_SEEN }
 
-    /** {@code tag}: a device tag, exact match regardless of capital letters (map 5.16, D-248). */
+    /**
+     * {@code tag}: a device tag, exact match regardless of capital letters (map 5.16, D-248); {@code branchId}: devices
+     * in rooms of the branch (map 20.2, D-250, links from the dashboard).
+     */
     public record Filter(String search, String state, String connection, String os, UUID groupId, UUID roomId,
-            String tag, String sort, String cursor, Integer limit) {
+            String tag, String sort, String cursor, Integer limit, UUID branchId) {
+
+        public Filter(String search, String state, String connection, String os, UUID groupId, UUID roomId,
+                String tag, String sort, String cursor, Integer limit) {
+            this(search, state, connection, os, groupId, roomId, tag, sort, cursor, limit, null);
+        }
 
         public Filter(String search, String state, String connection, String os, UUID groupId, UUID roomId,
                 String sort, String cursor, Integer limit) {
@@ -376,6 +384,12 @@ public class DeviceDirectory {
             sql.append(" AND EXISTS (SELECT 1 FROM app.room_device rd WHERE rd.organization_id ="
                     + " d.organization_id AND rd.device_id = d.id AND rd.room_id = ?)");
             values.add(f.roomId());
+        }
+        if (f.branchId() != null) {
+            sql.append(" AND EXISTS (SELECT 1 FROM app.room_device rb JOIN app.room br ON br.organization_id ="
+                    + " rb.organization_id AND br.id = rb.room_id WHERE rb.organization_id = d.organization_id"
+                    + " AND rb.device_id = d.id AND br.branch_id = ?)");
+            values.add(f.branchId());
         }
         if (f.cursor() != null) {
             String[] parts = DeviceInput.parts(DeviceInput.decode(f.cursor()));

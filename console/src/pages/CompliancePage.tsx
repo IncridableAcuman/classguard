@@ -1,5 +1,5 @@
 import { useState } from 'react';
-import { Link } from 'react-router';
+import { Link, useSearchParams } from 'react-router';
 import { api } from '../api/endpoints';
 import { describeError } from '../api/client';
 import type { RulesState } from '../api/types';
@@ -25,7 +25,9 @@ const STATE_LABEL: Record<RulesState, string> = {
  * its rules come from, and whether it applies the current ones. Refreshed every 30 s while visible.
  */
 export function CompliancePage() {
-  const [branchId, setBranchId] = useState('');
+  // Map 20.2 (D-250): the dashboard links here with its branch.
+  const [params] = useSearchParams();
+  const [branchId, setBranchId] = useState(() => params.get('branchId') ?? '');
   const branches = useLoad((signal) => api.ruleLevels(signal), []);
   const list = useLoad((signal) => api.compliance({ branchId: branchId || undefined }, signal), [branchId]);
   useEvery(30_000, list.reload);

@@ -20,11 +20,26 @@ public final class DeviceFleetStatistics implements FleetStatistics {
     static final int TOP = 10;
 
     @Override
-    public Fleet fleet(StorageSession s, ConsolePrincipal reader) {
+    public Fleet fleet(StorageSession s, ConsolePrincipal reader, Place place) {
         boolean limited = DeviceScope.limited(reader);
         String reach = limited ? DeviceScope.IN_REACH : "";
-        Object[] user = limited ? new Object[] {reader.actor()} : new Object[0];
-        String base = "WITH d AS (SELECT d.* FROM app.device d WHERE d.state <> 'retired'" + reach + ") ";
+        List<Object> values = new ArrayList<>();
+        if (limited) {
+            values.add(reader.actor());
+        }
+        String where = "";
+        if (place.room() != null) {
+            where = " AND EXISTS (SELECT 1 FROM app.room_device m WHERE m.organization_id = d.organization_id"
+                    + " AND m.device_id = d.id AND m.room_id = ?)";
+            values.add(place.room());
+        } else if (place.branch() != null) {
+            where = " AND EXISTS (SELECT 1 FROM app.room_device m JOIN app.room r ON r.organization_id ="
+                    + " m.organization_id AND r.id = m.room_id WHERE m.organization_id = d.organization_id"
+                    + " AND m.device_id = d.id AND r.branch_id = ?)";
+            values.add(place.branch());
+        }
+        Object[] user = values.toArray();
+        String base = "WITH d AS (SELECT d.* FROM app.device d WHERE d.state <> 'retired'" + reach + where + ") ";
 
         Map<String, Long> byState = group(s, base + "SELECT state AS k, count(*) AS n FROM d GROUP BY state", user,
                 List.of("pending", "active", "revoked"));
@@ -46,7 +61,7 @@ public final class DeviceFleetStatistics implements FleetStatistics {
         Connections connections = new Connections(n(c, "online"), n(c, "offline"), n(c, "never"), n(c, "day"),
                 n(c, "week"));
 
-        Structure structure = structure(s, reader, base, user);
+        Structure structure = structure(s, reader, place, base, user);
 
         Row sec = one(s, base + "SELECT"
                 + " count(*) FILTER (WHERE suspected_copy) AS copies,"
@@ -81,9 +96,24 @@ public final class DeviceFleetStatistics implements FleetStatistics {
         return new Fleet(devices, structure, connections, security, applications);
     }
 
-    private static Structure structure(StorageSession s, ConsolePrincipal reader, String base, Object[] user) {
+    private static Structure structure(StorageSession s, ConsolePrincipal reader, Place place, String base,
+            Object[] user) {
         long withoutRoom = n(one(s, base + "SELECT count(*) AS n FROM d WHERE NOT EXISTS (SELECT 1 FROM"
                 + " app.room_device m WHERE m.device_id = d.id)", user), "n");
+        if (!place.all()) {
+            // One branch or room: its rooms the reader reaches; departments and groups cross branches, so none.
+            long rooms = 0;
+            java.util.Set<UUID> branches = new java.util.HashSet<>();
+            for (Row r : s.query("SELECT id, branch_id FROM app.room")) {
+                UUID id = r.getUuid("id");
+                UUID branch = r.getUuid("branch_id");
+                if (place.holds(branch, id) && (!DeviceScope.limited(reader) || reader.scope().reachesRoom(id))) {
+                    rooms++;
+                    branches.add(branch);
+                }
+            }
+            return new Structure(branches.size(), rooms, 0, 0, 0);
+        }
         if (!DeviceScope.limited(reader)) {
             Row r = s.queryOne("SELECT (SELECT count(*) FROM app.branch) AS branches, (SELECT count(*) FROM app.room)"
                     + " AS rooms, (SELECT count(*) FROM app.department) AS departments,"

@@ -48,6 +48,35 @@ function serve(dashboard: Dashboard = FULL, widgets: DashboardWidgets = ALL, per
 }
 
 describe('dashboard', () => {
+  it('narrows to a branch or room and links numbers to the lists they count (map 20.2)', async () => {
+    const server = serve();
+    server.set('GET /api/v1/branches', { status: 200, body: { items: [
+      { id: '11111111-1111-4111-8111-111111111111', name: 'North', revision: 1, rooms: [
+        { id: '22222222-2222-4222-8222-222222222222', branchId: '11111111-1111-4111-8111-111111111111', name: 'N1', revision: 1 }] },
+      { id: '33333333-3333-4333-8333-333333333333', name: 'South', revision: 1, rooms: [] },
+    ] } });
+    renderAt('/');
+    const devices = await screen.findByTestId('widget-devices');
+    expect(within(devices).getByRole('link', { name: 'Active: 9' })).toHaveAttribute('href', '/devices?state=active');
+    expect(within(screen.getByTestId('widget-connections')).getByRole('link', { name: 'Offline: 3' }))
+      .toHaveAttribute('href', '/devices?connection=offline');
+    expect(within(devices).getByRole('link', { name: 'Windows' })).toHaveAttribute('href', '/devices?os=windows');
+    expect(within(screen.getByTestId('widget-compliance')).getByRole('link', { name: 'Main' }))
+      .toHaveAttribute('href', '/site-rule-compliance?branchId=b-1');
+
+    const place = await screen.findByTestId('dashboard-place');
+    await userEvent.selectOptions(within(place).getByLabelText('Branch'), 'North');
+    await waitFor(() => expect(server.callsTo('GET /api/v1/dashboard').at(-1)?.query.get('branchId'))
+      .toBe('11111111-1111-4111-8111-111111111111'));
+    expect(within(await screen.findByTestId('widget-devices')).getByRole('link', { name: 'Active: 9' }))
+      .toHaveAttribute('href', '/devices?branchId=11111111-1111-4111-8111-111111111111&state=active');
+    await userEvent.selectOptions(within(place).getByLabelText('Room'), 'N1');
+    await waitFor(() => expect(server.callsTo('GET /api/v1/dashboard').at(-1)?.query.get('roomId'))
+      .toBe('22222222-2222-4222-8222-222222222222'));
+    expect(server.callsTo('GET /api/v1/dashboard').at(-1)?.query.get('branchId')).toBeNull();
+    expect(place).toHaveTextContent('the history are those of the whole organization');
+  });
+
   it('opens at the root and shows every widget with its numbers as plain text', async () => {
     serve();
     renderAt('/');

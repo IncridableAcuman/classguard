@@ -107,6 +107,32 @@ class DeviceTagsDatabaseTest {
                 null, null, null)).items().stream().map(DeviceDirectory.Listed::name).toList();
     }
 
+    /** Map 20.2 (D-250): the dashboard links to the list of one branch, so the list filters by branch too. */
+    @Test
+    void theListAndTheExportFilterByBranch() throws Exception {
+        UUID north = UUID.randomUUID();
+        UUID south = UUID.randomUUID();
+        UUID room = UUID.randomUUID();
+        UUID other = UUID.randomUUID();
+        sql("INSERT INTO app.branch (organization_id, id, name, created_at, revision) VALUES ('" + a.value() + "', '"
+                + north + "', 'North " + north + "', now(), 1), ('" + a.value() + "', '" + south + "', 'South " + south
+                + "', now(), 1); INSERT INTO app.room (organization_id, id, branch_id, name, created_at, revision)"
+                + " VALUES ('" + a.value() + "', '" + room + "', '" + north + "', 'N1', now(), 1), ('" + a.value()
+                + "', '" + other + "', '" + south + "', 'S1', now(), 1);");
+        UUID inNorth = device(a, "BR-NORTH", "active");
+        UUID inSouth = device(a, "BR-SOUTH", "active");
+        sql("INSERT INTO app.room_device (organization_id, device_id, room_id, added_at) VALUES ('" + a.value() + "', '"
+                + inNorth + "', '" + room + "', now()), ('" + a.value() + "', '" + inSouth + "', '" + other + "', now());");
+        DeviceDirectory.Filter byBranch = new DeviceDirectory.Filter(null, null, null, null, null, null, null, null,
+                null, null, north);
+        assertThat(directory.list(user(a, READER), byBranch).items()).extracting(DeviceDirectory.Listed::name)
+                .containsExactly("BR-NORTH");
+        DeviceExport.Table table = export.export(user(a, MANAGER), byBranch, "req-branch", "192.0.2.1").orElseThrow();
+        assertThat(table.rows()).hasSize(1);
+        assertThat(sql("SELECT details ->> 'branch_id' FROM audit.organization_record WHERE request_id = 'req-branch';"))
+                .isEqualTo(north.toString());
+    }
+
     @Test
     void tagsAreChangedWithTheRevisionRecordedAndShownOnTheDevice() {
         UUID pc = device(a, "TAG-PC-1", "active");

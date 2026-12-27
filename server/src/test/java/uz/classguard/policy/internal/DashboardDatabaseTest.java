@@ -137,6 +137,64 @@ class DashboardDatabaseTest {
     }
 
     @Test
+    void aBranchOrRoomCountsOnlyItsComputers() {
+        OrganizationId org = organization();
+        UUID north = UUID.randomUUID();
+        UUID south = UUID.randomUUID();
+        UUID r1 = UUID.randomUUID();
+        UUID r2 = UUID.randomUUID();
+        UUID r3 = UUID.randomUUID();
+        sql("INSERT INTO app.branch (organization_id, id, name, created_at, revision) VALUES ('" + org.value()
+                + "', '" + north + "', 'North', now(), 1), ('" + org.value() + "', '" + south + "', 'South', now(), 1);"
+                + " INSERT INTO app.room (organization_id, id, branch_id, name, created_at, revision) VALUES ('"
+                + org.value() + "', '" + r1 + "', '" + north + "', 'N1', now(), 1), ('" + org.value() + "', '" + r2
+                + "', '" + north + "', 'N2', now(), 1), ('" + org.value() + "', '" + r3 + "', '" + south
+                + "', 'S1', now(), 1);");
+        UUID a = device(org, "A", "active", "now()");
+        UUID b = device(org, "B", "active", "now() - interval '2 hours'");
+        UUID c = device(org, "C", "active", "now()");
+        device(org, "D", "pending", "NULL");
+        sql("INSERT INTO app.room_device (organization_id, device_id, room_id, added_at) VALUES ('" + org.value()
+                + "', '" + a + "', '" + r1 + "', now()), ('" + org.value() + "', '" + b + "', '" + r2 + "', now()),"
+                + " ('" + org.value() + "', '" + c + "', '" + r3 + "', now());"
+                + " INSERT INTO app.device_alert (organization_id, id, device_id, kind, level, opened_at, seen_at)"
+                + " VALUES ('" + org.value() + "', gen_random_uuid(), '" + c + "', 'disk_low', 'critical', now(), now());");
+        ConsolePrincipal reader = reader(org, user(org), Set.of("device.read", "policy.read"), AccessScope.ORGANIZATION);
+
+        Dashboard.Overview n = dashboard.overview(reader, new FleetStatistics.Place(north, null));
+        assertThat(n.fleet().devices().total()).isEqualTo(2);
+        assertThat(n.fleet().connections().online()).isEqualTo(1);
+        assertThat(n.fleet().connections().offline()).isEqualTo(1);
+        assertThat(n.fleet().security().openCritical()).isZero();
+        assertThat(n.fleet().structure().branches()).isEqualTo(1);
+        assertThat(n.fleet().structure().rooms()).isEqualTo(2);
+        assertThat(n.fleet().structure().devicesWithoutRoom()).isZero();
+        assertThat(n.compliance().total()).isEqualTo(2);
+        assertThat(n.webFiltering().devicesWithoutRules()).isEqualTo(2);
+
+        Dashboard.Overview room = dashboard.overview(reader, new FleetStatistics.Place(null, r3));
+        assertThat(room.fleet().devices().total()).isEqualTo(1);
+        assertThat(room.fleet().security().openCritical()).isEqualTo(1);
+        assertThat(room.fleet().structure().rooms()).isEqualTo(1);
+        assertThat(room.compliance().total()).isEqualTo(1);
+
+        // A reader limited to room N1 sees nothing of the south branch, even when asking for it.
+        ConsolePrincipal limited = reader(org, user(org), Set.of("device.read"), AccessScope.limited(Set.of(), Set.of(r1)));
+        sql("UPDATE app.user_account SET scope = 'limited' WHERE id = '" + limited.actor() + "';"
+                + " INSERT INTO app.user_scope (organization_id, id, user_id, room_id) VALUES ('" + org.value()
+                + "', gen_random_uuid(), '" + limited.actor() + "', '" + r1 + "');");
+        assertThat(dashboard.overview(limited, new FleetStatistics.Place(south, null)).fleet().devices().total()).isZero();
+        assertThat(dashboard.overview(limited, new FleetStatistics.Place(north, null)).fleet().devices().total())
+                .isEqualTo(1);
+
+        // The CSV of a place says which one in its record.
+        assertThat(dashboard.export(reader, "connections", 30, new FleetStatistics.Place(north, null), "req-place",
+                "192.0.2.1").orElseThrow().rows().get(0)).containsExactly("online", "1");
+        assertThat(sql("SELECT details ->> 'branch_id' FROM audit.organization_record WHERE request_id = 'req-place';"))
+                .isEqualTo(north.toString());
+    }
+
+    @Test
     void theJobWritesOneLineADayAndRemovesOldLines() {
         OrganizationId org = organization();
         device(org, "A", "active", "now()");
