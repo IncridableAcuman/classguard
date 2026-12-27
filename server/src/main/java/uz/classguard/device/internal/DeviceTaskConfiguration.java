@@ -18,4 +18,11 @@ class DeviceTaskConfiguration {
             RulesSigningKey key) {
         return new DeviceTasks(storage, audit, storageState, identity, Clock.systemUTC(), key);
     }
+
+    /** D-258: software packages; at most 4 agents download one at the same time. */
+    @Bean
+    SoftwarePackages softwarePackages(Storage storage, AuditLog audit, AuditStorageState storageState,
+            AgentIdentity identity) {
+        return new SoftwarePackages(storage, audit, storageState, identity, Clock.systemUTC(), 4);
+    }
 }

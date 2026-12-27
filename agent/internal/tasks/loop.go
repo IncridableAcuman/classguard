@@ -40,7 +40,12 @@ const (
 
 // Kinds are the task kinds the agent knows.
 // inventory (D-239) sends the inventory report at once (FR-INV-001 "on request").
-var Kinds = []string{"lock", "restart", "shutdown", "sign_out", "diagnose", "command", "inventory"}
+// install and uninstall (D-258) install a signed package or remove a program by name.
+var Kinds = []string{"lock", "restart", "shutdown", "sign_out", "diagnose", "command", "inventory", "install",
+	"uninstall"}
+
+// SoftwareTimeout bounds one install or removal.
+const SoftwareTimeout = 30 * time.Minute
 
 // Catalog is the fixed list of read-only commands (D-201).
 // agent_log (map 6.14, D-251) returns the last lines of the agent's own log.
@@ -68,6 +73,8 @@ type Loop struct {
 	// change (D-249) is followed; Device is this computer's device id. Without them every task is refused.
 	Keys   func() (rules.Keys, error)
 	Device string
+	// Software installs and removes programs (D-258); nil fails such tasks.
+	Software Software
 	// Now and Wait are replaced in tests.
 	Now  func() time.Time
 	Wait func(ctx context.Context, d time.Duration) bool
@@ -139,10 +146,13 @@ func (l *Loop) Once(ctx context.Context) error {
 }
 
 func (l *Loop) run(ctx context.Context, t client.Task) client.TaskResult {
-	t, err := l.verify(t)
+	t, doc, err := l.verified(t)
 	if err != nil {
 		l.Log.Warn("task refused", "task", t.ID, "reason", asRefusal(err))
 		return client.TaskResult{Result: "failed", Message: asRefusal(err)}
+	}
+	if t.Kind == "install" || t.Kind == "uninstall" {
+		return l.software(ctx, t, doc)
 	}
 	if !slices.Contains(Kinds, t.Kind) {
 		return client.TaskResult{Result: "failed", Message: "refused: unknown task kind"}
@@ -164,6 +174,32 @@ func (l *Loop) run(ctx context.Context, t client.Task) client.TaskResult {
 		return client.TaskResult{Result: "failed", Message: cut(err.Error(), 500), Output: out}
 	}
 	return client.TaskResult{Result: "succeeded", Output: out}
+}
+
+// software runs an install or uninstall task with the package or program of the signed document.
+func (l *Loop) software(ctx context.Context, t client.Task, doc *signedTask) client.TaskResult {
+	if t.ExpiresInSeconds <= 0 {
+		return client.TaskResult{Result: "failed", Message: "refused: expired"}
+	}
+	if l.Software == nil {
+		return client.TaskResult{Result: "failed", Message: "installing programs is not supported on this system"}
+	}
+	runCtx, cancel := context.WithTimeout(ctx, SoftwareTimeout)
+	defer cancel()
+	var text string
+	var err error
+	switch {
+	case t.Kind == "install" && doc.Package != nil:
+		text, err = l.Software.Install(runCtx, *doc.Package)
+	case t.Kind == "uninstall" && doc.ProgramName != "":
+		text, err = l.Software.Uninstall(runCtx, doc.ProgramName)
+	default:
+		return client.TaskResult{Result: "failed", Message: "refused: the signed task names no package or program"}
+	}
+	if err != nil {
+		return client.TaskResult{Result: "failed", Message: cut(err.Error(), 500)}
+	}
+	return client.TaskResult{Result: "succeeded", Message: cut(text, 500)}
 }
 
 // flush reports every result the server has not accepted yet and forgets old entries.

@@ -288,6 +288,26 @@ paths:
         '409': {$ref: '#/components/responses/Error'}
         '422': {$ref: '#/components/responses/Error'}
         '503': {$ref: '#/components/responses/Error'}
+  /agent/v1/software/{id}/file:
+    parameters:
+      - {name: id, in: path, required: true, schema: {type: string}}
+    get:
+      tags: [agent]
+      operationId: agentSoftwarePackage
+      summary: The file of a software package (D-258)
+      description: >-
+        Only on the agent TLS name with the device key in TLS (401 credential_refused). Only while the device has a
+        waiting or delivered install task for the package; otherwise 404. 503 overloaded with Retry-After while too
+        many downloads run. The agent checks the size and SHA-256 of its signed task before it runs the file.
+      responses:
+        '200':
+          description: The file.
+          content:
+            application/octet-stream:
+              schema: {type: string, contentEncoding: binary}
+        '401': {$ref: '#/components/responses/Error'}
+        '404': {$ref: '#/components/responses/Error'}
+        '503': {$ref: '#/components/responses/Error'}
   /agent/v1/tasks:
     get:
       tags: [agent]
@@ -4637,6 +4657,259 @@ paths:
           $ref: '#/components/responses/Error'
         '503':
           $ref: '#/components/responses/Error'
+  /api/v1/software-packages:
+    get:
+      tags: [devices]
+      operationId: listSoftwarePackages
+      summary: Software packages of the organization (map 9.7, D-258)
+      description: device.read. Packages with their state, SHA-256 once ready, and the part size and largest size for uploads.
+      security:
+        - userSession: []
+      responses:
+        '200':
+          description: The packages.
+          content:
+            application/json:
+              schema:
+                type: object
+                additionalProperties: false
+                required: [items, partSize, maxSize]
+                properties:
+                  items: {type: array, items: {$ref: '#/components/schemas/SoftwarePackage'}}
+                  partSize: {type: integer}
+                  maxSize: {type: integer}
+        '401': {$ref: '#/components/responses/Error'}
+        '403': {$ref: '#/components/responses/Error'}
+    post:
+      tags: [devices]
+      operationId: startSoftwarePackage
+      summary: Start the upload of an installer
+      description: >-
+        device.manage with a fresh verification. fileName ends with .msi or .exe; silent is msi for .msi files and nsis,
+        inno or quiet for .exe files (fixed switches, no free arguments); programName is the name in the Windows list of
+        installed programs, for removal. size at most 128 MiB. 409 name_used for a name and version in use.
+      security:
+        - userSession: []
+      parameters:
+        - $ref: '#/components/parameters/Origin'
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              type: object
+              additionalProperties: false
+              required: [name, version, fileName, size]
+              properties:
+                name: {type: string, maxLength: 100}
+                version: {type: string, maxLength: 50}
+                fileName: {type: string}
+                silent: {type: string, enum: [msi, nsis, inno, quiet]}
+                programName: {type: string, maxLength: 200}
+                size: {type: integer}
+      responses:
+        '201':
+          description: The package, uploading.
+          content:
+            application/json:
+              schema: {$ref: '#/components/schemas/SoftwarePackage'}
+        '400': {$ref: '#/components/responses/Error'}
+        '401': {$ref: '#/components/responses/Error'}
+        '403': {$ref: '#/components/responses/Error'}
+        '404': {$ref: '#/components/responses/Error'}
+        '409': {$ref: '#/components/responses/Error'}
+        '422': {$ref: '#/components/responses/Error'}
+  /api/v1/software-packages/{id}/parts/{part}:
+    parameters:
+      - {name: id, in: path, required: true, schema: {type: string}}
+      - {name: part, in: path, required: true, schema: {type: string}}
+    put:
+      tags: [devices]
+      operationId: storeSoftwarePackagePart
+      summary: One part of the installer file
+      description: device.manage; while uploading. Parts are numbered from 0, partSize bytes each (base64) except the last.
+      security:
+        - userSession: []
+      parameters:
+        - $ref: '#/components/parameters/Origin'
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              type: object
+              additionalProperties: false
+              required: [data]
+              properties:
+                data: {type: string, contentEncoding: base64}
+      responses:
+        '204': {description: Stored.}
+        '400': {$ref: '#/components/responses/Error'}
+        '401': {$ref: '#/components/responses/Error'}
+        '403': {$ref: '#/components/responses/Error'}
+        '404': {$ref: '#/components/responses/Error'}
+        '409': {$ref: '#/components/responses/Error'}
+        '422': {$ref: '#/components/responses/Error'}
+  /api/v1/software-packages/{id}/completion:
+    parameters:
+      - {name: id, in: path, required: true, schema: {type: string}}
+    post:
+      tags: [devices]
+      operationId: completeSoftwarePackage
+      summary: Finish the upload; the server checks the file type and records the SHA-256
+      description: >-
+        device.manage. 409 parts_missing while a part is missing; 409 not_msi or not_exe when the file does not start
+        like a Windows Installer file or a Windows program (the parts are dropped). One audit record
+        software.package_ready.
+      security:
+        - userSession: []
+      parameters:
+        - $ref: '#/components/parameters/Origin'
+      responses:
+        '200':
+          description: The ready package.
+          content:
+            application/json:
+              schema: {$ref: '#/components/schemas/SoftwarePackage'}
+        '401': {$ref: '#/components/responses/Error'}
+        '403': {$ref: '#/components/responses/Error'}
+        '404': {$ref: '#/components/responses/Error'}
+        '409': {$ref: '#/components/responses/Error'}
+  /api/v1/software-packages/{id}:
+    parameters:
+      - {name: id, in: path, required: true, schema: {type: string}}
+    delete:
+      tags: [devices]
+      operationId: archiveSoftwarePackage
+      summary: Archive a ready package, or delete an unfinished upload
+      description: device.manage. An archived package takes no new deployment; tasks already sent go on.
+      security:
+        - userSession: []
+      parameters:
+        - $ref: '#/components/parameters/Origin'
+      responses:
+        '204': {description: Archived.}
+        '401': {$ref: '#/components/responses/Error'}
+        '403': {$ref: '#/components/responses/Error'}
+        '404': {$ref: '#/components/responses/Error'}
+  /api/v1/software-deployments:
+    get:
+      tags: [devices]
+      operationId: listSoftwareDeployments
+      summary: The latest 50 software deployments with their computers per state
+      description: device.read. Only deployments with computers the person reaches.
+      security:
+        - userSession: []
+      parameters:
+        - {name: packageId, in: query, required: false, schema: {type: string, format: uuid}}
+      responses:
+        '200':
+          description: The deployments.
+          content:
+            application/json:
+              schema:
+                type: object
+                additionalProperties: false
+                required: [items]
+                properties:
+                  items:
+                    type: array
+                    items:
+                      type: object
+                      additionalProperties: false
+                      required: [batchId, kind, packageId, programName, createdAt, createdBy, states]
+                      properties:
+                        batchId: {type: string, format: uuid}
+                        kind: {type: string, enum: [install, uninstall]}
+                        packageId: {type: [string, 'null'], format: uuid}
+                        programName: {type: [string, 'null']}
+                        createdAt: {type: string, format: date-time}
+                        createdBy: {type: string}
+                        states:
+                          type: object
+                          additionalProperties: {type: integer}
+        '401': {$ref: '#/components/responses/Error'}
+        '403': {$ref: '#/components/responses/Error'}
+        '422': {$ref: '#/components/responses/Error'}
+    post:
+      tags: [devices]
+      operationId: deploySoftware
+      summary: Install a package or remove a program on a computer, room, branch or the organization
+      description: >-
+        device.manage with a fresh verification. kind install needs a ready packageId; kind uninstall needs programName
+        or a packageId with a program name. level device, room or branch with targetId, or organization (only for a
+        person of the whole organization). One signed task per active computer (at most 2000), living 7 days; inactive
+        computers and suspected copies are skipped. 409 device_not_active when none is left. Audit device.task_created.
+      security:
+        - userSession: []
+      parameters:
+        - $ref: '#/components/parameters/Origin'
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              type: object
+              additionalProperties: false
+              required: [kind, level]
+              properties:
+                kind: {type: string, enum: [install, uninstall]}
+                packageId: {type: string, format: uuid}
+                programName: {type: string, maxLength: 200}
+                level: {type: string, enum: [device, room, branch, organization]}
+                targetId: {type: string, format: uuid}
+      responses:
+        '201':
+          description: The tasks were created.
+          content:
+            application/json:
+              schema:
+                type: object
+                additionalProperties: false
+                required: [batchId, tasks, skipped]
+                properties:
+                  batchId: {type: string, format: uuid}
+                  tasks: {type: integer}
+                  skipped: {type: integer}
+        '400': {$ref: '#/components/responses/Error'}
+        '401': {$ref: '#/components/responses/Error'}
+        '403': {$ref: '#/components/responses/Error'}
+        '404': {$ref: '#/components/responses/Error'}
+        '409': {$ref: '#/components/responses/Error'}
+        '422': {$ref: '#/components/responses/Error'}
+  /api/v1/software-deployments/{batch}:
+    parameters:
+      - {name: batch, in: path, required: true, schema: {type: string}}
+    get:
+      tags: [devices]
+      operationId: getSoftwareDeployment
+      summary: The computers of one deployment with their task
+      description: device.read. Only the computers the person reaches.
+      security:
+        - userSession: []
+      responses:
+        '200':
+          description: The computers.
+          content:
+            application/json:
+              schema:
+                type: object
+                additionalProperties: false
+                required: [items]
+                properties:
+                  items:
+                    type: array
+                    items:
+                      type: object
+                      additionalProperties: false
+                      required: [deviceId, deviceName, task]
+                      properties:
+                        deviceId: {type: string, format: uuid}
+                        deviceName: {type: string}
+                        task: {$ref: '#/components/schemas/DeviceTask'}
+        '401': {$ref: '#/components/responses/Error'}
+        '403': {$ref: '#/components/responses/Error'}
+        '404': {$ref: '#/components/responses/Error'}
   /api/v1/device-tasks/{id}/cancel:
     post:
       tags: [devices]
@@ -9394,12 +9667,14 @@ components:
     DeviceTask:
       type: object
       additionalProperties: false
-      required: [id, deviceId, batchId, kind, command, state, createdAt, createdBy, expiresAt, deliveredAt, finishedAt, message, output]
+      required: [id, deviceId, batchId, kind, command, state, createdAt, createdBy, expiresAt, deliveredAt, finishedAt, message, output, packageId, programName]
       properties:
         id: {type: string, format: uuid}
         deviceId: {type: string, format: uuid}
         batchId: {type: [string, 'null'], format: uuid}
-        kind: {type: string, enum: [lock, restart, shutdown, sign_out, diagnose, command, inventory]}
+        kind: {type: string, enum: [lock, restart, shutdown, sign_out, diagnose, command, inventory, install, uninstall]}
+        packageId: {type: [string, 'null'], format: uuid, description: 'D-258: the package of an install task.'}
+        programName: {type: [string, 'null'], description: 'D-258: the program an uninstall task removes.'}
         command: {type: [string, 'null']}
         state: {type: string, enum: [waiting, delivered, succeeded, failed, cancelled, expired]}
         createdAt: {type: string, format: date-time}
@@ -9409,6 +9684,27 @@ components:
         finishedAt: {type: [string, 'null'], format: date-time}
         message: {type: [string, 'null']}
         output: {type: [string, 'null']}
+    SoftwarePackage:
+      type: object
+      additionalProperties: false
+      required: [id, name, version, fileType, fileName, silent, programName, size, sha256, state, createdAt, createdByName, readyAt, archivedAt, partsExpected, partsStored]
+      properties:
+        id: {type: string, format: uuid}
+        name: {type: string}
+        version: {type: string}
+        fileType: {type: string, enum: [msi, exe]}
+        fileName: {type: string}
+        silent: {type: string, enum: [msi, nsis, inno, quiet]}
+        programName: {type: [string, 'null']}
+        size: {type: integer}
+        sha256: {type: [string, 'null']}
+        state: {type: string, enum: [uploading, ready]}
+        createdAt: {type: string, format: date-time}
+        createdByName: {type: string}
+        readyAt: {type: [string, 'null'], format: date-time}
+        archivedAt: {type: [string, 'null'], format: date-time}
+        partsExpected: {type: integer}
+        partsStored: {type: integer}
     DirectoryPerson:
       type: object
       additionalProperties: false

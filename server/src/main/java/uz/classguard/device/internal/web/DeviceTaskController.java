@@ -234,6 +234,8 @@ class DeviceTaskController {
         m.put("finishedAt", DeviceAnswers.time(t.finishedAt()));
         m.put("message", t.message());
         m.put("output", t.output());
+        m.put("packageId", t.packageId() == null ? null : t.packageId().toString());
+        m.put("programName", t.programName());
         return m;
     }
 

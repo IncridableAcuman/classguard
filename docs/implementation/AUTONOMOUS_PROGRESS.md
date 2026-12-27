@@ -1218,3 +1218,13 @@ in the user's session (Windows: process snapshot, session not 0, image path; Lin
 block only). Console: "Programs" on the rule set page (mode, list, refused line named, versions show the program count).
 Tests: AppEntriesTest, SiteRulesDatabaseTest, EffectiveRulesDatabaseTest, database rights and migration tests; agent
 all packages; console rule set pages. Not run on Windows. Not accepted.
+
+**2026-12-27, software deployment (map 9.7 to 9.12, D-258).** The PO chose "build now" with signed tasks. Server:
+software packages (change file 0071, `SoftwarePackages`, upload in parts, file type check, SHA-256), install and
+uninstall device tasks living 7 days with the package in the signed document, deployments by computer, room, branch or
+organization with counts per state, and the agent download route. Agent: `tasks.Installer` downloads the package,
+checks size and SHA-256 against the signed task, runs msiexec or the fixed switches, removes programs through the
+Windows list of installed programs, then sends the inventory. Console: Software page (upload, packages, deploy dialog,
+deployments with computers). Tests: DeviceTasksDatabaseTest (upload, refusal of wrong files, signed hash, download only
+with an open task, limited users, archive), database, migration, contract, architecture and route tests on a HEAD
+export; agent tasks tests; console software page and i18n. Not run on a real Windows computer. Not accepted.

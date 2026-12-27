@@ -300,6 +300,12 @@ class TenantIsolationTest {
                     + " 'waiting', now(), u.id, 'U', now() + interval '15 minutes' FROM app.device d, app.user_account u"
                     + " WHERE d.organization_id = " + id + " AND u.organization_id = " + id
                     + " AND u.email = 'u@example.org' LIMIT 1;"
+                    // Software packages (0071, map 9.7): one package with one part.
+                    + " WITH p AS (INSERT INTO app.software_package (organization_id, id, name, version, file_type,"
+                    + " silent, size, state, created_at, created_by_name) VALUES (" + id + ", gen_random_uuid(), 'P',"
+                    + " '1', 'exe', 'quiet', 1, 'uploading', now(), 'U') RETURNING organization_id, id)"
+                    + " INSERT INTO app.software_package_part (organization_id, package_id, part, data)"
+                    + " SELECT organization_id, id, 0, '\\x4d'::bytea FROM p;"
                     + " WITH r AS (INSERT INTO app.user_account (organization_id, id, email, name, role, state,"
                     + " password_hash, created_at, revision) VALUES (" + id + ", gen_random_uuid(), 'r@example.org',"
                     + " 'R', 'read_only', 'active', chr(36) || 'argon2id' || chr(36) || 'v=19', now(), 1) RETURNING id)"

@@ -479,6 +479,9 @@ func prepare(dir string, log *slog.Logger) (*agent, error) {
 	a.tasks = &tasks.Loop{Source: c, Runner: &tasks.System{Server: s.Server, Address: s.Address, Version: Version,
 		Inventory: a.inventory.Report, LogDir: dir},
 		Dir: dir, Log: log.With("part", "tasks"), Device: s.DeviceID,
+		// D-258: signed software packages installed silently, programs removed by name (Windows).
+		Software: &tasks.Installer{Dir: dir, Fetch: c.SoftwarePackage, Run: tasks.RunProgram,
+			Remove: tasks.RemoveProgram, After: a.inventory.Report},
 		// D-256: tasks run only when signed with the rules key of this installation for this device.
 		Keys: func() (rules.Keys, error) { return rules.LoadKeys(dir) }}
 	a.beat = &beat.Loop{Sender: c, Log: log, Refused: a.renew.Refused, Answered: func(answer client.BeatAnswer) {

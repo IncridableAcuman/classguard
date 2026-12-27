@@ -7,6 +7,7 @@ import {
   Briefcase,
   DatabaseBackup,
   PackageCheck,
+  PackagePlus,
   Inbox,
   Landmark,
   CircleUser,
@@ -89,6 +90,7 @@ const SECTIONS: { title: string; items: Item[] }[] = [
       { to: '/rooms', label: L('Rooms'), icon: Building2, permission: 'device.read' },
       { to: '/departments', label: L('Departments'), icon: Briefcase, permission: 'device.read' },
       { to: '/groups', label: L('Groups'), icon: Users, permission: 'device.read' },
+      { to: '/software', label: L('Software'), icon: PackagePlus, permission: 'device.read' },
     ],
   },
   {

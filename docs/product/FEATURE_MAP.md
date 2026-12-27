@@ -225,12 +225,12 @@ run on a real Windows computer. Software deployment was chosen by the PO on 2026
 | 9.4 | Application blocklist | 🟢 | Program mode "block": program file names (steam.exe) or folders (C:\Games\); the "Unwanted software" page still finds computers that have them installed (D-257, not accepted) |
 | 9.5 | Application version tracking | 🟢 | Each program's version; the device history names version changes |
 | 9.6 | Unauthorized software detection | 🟢 | Computers with unwanted software listed on the Unwanted software page (APP-01). Detection only |
-| 9.7 | Software installation | 🔴 | Not built: software deployment is release 2 (D-18 `OPEN`, SWD-01) |
-| 9.8 | Software update | 🔴 | Not built (D-18 `OPEN`, SWD-02) |
-| 9.9 | Software removal | 🔴 | Not built (D-18 `OPEN`, SWD-03) |
-| 9.10 | Package repository management | 🔴 | Not built (D-18 `OPEN`, SWD-04) |
-| 9.11 | Deployment status | 🔴 | Not built: no deployment (9.7) |
-| 9.12 | Installation history | 🟡 | The device history names installs, version changes and removals seen in the inventory. Missing: history of deployments (9.7) |
+| 9.7 | Software installation | 🟢 | Software page: an admin uploads an .msi or .exe installer (at most 128 MiB, in parts; the server checks the file type and records its SHA-256) and installs it silently on a computer, room, branch or the whole organization (D-258). Each computer gets a signed install task naming the package and its SHA-256; the agent downloads it, refuses another file, and runs msiexec /qn or the fixed switches of the installer kind (NSIS, Inno Setup, /quiet). No free arguments. Computers that are off get it within 7 days. Not run on a real Windows computer yet |
+| 9.8 | Software update | 🟡 | A newer version is uploaded as another package and installed over the old one (9.7). Missing: automatic updates of installed programs |
+| 9.9 | Software removal | 🟢 | "Remove a program" or "Remove" of a package: a signed uninstall task names the program as Windows lists it; the agent uses msiexec /x for Windows Installer programs or the program's own silent removal command, and refuses programs without one (D-258). Windows only |
+| 9.10 | Package repository management | 🟢 | Packages of the organization with name, version, file, silent switches, SHA-256 and uploader; archive keeps history and stops new deployments; a name and version are unique (D-258) |
+| 9.11 | Deployment status | 🟢 | Deployments list the computers per state (waiting, running, done, failed, expired) and, per computer, the agent's result such as the installer's exit code (D-258) |
+| 9.12 | Installation history | 🟢 | The device history names installs, version changes and removals seen in the inventory; the latest 50 deployments with who started them, and every task in the device's task list and the audit log (D-258) |
 
 ## 10. Monitoring & Telemetry
 

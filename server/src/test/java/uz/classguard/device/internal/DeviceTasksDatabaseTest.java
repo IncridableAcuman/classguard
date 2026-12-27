@@ -244,6 +244,164 @@ class DeviceTasksDatabaseTest {
         assertThat(unsigned.keyId()).isNull();
     }
 
+    /** D-258: uploads a ready package of the given bytes. */
+    private static SoftwarePackages.Package upload(SoftwarePackages packages, School school, String name,
+            String fileName, String silent, String program, byte[] file) {
+        SoftwarePackages.Package started = ((SoftwarePackages.Change.Done) packages.start(school.admin(), name, "1.0",
+                fileName, silent, program, (long) file.length, "r", "192.0.2.1")).pkg();
+        for (int part = 0; part * SoftwarePackages.PART_SIZE < file.length; part++) {
+            int from = part * SoftwarePackages.PART_SIZE;
+            byte[] chunk = java.util.Arrays.copyOfRange(file, from, Math.min(file.length, from + SoftwarePackages.PART_SIZE));
+            assertThat(packages.storePart(school.admin(), started.id(), part,
+                    java.util.Base64.getEncoder().encodeToString(chunk))).isInstanceOf(SoftwarePackages.Change.Done.class);
+        }
+        return ((SoftwarePackages.Change.Done) packages.complete(school.admin(), started.id(), "r", "192.0.2.1")).pkg();
+    }
+
+    @Test
+    void aPackageIsUploadedCheckedAndInstalledOnARoomWithASignedHash() throws Exception {
+        SoftwarePackages packages = new SoftwarePackages(storage, audit, () -> false, new DeviceAgentIdentity(storage),
+                Clock.systemUTC(), 2);
+        School school = school();
+        DeviceKeyMaterial.Key k1 = keys.p256();
+        DeviceKeyMaterial.Key k2 = keys.p256();
+        DeviceKeyMaterial.Key other = keys.p256();
+        UUID pc1 = device(school, k1, "active", false, school.room());
+        device(school, k2, "active", true, school.room());
+        device(school, other, "active", false, school.otherRoom());
+
+        // A file that does not start like its type is refused and its parts are dropped.
+        byte[] fake = new byte[SoftwarePackages.PART_SIZE + 10];
+        SoftwarePackages.Package started = ((SoftwarePackages.Change.Done) packages.start(school.admin(), "Fake",
+                "1", "fake.msi", null, null, (long) fake.length, "r", null)).pkg();
+        packages.storePart(school.admin(), started.id(), 0, java.util.Base64.getEncoder().encodeToString(
+                java.util.Arrays.copyOf(fake, SoftwarePackages.PART_SIZE)));
+        assertThat(packages.complete(school.admin(), started.id(), "r", null))
+                .isEqualTo(new SoftwarePackages.Change.Conflict("parts_missing"));
+        packages.storePart(school.admin(), started.id(), 1, java.util.Base64.getEncoder().encodeToString(new byte[10]));
+        assertThat(packages.complete(school.admin(), started.id(), "r", null))
+                .isEqualTo(new SoftwarePackages.Change.Conflict("not_msi"));
+        assertThat(packages.start(school.admin(), "X", "1", "x.bat", "quiet", null, 10L, "r", null))
+                .isEqualTo(new SoftwarePackages.Change.Invalid("fileName"));
+        assertThat(packages.start(school.admin(), "X", "1", "x.exe", "rm -rf", null, 10L, "r", null))
+                .isEqualTo(new SoftwarePackages.Change.Invalid("silent"));
+
+        byte[] file = new byte[SoftwarePackages.PART_SIZE * 2 + 7];
+        new java.util.Random(7).nextBytes(file);
+        file[0] = 'M';
+        file[1] = 'Z';
+        SoftwarePackages.Package chrome = upload(packages, school, "Chrome", "ChromeSetup.exe", "quiet",
+                "Google Chrome", file);
+        assertThat(chrome.state()).isEqualTo("ready");
+        assertThat(chrome.sha256()).isEqualTo(java.util.HexFormat.of().formatHex(
+                java.security.MessageDigest.getInstance("SHA-256").digest(file)));
+        assertThat(packages.start(school.admin(), "chrome", "1.0", "a.exe", "quiet", null, 10L, "r", null))
+                .isEqualTo(new SoftwarePackages.Change.Conflict("name_used"));
+        assertThat(records(school.id(), "software.package_ready")).isEqualTo(1);
+
+        // Install on the room: one task for the active computer, the suspected copy skipped, 7 days to live.
+        DeviceTasks.Creation.Created created = (DeviceTasks.Creation.Created) tasks.software(school.admin(), "install",
+                chrome.id(), null, "room", school.room(), "r", "192.0.2.1");
+        assertThat(created.tasks()).singleElement().satisfies(t -> {
+            assertThat(t.device()).isEqualTo(pc1);
+            assertThat(t.packageId()).isEqualTo(chrome.id());
+            assertThat(t.expiresAt()).isEqualTo(t.createdAt().plus(DeviceTasks.SOFTWARE_LIFETIME));
+        });
+        assertThat(created.skipped()).isEqualTo(1);
+
+        // Only the computer with the open task downloads the file.
+        assertThat(packages.forAgent(tls(other), chrome.id())).isInstanceOf(SoftwarePackages.Download.NotFound.class);
+        assertThat(packages.forAgent(tls(keys.p256()), chrome.id()))
+                .isInstanceOf(SoftwarePackages.Download.Refused.class);
+        SoftwarePackages.Download.File download = (SoftwarePackages.Download.File) packages.forAgent(tls(k1),
+                chrome.id());
+        java.io.ByteArrayOutputStream out = new java.io.ByteArrayOutputStream();
+        packages.write(school.id(), download.pkg(), out);
+        assertThat(out.toByteArray()).isEqualTo(file);
+
+        // The signed task names the package and its hash, so the agent refuses any other file.
+        DeviceTasks signing = new DeviceTasks(storage, audit, () -> false, new DeviceAgentIdentity(storage),
+                Clock.systemUTC(), testKey());
+        DeviceTasks.Delivery d = ((DeviceTasks.AgentAnswer.Tasks) signing.fetch(tls(k1))).tasks().get(0);
+        tools.jackson.databind.JsonNode doc = tools.jackson.databind.json.JsonMapper.builder().build()
+                .readTree(d.document());
+        assertThat(doc.get("kind").asString()).isEqualTo("install");
+        assertThat(doc.get("package").get("sha256").asString()).isEqualTo(chrome.sha256());
+        assertThat(doc.get("package").get("silent").asString()).isEqualTo("quiet");
+        assertThat(doc.get("package").get("size").asLong()).isEqualTo(file.length);
+
+        // The deployment counts its computers per state; the result comes back as for other tasks.
+        UUID batch = created.tasks().get(0).batch();
+        assertThat(tasks.report(tls(k1), created.tasks().get(0).id(), "succeeded", "exit code 0", null))
+                .isInstanceOf(DeviceTasks.AgentAnswer.Stored.class);
+        assertThat(tasks.deployments(school.admin(), chrome.id())).singleElement().satisfies(x -> {
+            assertThat(x.batch()).isEqualTo(batch);
+            assertThat(x.states()).containsEntry("succeeded", 1).containsEntry("waiting", 0);
+        });
+        assertThat(tasks.deployment(school.admin(), batch)).singleElement()
+                .satisfies(x -> assertThat(x.task().state()).isEqualTo("succeeded"));
+        // After the result the file is no longer offered.
+        assertThat(packages.forAgent(tls(k1), chrome.id())).isInstanceOf(SoftwarePackages.Download.NotFound.class);
+
+        // Uninstall by the package's program name on the whole organization; by name on one computer.
+        DeviceTasks.Creation.Created removal = (DeviceTasks.Creation.Created) tasks.software(school.admin(),
+                "uninstall", chrome.id(), null, "organization", null, "r", null);
+        assertThat(removal.tasks()).hasSize(2).allSatisfy(t -> assertThat(t.programName()).isEqualTo("Google Chrome"));
+        assertThat(tasks.software(school.admin(), "uninstall", null, "Roblox", "device", pc1, "r", null))
+                .isInstanceOf(DeviceTasks.Creation.Created.class);
+        assertThat(tasks.software(school.admin(), "uninstall", null, null, "device", pc1, "r", null))
+                .isEqualTo(new DeviceTasks.Creation.Invalid("programName"));
+        // An upload that never became ready cannot be installed.
+        assertThat(tasks.software(school.admin(), "install", started.id(), null, "device", pc1, "r", null))
+                .isEqualTo(new DeviceTasks.Creation.Invalid("packageId"));
+
+        // A limited user reaches only its rooms and never the whole organization.
+        ConsolePrincipal limited = principal(school.id(), UUID.randomUUID(),
+                AccessScope.limited(Set.of(), Set.of(school.otherRoom())));
+        assertThat(tasks.software(limited, "install", chrome.id(), null, "room", school.room(), "r", null))
+                .isEqualTo(new DeviceTasks.Creation.NotFound());
+        assertThat(tasks.software(limited, "install", chrome.id(), null, "organization", null, "r", null))
+                .isEqualTo(new DeviceTasks.Creation.NotFound());
+
+        // An archived package takes no new deployment.
+        packages.archive(school.admin(), chrome.id(), "r", null);
+        assertThat(tasks.software(school.admin(), "install", chrome.id(), null, "device", pc1, "r", null))
+                .isEqualTo(new DeviceTasks.Creation.Invalid("packageId"));
+    }
+
+    private static uz.classguard.platform.api.RulesSigningKey testKey() throws Exception {
+        java.security.KeyPair pair = java.security.KeyPairGenerator.getInstance("Ed25519").generateKeyPair();
+        return new uz.classguard.platform.api.RulesSigningKey() {
+            @Override
+            public boolean available() {
+                return true;
+            }
+
+            @Override
+            public String keyId() {
+                return "0123456789abcdef";
+            }
+
+            @Override
+            public byte[] publicKey() {
+                byte[] e = pair.getPublic().getEncoded();
+                return java.util.Arrays.copyOfRange(e, 12, e.length);
+            }
+
+            @Override
+            public byte[] sign(byte[] data) {
+                try {
+                    java.security.Signature sig = java.security.Signature.getInstance("Ed25519");
+                    sig.initSign(pair.getPrivate());
+                    sig.update(data);
+                    return sig.sign();
+                } catch (java.security.GeneralSecurityException e) {
+                    throw new IllegalStateException(e);
+                }
+            }
+        };
+    }
+
     @Test
     void aRoomGetsOneTaskPerActiveDeviceAndInactiveOrCopiedOnesAreSkipped() {
         School school = school();

@@ -249,7 +249,13 @@ class At019CustomerRecordsTest {
             "INSERT INTO app.web_filter_setting (organization_id, dns_filter, changed_at, changed_by_name, revision)"
                     + " VALUES (?, true, " + NOW + ", 'X', 1)",
             "INSERT INTO app.web_block_count (organization_id, device_id, rule_set_id, day, count, received_at)"
-                    + " VALUES (?, gen_random_uuid(), gen_random_uuid(), current_date, 1, " + NOW + ")");
+                    + " VALUES (?, gen_random_uuid(), gen_random_uuid(), current_date, 1, " + NOW + ")",
+            // Map 9.7 (0071, D-258): a software package with one part.
+            "INSERT INTO app.software_package (organization_id, id, name, version, file_type, silent, size, state,"
+                    + " created_at, created_by_name) VALUES (?, gen_random_uuid(), 'P', '1', 'exe', 'quiet', 1,"
+                    + " 'uploading', " + NOW + ", 'U')",
+            "INSERT INTO app.software_package_part (organization_id, package_id, part, data)"
+                    + " VALUES (?, gen_random_uuid(), 0, '\\x4d'::bytea)");
 
     /** Platform tables: closed in an organization context (§3). */
     private static final List<String> PLATFORM_TABLES = List.of("app.operator_account", "app.operator_session",

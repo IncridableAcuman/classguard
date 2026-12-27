@@ -334,6 +334,16 @@ class RouteRulesTest {
             Map.entry("POST /api/v1/devices/{id}/inventory-request", "device.manage"),
             Map.entry("POST /api/v1/rooms/{id}/tasks", "device.manage+V"),
             Map.entry("POST /api/v1/device-tasks/{id}/cancel", "device.manage"),
+            // Map 9.7 to 9.12 (D-258): software packages and deployments; the agent downloads a package of its task.
+            Map.entry("GET /api/v1/software-packages", "device.read"),
+            Map.entry("POST /api/v1/software-packages", "device.manage+V"),
+            Map.entry("PUT /api/v1/software-packages/{id}/parts/{part}", "device.manage"),
+            Map.entry("POST /api/v1/software-packages/{id}/completion", "device.manage"),
+            Map.entry("DELETE /api/v1/software-packages/{id}", "device.manage"),
+            Map.entry("POST /api/v1/software-deployments", "device.manage+V"),
+            Map.entry("GET /api/v1/software-deployments", "device.read"),
+            Map.entry("GET /api/v1/software-deployments/{batch}", "device.read"),
+            Map.entry("GET /agent/v1/software/{id}/file", "DEVICE_KEY"),
             Map.entry("PUT /agent/v1/metrics", "DEVICE_KEY"),
             // Map 8.13 to 8.15 (D-261, D-262): DNS filter switch, block counts from the agent, their statistics.
             Map.entry("PUT /agent/v1/web-blocks", "DEVICE_KEY"),

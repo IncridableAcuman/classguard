@@ -52,6 +52,11 @@ import uz.classguard.platform.api.StorageSession;
 public class DeviceTasks {
 
     public static final Duration LIFETIME = Duration.ofMinutes(15);
+    /** D-258: install and uninstall tasks wait 7 days for a computer that is off. */
+    public static final Duration SOFTWARE_LIFETIME = Duration.ofDays(7);
+    public static final Set<String> SOFTWARE_KINDS = Set.of("install", "uninstall");
+    public static final Set<String> LEVELS = Set.of("device", "room", "branch", "organization");
+    static final int MAX_DEPLOY_DEVICES = 2000;
     /** {@code inventory} (D-239): report the inventory at once (FR-INV-001 "on request"). */
     public static final Set<String> KINDS = Set.of("lock", "restart", "shutdown", "sign_out", "diagnose", "command",
             "inventory");
@@ -70,7 +75,23 @@ public class DeviceTasks {
     /** One task as the console shows it; {@code state} may be {@code expired} (derived). */
     public record Task(UUID id, UUID device, UUID batch, String kind, String command, String state,
             Instant createdAt, String createdBy, Instant expiresAt, Instant deliveredAt, Instant finishedAt,
-            String message, String output) {
+            String message, String output, UUID packageId, String programName) {
+
+        public Task(UUID id, UUID device, UUID batch, String kind, String command, String state, Instant createdAt,
+                String createdBy, Instant expiresAt, Instant deliveredAt, Instant finishedAt, String message,
+                String output) {
+            this(id, device, batch, kind, command, state, createdAt, createdBy, expiresAt, deliveredAt, finishedAt,
+                    message, output, null, null);
+        }
+    }
+
+    /** D-258: one deployment (a batch of install or uninstall tasks) with the number of computers per state. */
+    public record Deployment(UUID batch, String kind, UUID packageId, String programName, Instant createdAt,
+            String createdBy, Map<String, Integer> states) {
+    }
+
+    /** D-258: one computer of a deployment. */
+    public record DeploymentDevice(UUID device, String deviceName, Task task) {
     }
 
     /**
@@ -142,7 +163,8 @@ public class DeviceTasks {
     }
 
     private static final String COLUMNS = "t.id, t.device_id, t.batch_id, t.kind, t.command, t.state, t.created_at,"
-            + " t.created_by_name, t.expires_at, t.delivered_at, t.finished_at, t.result_message, t.output";
+            + " t.created_by_name, t.expires_at, t.delivered_at, t.finished_at, t.result_message, t.output,"
+            + " t.package_id, t.program_name";
 
     private final Storage storage;
     private final AuditLog audit;
@@ -190,7 +212,7 @@ public class DeviceTasks {
                 return new Creation.NoActiveDevice();
             }
             Task task = insert(s, actor, organization, device, row.get().getString("name"), null, kind, command,
-                    requestId, address);
+                    null, null, requestId, address);
             return new Creation.Created(List.of(task), 0);
         });
     }
@@ -222,13 +244,195 @@ public class DeviceTasks {
                     continue;
                 }
                 tasks.add(insert(s, actor, organization, d.getUuid("id"), d.getString("name"), batch, kind, null,
-                        requestId, address));
+                        null, null, requestId, address));
             }
             if (tasks.isEmpty()) {
                 return new Creation.NoActiveDevice();
             }
             return new Creation.Created(List.copyOf(tasks), skipped);
         });
+    }
+
+    /**
+     * D-258: installs a ready package or removes a program on every usable computer of a level the actor reaches:
+     * {@code device}, {@code room}, {@code branch} or {@code organization} (the whole organization needs an
+     * organization-wide scope). One batch of tasks; computers not active or suspected copies are skipped. For
+     * {@code uninstall} the program name comes from the package or, without a package, from {@code programName}.
+     */
+    public Creation software(ConsolePrincipal actor, String kind, UUID packageId, String programName, String level,
+            UUID target, String requestId, String address) {
+        if (kind == null || !SOFTWARE_KINDS.contains(kind)) {
+            return new Creation.Invalid("kind");
+        }
+        if (level == null || !LEVELS.contains(level)) {
+            return new Creation.Invalid("level");
+        }
+        if (target == null && !"organization".equals(level)) {
+            return new Creation.Invalid("targetId");
+        }
+        if ("install".equals(kind) && packageId == null) {
+            return new Creation.Invalid("packageId");
+        }
+        String program = programName == null ? null : SoftwarePackages.text(programName, 200);
+        if (programName != null && program == null) {
+            return new Creation.Invalid("programName");
+        }
+        if ("uninstall".equals(kind) && packageId == null && program == null) {
+            return new Creation.Invalid("programName");
+        }
+        OrganizationId organization = manager(actor);
+        storageState.refuseOrdinaryChange();
+        return storage.inOrganization(organization, Access.READ_WRITE, s -> {
+            UUID pkg = null;
+            String remove = program;
+            if (packageId != null) {
+                Optional<SoftwarePackages.Package> found = SoftwarePackages.find(s, packageId);
+                if (found.isEmpty()) {
+                    return new Creation.NotFound();
+                }
+                if (!"ready".equals(found.get().state()) || found.get().archivedAt() != null) {
+                    return new Creation.Invalid("packageId");
+                }
+                if ("install".equals(kind)) {
+                    pkg = packageId;
+                } else if (remove == null) {
+                    remove = found.get().programName();
+                    if (remove == null) {
+                        return new Creation.Invalid("programName");
+                    }
+                }
+            }
+            List<Row> devices;
+            switch (level) {
+                case "device" -> {
+                    if (!DeviceScope.reaches(s, actor, target)) {
+                        return new Creation.NotFound();
+                    }
+                    devices = s.query("SELECT id, name, state, suspected_copy FROM app.device WHERE id = ? FOR SHARE",
+                            target);
+                }
+                case "room" -> {
+                    if ((DeviceScope.limited(actor) && !actor.scope().reachesRoom(target))
+                            || s.queryOne("SELECT id FROM app.room WHERE id = ?", target).isEmpty()) {
+                        return new Creation.NotFound();
+                    }
+                    devices = s.query("SELECT d.id, d.name, d.state, d.suspected_copy FROM app.device d"
+                            + " JOIN app.room_device r ON r.organization_id = d.organization_id AND r.device_id = d.id"
+                            + " WHERE r.room_id = ? ORDER BY d.name, d.id LIMIT ? FOR SHARE OF d", target,
+                            MAX_DEPLOY_DEVICES);
+                }
+                case "branch" -> {
+                    if ((DeviceScope.limited(actor) && !actor.scope().reachesBranch(target))
+                            || s.queryOne("SELECT id FROM app.branch WHERE id = ?", target).isEmpty()) {
+                        return new Creation.NotFound();
+                    }
+                    devices = s.query("SELECT d.id, d.name, d.state, d.suspected_copy FROM app.device d"
+                            + " JOIN app.room_device r ON r.organization_id = d.organization_id AND r.device_id = d.id"
+                            + " JOIN app.room m ON m.organization_id = r.organization_id AND m.id = r.room_id"
+                            + " WHERE m.branch_id = ? ORDER BY d.name, d.id LIMIT ? FOR SHARE OF d", target,
+                            MAX_DEPLOY_DEVICES);
+                }
+                default -> {
+                    if (DeviceScope.limited(actor)) {
+                        return new Creation.NotFound();
+                    }
+                    devices = s.query("SELECT id, name, state, suspected_copy FROM app.device"
+                            + " WHERE state = 'active' ORDER BY name, id LIMIT ? FOR SHARE", MAX_DEPLOY_DEVICES);
+                }
+            }
+            if (devices.isEmpty() && "device".equals(level)) {
+                return new Creation.NotFound();
+            }
+            UUID batch = UUID.randomUUID();
+            List<Task> tasks = new ArrayList<>();
+            int skipped = 0;
+            for (Row d : devices) {
+                if (!usable(d)) {
+                    skipped++;
+                    continue;
+                }
+                tasks.add(insert(s, actor, organization, d.getUuid("id"), d.getString("name"), batch, kind, null, pkg,
+                        remove, requestId, address));
+            }
+            if (tasks.isEmpty()) {
+                return new Creation.NoActiveDevice();
+            }
+            return new Creation.Created(List.copyOf(tasks), skipped);
+        });
+    }
+
+    /**
+     * D-258: the deployments of a package (or, with {@code null}, every install and uninstall batch), newest first, at
+     * most 50, counting only computers the reader reaches.
+     */
+    public List<Deployment> deployments(ConsolePrincipal reader, UUID packageId) {
+        OrganizationId organization = reader(reader);
+        boolean limited = DeviceScope.limited(reader);
+        return storage.inOrganization(organization, Access.READ_ONLY, s -> {
+            Instant now = now();
+            List<Object> args = new ArrayList<>();
+            StringBuilder sql = new StringBuilder("SELECT t.batch_id, t.kind, t.package_id, t.program_name,"
+                    + " min(t.created_at) AS created_at, min(t.created_by_name) AS created_by,"
+                    + " count(*) FILTER (WHERE t.state = 'waiting' AND t.expires_at > ?) AS waiting,"
+                    + " count(*) FILTER (WHERE t.state = 'delivered' AND t.expires_at > ?) AS delivered,"
+                    + " count(*) FILTER (WHERE t.state = 'succeeded') AS succeeded,"
+                    + " count(*) FILTER (WHERE t.state = 'failed') AS failed,"
+                    + " count(*) FILTER (WHERE t.state = 'cancelled') AS cancelled,"
+                    + " count(*) FILTER (WHERE t.state IN ('waiting', 'delivered') AND t.expires_at <= ?) AS expired"
+                    + " FROM app.device_task t JOIN app.device d ON d.organization_id = t.organization_id"
+                    + " AND d.id = t.device_id WHERE t.kind IN ('install', 'uninstall') AND t.batch_id IS NOT NULL");
+            args.add(now);
+            args.add(now);
+            args.add(now);
+            if (packageId != null) {
+                sql.append(" AND (t.package_id = ? OR (t.kind = 'uninstall' AND t.program_name = (SELECT program_name"
+                        + " FROM app.software_package WHERE id = ?)))");
+                args.add(packageId);
+                args.add(packageId);
+            }
+            if (limited) {
+                sql.append(DeviceScope.IN_REACH);
+                args.add(reader.actor());
+            }
+            sql.append(" GROUP BY t.batch_id, t.kind, t.package_id, t.program_name ORDER BY min(t.created_at) DESC"
+                    + " LIMIT 50");
+            return s.query(sql.toString(), args.toArray()).stream().map(r -> {
+                Map<String, Integer> states = new LinkedHashMap<>();
+                for (String state : List.of("waiting", "delivered", "succeeded", "failed", "cancelled", "expired")) {
+                    states.put(state, r.getLong(state).intValue());
+                }
+                return new Deployment(r.getUuid("batch_id"), r.getString("kind"), r.getUuid("package_id"),
+                        r.getString("program_name"), r.getInstant("created_at"), r.getString("created_by"), states);
+            }).toList();
+        });
+    }
+
+    /** D-258: the computers of one deployment the reader reaches, by name, with their task. */
+    public List<DeploymentDevice> deployment(ConsolePrincipal reader, UUID batch) {
+        OrganizationId organization = reader(reader);
+        boolean limited = DeviceScope.limited(reader);
+        return storage.inOrganization(organization, Access.READ_ONLY, s -> {
+            Instant now = now();
+            List<Object> args = new ArrayList<>(List.of(batch));
+            String reach = "";
+            if (limited) {
+                reach = DeviceScope.IN_REACH;
+                args.add(reader.actor());
+            }
+            return s.query("SELECT " + COLUMNS + ", d.name AS device_name FROM app.device_task t JOIN app.device d"
+                    + " ON d.organization_id = t.organization_id AND d.id = t.device_id WHERE t.batch_id = ?"
+                    + " AND t.kind IN ('install', 'uninstall')" + reach + " ORDER BY lower(d.name), d.id",
+                    args.toArray()).stream()
+                    .map(r -> new DeploymentDevice(r.getUuid("device_id"), r.getString("device_name"), task(r, now)))
+                    .toList();
+        });
+    }
+
+    private static OrganizationId reader(ConsolePrincipal p) {
+        if (p == null || p.organization() == null || !p.permissions().contains("device.read")) {
+            throw new IllegalStateException("device tasks: not a reader of devices");
+        }
+        return p.organization();
     }
 
     /** The last tasks of a device the reader reaches; empty for an unknown or unreached device. */
@@ -299,9 +503,13 @@ public class DeviceTasks {
                         return new AgentAnswer.NotActive();
                     }
                     Instant now = now();
-                    List<Row> open = s.query("SELECT id, kind, command, state, created_at, expires_at FROM app.device_task"
-                            + " WHERE device_id = ? AND state IN ('waiting', 'delivered') AND expires_at > ?"
-                            + " ORDER BY created_at, id LIMIT 20 FOR UPDATE", v.device(), now);
+                    List<Row> open = s.query("SELECT t.id, t.kind, t.command, t.state, t.created_at, t.expires_at,"
+                            + " t.program_name, p.id AS package_id, p.name AS package_name, p.version AS package_version,"
+                            + " p.file_type, p.silent, p.size AS package_size, p.sha256 FROM app.device_task t"
+                            + " LEFT JOIN app.software_package p ON p.organization_id = t.organization_id"
+                            + " AND p.id = t.package_id"
+                            + " WHERE t.device_id = ? AND t.state IN ('waiting', 'delivered') AND t.expires_at > ?"
+                            + " ORDER BY t.created_at, t.id LIMIT 20 FOR UPDATE OF t", v.device(), now);
                     List<Delivery> tasks = new ArrayList<>();
                     for (Row r : open) {
                         if ("waiting".equals(r.getString("state"))) {
@@ -381,18 +589,27 @@ public class DeviceTasks {
     }
 
     private Task insert(StorageSession s, ConsolePrincipal actor, OrganizationId organization, UUID device,
-            String deviceName, UUID batch, String kind, String command, String requestId, String address) {
+            String deviceName, UUID batch, String kind, String command, UUID packageId, String programName,
+            String requestId, String address) {
         Instant now = now();
         UUID id = UUID.randomUUID();
         String by = actor.actorName() == null || actor.actorName().isBlank() ? "?" : shortName(actor.actorName());
+        Instant expires = now.plus(SOFTWARE_KINDS.contains(kind) ? SOFTWARE_LIFETIME : LIFETIME);
         s.update("INSERT INTO app.device_task (organization_id, id, device_id, batch_id, kind, command, state,"
-                + " created_at, created_by, created_by_name, expires_at) VALUES (?, ?, ?, ?, ?, ?, 'waiting', ?, ?, ?,"
-                + " ?)", organization, id, device, batch, kind, command, now, actor.actor(), by, now.plus(LIFETIME));
+                + " created_at, created_by, created_by_name, expires_at, package_id, program_name) VALUES (?, ?, ?, ?,"
+                + " ?, ?, 'waiting', ?, ?, ?, ?, ?, ?)", organization, id, device, batch, kind, command, now,
+                actor.actor(), by, expires, packageId, programName);
         TreeMap<String, String> details = new TreeMap<>();
         details.put("task", id.toString());
         details.put("kind", kind);
         if (command != null) {
             details.put("command", command);
+        }
+        if (packageId != null) {
+            details.put("package", packageId.toString());
+        }
+        if (programName != null) {
+            details.put("program", programName);
         }
         if (batch != null) {
             details.put("batch", batch.toString());
@@ -400,8 +617,8 @@ public class DeviceTasks {
         audit.recordInOrganization(s, new AuditRecord(requestId, ActorKind.USER, actor.actor(), actor.actorName(),
                 address, "device.task_created", AuditResult.SUCCESS, "device", device, shortName(deviceName),
                 details));
-        return new Task(id, device, batch, kind, command, "waiting", now, by, now.plus(LIFETIME), null, null, null,
-                null);
+        return new Task(id, device, batch, kind, command, "waiting", now, by, expires, null, null, null, null,
+                packageId, programName);
     }
 
     private static boolean usable(Row device) {
@@ -421,7 +638,8 @@ public class DeviceTasks {
         return new Task(r.getUuid("id"), r.getUuid("device_id"), r.getUuid("batch_id"), r.getString("kind"),
                 r.getString("command"), state, r.getInstant("created_at"), r.getString("created_by_name"),
                 r.getInstant("expires_at"), r.getInstant("delivered_at"), r.getInstant("finished_at"),
-                r.getString("result_message"), r.getString("output"));
+                r.getString("result_message"), r.getString("output"), r.getUuid("package_id"),
+                r.getString("program_name"));
     }
 
     /**
@@ -468,6 +686,21 @@ public class DeviceTasks {
         document.put("command", command);
         document.put("issuedAt", r.getInstant("created_at").truncatedTo(ChronoUnit.SECONDS).toString());
         document.put("expiresAt", r.getInstant("expires_at").truncatedTo(ChronoUnit.SECONDS).toString());
+        // D-258: what to install (its SHA-256 binds the file) or which program to remove.
+        if (r.getUuid("package_id") != null) {
+            Map<String, Object> pkg = new LinkedHashMap<>();
+            pkg.put("id", r.getUuid("package_id").toString());
+            pkg.put("name", r.getString("package_name"));
+            pkg.put("version", r.getString("package_version"));
+            pkg.put("fileType", r.getString("file_type"));
+            pkg.put("silent", r.getString("silent"));
+            pkg.put("size", r.getLong("package_size"));
+            pkg.put("sha256", r.getString("sha256"));
+            document.put("package", pkg);
+        }
+        if (r.getString("program_name") != null) {
+            document.put("programName", r.getString("program_name"));
+        }
         byte[] bytes = JSON.writeValueAsBytes(document);
         return new Delivery(id, kind, command, left, bytes, key.sign(bytes), key.keyId());
     }
