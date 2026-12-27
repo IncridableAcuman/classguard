@@ -118,6 +118,10 @@ class At107RightsListTest {
                         "app.activation_code " + ORG,
                         "app.invoice " + ORG,
                         "app.payment_transaction " + ORG,
+                        "app.agent_update_key " + ORG,
+                        "app.agent_release " + ORG,
+                        "app.agent_release_part " + ORG,
+                        "app.agent_release_device " + ORG,
                         "app.subscription_event " + ORG,
                         "app.operator_account " + ORG,
                         "app.operator_known_browser " + ORG,
@@ -254,6 +258,11 @@ class At107RightsListTest {
                         "app.activation_code classguard_app INSERT,SELECT",
                         "app.invoice classguard_app INSERT,SELECT",
                         "app.payment_transaction classguard_app INSERT,SELECT",
+                        // Map 6.10, 6.11 (change file 0065): agent releases; platform tables.
+                        "app.agent_update_key classguard_app INSERT,SELECT",
+                        "app.agent_release classguard_app DELETE,INSERT,SELECT",
+                        "app.agent_release_part classguard_app DELETE,INSERT,SELECT",
+                        "app.agent_release_device classguard_app INSERT,SELECT",
                         "app.subscription_event classguard_app INSERT,SELECT",
                         "app.operator_account classguard_app SELECT",
                         "app.operator_known_browser classguard_app DELETE,INSERT,SELECT",
@@ -395,6 +404,11 @@ class At107RightsListTest {
                         "app.invoice classguard_app UPDATE finished_at,finished_by_name,paid_at,payment_method,"
                                 + "payment_reference,revision,state",
                         "app.payment_transaction classguard_app UPDATE cancelled_at,performed_at,reason,state",
+                        "app.agent_update_key classguard_app UPDATE changed_at,changed_by_name,public_key",
+                        "app.agent_release classguard_app UPDATE changed_at,changed_by_name,notes,repeated,revision,"
+                                + "stage,stage_started_at,state,stop_reason,stopped_at",
+                        "app.agent_release_part classguard_app UPDATE data",
+                        "app.agent_release_device classguard_app UPDATE answered_at,reason,result",
                         "app.job classguard_app UPDATE last_finished_at,last_result,last_started_at,locked_by,"
                                 + "locked_until,next_start_at,paused_at,paused_by_name",
                         "app.service_setting classguard_app UPDATE changed_at,changed_by_name,maintenance,"
@@ -524,6 +538,10 @@ class At107RightsListTest {
                                 + " execute=classguard_app public=false",
                         "lookup column invoice.organization_id", "lookup column invoice.id",
                         "lookup column invoice.number", "lookup column invoice.state", "lookup column invoice.amount_uzs",
+                        // Map 6.11 (change file 0065): agent versions in use as counts, for the Platform Operator.
+                        "function lookup.agent_versions() owner=classguard_lookup_owner definer=true"
+                                + " execute=classguard_app public=false",
+                        "lookup column device.state", "lookup column device.agent_version",
                         // Written exception (§3.4): the function owner may bypass row rules, only these columns.
                         "lookup column organization.id", "lookup column organization.display_name",
                         "lookup column organization.sign_in_name",

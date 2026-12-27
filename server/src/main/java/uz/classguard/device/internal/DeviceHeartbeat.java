@@ -99,9 +99,17 @@ public class DeviceHeartbeat {
     }
 
     public sealed interface Outcome {
-        /** 200: the server's time, the interval, whether the device just became active, whether its rules changed. */
-        record Accepted(UUID deviceId, Instant serverTime, Duration interval, boolean activated, boolean policyChanged)
-                implements Outcome {
+        /**
+         * 200: the server's time, the interval, whether the device just became active, whether its rules changed,
+         * and whether it is a suspected copy (which gets no agent update either, map 6.10).
+         */
+        record Accepted(UUID deviceId, Instant serverTime, Duration interval, boolean activated, boolean policyChanged,
+                boolean suspectedCopy) implements Outcome {
+
+            public Accepted(UUID deviceId, Instant serverTime, Duration interval, boolean activated,
+                    boolean policyChanged) {
+                this(deviceId, serverTime, interval, activated, policyChanged, false);
+            }
         }
 
         /** 401 {@code credential_refused}. */
@@ -240,7 +248,7 @@ public class DeviceHeartbeat {
         // A suspected copy gets no new policy (FR-DEV-003 alternative flow).
         boolean changed = !copy && rules.current(s, organization, device)
                 .map(current -> !current.equals(beat.policyChecksum())).orElse(false);
-        return new Outcome.Accepted(device, now, INTERVAL, activate, changed);
+        return new Outcome.Accepted(device, now, INTERVAL, activate, changed, copy);
     }
 
     /** FR-DEV-003 main flow 3 and 4: the mark, its history entry and its audit record. */

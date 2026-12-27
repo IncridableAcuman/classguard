@@ -146,8 +146,8 @@ Server bilan qurilmalar o‘rtasidagi asosiy aloqa qatlami.
 | 6.7 | Heartbeat | 🟢 | Every 30 s with system version, agent version and the signed-in account (D-157, D-173, D-174); online and offline in the console |
 | 6.8 | Agent configuration | 🟢 | Signed rules document: website rules, timetable, device settings (D-240); kept on disk and used offline |
 | 6.9 | Agent health monitoring | 🟢 | 5-minute metrics and health rules (D-207): restarts, rules not applied, no metrics, offline; Monitoring page and device alerts |
-| 6.10 | Agent self-update | 🔴 | D-178: none in C-5, a new version is installed with the MSI again; self-update (with a reserve key) before the pilot ends |
-| 6.11 | Agent version management | 🟡 | The version is reported and shown per computer and counted on the dashboard; no target or minimum version |
+| 6.10 | Agent self-update | 🔵 | FR-AGENT-008, ADR-016/019: launcher + worker, offline Ed25519 release signature (primary and reserve key), 10-minute trial confirmed by a heartbeat, return to the earlier version after a crash or no heartbeat; credential, policy, counter and finished tasks survive. Open: AR-17/AT-118, PA-47, PA-06; not run on real Windows |
+| 6.11 | Agent version management | 🔵 | FR-AGENT-009: operator page Agent releases: update keys, signed releases per system, stages 5% → 25% (after 24 h) → 100%, auto-stop, stop and one repeat with a reason, counts only, no-answer confirmation, versions in use; no forced minimum version |
 | 6.12 | Agent recovery | 🟢 | The Windows service restarts after a failure; rules from disk after a restart; the earlier key brings back a device after a database restore (D-217) |
 | 6.13 | Secure communication | 🟢 | TLS 1.2+ with the server's CA only, client certificate, rules signed with Ed25519 and checked by the agent (D-178) |
 | 6.14 | Agent logs | 🟡 | `agent.log` in the data directory (1 MB, one older file kept); not readable from the console |

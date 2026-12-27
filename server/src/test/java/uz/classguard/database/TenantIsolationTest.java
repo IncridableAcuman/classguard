@@ -337,7 +337,19 @@ class TenantIsolationTest {
                 // 0059 (D-245): a Payme transaction of an invoice of organization A.
                 + " INSERT INTO app.payment_transaction (provider, provider_id, organization_id, invoice_id,"
                 + " invoice_number, amount_tiyin, state, provider_time, created_at) VALUES ('payme', 'seed1', '"
-                + a.value() + "', gen_random_uuid(), 'CG-20260101-ABCDEF', 100, 1, now(), now());");
+                + a.value() + "', gen_random_uuid(), 'CG-20260101-ABCDEF', 100, 1, now(), now());"
+                // 0065 (map 6.10): an update key, a release with one part and one device's answer.
+                + " INSERT INTO app.agent_update_key (key_id, public_key, changed_at, changed_by_name) VALUES"
+                + " ('primary', decode(repeat('ab', 32), 'hex'), now(), 'Op');"
+                + " INSERT INTO app.agent_release (id, version, os, arch, key_id, description, signature, size, sha256,"
+                + " downgrade_allowed, state, stage, stage_started_at, repeated, created_at, created_by_name,"
+                + " changed_at, changed_by_name, revision) VALUES ('00000000-0000-0000-0000-00000000a6e1', '1.0.0',"
+                + " 'windows', 'amd64', 'primary', '{}'::bytea, decode(repeat('cd', 64), 'hex'), 1, repeat('a', 64),"
+                + " false, 'rolling', 5, now(), false, now(), 'Op', now(), 'Op', 1);"
+                + " INSERT INTO app.agent_release_part (release_id, part, data) VALUES"
+                + " ('00000000-0000-0000-0000-00000000a6e1', 0, 'x'::bytea);"
+                + " INSERT INTO app.agent_release_device (release_id, device_id, stage, repeated, fetched_at) VALUES"
+                + " ('00000000-0000-0000-0000-00000000a6e1', gen_random_uuid(), 5, false, now());");
         for (String row : sql("""
                 SELECT n.nspname || '.' || c.relname || '|' || coalesce((SELECT a.attname FROM pg_attribute a
                          WHERE a.attrelid = c.oid AND a.attname = 'organization_id' AND NOT a.attisdropped), '')

@@ -8,7 +8,8 @@
 //	classguard-agent setup -server NAME[:PORT] (-room-code CODE | -room-code-file FILE|-) [-ca FILE] [-rules-key FILE] [-address HOST:PORT] [-data DIR]
 //	                                          (Windows, administrator; what the MSI runs: enroll once, install and start)
 //	classguard-agent rules-key -key FILE [-data DIR]   (administrator; the public key that signs the rules)
-//	classguard-agent run [-data DIR]
+//	classguard-agent launch [-data DIR]       (the service: starts the current version, map 6.10, ADR-016)
+//	classguard-agent run [-data DIR]          (the worker; the launcher starts it)
 //	classguard-agent stop                     (Windows, administrator; stops the service before an upgrade)
 //	classguard-agent install [-data DIR]      (Windows, administrator)
 //	classguard-agent uninstall                (Windows, administrator)
@@ -26,8 +27,10 @@ import (
 	"os"
 	"os/signal"
 	"path/filepath"
+	"runtime"
 	"strings"
 	"sync"
+	"sync/atomic"
 	"syscall"
 	"time"
 
@@ -44,6 +47,7 @@ import (
 	"uz.classguard/agent/internal/state"
 	"uz.classguard/agent/internal/sysinfo"
 	"uz.classguard/agent/internal/tasks"
+	"uz.classguard/agent/internal/update"
 	"uz.classguard/agent/internal/winsvc"
 )
 
@@ -60,6 +64,11 @@ func main() {
 		err = enroll(os.Args[2:])
 	case "run":
 		err = run(os.Args[2:])
+		if errors.Is(err, errRestart) {
+			os.Exit(update.ExitRestart)
+		}
+	case "launch":
+		err = launch(os.Args[2:])
 	case "rules-key":
 		err = rulesKey(os.Args[2:])
 	case "install":
@@ -75,6 +84,9 @@ func main() {
 			fmt.Fprintln(os.Stderr, "classguard-agent: browser policies not removed:", e)
 		}
 		err = winsvc.Uninstall()
+		if e := update.Remove(state.DefaultDir); e != nil {
+			fmt.Fprintln(os.Stderr, "classguard-agent: update files not removed:", e)
+		}
 	case "version":
 		fmt.Println(Version)
 	default:
@@ -87,7 +99,7 @@ func main() {
 }
 
 func usage() {
-	fmt.Fprintln(os.Stderr, "usage: classguard-agent enroll|setup|stop|rules-key|run|install|uninstall|version [options]")
+	fmt.Fprintln(os.Stderr, "usage: classguard-agent enroll|setup|stop|rules-key|launch|run|install|uninstall|version [options]")
 	os.Exit(2)
 }
 
@@ -255,6 +267,39 @@ func rulesKey(args []string) error {
 	return nil
 }
 
+// errRestart: the worker stored a new version and ends so that the launcher starts it (map 6.10).
+var errRestart = errors.New("restart into a new version")
+
+// launch is the service program (ADR-016): it starts the worker of the current version, puts a new version on trial
+// and returns to the earlier one when the trial fails. It writes launcher.log.
+func launch(args []string) error {
+	fs := flag.NewFlagSet("launch", flag.ExitOnError)
+	dir := fs.String("data", state.DefaultDir, "data directory")
+	_ = fs.Parse(args)
+	asService, err := winsvc.IsService()
+	if err != nil {
+		return err
+	}
+	if err := state.Secure(*dir); err != nil {
+		return fmt.Errorf("data directory: %w", err)
+	}
+	exe, err := os.Executable()
+	if err != nil {
+		return err
+	}
+	log, closeLog := logFile(*dir, "launcher.log", asService)
+	defer closeLog()
+	l := &update.Launcher{Dir: *dir, Installed: exe, Version: Version, Log: log}
+	log.Info("launcher started", "version", Version)
+	if asService {
+		return winsvc.Run(l.Run)
+	}
+	ctx, stop := signal.NotifyContext(context.Background(), os.Interrupt, syscall.SIGTERM)
+	defer stop()
+	l.Run(ctx)
+	return nil
+}
+
 func run(args []string) error {
 	fs := flag.NewFlagSet("run", flag.ExitOnError)
 	dir := fs.String("data", state.DefaultDir, "data directory")
@@ -263,12 +308,20 @@ func run(args []string) error {
 	if err != nil {
 		return err
 	}
+	launched := update.Launched()
 	// Before anything is written there (the service log too): a directory someone else controls is refused.
 	if err := state.Secure(*dir); err != nil {
 		return fmt.Errorf("data directory: %w", err)
 	}
-	log, closeLog := logger(*dir, asService)
+	log, closeLog := logger(*dir, asService || launched)
 	defer closeLog()
+	// One worker per data directory: two would send the same counter and look like a copy (FR-DEV-003).
+	lock, err := update.Lock(context.Background(), *dir, 30*time.Second)
+	if err != nil {
+		log.Error("cannot start", "error", err)
+		return err
+	}
+	defer lock.Close()
 	agent, err := prepare(*dir, log)
 	if err != nil {
 		log.Error("cannot start", "error", err)
@@ -279,7 +332,22 @@ func run(args []string) error {
 	}
 	ctx, stop := signal.NotifyContext(context.Background(), os.Interrupt, syscall.SIGTERM)
 	defer stop()
+	if launched {
+		// The launcher closes standard input to stop the worker.
+		var cancel context.CancelFunc
+		ctx, cancel = update.WatchStop(ctx)
+		defer cancel()
+	}
+	ctx, cancel := context.WithCancel(ctx)
+	defer cancel()
+	agent.update.Restart = func() {
+		agent.restart.Store(true)
+		cancel()
+	}
 	agent.Run(ctx)
+	if agent.restart.Load() {
+		return errRestart
+	}
 	return nil
 }
 
@@ -293,9 +361,13 @@ type agent struct {
 	tasks     *tasks.Loop
 	renew     *renew.Renewer
 	settings  *settings.Loop
+	update    *update.Installer
+	restart   atomic.Bool
+	ctx       atomic.Value // context.Context of Run, for work started by the heartbeat answer
 }
 
 func (a *agent) Run(ctx context.Context) {
+	a.ctx.Store(ctx)
 	var wg sync.WaitGroup
 	if a.rules != nil {
 		wg.Go(func() { a.rules.Run(ctx) })
@@ -345,9 +417,16 @@ func prepare(dir string, log *slog.Logger) (*agent, error) {
 	}
 	log.Info("agent started", "version", Version, "device", s.DeviceID, "server", s.Server)
 	a := &agent{}
+	// Self-update (map 6.10, FR-AGENT-008): offers come with the heartbeat answer.
+	a.update = &update.Installer{Dir: dir, Version: Version, OS: runtime.GOOS, Arch: runtime.GOARCH,
+		Keys: update.BuiltInKeys(), Server: releases{c}, Log: log.With("part", "update"), Launched: update.Launched()}
+	trial := a.update.Trial()
+	if trial {
+		log.Info("this version is on trial: no credential renewal and no changed rules until a heartbeat is accepted")
+	}
 	if publicKey, err := rules.LoadKey(dir); err == nil {
 		a.rules = &apply.Loop{Fetcher: c, System: enforce.Default(), Dir: dir, Device: s.DeviceID, Key: publicKey,
-			Log: log.With("part", "rules")}
+			Log: log.With("part", "rules"), Hold: a.update.Trial}
 	} else {
 		log.Warn("website rules are not applied", "error", err)
 	}
@@ -358,7 +437,7 @@ func prepare(dir string, log *slog.Logger) (*agent, error) {
 	}
 	// FR-AGENT-004: renew the device credential when it is older than 30 days.
 	a.renew = &renew.Renewer{Dir: dir, Protector: protector, Server: c, Device: s.DeviceID, Current: key,
-		Protection: protector.Kind(), Log: log.With("part", "renew").Info}
+		Protection: protector.Kind(), Log: log.With("part", "renew").Info, Hold: a.update.Trial}
 	// Protection state (FR-INV-002, FR-INV-004, D-239): read with every report, updates searched every 20 hours.
 	state := &sysinfo.Protector{}
 	a.inventory = &inventory.Loop{Sender: c, Collect: sysinfo.CollectInventory, Protect: state.Collect,
@@ -379,8 +458,15 @@ func prepare(dir string, log *slog.Logger) (*agent, error) {
 		if answer.PolicyChanged && a.rules != nil {
 			a.rules.Refresh()
 		}
+		if ctx, ok := a.ctx.Load().(context.Context); ok {
+			go a.update.Accepted(ctx)
+			if answer.Update != nil {
+				a.update.Offer(ctx, answer.Update.ReleaseID, answer.Update.Version)
+			}
+		}
 	}, Report: func() client.Beat {
-		b := client.Beat{AgentVersion: Version, OSVersion: sysinfo.OSVersion(), KeyProtection: protector.Kind()}
+		b := client.Beat{AgentVersion: Version, OSVersion: sysinfo.OSVersion(), KeyProtection: protector.Kind(),
+			Platform: runtime.GOOS + "-" + runtime.GOARCH}
 		if counter != nil {
 			if v, ok := counter.Next(); ok {
 				b.Counter, b.StartID = v, counter.StartID
@@ -529,10 +615,16 @@ const maxLog = 1 << 20
 
 // logger writes to agent.log in the data directory for the service (no console there), else to standard error.
 func logger(dir string, asService bool) (*slog.Logger, func()) {
-	if !asService {
+	return logFile(dir, "agent.log", asService)
+}
+
+// logFile writes to name in the data directory when toFile, else to standard error; above 1 MiB the file is moved to
+// name.1 at the start.
+func logFile(dir, name string, toFile bool) (*slog.Logger, func()) {
+	if !toFile {
 		return slog.New(slog.NewTextHandler(os.Stderr, nil)), func() {}
 	}
-	path := filepath.Join(dir, "agent.log")
+	path := filepath.Join(dir, name)
 	if info, err := os.Stat(path); err == nil && info.Size() > maxLog {
 		_ = os.Rename(path, path+".1")
 	}
@@ -541,4 +633,20 @@ func logger(dir string, asService bool) (*slog.Logger, func()) {
 		return slog.New(slog.NewTextHandler(io.Discard, nil)), func() {}
 	}
 	return slog.New(slog.NewTextHandler(f, nil)), func() { f.Close() }
+}
+
+// releases adapts the client to the update part.
+type releases struct{ c *client.Client }
+
+func (r releases) ReleaseDescription(ctx context.Context, id string) (update.Signed, error) {
+	s, err := r.c.Release(ctx, id)
+	return update.Signed{KeyID: s.KeyID, Description: s.Description, Signature: s.Signature}, err
+}
+
+func (r releases) ReleasePackage(ctx context.Context, id string, w io.Writer, limit int64) error {
+	return r.c.ReleasePackage(ctx, id, w, limit)
+}
+
+func (r releases) SendUpdateResult(ctx context.Context, id string, res update.Result) error {
+	return r.c.SendUpdateResult(ctx, id, client.UpdateResult{Result: res.Result, Reason: res.Reason, Version: res.Version})
 }

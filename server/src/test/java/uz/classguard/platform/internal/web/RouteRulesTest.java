@@ -338,6 +338,21 @@ class RouteRulesTest {
             Map.entry("GET /monitoring", "OPEN"),
             // C-4: the signed effective rules of the device of the TLS key, and their preview in the console.
             Map.entry("GET /agent/v1/rules", "DEVICE_KEY"),
+            // Map 6.10 (FR-AGENT-008): the agent update, for the device of the TLS key.
+            Map.entry("GET /agent/v1/updates/{id}", "DEVICE_KEY"),
+            Map.entry("GET /agent/v1/updates/{id}/package", "DEVICE_KEY"),
+            Map.entry("POST /agent/v1/updates/{id}/result", "DEVICE_KEY"),
+            // Map 6.10, 6.11 (FR-AGENT-009): agent releases of the Platform Operator.
+            Map.entry("GET /api/v1/agent-releases", "release.manage"),
+            Map.entry("GET /api/v1/agent-releases/{id}", "release.manage"),
+            Map.entry("PUT /api/v1/agent-update-keys/{keyId}", "release.manage+V"),
+            Map.entry("POST /api/v1/agent-releases", "release.manage"),
+            Map.entry("PUT /api/v1/agent-releases/{id}/parts/{part}", "release.manage"),
+            Map.entry("POST /api/v1/agent-releases/{id}/completion", "release.manage"),
+            Map.entry("DELETE /api/v1/agent-releases/{id}", "release.manage"),
+            Map.entry("POST /api/v1/agent-releases/{id}/stage", "release.manage+V"),
+            Map.entry("POST /api/v1/agent-releases/{id}/stop", "release.manage"),
+            Map.entry("POST /api/v1/agent-releases/{id}/repeat", "release.manage+V"),
             Map.entry("GET /api/v1/devices/{id}/effective-rules", "policy.read"),
             // C-6: the live status of a room's computers (the console polls it).
             Map.entry("GET /api/v1/rooms/{id}/live", "device.read")));

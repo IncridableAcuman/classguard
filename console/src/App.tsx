@@ -19,6 +19,7 @@ import { DepartmentDetailsPage } from './pages/DepartmentDetailsPage';
 import { OrganizationSettingsPage } from './pages/OrganizationSettingsPage';
 import { OrganizationsPage } from './pages/OrganizationsPage';
 import { BackupPage } from './pages/BackupPage';
+import { AgentReleasesPage } from './pages/AgentReleasesPage';
 import { InquiriesPage } from './pages/InquiriesPage';
 import { AuditPage } from './pages/AuditPage';
 import { SecurityPage } from './pages/SecurityPage';
@@ -94,6 +95,7 @@ export function AppRoutes() {
         <Route path="/incidents/:id" element={<RequireAuth permission="audit.read"><IncidentDetailsPage /></RequireAuth>} />
         <Route path="/organizations" element={<RequireAuth permission="org.manage"><OrganizationsPage /></RequireAuth>} />
         <Route path="/backup" element={<RequireAuth permission="service.view"><BackupPage /></RequireAuth>} />
+        <Route path="/agent-releases" element={<RequireAuth permission="release.manage"><AgentReleasesPage /></RequireAuth>} />
         <Route path="/operations" element={<RequireAuth permission="service.view"><OperationsPage /></RequireAuth>} />
         <Route path="/inquiries" element={<RequireAuth permission="org.manage"><InquiriesPage /></RequireAuth>} />
         <Route path="/directory" element={<DirectoryPage />} />

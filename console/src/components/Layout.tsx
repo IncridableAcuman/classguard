@@ -6,6 +6,7 @@ import { AlertIndicator } from './AlertIndicator';
 import {
   Briefcase,
   DatabaseBackup,
+  PackageCheck,
   Inbox,
   Landmark,
   CircleUser,
@@ -129,6 +130,8 @@ const SECTIONS: { title: string; items: Item[] }[] = [
       { to: '/subscriptions', label: L('Subscriptions'), icon: Receipt, permission: 'org.manage' },
       { to: '/operations', label: L('Operations'), icon: Gauge, permission: 'service.view' },
       { to: '/backup', label: L('Backup'), icon: DatabaseBackup, permission: 'service.view' },
+      // Map 6.10, 6.11: signed agent versions and their staged rollout.
+      { to: '/agent-releases', label: L('Agent releases'), icon: PackageCheck, permission: 'release.manage' },
     ],
   },
   {

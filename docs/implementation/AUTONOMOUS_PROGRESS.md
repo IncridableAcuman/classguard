@@ -1157,3 +1157,21 @@ column. Console: tag filter (shown when tags exist) and clickable tags on the De
 suggestions on the device page. Not built: a tag filter per report (reports keep their period only, written in
 D-248). Tests: DeviceTagsTest 3/3, DeviceTagsDatabaseTest 3/3, device, database, contract and route tests (205),
 console 313/313. Not tried in a browser. Not accepted.
+
+### Agent map 6.10, 6.11: self-update and version management (FR-AGENT-008/009, 2026-12-27)
+
+PO asked for it on 2026-12-27. Agent: `launch` command (the Windows service now starts it) runs the worker `run` of the
+current version from `versions/<v>` in the data folder; the worker checks an offered release (`update.Verify`: Ed25519
+signature with the primary or reserve key built in by ldflags, format, system, size, SHA-256, older version only with
+`downgradeAllowed`), downloads it and restarts; the launcher backs up the state, gives the new version 10 minutes to
+confirm a heartbeat and returns to the earlier version after 3 crashed starts or no confirmation, keeping the counter
+and finished tasks. During the trial no rules change and no renewal. Offline tool `classguard-release`
+(keygen/public/sign/verify). Server: change file 0065 (update keys, releases, parts of at most 1 MiB, per-device
+answers, `lookup.agent_versions()`), heartbeat `platform` in and `update` out (never to a suspected copy),
+`/agent/v1/updates/{id}` (description, package, result), operator routes `/api/v1/agent-releases...` and
+`/api/v1/agent-update-keys/{keyId}` (release.manage; key, stage and repeat need verification). Stages, auto-stop,
+one repeat, no-answer confirmation as in FR-AGENT-009. Console: page Agent releases. Tests: agent go test (update
+package with -race), AgentReleasesDatabaseTest 4/4, database, migration, architecture, route, contract, heartbeat
+tests, console agentReleases 5/5. Open PO points: AR-17/AT-118 (reserve-key statement ending a stolen key, version-jump
+limit), PA-47 (how the launcher itself is updated: now only with the MSI), PA-06 (sleep during the trial). Versions
+live in the data folder, not Program Files. Not run on real Windows. Not accepted.

@@ -60,12 +60,19 @@ class EnrollmentBoundaryTest {
                 .filter(v -> v.startsWith("/") && (v.contains("/agent") || v.contains("enroll")))
                 .sorted().toList();
         // C-5a (D-157 approved 2026-12-26): the heartbeat is the second agent route; C-4 adds the signed rules.
-        // FR-AGENT-004 adds the credential renewal; map section 11 the device tasks; D-240 the setting results.
+        // FR-AGENT-004 adds the credential renewal; map section 11 the device tasks; D-240 the setting results; map
+        // 6.10 the agent update.
         assertThat(routes).containsExactly("/agent/v1/credential", "/agent/v1/credential/confirm",
                 "/agent/v1/enroll", "/agent/v1/heartbeat",
                 "/agent/v1/inventory", "/agent/v1/metrics", "/agent/v1/policy-results", "/agent/v1/rules",
                 "/agent/v1/tasks",
                 "/agent/v1/tasks/{id}/result",
+                "/agent/v1/updates/{id}", "/agent/v1/updates/{id}/package", "/agent/v1/updates/{id}/result",
+                "/api/v1/agent-releases", "/api/v1/agent-releases", "/api/v1/agent-releases/{id}",
+                "/api/v1/agent-releases/{id}", "/api/v1/agent-releases/{id}/completion",
+                "/api/v1/agent-releases/{id}/parts/{part}", "/api/v1/agent-releases/{id}/repeat",
+                "/api/v1/agent-releases/{id}/stage", "/api/v1/agent-releases/{id}/stop",
+                "/api/v1/agent-update-keys/{keyId}",
                 "/api/v1/enrollment-tokens",
                 "/api/v1/enrollment-tokens", "/api/v1/enrollment-tokens/{id}",
                 "/api/v1/room-enrollment-codes/{id}", "/api/v1/rooms/{id}/enrollment-codes",

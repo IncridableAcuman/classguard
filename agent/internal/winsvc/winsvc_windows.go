@@ -64,8 +64,8 @@ func (h handler) Execute(_ []string, requests <-chan svc.ChangeRequest, status c
 	}
 }
 
-// Install registers the service to start automatically as LocalSystem with "run -data dir", restarting after a
-// failure.
+// Install registers the service to start automatically as LocalSystem with "launch -data dir" (the launcher that
+// starts the current version, ADR-016, map 6.10), restarting after a failure.
 func Install(exe, dataDir string) error {
 	m, err := mgr.Connect()
 	if err != nil {
@@ -80,7 +80,7 @@ func Install(exe, dataDir string) error {
 		DisplayName: "ClassGuard Agent",
 		Description: "Applies the rules of the school's ClassGuard server on this computer.",
 		StartType:   mgr.StartAutomatic,
-	}, "run", "-data", dataDir)
+	}, "launch", "-data", dataDir)
 	if err != nil {
 		return err
 	}
@@ -137,7 +137,7 @@ func reconfigure(exe, dataDir string) error {
 	if err != nil {
 		return err
 	}
-	c.BinaryPathName = syscall.EscapeArg(exe) + " run -data " + syscall.EscapeArg(dataDir)
+	c.BinaryPathName = syscall.EscapeArg(exe) + " launch -data " + syscall.EscapeArg(dataDir)
 	c.StartType = mgr.StartAutomatic
 	return s.UpdateConfig(c)
 }

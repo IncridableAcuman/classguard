@@ -13,6 +13,7 @@ import org.springframework.web.bind.annotation.ExceptionHandler;
 import org.springframework.web.bind.annotation.PostMapping;
 import org.springframework.web.bind.annotation.RequestBody;
 import org.springframework.web.bind.annotation.RestController;
+import uz.classguard.device.internal.AgentReleases;
 import uz.classguard.device.internal.DeviceHeartbeat;
 import uz.classguard.platform.api.ApiError;
 import uz.classguard.platform.api.DeviceKeys;
@@ -29,17 +30,23 @@ class AgentHeartbeatController {
 
     /**
      * What the agent sends. {@code keyProtection} of SRS §6.3 is accepted and not used yet; {@code policyChecksum}
-     * and {@code events} since C-6; {@code counter} and {@code startId} for copy detection (FR-DEV-003).
+     * and {@code events} since C-6; {@code counter} and {@code startId} for copy detection (FR-DEV-003);
+     * {@code platform} (system and processor, for example {@code windows-amd64}) for the agent update (map 6.10).
      */
     record HeartbeatBody(Long counter, String startId, String agentVersion, String osVersion, String policyChecksum,
             String keyProtection, String sessionAccount, Boolean sessionAccountAdmin,
-            List<DeviceHeartbeat.Event> events) {
+            List<DeviceHeartbeat.Event> events, String platform) {
     }
 
-    private final DeviceHeartbeat heartbeat;
+    private static final java.util.regex.Pattern PLATFORM =
+            java.util.regex.Pattern.compile("[a-z0-9]{1,16}-[a-z0-9]{1,16}");
 
-    AgentHeartbeatController(DeviceHeartbeat heartbeat) {
+    private final DeviceHeartbeat heartbeat;
+    private final AgentReleases releases;
+
+    AgentHeartbeatController(DeviceHeartbeat heartbeat, AgentReleases releases) {
         this.heartbeat = heartbeat;
+        this.releases = releases;
     }
 
     @PostMapping(path = "/agent/v1/heartbeat", consumes = MediaType.APPLICATION_JSON_VALUE,
@@ -47,6 +54,10 @@ class AgentHeartbeatController {
     ResponseEntity<?> beat(@RequestBody HeartbeatBody body, HttpServletRequest request) {
         if (body == null) {
             return malformed();
+        }
+        if (body.platform() != null && !PLATFORM.matcher(body.platform()).matches()) {
+            return ResponseEntity.unprocessableContent()
+                    .body(new ApiError("invalid_value", "Invalid value.", "platform", RequestNumber.current()));
         }
         DeviceHeartbeat.Outcome outcome = heartbeat.beat(new DeviceHeartbeat.Beat(body.agentVersion(),
                 body.osVersion(), body.sessionAccount(), body.sessionAccountAdmin(), body.policyChecksum(),
@@ -60,6 +71,10 @@ class AgentHeartbeatController {
                 answer.put("intervalSeconds", a.interval().toSeconds());
                 answer.put("tasks", List.of());
                 answer.put("policyChanged", a.policyChanged());
+                if (!a.suspectedCopy()) {
+                    releases.offer(a.deviceId(), body.platform(), body.agentVersion()).ifPresent(offer -> answer.put(
+                            "update", Map.of("releaseId", offer.releaseId().toString(), "version", offer.version())));
+                }
                 yield ResponseEntity.ok().cacheControl(CacheControl.noStore()).body(answer);
             }
             case DeviceHeartbeat.Outcome.Refused r -> ResponseEntity.status(HttpStatus.UNAUTHORIZED)

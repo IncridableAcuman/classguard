@@ -149,6 +149,7 @@ paths:
                 keyProtection: {type: [string, 'null']}
                 sessionAccount: {type: [string, 'null'], maxLength: 256, description: 'Account signed in now; no control characters; empty or null when nobody is signed in.'}
                 sessionAccountAdmin: {type: [boolean, 'null'], description: Required with sessionAccount.}
+                platform: {type: [string, 'null'], pattern: '^[a-z0-9]{1,16}-[a-z0-9]{1,16}$', description: 'System and processor of the agent program, for example windows-amd64 (map 6.10); without it no update is offered.'}
       responses:
         '200':
           description: Accepted.
@@ -165,6 +166,18 @@ paths:
                   intervalSeconds: {type: integer, const: 30}
                   tasks: {type: array, maxItems: 0, items: {}}
                   policyChanged: {type: boolean}
+                  update:
+                    type: object
+                    additionalProperties: false
+                    required: [releaseId, version]
+                    description: >-
+                      Map 6.10 (FR-AGENT-008, FR-AGENT-009): the highest rolling agent release for the platform that is
+                      not the agent's version (an older one only when its signed description allows it), when the
+                      device belongs to the current stage and did not refuse or return from it. Never for a suspected
+                      copy.
+                    properties:
+                      releaseId: {type: string, format: uuid}
+                      version: {type: string}
         '400': {$ref: '#/components/responses/Error'}
         '401': {$ref: '#/components/responses/Error'}
         '403': {$ref: '#/components/responses/Error'}
@@ -535,6 +548,105 @@ paths:
         '422': {$ref: '#/components/responses/Error'}
         '429': {$ref: '#/components/responses/Error'}
         '503': {$ref: '#/components/responses/Error'}
+  /agent/v1/updates/{id}:
+    get:
+      tags: [agent]
+      operationId: agentRelease
+      summary: The signed description of an agent release (map 6.10, FR-AGENT-008)
+      description: >-
+        Agent TLS name with the device key (401 credential_refused, 403 organization_suspended, 409 suspected_copy).
+        description is the exact signed JSON in base64 (format 1, version, os, arch, size, sha256, downgradeAllowed,
+        optional); signature is its Ed25519 signature by the key named by keyId (primary or reserve). The agent checks
+        both with the keys built into it, then system, processor and version. The first fetch counts the device for
+        the current stage. 404 when the device is not in a stage of a rolling release.
+      parameters:
+        - {name: id, in: path, required: true, schema: {type: string}}
+      responses:
+        '200':
+          description: The signed description.
+          headers:
+            Cache-Control: {schema: {type: string, const: no-store}}
+          content:
+            application/json:
+              schema:
+                type: object
+                additionalProperties: false
+                required: [keyId, description, signature]
+                properties:
+                  keyId: {type: string, enum: [primary, reserve]}
+                  description: {type: string, contentEncoding: base64}
+                  signature: {type: string, contentEncoding: base64}
+        '401': {$ref: '#/components/responses/Error'}
+        '403': {$ref: '#/components/responses/Error'}
+        '404': {$ref: '#/components/responses/Error'}
+        '409': {$ref: '#/components/responses/Error'}
+        '429': {$ref: '#/components/responses/Error'}
+        '503': {$ref: '#/components/responses/Error'}
+  /agent/v1/updates/{id}/package:
+    get:
+      tags: [agent]
+      operationId: agentReleasePackage
+      summary: The program file of an agent release (map 6.10)
+      description: >-
+        Only after the device fetched the description. The agent checks size and SHA-256 against the signed
+        description before it keeps the file. 503 overloaded with Retry-After while too many devices download at once.
+      parameters:
+        - {name: id, in: path, required: true, schema: {type: string}}
+      responses:
+        '200':
+          description: The program file.
+          content:
+            application/octet-stream:
+              schema: {type: string, contentEncoding: binary}
+        '401': {$ref: '#/components/responses/Error'}
+        '403': {$ref: '#/components/responses/Error'}
+        '404': {$ref: '#/components/responses/Error'}
+        '409': {$ref: '#/components/responses/Error'}
+        '429': {$ref: '#/components/responses/Error'}
+        '503': {$ref: '#/components/responses/Error'}
+  /agent/v1/updates/{id}/result:
+    post:
+      tags: [agent]
+      operationId: agentReleaseResult
+      summary: What happened to an agent release on the device (map 6.10)
+      description: >-
+        installing (verified and stored; the launcher starts it), confirmed (the new version had a heartbeat accepted
+        within 10 minutes), rolled_back (the earlier version returned; reason crashed, no_heartbeat, missing, backup),
+        refused (reason signature, format, system, older, size, checksum, download). Each answer becomes a history
+        entry of the device; a refusal or a return may stop the release (FR-AGENT-009/2). A later answer of a finished
+        device changes nothing. 404 for a release the device did not fetch.
+      parameters:
+        - {name: id, in: path, required: true, schema: {type: string}}
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              type: object
+              additionalProperties: false
+              required: [result]
+              properties:
+                result: {type: string, enum: [installing, confirmed, rolled_back, refused]}
+                reason: {type: [string, 'null'], pattern: '^[a-z]+(_[a-z]+)*$', maxLength: 40}
+                version: {type: [string, 'null']}
+      responses:
+        '200':
+          description: Stored.
+          content:
+            application/json:
+              schema:
+                type: object
+                additionalProperties: false
+                required: [result]
+                properties:
+                  result: {type: string}
+        '400': {$ref: '#/components/responses/Error'}
+        '401': {$ref: '#/components/responses/Error'}
+        '403': {$ref: '#/components/responses/Error'}
+        '404': {$ref: '#/components/responses/Error'}
+        '409': {$ref: '#/components/responses/Error'}
+        '422': {$ref: '#/components/responses/Error'}
+        '429': {$ref: '#/components/responses/Error'}
   /agent/v1/rules:
     get:
       tags: [agent]
@@ -3004,6 +3116,310 @@ paths:
         '403': {$ref: '#/components/responses/Error'}
         '404': {$ref: '#/components/responses/Error'}
         '409': {$ref: '#/components/responses/Error'}
+  /api/v1/agent-releases:
+    get:
+      tags: [platform]
+      operationId: listAgentReleases
+      summary: Agent releases, update keys and versions in use (map 6.10, 6.11)
+      description: >-
+        release.manage (Platform Operator). Every release with the counts of its current stage and of all stages
+        (never a device name, FR-AGENT-009/4), the two public update keys, the agent versions in use across
+        organizations as counts, and the part size of the program upload.
+      security:
+        - operatorSession: []
+      responses:
+        '200':
+          description: Releases, keys and versions.
+          content:
+            application/json:
+              schema:
+                type: object
+                additionalProperties: false
+                required: [items, keys, versionsInUse, partSize]
+                properties:
+                  items: {type: array, items: {$ref: '#/components/schemas/AgentRelease'}}
+                  keys:
+                    type: array
+                    items:
+                      type: object
+                      additionalProperties: false
+                      required: [keyId, publicKey, changedAt, changedByName]
+                      properties:
+                        keyId: {type: string, enum: [primary, reserve]}
+                        publicKey: {type: string, contentEncoding: base64}
+                        changedAt: {type: string, format: date-time}
+                        changedByName: {type: string}
+                  versionsInUse:
+                    type: array
+                    items:
+                      type: object
+                      additionalProperties: false
+                      required: [version, devices]
+                      properties:
+                        version: {type: string}
+                        devices: {type: integer}
+                  partSize: {type: integer}
+        '401': {$ref: '#/components/responses/Error'}
+        '403': {$ref: '#/components/responses/Error'}
+    post:
+      tags: [platform]
+      operationId: registerAgentRelease
+      summary: Register a signed agent release (map 6.10, ADR-019)
+      description: >-
+        release.manage. keyId names the public key that must verify signature over the exact description bytes
+        (base64). The description is read with the agent's rules: format 1, version MAJOR.MINOR.PATCH, os, arch, size
+        up to 64 MiB, sha256, downgradeAllowed; an unknown field only when listed under optional (else 422
+        description). 409 key_missing while that key is not entered, version_exists for the same version and system.
+        The program file follows in parts. Audited.
+      security:
+        - operatorSession: []
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              type: object
+              additionalProperties: false
+              required: [keyId, description, signature]
+              properties:
+                keyId: {type: string, enum: [primary, reserve]}
+                description: {type: string, contentEncoding: base64}
+                signature: {type: string, contentEncoding: base64}
+                notes: {type: [string, 'null'], maxLength: 500}
+      responses:
+        '201':
+          description: Registered; state uploading.
+          content:
+            application/json:
+              schema: {$ref: '#/components/schemas/AgentRelease'}
+        '400': {$ref: '#/components/responses/Error'}
+        '401': {$ref: '#/components/responses/Error'}
+        '403': {$ref: '#/components/responses/Error'}
+        '409': {$ref: '#/components/responses/Error'}
+        '422': {$ref: '#/components/responses/Error'}
+  /api/v1/agent-releases/{id}:
+    parameters:
+      - {name: id, in: path, required: true, schema: {type: string}}
+    get:
+      tags: [platform]
+      operationId: getAgentRelease
+      summary: One agent release
+      description: >-
+        release.manage.
+      security:
+        - operatorSession: []
+      responses:
+        '200':
+          description: The release.
+          content:
+            application/json:
+              schema: {$ref: '#/components/schemas/AgentRelease'}
+        '401': {$ref: '#/components/responses/Error'}
+        '403': {$ref: '#/components/responses/Error'}
+        '404': {$ref: '#/components/responses/Error'}
+    delete:
+      tags: [platform]
+      operationId: deleteAgentRelease
+      summary: Delete a release that never reached a device
+      description: >-
+        release.manage; only while uploading or registered (409 state_conflict). Audited.
+      security:
+        - operatorSession: []
+      responses:
+        '204': {description: Deleted.}
+        '401': {$ref: '#/components/responses/Error'}
+        '403': {$ref: '#/components/responses/Error'}
+        '404': {$ref: '#/components/responses/Error'}
+        '409': {$ref: '#/components/responses/Error'}
+  /api/v1/agent-releases/{id}/parts/{part}:
+    parameters:
+      - {name: id, in: path, required: true, schema: {type: string}}
+      - {name: part, in: path, required: true, schema: {type: string}}
+    put:
+      tags: [platform]
+      operationId: storeAgentReleasePart
+      summary: One part of the program file
+      description: >-
+        release.manage; while uploading. Parts are numbered from 0; each holds partSize bytes (base64) except the last,
+        which holds the rest. A part may be sent again.
+      security:
+        - operatorSession: []
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              type: object
+              additionalProperties: false
+              required: [data]
+              properties:
+                data: {type: string, contentEncoding: base64}
+      responses:
+        '204': {description: Stored.}
+        '400': {$ref: '#/components/responses/Error'}
+        '401': {$ref: '#/components/responses/Error'}
+        '403': {$ref: '#/components/responses/Error'}
+        '404': {$ref: '#/components/responses/Error'}
+        '409': {$ref: '#/components/responses/Error'}
+        '413': {$ref: '#/components/responses/Error'}
+        '422': {$ref: '#/components/responses/Error'}
+  /api/v1/agent-releases/{id}/completion:
+    parameters:
+      - {name: id, in: path, required: true, schema: {type: string}}
+    post:
+      tags: [platform]
+      operationId: completeAgentRelease
+      summary: Check the uploaded program file
+      description: >-
+        release.manage. The server checks size and SHA-256 over the parts against the signed description; then the
+        release is registered and can be rolled out. 409 parts_missing with count, package_mismatch (the parts are
+        removed). Audited.
+      security:
+        - operatorSession: []
+      responses:
+        '200':
+          description: Registered.
+          content:
+            application/json:
+              schema: {$ref: '#/components/schemas/AgentRelease'}
+        '401': {$ref: '#/components/responses/Error'}
+        '403': {$ref: '#/components/responses/Error'}
+        '404': {$ref: '#/components/responses/Error'}
+        '409': {$ref: '#/components/responses/Error'}
+  /api/v1/agent-releases/{id}/stage:
+    parameters:
+      - {name: id, in: path, required: true, schema: {type: string}}
+    post:
+      tags: [platform]
+      operationId: startAgentReleaseStage
+      summary: Start the next stage (FR-AGENT-009)
+      description: >-
+        release.manage with a recent verification. 5 from registered; 25 at least 24 hours after 5 (409 too_early);
+        100 after 25. Devices without an answer for an hour after their download must be confirmed by number (409
+        no_answer_unconfirmed with count). 409 state_conflict, revision_conflict. Audited.
+      security:
+        - operatorSession: []
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              type: object
+              additionalProperties: false
+              required: [stage, revision]
+              properties:
+                stage: {type: integer, enum: [5, 25, 100]}
+                confirmedNoAnswer: {type: [integer, 'null'], minimum: 0}
+                revision: {type: integer}
+      responses:
+        '200':
+          description: The release in its new stage.
+          content:
+            application/json:
+              schema: {$ref: '#/components/schemas/AgentRelease'}
+        '400': {$ref: '#/components/responses/Error'}
+        '401': {$ref: '#/components/responses/Error'}
+        '403': {$ref: '#/components/responses/Error'}
+        '404': {$ref: '#/components/responses/Error'}
+        '409': {$ref: '#/components/responses/Error'}
+        '422': {$ref: '#/components/responses/Error'}
+  /api/v1/agent-releases/{id}/stop:
+    parameters:
+      - {name: id, in: path, required: true, schema: {type: string}}
+    post:
+      tags: [platform]
+      operationId: stopAgentRelease
+      summary: Stop a rolling release
+      description: >-
+        release.manage; a reason is required. No further device gets the release. Audited.
+      security:
+        - operatorSession: []
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              type: object
+              additionalProperties: false
+              required: [reason, revision]
+              properties:
+                reason: {type: string, minLength: 1, maxLength: 500}
+                revision: {type: integer}
+      responses:
+        '200':
+          description: Stopped.
+          content:
+            application/json:
+              schema: {$ref: '#/components/schemas/AgentRelease'}
+        '400': {$ref: '#/components/responses/Error'}
+        '401': {$ref: '#/components/responses/Error'}
+        '403': {$ref: '#/components/responses/Error'}
+        '404': {$ref: '#/components/responses/Error'}
+        '409': {$ref: '#/components/responses/Error'}
+        '422': {$ref: '#/components/responses/Error'}
+  /api/v1/agent-releases/{id}/repeat:
+    parameters:
+      - {name: id, in: path, required: true, schema: {type: string}}
+    post:
+      tags: [platform]
+      operationId: repeatAgentReleaseStage
+      summary: Repeat a stopped stage once
+      description: >-
+        release.manage with a recent verification; a reason is required; once per stage (409 repeat_used). Audited.
+      security:
+        - operatorSession: []
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              type: object
+              additionalProperties: false
+              required: [reason, revision]
+              properties:
+                reason: {type: string, minLength: 1, maxLength: 500}
+                revision: {type: integer}
+      responses:
+        '200':
+          description: Rolling again.
+          content:
+            application/json:
+              schema: {$ref: '#/components/schemas/AgentRelease'}
+        '400': {$ref: '#/components/responses/Error'}
+        '401': {$ref: '#/components/responses/Error'}
+        '403': {$ref: '#/components/responses/Error'}
+        '404': {$ref: '#/components/responses/Error'}
+        '409': {$ref: '#/components/responses/Error'}
+        '422': {$ref: '#/components/responses/Error'}
+  /api/v1/agent-update-keys/{keyId}:
+    parameters:
+      - {name: keyId, in: path, required: true, schema: {type: string, enum: [primary, reserve]}}
+    put:
+      tags: [platform]
+      operationId: setAgentUpdateKey
+      summary: Enter a public update key (ADR-019)
+      description: >-
+        release.manage with a recent verification. 32 bytes of an Ed25519 public key in base64 (classguard-release
+        public). The server only checks signatures with it; the agent has the keys built in. Audited.
+      security:
+        - operatorSession: []
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              type: object
+              additionalProperties: false
+              required: [publicKey]
+              properties:
+                publicKey: {type: string, contentEncoding: base64}
+      responses:
+        '204': {description: Stored.}
+        '400': {$ref: '#/components/responses/Error'}
+        '401': {$ref: '#/components/responses/Error'}
+        '403': {$ref: '#/components/responses/Error'}
+        '404': {$ref: '#/components/responses/Error'}
+        '422': {$ref: '#/components/responses/Error'}
   /api/v1/subscription-plans:
     get:
       tags: [platform]
@@ -7312,6 +7728,45 @@ components:
           schema:
             $ref: '#/components/schemas/Error'
   schemas:
+    AgentReleaseCounts:
+      type: object
+      additionalProperties: false
+      required: [fetched, installing, confirmed, rolledBack, refused, noAnswer]
+      properties:
+        fetched: {type: integer}
+        installing: {type: integer}
+        confirmed: {type: integer}
+        rolledBack: {type: integer}
+        refused: {type: integer}
+        noAnswer: {type: integer, description: 'Fetched more than an hour ago and no answer yet.'}
+    AgentRelease:
+      type: object
+      additionalProperties: false
+      required: [id, version, os, arch, keyId, size, sha256, downgradeAllowed, notes, state, stage, stageStartedAt, nextStageFrom, repeated, stopReason, stoppedAt, createdAt, createdByName, revision, partsExpected, partsStored, stageCounts, totalCounts]
+      properties:
+        id: {type: string, format: uuid}
+        version: {type: string}
+        os: {type: string}
+        arch: {type: string}
+        keyId: {type: string, enum: [primary, reserve]}
+        size: {type: integer}
+        sha256: {type: string}
+        downgradeAllowed: {type: boolean}
+        notes: {type: [string, 'null']}
+        state: {type: string, enum: [uploading, registered, rolling, stopped]}
+        stage: {type: integer, enum: [0, 5, 25, 100]}
+        stageStartedAt: {type: [string, 'null'], format: date-time}
+        nextStageFrom: {type: [string, 'null'], format: date-time, description: 'When stage 25 may start.'}
+        repeated: {type: boolean}
+        stopReason: {type: [string, 'null']}
+        stoppedAt: {type: [string, 'null'], format: date-time}
+        createdAt: {type: string, format: date-time}
+        createdByName: {type: string}
+        revision: {type: integer}
+        partsExpected: {type: integer}
+        partsStored: {type: integer}
+        stageCounts: {$ref: '#/components/schemas/AgentReleaseCounts'}
+        totalCounts: {$ref: '#/components/schemas/AgentReleaseCounts'}
     AccessRecovery:
       type: object
       additionalProperties: false

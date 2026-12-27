@@ -50,6 +50,8 @@ type Renewer struct {
 	Generate   func() (*devicekey.Key, error)
 	Log        func(msg string, args ...any)
 	Protection string
+	// Hold, when set and true, postpones the renewal: a new version on trial does not renew (FR-AGENT-008/4).
+	Hold func() bool
 
 	mu       sync.Mutex
 	fallback fallback
@@ -64,6 +66,9 @@ func ProofText(device, oldFingerprint, newFingerprint string) string {
 
 // Step does what is due now; it returns true when the device key changed.
 func (r *Renewer) Step(ctx context.Context) (bool, error) {
+	if r.Hold != nil && r.Hold() {
+		return false, nil
+	}
 	r.mu.Lock()
 	defer r.mu.Unlock()
 	if r.fallback.using != nil {

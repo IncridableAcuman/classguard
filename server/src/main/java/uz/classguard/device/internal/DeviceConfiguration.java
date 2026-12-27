@@ -73,6 +73,13 @@ class DeviceConfiguration {
         return new DeviceHeartbeat(storage, audit, storageState, rules);
     }
 
+    /** Agent releases: self-update and version management (map 6.10, 6.11); at most 8 downloads at once. */
+    @Bean
+    AgentReleases agentReleases(Storage storage, uz.classguard.device.api.AgentIdentity identity, AuditLog audit,
+            AuditStorageState storageState) {
+        return new AgentReleases(storage, identity, audit, storageState, Clock.systemUTC(), 8);
+    }
+
     /** Results of the managed device settings (FR-POL-004, FR-POL-005, D-240). */
     @Bean
     DeviceSettingResults deviceSettingResults(Storage storage, uz.classguard.device.api.AgentIdentity identity) {

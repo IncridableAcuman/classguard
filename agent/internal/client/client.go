@@ -158,9 +158,10 @@ type Beat struct {
 	PolicyChecksum      string  `json:"policyChecksum,omitempty"` // checksum of the rules applied now (C-5b)
 	SessionAccount      string  `json:"sessionAccount,omitempty"`
 	SessionAccountAdmin *bool   `json:"sessionAccountAdmin,omitempty"`
-	Events              []Event `json:"events,omitempty"`  // C-6: at most 10
-	Counter             uint64  `json:"counter,omitempty"` // FR-DEV-003: rises with every heartbeat, also across restarts
-	StartID             string  `json:"startId,omitempty"` // FR-DEV-003: names this start of the agent
+	Events              []Event `json:"events,omitempty"`   // C-6: at most 10
+	Counter             uint64  `json:"counter,omitempty"`  // FR-DEV-003: rises with every heartbeat, also across restarts
+	StartID             string  `json:"startId,omitempty"`  // FR-DEV-003: names this start of the agent
+	Platform            string  `json:"platform,omitempty"` // map 6.10: system and processor, for example windows-amd64
 }
 
 // Event is something the agent did or refused (C-6); the server writes the history line itself.
@@ -176,6 +177,7 @@ type BeatAnswer struct {
 	IntervalSeconds int               `json:"intervalSeconds"`
 	Tasks           []json.RawMessage `json:"tasks"`
 	PolicyChanged   bool              `json:"policyChanged"`
+	Update          *UpdateOffer      `json:"update,omitempty"` // map 6.10: a release for this computer
 }
 
 // Renewal is the body of POST /agent/v1/credential (FR-AGENT-004).

@@ -249,7 +249,9 @@ class At019CustomerRecordsTest {
             "app.platform_chain", "app.platform_audit_window", "app.telemetry_hour", "app.sign_in_serial",
             "audit.platform_record", "app.operator_second_factor", "app.operator_recovery_code",
             "app.sign_in_challenge", "app.inquiry", "app.service_setting", "app.organization_feature_off",
-            "app.subscription_plan", "app.payment_transaction");
+            "app.subscription_plan", "app.payment_transaction",
+            // Map 6.10, 6.11 (0065): agent releases of the Platform Operator.
+            "app.agent_update_key", "app.agent_release", "app.agent_release_part", "app.agent_release_device");
 
     /** Tables outside both lists, with their written reason. */
     private static final List<String> EXCEPTIONS = List.of(

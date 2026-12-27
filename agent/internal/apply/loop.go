@@ -49,6 +49,9 @@ type Loop struct {
 	Device  string
 	Key     ed25519.PublicKey
 	Log     *slog.Logger
+	// Hold, when set and true, keeps the rules applied now: a new version on trial applies no changed rules
+	// (FR-AGENT-008/4).
+	Hold func() bool
 	// Now and Wait are replaced in tests.
 	Now  func() time.Time
 	Wait func(ctx context.Context, d time.Duration) bool
@@ -212,6 +215,9 @@ func (l *Loop) stop(reason string, selected func(name, path string) bool) []stri
 }
 
 func (l *Loop) fetch(ctx context.Context) {
+	if l.Hold != nil && l.Hold() {
+		return
+	}
 	answer, changed, err := l.Fetcher.Rules(ctx, l.signed.Checksum)
 	if err != nil {
 		var e *client.Error
