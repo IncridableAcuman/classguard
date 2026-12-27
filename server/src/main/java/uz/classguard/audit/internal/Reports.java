@@ -25,8 +25,10 @@ import uz.classguard.platform.api.AccessScope;
 import uz.classguard.platform.api.AuditStorageState;
 import uz.classguard.platform.api.ConsoleAuthentication.ConsolePrincipal;
 import uz.classguard.platform.api.OrganizationId;
+import uz.classguard.platform.api.OrganizationMail;
 import uz.classguard.platform.api.ReportSource;
 import uz.classguard.platform.api.Row;
+import uz.classguard.platform.api.ServiceState;
 import uz.classguard.platform.api.Storage;
 import uz.classguard.platform.api.StorageSession;
 
@@ -41,7 +43,12 @@ import uz.classguard.platform.api.StorageSession;
  * <li>Schedules and their runs need the report's permission and the whole organization: a run is built with the
  * whole organization, so a user limited to rooms neither creates nor reads them. The job {@code report_schedule}
  * (every 15 minutes, ADR-013 lock) builds due schedules with only the report's permission and stores the CSV; runs
- * are kept {@link #KEEP_RUNS}. Nothing is e-mailed (D-182). Creating and removing a schedule are audited.</li>
+ * are kept {@link #KEEP_RUNS}. Creating, changing and removing a schedule are audited.</li>
+ * <li>D-235: a schedule may name up to {@link #MAX_RECIPIENTS} users who get each run's CSV by the organization's own
+ * e-mail (D-225). A recipient is an active user of the whole organization with the report's permission and
+ * {@code data.export} (e-mailing a CSV takes it out of ClassGuard like a download); this is checked when the
+ * recipients are chosen and again at every run. Only a user with {@code data.export} chooses recipients. Each run
+ * e-mailed is audited as {@code report.emailed}.</li>
  * </ul>
  */
 public class Reports implements AutoCloseable {
@@ -53,6 +60,7 @@ public class Reports implements AutoCloseable {
     static final Duration LOCK = Duration.ofMinutes(10);
     static final int MAX_CONTENT = 2_000_000;
     static final int MAX_SCHEDULES = 50;
+    static final int MAX_RECIPIENTS = 20;
     static final String JOB = "report_schedule";
 
     private static final Logger LOG = LoggerFactory.getLogger(Reports.class);
@@ -65,7 +73,15 @@ public class Reports implements AutoCloseable {
     }
 
     public record Schedule(UUID id, String reportId, String frequency, int periodDays, Instant nextRunAt,
-            Instant createdAt, String createdByName) {
+            Instant createdAt, String createdByName, List<Recipient> recipients) {
+    }
+
+    /** A user named on a schedule; {@code receives} is false when the user may no longer get the report. */
+    public record Recipient(UUID id, String name, boolean receives) {
+    }
+
+    /** Who may be chosen as a recipient of a report, and whether the organization's e-mail is on. */
+    public record RecipientChoice(boolean emailAvailable, List<Recipient> users) {
     }
 
     public record Run(UUID id, UUID scheduleId, String reportId, Instant from, Instant to, Instant generatedAt,
@@ -106,34 +122,50 @@ public class Reports implements AutoCloseable {
 
         record Invalid(String field) implements Result {
         }
+
+        /** 409 {@code email_not_available}: recipients need the organization's e-mail set up and on. */
+        record MailOff() implements Result {
+        }
+
+        record Changed(Schedule schedule) implements Result {
+        }
     }
 
     private final Storage storage;
     private final AuditLog audit;
     private final AuditStorageState storageState;
     private final List<ReportSource> sources;
+    private final OrganizationMail mail;
+    private final ServiceState services;
     private final Clock clock;
     private final String instance = "server-" + UUID.randomUUID();
     private final ScheduledExecutorService runner;
 
     public static Reports started(Storage storage, AuditLog audit, AuditStorageState storageState,
-            List<ReportSource> sources, Clock clock) {
-        Reports reports = new Reports(storage, audit, storageState, sources, clock, true);
+            List<ReportSource> sources, OrganizationMail mail, ServiceState services, Clock clock) {
+        Reports reports = new Reports(storage, audit, storageState, sources, mail, services, clock, true);
         reports.runner.scheduleWithFixedDelay(reports::runSafely, 120, EVERY.toSeconds(), TimeUnit.SECONDS);
         return reports;
     }
 
     public Reports(Storage storage, AuditLog audit, AuditStorageState storageState, List<ReportSource> sources,
             Clock clock) {
-        this(storage, audit, storageState, sources, clock, false);
+        this(storage, audit, storageState, sources, OrganizationMail.NONE, null, clock, false);
+    }
+
+    public Reports(Storage storage, AuditLog audit, AuditStorageState storageState, List<ReportSource> sources,
+            OrganizationMail mail, ServiceState services, Clock clock) {
+        this(storage, audit, storageState, sources, mail, services, clock, false);
     }
 
     private Reports(Storage storage, AuditLog audit, AuditStorageState storageState, List<ReportSource> sources,
-            Clock clock, boolean ownThread) {
+            OrganizationMail mail, ServiceState services, Clock clock, boolean ownThread) {
         this.storage = storage;
         this.audit = audit;
         this.storageState = storageState;
         this.sources = sources.stream().sorted(Comparator.comparingInt(Reports::order)).toList();
+        this.mail = mail == null ? OrganizationMail.NONE : mail;
+        this.services = services;
         this.clock = clock;
         this.runner = ownThread ? Executors.newSingleThreadScheduledExecutor(task -> {
             Thread thread = new Thread(task, "classguard-reports");
@@ -240,13 +272,19 @@ public class Reports implements AutoCloseable {
         }
         Set<String> readable = Set.copyOf(catalog(reader).stream().map(ReportSource::id).toList());
         return storage.inOrganization(reader.organization(), Access.READ_ONLY, s -> s.query("SELECT id, report_id,"
-                + " frequency, period_days, next_run_at, created_at, created_by_name FROM app.report_schedule"
-                + " ORDER BY created_at, id").stream().map(Reports::schedule)
-                .filter(x -> readable.contains(x.reportId())).toList());
+                + " frequency, period_days, next_run_at, created_at, created_by_name,"
+                + " array_to_string(recipients, ',') AS recipients_text FROM app.report_schedule"
+                + " ORDER BY created_at, id").stream().filter(r -> readable.contains(r.getString("report_id")))
+                .map(r -> schedule(s, r)).toList());
     }
 
     public Result createSchedule(ConsolePrincipal reader, String reportId, String frequency, Integer periodDays,
             String requestId, String address) {
+        return createSchedule(reader, reportId, frequency, periodDays, List.of(), requestId, address);
+    }
+
+    public Result createSchedule(ConsolePrincipal reader, String reportId, String frequency, Integer periodDays,
+            List<UUID> recipients, String requestId, String address) {
         Optional<ReportSource> found = reportId == null ? Optional.empty() : source(reportId);
         if (found.isEmpty()) {
             return new Result.Invalid("reportId");
@@ -261,6 +299,13 @@ public class Reports implements AutoCloseable {
         if (days < 1 || days > 90) {
             return new Result.Invalid("periodDays");
         }
+        List<UUID> chosen = recipients == null ? List.of() : List.copyOf(new java.util.LinkedHashSet<>(recipients));
+        if (!chosen.isEmpty() && !reader.permissions().contains(EXPORT)) {
+            return new Result.Forbidden();
+        }
+        if (chosen.size() > MAX_RECIPIENTS) {
+            return new Result.Invalid("recipients");
+        }
         storageState.refuseOrdinaryChange();
         Instant now = clock.instant().truncatedTo(ChronoUnit.MICROS);
         UUID id = UUID.randomUUID();
@@ -272,18 +317,156 @@ public class Reports implements AutoCloseable {
             if (count >= MAX_SCHEDULES) {
                 return new Result.Full();
             }
+            Optional<Result> refused = refuseRecipients(s, reader.organization(), found.get(), chosen);
+            if (refused.isPresent()) {
+                return refused.get();
+            }
             s.update("INSERT INTO app.report_schedule (organization_id, id, report_id, frequency, period_days,"
-                    + " next_run_at, created_at, created_by, created_by_name) VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?)",
-                    reader.organization(), id, reportId, frequency, days, now, now, reader.actor(), by);
+                    + " next_run_at, created_at, created_by, created_by_name, recipients) VALUES (?, ?, ?, ?, ?, ?, ?,"
+                    + " ?, ?, ?::uuid[])", reader.organization(), id, reportId, frequency, days, now, now,
+                    reader.actor(), by, array(chosen));
             TreeMap<String, String> details = new TreeMap<>();
             details.put("report", reportId);
             details.put("frequency", frequency);
             details.put("period_days", Integer.toString(days));
+            details.put("recipients", Integer.toString(chosen.size()));
             audit.recordInOrganization(s, new AuditRecord(requestId, ActorKind.USER, reader.actor(),
                     reader.actorName(), address, "report.schedule_created", AuditResult.SUCCESS, "report_schedule",
                     id, found.get().title(), details));
-            return new Result.Created(new Schedule(id, reportId, frequency, days, now, now, by));
+            return new Result.Created(new Schedule(id, reportId, frequency, days, now, now, by,
+                    recipients(s, found.get(), chosen)));
         });
+    }
+
+    /** D-235: replaces the recipients of a schedule; needs data.export as well as the report's permission. */
+    public Result changeRecipients(ConsolePrincipal reader, UUID id, List<UUID> recipients, String requestId,
+            String address) {
+        if (!wide(reader) || reader.organization() == null) {
+            return new Result.NotFound();
+        }
+        List<UUID> chosen = recipients == null ? List.of() : List.copyOf(new java.util.LinkedHashSet<>(recipients));
+        if (chosen.size() > MAX_RECIPIENTS) {
+            return new Result.Invalid("recipients");
+        }
+        storageState.refuseOrdinaryChange();
+        return storage.inOrganization(reader.organization(), Access.READ_WRITE, s -> {
+            Optional<Row> found = s.queryOne("SELECT id, report_id, frequency, period_days, next_run_at, created_at,"
+                    + " created_by_name, array_to_string(recipients, ',') AS recipients_text FROM app.report_schedule"
+                    + " WHERE id = ? FOR UPDATE", id);
+            if (found.isEmpty()) {
+                return new Result.NotFound();
+            }
+            Optional<ReportSource> source = source(found.get().getString("report_id"));
+            if (source.isEmpty() || !may(reader, source.get())) {
+                return new Result.NotFound();
+            }
+            if (!reader.permissions().contains(EXPORT)) {
+                return new Result.Forbidden();
+            }
+            Optional<Result> refused = refuseRecipients(s, reader.organization(), source.get(), chosen);
+            if (refused.isPresent()) {
+                return refused.get();
+            }
+            s.update("UPDATE app.report_schedule SET recipients = ?::uuid[] WHERE id = ?", array(chosen), id);
+            TreeMap<String, String> details = new TreeMap<>();
+            details.put("report", source.get().id());
+            details.put("recipients", Integer.toString(chosen.size()));
+            audit.recordInOrganization(s, new AuditRecord(requestId, ActorKind.USER, reader.actor(),
+                    reader.actorName(), address, "report.schedule_changed", AuditResult.SUCCESS, "report_schedule",
+                    id, source.get().title(), details));
+            Row r = found.get();
+            return new Result.Changed(new Schedule(id, source.get().id(), r.getString("frequency"),
+                    r.getLong("period_days").intValue(), r.getInstant("next_run_at"), r.getInstant("created_at"),
+                    r.getString("created_by_name"), recipients(s, source.get(), chosen)));
+        });
+    }
+
+    /** The users who may get a report by e-mail; none for a reader who may not choose recipients. */
+    public RecipientChoice recipientChoice(ConsolePrincipal reader, String reportId) {
+        Optional<ReportSource> source = reportId == null ? Optional.empty() : source(reportId);
+        if (source.isEmpty() || !wide(reader) || !may(reader, source.get())
+                || !reader.permissions().contains(EXPORT)) {
+            return new RecipientChoice(false, List.of());
+        }
+        return storage.inOrganization(reader.organization(), Access.READ_ONLY, s -> new RecipientChoice(
+                mailOn(s, reader.organization()), eligible(s, source.get(), null).stream()
+                        .map(r -> new Recipient(r.getUuid("id"), r.getString("name"), true)).toList()));
+    }
+
+    private static final String EXPORT = "data.export";
+
+    /** The codes that bring a report's permission (D-188: a managing permission brings its reading one). */
+    private static List<String> bringing(String permission) {
+        return switch (permission) {
+            case "device.read" -> List.of("device.read", "device.enroll", "device.manage", "group.manage");
+            case "policy.read" -> List.of("policy.read", "policy.manage");
+            default -> List.of(permission);
+        };
+    }
+
+    /**
+     * Active users of the whole organization who may get the report by e-mail: the owner (who has every permission),
+     * or a custom role with data.export and the report's permission. Limited to {@code ids} unless null.
+     */
+    private static List<Row> eligible(StorageSession s, ReportSource source, List<UUID> ids) {
+        String codes = String.join(",", bringing(source.permission()));
+        if (!codes.matches("[a-z.,]+")) {
+            throw new IllegalStateException("report permission: unexpected code");
+        }
+        String sql = "SELECT u.id, u.name, u.email FROM app.user_account u LEFT JOIN app.custom_role c"
+                + " ON c.organization_id = u.organization_id AND c.id = u.custom_role_id"
+                + " WHERE u.state = 'active' AND u.scope = 'organization' AND (u.role = 'owner' OR (u.role = 'custom'"
+                + " AND c.permissions @> ARRAY['data.export']::text[] AND c.permissions && ?::text[]))";
+        if (ids == null) {
+            return s.query(sql + " ORDER BY u.name, u.id", "{" + codes + "}");
+        }
+        if (ids.isEmpty()) {
+            return List.of();
+        }
+        return s.query(sql + " AND u.id = ANY (?::uuid[]) ORDER BY u.name, u.id", "{" + codes + "}", array(ids));
+    }
+
+    private boolean mailOn(StorageSession s, OrganizationId organization) {
+        return (services == null || services.enabled(organization, "email_alerts")) && mail.available(s);
+    }
+
+    private Optional<Result> refuseRecipients(StorageSession s, OrganizationId organization, ReportSource source,
+            List<UUID> chosen) {
+        if (chosen.isEmpty()) {
+            return Optional.empty();
+        }
+        if (!mailOn(s, organization)) {
+            return Optional.of(new Result.MailOff());
+        }
+        if (eligible(s, source, chosen).size() != chosen.size()) {
+            return Optional.of(new Result.Invalid("recipients"));
+        }
+        return Optional.empty();
+    }
+
+    /** The named users with their names (those removed meanwhile are left out) and whether they still receive. */
+    private static List<Recipient> recipients(StorageSession s, ReportSource source, List<UUID> ids) {
+        if (ids.isEmpty()) {
+            return List.of();
+        }
+        Set<UUID> receiving = new java.util.HashSet<>();
+        if (source != null) {
+            eligible(s, source, ids).forEach(r -> receiving.add(r.getUuid("id")));
+        }
+        return s.query("SELECT id, name FROM app.user_account WHERE id = ANY (?::uuid[]) ORDER BY name, id", array(ids))
+                .stream().map(r -> new Recipient(r.getUuid("id"), r.getString("name"), receiving.contains(r.getUuid("id"))))
+                .toList();
+    }
+
+    private static List<UUID> ids(String text) {
+        if (text == null || text.isEmpty()) {
+            return List.of();
+        }
+        return java.util.Arrays.stream(text.split(",")).map(UUID::fromString).toList();
+    }
+
+    private static String array(List<UUID> ids) {
+        return "{" + String.join(",", ids.stream().map(UUID::toString).toList()) + "}";
     }
 
     public Result removeSchedule(ConsolePrincipal reader, UUID id, String requestId, String address) {
@@ -405,8 +588,9 @@ public class Reports implements AutoCloseable {
         List<Row> due = storage.inOrganization(organization, Access.READ_WRITE, s -> {
             s.update("DELETE FROM app.report_run WHERE generated_at < now() - ?::interval",
                     KEEP_RUNS.toDays() + " days");
-            return s.query("SELECT id, report_id, frequency, period_days, created_by, created_by_name"
-                    + " FROM app.report_schedule WHERE next_run_at <= now() ORDER BY next_run_at, id");
+            return s.query("SELECT id, report_id, frequency, period_days, created_by, created_by_name,"
+                    + " array_to_string(recipients, ',') AS recipients_text FROM app.report_schedule"
+                    + " WHERE next_run_at <= now() ORDER BY next_run_at, id");
         });
         int stored = 0;
         for (Row r : due) {
@@ -429,11 +613,17 @@ public class Reports implements AutoCloseable {
                 content = content.substring(0, MAX_CONTENT - 60) + "\r\n\"(cut: the report is larger than stored)\"\r\n";
             }
             String text = content;
+            UUID run = UUID.randomUUID();
+            List<UUID> named = ids(r.getString("recipients_text"));
+            String createdBy = r.getString("created_by_name");
             storage.inOrganization(organization, Access.READ_WRITE, s -> {
                 s.update("INSERT INTO app.report_run (organization_id, id, schedule_id, report_id, period_from,"
                         + " period_to, generated_at, content, rows_count) VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?)",
-                        organization, UUID.randomUUID(), schedule, source.get().id(), b.from(), b.to(),
+                        organization, run, schedule, source.get().id(), b.from(), b.to(),
                         b.generatedAt(), text, b.rows());
+                if (!named.isEmpty() && mailOn(s, organization)) {
+                    mailRun(s, organization, schedule, run, b, createdBy, named);
+                }
                 return null;
             });
             advance(organization, schedule, frequency);
@@ -442,15 +632,49 @@ public class Reports implements AutoCloseable {
         return stored;
     }
 
+    /** D-235: queues the run's e-mail to every named user who may still get it, and audits the sending. */
+    private void mailRun(StorageSession s, OrganizationId organization, UUID schedule, UUID run, Built b,
+            String createdBy, List<UUID> named) {
+        List<Row> receiving = eligible(s, b.source(), named);
+        if (receiving.isEmpty()) {
+            return;
+        }
+        String day = b.generatedAt().toString().substring(0, 10);
+        String subject = "ClassGuard report: " + b.source().title() + " (" + day + ")";
+        StringBuilder body = new StringBuilder();
+        body.append(b.source().title()).append("\n\n");
+        if (b.from() != null) {
+            body.append("Period: ").append(b.from().toString(), 0, 10).append(" to ").append(b.to().toString(), 0, 10)
+                    .append(" (UTC)\n");
+        }
+        body.append("Built: ").append(b.generatedAt()).append("\n");
+        body.append("Rows: ").append(b.rows()).append("\n\n");
+        body.append("The report is attached as a CSV file. You receive it because ").append(createdBy)
+                .append(" scheduled it in ClassGuard; a user with the export permission can change the recipients on")
+                .append(" the Reports page.\n");
+        Instant now = clock.instant().truncatedTo(ChronoUnit.MICROS);
+        for (Row u : receiving) {
+            mail.queueReport(s, organization, u.getString("email"), subject, body.toString(), run, now);
+        }
+        TreeMap<String, String> details = new TreeMap<>();
+        details.put("report", b.source().id());
+        details.put("run", run.toString());
+        details.put("recipients", Integer.toString(receiving.size()));
+        details.put("skipped", Integer.toString(named.size() - receiving.size()));
+        audit.recordInOrganization(s, new AuditRecord(null, ActorKind.SYSTEM, null, null, null, "report.emailed",
+                AuditResult.SUCCESS, "report_schedule", schedule, b.source().title(), details));
+    }
+
     private void advance(OrganizationId organization, UUID schedule, String frequency) {
         storage.inOrganization(organization, Access.READ_WRITE, s -> s.update("UPDATE app.report_schedule"
                 + " SET next_run_at = greatest(next_run_at, now()) + ?::interval WHERE id = ?",
                 "weekly".equals(frequency) ? "7 days" : "1 day", schedule));
     }
 
-    private static Schedule schedule(Row r) {
+    private Schedule schedule(StorageSession s, Row r) {
         return new Schedule(r.getUuid("id"), r.getString("report_id"), r.getString("frequency"),
                 r.getLong("period_days").intValue(), r.getInstant("next_run_at"), r.getInstant("created_at"),
-                r.getString("created_by_name"));
+                r.getString("created_by_name"), recipients(s, source(r.getString("report_id")).orElse(null),
+                        ids(r.getString("recipients_text"))));
     }
 }

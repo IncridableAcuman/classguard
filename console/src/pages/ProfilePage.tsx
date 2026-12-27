@@ -5,6 +5,7 @@ import { ApiError, describeError } from '../api/client';
 import type { SignInEntry } from '../api/users';
 import { detailsApi, ROLE_LABEL, usersApi } from '../api/users';
 import { WorkDetailsForm } from './WorkDetailsForm';
+import { CopyButton } from './SecondStepForm';
 import { useAuth } from '../auth/AuthContext';
 import { EmptyState, ErrorState, Loading } from '../components/States';
 import { useToast } from '../components/Toasts';
@@ -45,7 +46,7 @@ function actionLabel(action: string): string {
 
 /**
  * The own account (map 4.11): who I am in this organization, my password, where I am signed in and my sign-in
- * history (FR-IAM-004, D-184). The second-factor card follows when its routes exist.
+ * history (FR-IAM-004, D-184), and the state of my second factor with new recovery codes (FR-IAM-006, D-181).
  */
 export function ProfilePage() {
   const { me } = useAuth();
@@ -98,25 +99,122 @@ export function ProfilePage() {
 
       <div className="grid grid-cols-1 gap-5 lg:grid-cols-2">
         <PasswordCard />
-        <Card as="section" aria-labelledby="factor-title">
-          <CardHeader className="mb-2">
-            <h2 id="factor-title">{t('Second factor')}</h2>
-            <Badge variant="outline">{t('Coming')}</Badge>
-          </CardHeader>
-          <CardDescription>
-            {t('A code from an authenticator app at sign-in. Registering it, new recovery codes and its state appear here once the server offers them.')}
-          </CardDescription>
-          <div className="mt-4 flex items-center gap-3 rounded-lg border border-dashed p-3 text-sm text-muted-foreground">
-            <Smartphone className="size-5" aria-hidden="true" />
-            {t('Not available in this version yet.')}
-          </div>
-        </Card>
+        <FactorCard />
       </div>
 
       {me.organization && <WorkDetailsCard />}
       <Sessions />
       <SignIns />
     </section>
+  );
+}
+
+/** Recovery codes below this number are shown as running low. */
+const FEW_CODES = 3;
+
+/**
+ * The own second factor (FR-IAM-006, D-181): whether the authenticator is set up, how many recovery codes are left,
+ * and 10 new recovery codes on request (the old ones end; the server asks for a fresh code first, "V").
+ */
+function FactorCard() {
+  const toast = useToast();
+  const factor = useLoad((signal) => api.ownFactor(signal), []);
+  const [confirm, setConfirm] = useState(false);
+  const [busy, setBusy] = useState(false);
+  const [problem, setProblem] = useState<string | null>(null);
+  const [codes, setCodes] = useState<string[] | null>(null);
+  const f = factor.data;
+
+  async function createCodes() {
+    setBusy(true);
+    setProblem(null);
+    try {
+      const answer = await api.newRecoveryCodes();
+      setCodes(answer.recoveryCodes);
+      setConfirm(false);
+      toast('success', t('New recovery codes created. The old ones no longer work.'));
+      factor.reload();
+    } catch (failure) {
+      setProblem(describeError(failure));
+    } finally {
+      setBusy(false);
+    }
+  }
+
+  function download(list: string[]) {
+    const blob = new Blob([`ClassGuard recovery codes\n\n${list.join('\n')}\n`], { type: 'text/plain' });
+    const link = document.createElement('a');
+    link.href = URL.createObjectURL(blob);
+    link.download = 'classguard-recovery-codes.txt';
+    link.click();
+    URL.revokeObjectURL(link.href);
+  }
+
+  return (
+    <Card as="section" aria-labelledby="factor-title">
+      <CardHeader className="mb-2">
+        <h2 id="factor-title">{t('Second factor')}</h2>
+        {f && (f.registered
+          ? <Badge variant="success">{t('Set up')}</Badge>
+          : <Badge variant="warning">{t('Not set up')}</Badge>)}
+      </CardHeader>
+      <CardDescription>{t('A code from an authenticator app at sign-in. Recovery codes sign you in once each if you lose the phone.')}</CardDescription>
+      {factor.loading && !f ? (
+        <Loading label={t('Loading the second factor')} />
+      ) : factor.error ? (
+        <ErrorState message={describeError(factor.error)} onRetry={factor.reload} />
+      ) : f && !f.registered ? (
+        <div className="mt-4 flex items-center gap-3 rounded-lg border border-dashed p-3 text-sm text-muted-foreground">
+          <Smartphone className="size-5" aria-hidden="true" />
+          {t('You set up the authenticator at your next sign-in.')}
+        </div>
+      ) : f ? (
+        <div className="mt-4 space-y-3 text-sm">
+          <dl className="m-0 grid grid-cols-2 gap-2">
+            <dt className="text-muted-foreground">{t('Set up on')}</dt>
+            <dd className="m-0">{f.confirmedAt ? dateTime(f.confirmedAt) : '—'}</dd>
+            <dt className="text-muted-foreground">{t('Recovery codes left')}</dt>
+            <dd className="m-0" data-testid="recovery-codes-left">
+              {f.recoveryCodesLeft <= FEW_CODES
+                ? <Badge variant="warning">{f.recoveryCodesLeft}</Badge>
+                : f.recoveryCodesLeft}
+            </dd>
+          </dl>
+          {f.recoveryCodesLeft <= FEW_CODES && !codes && (
+            <Alert variant="warning">{t('Only a few recovery codes are left. Create new ones and keep them somewhere safe.')}</Alert>
+          )}
+          {codes && (
+            <div className="rounded-lg border bg-muted/40 p-3">
+              <p className="mb-2">{t('They are shown only now; store them somewhere safe.')}</p>
+              <ol className="m-0 mb-3 grid list-none grid-cols-2 gap-2 font-mono" aria-label={t('Recovery codes')}>
+                {codes.map((c) => <li key={c}>{c}</li>)}
+              </ol>
+              <div className="flex flex-wrap gap-2">
+                <CopyButton text={codes.join('\n')} label={t('Copy all')} />
+                <Button size="sm" variant="outline" onClick={() => download(codes)}>{t('Download')}</Button>
+              </div>
+            </div>
+          )}
+          {problem && <FormError>{problem}</FormError>}
+          {confirm ? (
+            <div className="rounded-lg border border-destructive/20 bg-destructive/5 p-3">
+              <p className="mb-3">{t('Create 10 new recovery codes? The codes you have now stop working.')}</p>
+              <div className="flex flex-wrap justify-end gap-2">
+                <Button variant="outline" size="sm" onClick={() => setConfirm(false)} disabled={busy}>{t('Back')}</Button>
+                <Button size="sm" onClick={createCodes} disabled={busy}>
+                  {busy ? t('Creating…') : t('Create new codes')}
+                </Button>
+              </div>
+            </div>
+          ) : (
+            <Button variant="outline" onClick={() => setConfirm(true)}>
+              <KeyRound aria-hidden="true" />
+              {t('New recovery codes…')}
+            </Button>
+          )}
+        </div>
+      ) : null}
+    </Card>
   );
 }
 

@@ -21,6 +21,8 @@ class ReportRoutes implements RouteRules {
                 RouteRule.session("GET", "/api/v1/report-schedules"),
                 RouteRule.session("POST", "/api/v1/report-schedules"),
                 RouteRule.session("DELETE", "/api/v1/report-schedules/{id}"),
+                RouteRule.permission("PATCH", "/api/v1/report-schedules/{id}", "data.export"),
+                RouteRule.permission("GET", "/api/v1/report-recipients", "data.export"),
                 RouteRule.session("GET", "/api/v1/report-runs"),
                 RouteRule.permission("GET", "/api/v1/report-runs/{id}/content", "data.export"));
     }

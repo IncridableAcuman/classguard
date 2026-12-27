@@ -2219,7 +2219,7 @@ paths:
                       required: [id, reason, recipient, subject, createdAt, state, attempts, finishedAt, failure]
                       properties:
                         id: {type: string, format: uuid}
-                        reason: {type: string, enum: [alert_opened, alert_escalated, test]}
+                        reason: {type: string, enum: [alert_opened, alert_escalated, test, report]}
                         recipient: {type: string}
                         subject: {type: string}
                         createdAt: {type: string, format: date-time}
@@ -5935,7 +5935,7 @@ paths:
                 additionalProperties: false
                 required: [items]
                 properties:
-                  items: {type: array, items: {type: object, additionalProperties: false, required: [id, reportId, frequency, periodDays, nextRunAt, createdAt, createdByName], properties: {id: {type: string, format: uuid}, reportId: {type: string}, frequency: {type: string, enum: [daily, weekly]}, periodDays: {type: integer, minimum: 1, maximum: 90}, nextRunAt: {type: string, format: date-time}, createdAt: {type: string, format: date-time}, createdByName: {type: string}}}}
+                  items: {type: array, items: {$ref: '#/components/schemas/ReportSchedule'}}
         '401': {$ref: '#/components/responses/Error'}
     post:
       tags: [reports]
@@ -5944,7 +5944,10 @@ paths:
       description: >-
         The report's permission and the whole organization (403 otherwise). periodDays (1 to 90) is the period of a
         periodic report, by default 1 for daily and 7 for weekly. The job report_schedule (every 15 minutes) stores each
-        run for 90 days; nothing is e-mailed (D-182). At most 50 schedules (409 too_many_schedules). Audited.
+        run for 90 days. recipients (D-235, at most 20 user ids) get each run's CSV by the organization's own e-mail;
+        choosing them needs data.export (403), the e-mail set up and on (409 email_not_available), and each user active
+        in the whole organization with the report's permission and data.export (422 invalid_value, field recipients).
+        At most 50 schedules (409 too_many_schedules). Audited.
       security:
         - userSession: []
       requestBody:
@@ -5959,18 +5962,86 @@ paths:
                 reportId: {type: string}
                 frequency: {type: string, enum: [daily, weekly]}
                 periodDays: {type: integer, minimum: 1, maximum: 90}
+                recipients: {type: array, maxItems: 20, items: {type: string, format: uuid}}
       responses:
         '201':
           description: The schedule.
           content:
             application/json:
-              schema: {type: object, additionalProperties: false, required: [id, reportId, frequency, periodDays, nextRunAt, createdAt, createdByName], properties: {id: {type: string, format: uuid}, reportId: {type: string}, frequency: {type: string, enum: [daily, weekly]}, periodDays: {type: integer, minimum: 1, maximum: 90}, nextRunAt: {type: string, format: date-time}, createdAt: {type: string, format: date-time}, createdByName: {type: string}}}
+              schema: {$ref: '#/components/schemas/ReportSchedule'}
         '401': {$ref: '#/components/responses/Error'}
         '403': {$ref: '#/components/responses/Error'}
         '409': {$ref: '#/components/responses/Error'}
         '422': {$ref: '#/components/responses/Error'}
         '503': {$ref: '#/components/responses/Error'}
+  /api/v1/report-recipients:
+    get:
+      tags: [reports]
+      operationId: listReportRecipients
+      summary: Users who may get a report by e-mail (map 15.8, D-235)
+      description: >-
+        data.export, the report's permission and the whole organization (otherwise empty). Active users of the whole
+        organization with the report's permission and data.export; names only, no e-mail addresses.
+      security:
+        - userSession: []
+      parameters:
+        - {name: reportId, in: query, required: true, schema: {type: string}}
+      responses:
+        '200':
+          description: The choice.
+          content:
+            application/json:
+              schema:
+                type: object
+                additionalProperties: false
+                required: [emailAvailable, users]
+                properties:
+                  emailAvailable: {type: boolean}
+                  users:
+                    type: array
+                    items:
+                      type: object
+                      additionalProperties: false
+                      required: [id, name]
+                      properties:
+                        id: {type: string, format: uuid}
+                        name: {type: string}
+        '401': {$ref: '#/components/responses/Error'}
+        '403': {$ref: '#/components/responses/Error'}
   /api/v1/report-schedules/{id}:
+    patch:
+      tags: [reports]
+      operationId: changeReportScheduleRecipients
+      summary: Replace who gets a scheduled report by e-mail (map 15.8, D-235)
+      description: >-
+        data.export, the report's permission and the whole organization. An empty list stops the e-mail. Same checks as
+        when creating (409 email_not_available, 422 recipients). Audited (report.schedule_changed).
+      security:
+        - userSession: []
+      parameters:
+        - {name: id, in: path, required: true, schema: {type: string}}
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              type: object
+              additionalProperties: false
+              required: [recipients]
+              properties:
+                recipients: {type: array, maxItems: 20, items: {type: string, format: uuid}}
+      responses:
+        '200':
+          description: The schedule.
+          content:
+            application/json:
+              schema: {$ref: '#/components/schemas/ReportSchedule'}
+        '401': {$ref: '#/components/responses/Error'}
+        '403': {$ref: '#/components/responses/Error'}
+        '404': {$ref: '#/components/responses/Error'}
+        '409': {$ref: '#/components/responses/Error'}
+        '422': {$ref: '#/components/responses/Error'}
+        '503': {$ref: '#/components/responses/Error'}
     delete:
       tags: [reports]
       operationId: removeReportSchedule
@@ -6974,6 +7045,29 @@ components:
         openInvoices: {type: integer}
         openInvoicesAmount: {type: integer}
         truncated: {type: boolean}
+    ReportSchedule:
+      type: object
+      additionalProperties: false
+      required: [id, reportId, frequency, periodDays, nextRunAt, createdAt, createdByName, recipients]
+      properties:
+        id: {type: string, format: uuid}
+        reportId: {type: string}
+        frequency: {type: string, enum: [daily, weekly]}
+        periodDays: {type: integer, minimum: 1, maximum: 90}
+        nextRunAt: {type: string, format: date-time}
+        createdAt: {type: string, format: date-time}
+        createdByName: {type: string}
+        recipients:
+          type: array
+          description: D-235. receives is false when the user may no longer get the report (skipped at the next run).
+          items:
+            type: object
+            additionalProperties: false
+            required: [id, name, receives]
+            properties:
+              id: {type: string, format: uuid}
+              name: {type: string}
+              receives: {type: boolean}
     EmailSettings:
       type: object
       additionalProperties: false

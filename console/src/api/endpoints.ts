@@ -291,7 +291,8 @@ export const api = {
     request<{ id: string; state: string }>(`/api/v1/organizations/${encodeURIComponent(id)}`, { method: 'PATCH', body: { state, reason } }),
   securityEvents: (days: number, signal?: AbortSignal) =>
     request<SecurityEvents>('/api/v1/security-events', { query: { days }, signal }),
-  auditEvents: (filter: { from?: string; to?: string; action?: string; cursor?: string }, signal?: AbortSignal) =>
+  auditEvents: (filter: { from?: string; to?: string; action?: string; actor?: string; target?: string; cursor?: string },
+    signal?: AbortSignal) =>
     request<Page<AuditEvent>>('/api/v1/audit-events', { query: { ...filter, limit: 50 }, signal }),
 
   enrollmentTokens: (state: EnrollmentTokenState | undefined, cursor?: string, signal?: AbortSignal) =>

@@ -62,7 +62,11 @@ describe('alerts', () => {
 
     const org = screen.getByRole('region', { name: 'Alerts the organization raises' });
     await user.click(within(org).getByRole('checkbox', { name: /Looks like a copy/ }));
-    await user.selectOptions(within(org).getByRole('combobox', { name: /Escalate to the owners/ }), '60');
+    const delay = within(org).getByRole('combobox', { name: /Escalate to the owners/ });
+    // D-226 allows 5 to 1440 minutes.
+    expect(within(delay).getByRole('option', { name: '5 minutes' })).toBeInTheDocument();
+    expect(within(delay).getByRole('option', { name: '10 minutes' })).toBeInTheDocument();
+    await user.selectOptions(delay, '60');
     await user.click(within(org).getByRole('button', { name: 'Save alert kinds' }));
     expect(await within(org).findByText('Someone else changed the alert kinds. Reload the page.')).toBeInTheDocument();
     expect(server.callsTo('PUT /api/v1/alert-settings')[0]?.body).toEqual({ disabledKinds: ['suspected_copy'],

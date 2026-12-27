@@ -16,6 +16,7 @@ import org.springframework.security.core.annotation.AuthenticationPrincipal;
 import org.springframework.web.bind.annotation.DeleteMapping;
 import org.springframework.web.bind.annotation.ExceptionHandler;
 import org.springframework.web.bind.annotation.GetMapping;
+import org.springframework.web.bind.annotation.PatchMapping;
 import org.springframework.web.bind.annotation.PathVariable;
 import org.springframework.web.bind.annotation.PostMapping;
 import org.springframework.web.bind.annotation.RequestBody;
@@ -85,7 +86,10 @@ class ReportController {
         return Map.of("items", reports.schedules(principal).stream().map(ReportController::schedule).toList());
     }
 
-    record ScheduleBody(String reportId, String frequency, Integer periodDays) {
+    record ScheduleBody(String reportId, String frequency, Integer periodDays, List<String> recipients) {
+    }
+
+    record RecipientsBody(List<String> recipients) {
     }
 
     @PostMapping(path = "/api/v1/report-schedules", consumes = MediaType.APPLICATION_JSON_VALUE,
@@ -95,16 +99,58 @@ class ReportController {
         if (body == null) {
             return invalid("reportId");
         }
+        Optional<List<UUID>> recipients = uuids(body.recipients());
+        if (recipients.isEmpty()) {
+            return invalid("recipients");
+        }
         return switch (reports.createSchedule(principal, body.reportId(), body.frequency(), body.periodDays(),
-                RequestNumber.current(), request.getRemoteAddr())) {
+                recipients.get(), RequestNumber.current(), request.getRemoteAddr())) {
             case Reports.Result.Created c -> ResponseEntity.status(201).body(schedule(c.schedule()));
             case Reports.Result.Invalid i -> invalid(i.field());
+            case Reports.Result.MailOff m -> mailOff();
             case Reports.Result.Forbidden f -> ResponseEntity.status(403)
                     .body(ApiError.of("permission_missing", "Not permitted."));
             case Reports.Result.Full f -> ResponseEntity.status(409).body(ApiError.of("too_many_schedules",
                     "An organization has at most 50 report schedules."));
             default -> notFound();
         };
+    }
+
+    /** D-235: replaces the recipients of a schedule (data.export and the report's permission). */
+    @PatchMapping(path = "/api/v1/report-schedules/{id}", consumes = MediaType.APPLICATION_JSON_VALUE,
+            produces = MediaType.APPLICATION_JSON_VALUE)
+    ResponseEntity<?> changeRecipients(@PathVariable("id") String id, @RequestBody RecipientsBody body,
+            @AuthenticationPrincipal ConsolePrincipal principal, HttpServletRequest request) {
+        UUID target = uuid(id);
+        if (target == null) {
+            return notFound();
+        }
+        Optional<List<UUID>> recipients = uuids(body == null ? null : body.recipients());
+        if (body == null || body.recipients() == null || recipients.isEmpty()) {
+            return invalid("recipients");
+        }
+        return switch (reports.changeRecipients(principal, target, recipients.get(), RequestNumber.current(),
+                request.getRemoteAddr())) {
+            case Reports.Result.Changed c -> ResponseEntity.ok(schedule(c.schedule()));
+            case Reports.Result.Invalid i -> invalid(i.field());
+            case Reports.Result.MailOff m -> mailOff();
+            case Reports.Result.Forbidden f -> ResponseEntity.status(403)
+                    .body(ApiError.of("permission_missing", "Not permitted."));
+            default -> notFound();
+        };
+    }
+
+    /** D-235: the users who may get a report by e-mail, and whether the organization's e-mail is on. */
+    @GetMapping(path = "/api/v1/report-recipients", produces = MediaType.APPLICATION_JSON_VALUE)
+    Map<String, Object> recipientChoice(@RequestParam(name = "reportId", required = false) String reportId,
+            @AuthenticationPrincipal ConsolePrincipal principal) {
+        Reports.RecipientChoice choice = reports.recipientChoice(principal, reportId);
+        return Map.of("emailAvailable", choice.emailAvailable(), "users", choice.users().stream().map(u -> {
+            Map<String, Object> m = new LinkedHashMap<>();
+            m.put("id", u.id().toString());
+            m.put("name", u.name());
+            return m;
+        }).toList());
     }
 
     @DeleteMapping(path = "/api/v1/report-schedules/{id}")
@@ -168,7 +214,38 @@ class ReportController {
         m.put("nextRunAt", s.nextRunAt().toString());
         m.put("createdAt", s.createdAt().toString());
         m.put("createdByName", s.createdByName());
+        m.put("recipients", s.recipients().stream().map(r -> {
+            Map<String, Object> one = new LinkedHashMap<>();
+            one.put("id", r.id().toString());
+            one.put("name", r.name());
+            one.put("receives", r.receives());
+            return one;
+        }).toList());
         return m;
+    }
+
+    private static ResponseEntity<ApiError> mailOff() {
+        return ResponseEntity.status(409).body(ApiError.of("email_not_available",
+                "The organization's e-mail is not set up or is turned off."));
+    }
+
+    /** The ids, or empty when one is not an id; null means none. */
+    private static Optional<List<UUID>> uuids(List<String> values) {
+        if (values == null) {
+            return Optional.of(List.of());
+        }
+        if (values.size() > 100) {
+            return Optional.empty();
+        }
+        List<UUID> out = new java.util.ArrayList<>();
+        for (String v : values) {
+            UUID id = uuid(v);
+            if (id == null) {
+                return Optional.empty();
+            }
+            out.add(id);
+        }
+        return Optional.of(out);
     }
 
     private static Instant time(String value, String field) {

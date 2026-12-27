@@ -6,6 +6,7 @@ import { ApiError, describeError } from '../api/client';
 import type { Credential, DeviceDetails } from '../api/types';
 import { useAuth } from '../auth/AuthContext';
 import { useLoad } from '../components/useLoad';
+import { useEvery } from '../components/useEvery';
 import { ErrorState, Loading } from '../components/States';
 import { ConnectionBadge, StateBadge } from '../components/Badges';
 import { dateTime, osLabel, ownershipLabel } from '../format';
@@ -36,6 +37,8 @@ export function DeviceDetailsPage() {
   const [open, setOpen] = useState<Open>(null);
   const [historyVersion, setHistoryVersion] = useState(0);
   const device = useLoad((signal) => api.device(id, signal), [id]);
+  // FR-ADM-001/3: connection state and last seen at most 30 seconds old while the page is open.
+  useEvery(30_000, device.reload);
 
   function changed() {
     device.reload();

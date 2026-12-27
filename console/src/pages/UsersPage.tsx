@@ -1,6 +1,6 @@
 import { useMemo, useState, type FormEvent } from 'react';
 import { t } from '../i18n';
-import { History, KeyRound, LogOut, Search, ShieldCheck, Upload, UserCheck, UserPlus, UserX, Users } from 'lucide-react';
+import { History, KeyRound, LogOut, Search, ShieldCheck, ShieldOff, Upload, UserCheck, UserPlus, UserX, Users } from 'lucide-react';
 import { api } from '../api/endpoints';
 import { ApiError, describeError } from '../api/client';
 import type { OrgUser, Roles } from '../api/users';
@@ -588,9 +588,9 @@ function ManageDialog({
   const toast = useToast();
   const [role, setRole] = useState<RoleChoice>(roleChoice(user.role, user.customRoleId));
   const [scope, setScope] = useState<ScopeDraft>(scopeDraftOf(user.scope));
-  const [busy, setBusy] = useState<null | 'role' | 'scope' | 'state' | 'sessions' | 'reset'>(null);
+  const [busy, setBusy] = useState<null | 'role' | 'scope' | 'state' | 'sessions' | 'reset' | 'factor'>(null);
   const [error, setError] = useState<string | null>(null);
-  const [confirm, setConfirm] = useState<null | 'disable' | 'sessions' | 'reset'>(null);
+  const [confirm, setConfirm] = useState<null | 'disable' | 'sessions' | 'reset' | 'factor'>(null);
   const [reason, setReason] = useState('');
   const [resetPassword, setResetPassword] = useState<string | null>(null);
   const [tab, setTab] = useState<'access' | 'activity'>('access');
@@ -655,6 +655,18 @@ function ManageDialog({
       setConfirm(null);
       setReason('');
       setResetPassword(answer.temporaryPassword);
+    });
+  };
+  // FR-IAM-006/1: an owner resets the second factor of someone who lost the phone and the recovery codes.
+  const startFactorReset = () => {
+    if (!reason.trim()) {
+      setError(t('Give a reason; it is recorded in the audit log.'));
+      return;
+    }
+    run('factor', () => api.resetUserFactor(user.id, reason.trim()), () => {
+      setConfirm(null);
+      setReason('');
+      toast('success', t('Second factor of {name} reset. Their sessions ended; at the next sign-in they set up the authenticator again.', { name: user.name }));
     });
   };
 
@@ -764,6 +776,22 @@ function ManageDialog({
                   </Button>
                 </div>
               </div>
+            ) : confirm === 'factor' ? (
+              <div className="rounded-lg border border-destructive/20 bg-destructive/5 p-3 text-sm">
+                <p className="mb-3">
+                  {t('Reset the second factor of {name}? Their authenticator and recovery codes stop working, every session ends, and they set up a new authenticator at the next sign-in.', { name: user.name })}
+                </p>
+                <Field className="mb-2">
+                  <span>{t('Reason for the reset')}</span>
+                  <Input value={reason} onChange={(e) => setReason(e.target.value)} maxLength={500} placeholder={t('Lost the phone')} />
+                </Field>
+                <div className="flex justify-end gap-2">
+                  <Button variant="outline" size="sm" onClick={() => setConfirm(null)}>{t('Back')}</Button>
+                  <Button variant="destructive" size="sm" onClick={startFactorReset} disabled={busy !== null}>
+                    {busy === 'factor' ? t('Resetting…') : t('Reset second factor')}
+                  </Button>
+                </div>
+              </div>
             ) : confirm === 'disable' || confirm === 'sessions' ? (
               <div className="rounded-lg border border-destructive/20 bg-destructive/5 p-3 text-sm">
                 <p className="mb-3">
@@ -805,6 +833,10 @@ function ManageDialog({
                 <Button variant="outline" onClick={() => setConfirm('reset')} disabled={own || busy !== null}>
                   <KeyRound aria-hidden="true" />
                   {t('Reset password…')}
+                </Button>
+                <Button variant="outline" onClick={() => { setError(null); setConfirm('factor'); }} disabled={own || busy !== null}>
+                  <ShieldOff aria-hidden="true" />
+                  {t('Reset second factor…')}
                 </Button>
               </div>
             )}

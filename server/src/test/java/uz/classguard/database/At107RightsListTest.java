@@ -335,7 +335,7 @@ class At107RightsListTest {
                         "app.integration_cursor classguard_app UPDATE alert_since,audit_position",
                         "app.siem_setting classguard_app UPDATE alert_since,audit_position,ca_certificate,changed_at,"
                                 + "enabled,host,last_failure,last_failure_at,last_sent_at,port,revision,sent_total",
-                        "app.report_schedule classguard_app UPDATE next_run_at",
+                        "app.report_schedule classguard_app UPDATE next_run_at,recipients",
                         "app.organization_daily_statistic classguard_app UPDATE active,devices,devices_unwanted,"
                                 + "online,open_critical,open_warning,recorded_at,rules_current,rules_total,"
                                 + "seen_last_day",

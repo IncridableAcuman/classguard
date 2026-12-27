@@ -358,7 +358,8 @@ function DeleteDialog({ group, onClose, onStale }: { group: Group; onClose: () =
   );
 }
 
-function PreviewText({ preview }: { preview: MemberChange }) {
+/** AC-09.2: the effect of a membership change before it is saved. Also used by the device page's dialog. */
+export function PreviewText({ preview }: { preview: MemberChange }) {
   return (
     <Alert as="p" role="status">
       {preview.affectedDevices === 0

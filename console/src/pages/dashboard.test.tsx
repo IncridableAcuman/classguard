@@ -103,12 +103,25 @@ describe('dashboard', () => {
     expect(print).toHaveBeenCalled();
   });
 
-  it('switches the history period', async () => {
+  it('switches the history period, and the CSV export uses the same period (D-211, D-212)', async () => {
     const server = serve();
+    server.set('GET /api/v1/dashboard/export', { status: 200, body: 'Day,Devices' });
+    URL.createObjectURL = vi.fn(() => 'blob:x');
+    URL.revokeObjectURL = vi.fn();
     renderAt('/dashboard');
     const history = await screen.findByTestId('widget-history');
     await userEvent.click(within(history).getByRole('button', { name: '90 days' }));
     await waitFor(() => expect(server.callsTo('GET /api/v1/dashboard/history').at(-1)?.query.get('days')).toBe('90'));
+    await userEvent.click(screen.getByRole('button', { name: 'Download History as CSV' }));
+    await waitFor(() => expect(server.callsTo('GET /api/v1/dashboard/export').at(0)?.query.get('days')).toBe('90'));
+  });
+
+  it('charts active, online and computers with unwanted software in the history (D-211)', async () => {
+    serve();
+    renderAt('/dashboard');
+    const history = await screen.findByTestId('widget-history');
+    expect(await within(history).findByRole('figure', { name: 'Active and online' })).toBeInTheDocument();
+    expect(within(history).getByRole('figure', { name: 'Computers with unwanted software' })).toBeInTheDocument();
   });
 
   it('shows an error state', async () => {

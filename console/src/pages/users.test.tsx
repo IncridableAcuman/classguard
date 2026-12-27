@@ -315,3 +315,22 @@ describe('users page', () => {
     expect(screen.getByRole('navigation', { name: 'Main' })).not.toHaveTextContent('Users');
   });
 });
+
+describe('second factor of another user (FR-IAM-006/1)', () => {
+  it('an owner resets it with a reason after confirmation', async () => {
+    const s = server([orgUser()], { 'POST /api/v1/users/u-2/factor-reset': { status: 204 } });
+    renderAt('/users');
+    const user = userEvent.setup();
+    await user.click(await screen.findByRole('button', { name: 'Manage Bobur Teacher' }));
+    const dialog = screen.getByRole('dialog', { name: 'Manage Bobur Teacher' });
+    await user.click(within(dialog).getByRole('button', { name: 'Reset second factor…' }));
+    expect(within(dialog).getByText(/recovery codes stop working/)).toBeInTheDocument();
+    await user.click(within(dialog).getByRole('button', { name: 'Reset second factor' }));
+    expect(await within(dialog).findByText('Give a reason; it is recorded in the audit log.')).toBeInTheDocument();
+    expect(s.callsTo('POST /api/v1/users/u-2/factor-reset')).toHaveLength(0);
+    await user.type(within(dialog).getByLabelText('Reason for the reset'), 'Lost the phone');
+    await user.click(within(dialog).getByRole('button', { name: 'Reset second factor' }));
+    expect(await screen.findByText(/Second factor of Bobur Teacher reset/)).toBeInTheDocument();
+    expect(s.callsTo('POST /api/v1/users/u-2/factor-reset')[0]?.body).toEqual({ reason: 'Lost the phone' });
+  });
+});

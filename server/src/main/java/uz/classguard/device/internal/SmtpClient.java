@@ -79,8 +79,30 @@ final class SmtpClient {
         this.ports = ports;
     }
 
+    /** A file sent with a message (map 15.8, D-235: the CSV of a scheduled report). */
+    record Attachment(String fileName, String contentType, byte[] content) {
+        Attachment {
+            if (fileName == null || !fileName.matches("[A-Za-z0-9._-]{1,100}")) {
+                throw new IllegalArgumentException("attachment: file name");
+            }
+            if (contentType == null || !contentType.matches("[a-z]+/[a-z0-9.+-]+")) {
+                throw new IllegalArgumentException("attachment: content type");
+            }
+        }
+
+        @Override
+        public String toString() {
+            return "Attachment[" + fileName + ", " + content.length + " bytes]";
+        }
+    }
+
     /** Sends one plain-text message to one recipient. */
     void send(Server server, String to, String subject, String body) throws Failure {
+        send(server, to, subject, body, null);
+    }
+
+    /** Sends one plain-text message, with an attachment or none, to one recipient. */
+    void send(Server server, String to, String subject, String body, Attachment attachment) throws Failure {
         if (!PORTS.contains(server.port())) {
             throw new Failure("port_refused");
         }
@@ -114,7 +136,7 @@ final class SmtpClient {
             c.command("MAIL FROM:<" + server.from() + ">", 250, "sender_refused");
             c.command("RCPT TO:<" + to + ">", 250, "recipient_refused");
             c.command("DATA", 354, "message_refused");
-            c.write(message(server.from(), to, subject, body));
+            c.write(message(server.from(), to, subject, body, attachment));
             c.expect(250, "message_refused");
             try {
                 c.command("QUIT", 221, "quit_failed");
@@ -167,6 +189,14 @@ final class SmtpClient {
 
     /** The message with headers; lines end in CRLF, a leading dot is doubled, and it ends with the lone dot. */
     static String message(String from, String to, String subject, String body) {
+        return message(from, to, subject, body, null);
+    }
+
+    /**
+     * The message with headers, as multipart/mixed when there is an attachment. Every part is base64, so no line of
+     * the data starts with a dot; the data ends with the lone dot.
+     */
+    static String message(String from, String to, String subject, String body, Attachment attachment) {
         StringBuilder out = new StringBuilder();
         out.append("From: ClassGuard <").append(from).append(">\r\n");
         out.append("To: <").append(to).append(">\r\n");
@@ -176,12 +206,31 @@ final class SmtpClient {
                 .append(">\r\n");
         out.append("Auto-Submitted: auto-generated\r\n");
         out.append("MIME-Version: 1.0\r\n");
+        byte[] text = body.replace("\r\n", "\n").replace("\n", "\r\n").getBytes(StandardCharsets.UTF_8);
+        if (attachment == null) {
+            out.append("Content-Type: text/plain; charset=UTF-8\r\n");
+            out.append("Content-Transfer-Encoding: base64\r\n\r\n");
+            out.append(base64(text)).append("\r\n.\r\n");
+            return out.toString();
+        }
+        String boundary = "classguard-" + UUID.randomUUID();
+        out.append("Content-Type: multipart/mixed; boundary=\"").append(boundary).append("\"\r\n\r\n");
+        out.append("--").append(boundary).append("\r\n");
         out.append("Content-Type: text/plain; charset=UTF-8\r\n");
         out.append("Content-Transfer-Encoding: base64\r\n\r\n");
-        String encoded = Base64.getMimeEncoder(76, "\r\n".getBytes(StandardCharsets.US_ASCII))
-                .encodeToString(body.replace("\r\n", "\n").replace("\n", "\r\n").getBytes(StandardCharsets.UTF_8));
-        out.append(encoded).append("\r\n.\r\n");
+        out.append(base64(text)).append("\r\n");
+        out.append("--").append(boundary).append("\r\n");
+        out.append("Content-Type: ").append(attachment.contentType()).append("; name=\"").append(attachment.fileName())
+                .append("\"\r\n");
+        out.append("Content-Disposition: attachment; filename=\"").append(attachment.fileName()).append("\"\r\n");
+        out.append("Content-Transfer-Encoding: base64\r\n\r\n");
+        out.append(base64(attachment.content())).append("\r\n");
+        out.append("--").append(boundary).append("--\r\n.\r\n");
         return out.toString();
+    }
+
+    private static String base64(byte[] data) {
+        return Base64.getMimeEncoder(76, "\r\n".getBytes(StandardCharsets.US_ASCII)).encodeToString(data);
     }
 
     /** The subject as an encoded word when it is not plain ASCII; line breaks never pass. */

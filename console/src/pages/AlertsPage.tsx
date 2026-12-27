@@ -19,7 +19,8 @@ import { EmailSettingsCard } from './EmailSettings';
 import { NativeSelect } from '../components/ui/native-select';
 import { t } from '../i18n';
 
-const ESCALATION_CHOICES = [0, 15, 30, 60, 120, 240, 480, 1440];
+/** D-226: 5 to 1440 minutes, 0 = never. */
+const ESCALATION_CHOICES = [0, 5, 10, 15, 30, 60, 120, 240, 480, 1440];
 
 function minutesText(m: number): string {
   if (m === 0) return t('Never');

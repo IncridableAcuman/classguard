@@ -4,6 +4,7 @@ import { api } from '../api/endpoints';
 import { describeError } from '../api/client';
 import type { Connection, DeviceFilter, DeviceState, Os } from '../api/types';
 import { useLoad } from '../components/useLoad';
+import { useEvery } from '../components/useEvery';
 import { EmptyState, ErrorState, Loading } from '../components/States';
 import { ConnectionBadge, StateBadge } from '../components/Badges';
 import { Pager } from '../components/Pager';
@@ -17,6 +18,8 @@ import { Table, TableBody, TableCell, TableHead, TableHeader, TableRow } from '.
 import { t } from '../i18n';
 
 const PAGE_SIZE = 50;
+/** FR-ADM-001 criterion 3: the list is read again every 30 seconds while it is visible. */
+export const REFRESH_MS = 30_000;
 
 /**
  * Device list (FR-ADM-001, GET /api/v1/devices). Filters and sort live in the address, so a view can be shared and
@@ -42,6 +45,8 @@ export function DevicesPage() {
 
   const groups = useLoad((signal) => api.groups(undefined, signal), []);
   const page = useLoad((signal) => api.devices({ ...filter, cursor, limit: PAGE_SIZE }, signal), [key, cursor]);
+  // FR-ADM-001/3: the connection state shown is at most 30 seconds old while the page is open.
+  useEvery(REFRESH_MS, page.reload);
 
   function update(name: string, value: string) {
     const next = new URLSearchParams(params);

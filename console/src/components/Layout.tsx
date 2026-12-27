@@ -230,7 +230,7 @@ export function Layout() {
         <nav className="flex-1 overflow-y-auto px-3 py-3" aria-label={t('Main')}>
           {sections.map((section) => (
             <div key={section.title} className="mb-5">
-              <p className="mb-1.5 px-3 text-[0.68rem] font-semibold uppercase tracking-[0.12em] text-muted-foreground/80">
+              <p className="mb-1.5 px-3 text-[0.68rem] font-semibold uppercase tracking-[0.12em] text-muted-foreground">
                 {t(section.title)}
               </p>
               <ul className="m-0 flex list-none flex-col gap-0.5 p-0">

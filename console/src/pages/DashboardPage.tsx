@@ -57,12 +57,14 @@ export function DashboardPage() {
   const prefs = useLoad((signal) => api.dashboardWidgets(signal), []);
   useEvery(60_000, data.reload);
   const [editing, setEditing] = useState(false);
+  // The period of the History widget; the CSV export uses the same one (D-211, D-212).
+  const [historyDays, setHistoryDays] = useState(30);
   const d = data.data;
   const shown = (prefs.data?.widgets ?? []).filter((w) => d && available(d, w));
 
   async function exportCsv(report: DashboardReport) {
     try {
-      await download('/api/v1/dashboard/export', { report, days: 90 });
+      await download('/api/v1/dashboard/export', { report, days: historyDays });
     } catch (e) {
       toast('error', describeError(e));
     }
@@ -114,7 +116,7 @@ export function DashboardPage() {
                     </Button>
                   )}
                 </div>
-                <Widget kind={w} d={d} />
+                <Widget kind={w} d={d} days={historyDays} onDays={setHistoryDays} />
               </Card>
             ))}
           </div>
@@ -137,7 +139,7 @@ function available(d: Dashboard, w: DashboardWidget): boolean {
   }
 }
 
-function Widget({ kind, d }: { kind: DashboardWidget; d: Dashboard }) {
+function Widget({ kind, d, days, onDays }: { kind: DashboardWidget; d: Dashboard; days: number; onDays: (n: number) => void }) {
   switch (kind) {
     case 'devices': {
       const x = d.devices!;
@@ -217,12 +219,11 @@ function Widget({ kind, d }: { kind: DashboardWidget; d: Dashboard }) {
       );
     }
     case 'history':
-      return <History />;
+      return <History days={days} setDays={onDays} />;
   }
 }
 
-function History() {
-  const [days, setDays] = useState(30);
+function History({ days, setDays }: { days: number; setDays: (n: number) => void }) {
   const load = useLoad((signal) => api.dashboardHistory(days, signal), [days]);
   const items = load.data?.items ?? [];
   const at = (p: DashboardDay) => Date.parse(`${p.day}T00:00:00Z`);
@@ -250,6 +251,13 @@ function History() {
               { name: t('Computers'), color: 'var(--series-1)', value: (p) => p.devices },
               { name: t('Seen in 24 hours'), color: 'var(--series-2)', value: (p) => p.seenLastDay },
             ]} />
+          <LineChart title={t('Active and online')} points={items} at={at} label={dayLabel} format={whole}
+            series={[
+              { name: t('Active'), color: 'var(--series-1)', value: (p) => p.active },
+              { name: t('Online'), color: 'var(--series-2)', value: (p) => p.online },
+            ]} />
+          <LineChart title={t('Computers with unwanted software')} points={items} at={at} label={dayLabel} format={whole}
+            series={[{ name: t('With unwanted software'), color: 'var(--series-1)', value: (p) => p.devicesUnwanted }]} />
           <LineChart title={t('Open alerts')} points={items} at={at} label={dayLabel} format={whole}
             series={[
               { name: t('Critical'), color: 'var(--series-1)', value: (p) => p.openCritical },

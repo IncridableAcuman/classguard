@@ -3,8 +3,8 @@ import { api } from '../api/endpoints';
 import { describeError, download } from '../api/client';
 import { useAuth } from '../auth/AuthContext';
 import { AuditChainCard } from '../components/AuditChain';
-import { Link } from 'react-router';
-import type { AuditEvent } from '../api/types';
+import { Link, useSearchParams } from 'react-router';
+import type { AuditEvent, AuditParty } from '../api/types';
 import { useLoad } from '../components/useLoad';
 import { EmptyState, ErrorState, Loading } from '../components/States';
 import { Pager } from '../components/Pager';
@@ -46,15 +46,39 @@ const ACTIONS: [string, string][] = [
 
 interface Filter { from?: string; to?: string; action?: string }
 
+/** The record parties the list is narrowed to (FR-AUD-003): ids for the server, names only for showing. */
+interface Party { id: string; name: string }
+
 /**
  * The audit log of the organization (map item 3.13, FR-AUD-003): who did what and when, newest first, with filters by
- * time and action. Needs audit.read. Records cannot be changed or deleted here or anywhere in the console.
+ * time and action, and by who acted or what was acted on ("Only this" on a row; kept in the address as ?actor= and
+ * ?target=, so a filtered view can be shared or bookmarked). Needs audit.read. Records cannot be changed or deleted here or anywhere in the console.
  */
 export function AuditPage() {
   const [filter, setFilter] = useState<Filter>({});
+  const [params, setParams] = useSearchParams();
+  const actor = partyOf(params, 'actor');
+  const target = partyOf(params, 'target');
   const [cursors, setCursors] = useState<(string | undefined)[]>([undefined]);
   const cursor = cursors[cursors.length - 1];
-  const events = useLoad((signal) => api.auditEvents({ ...filter, cursor }, signal), [filter, cursor]);
+  const events = useLoad(
+    (signal) => api.auditEvents({ ...filter, actor: actor?.id, target: target?.id, cursor }, signal),
+    [filter, actor?.id, target?.id, cursor],
+  );
+  const narrow = (side: 'actor' | 'target', party: Party | null) => {
+    setParams((p) => {
+      const next = new URLSearchParams(p);
+      if (party) {
+        next.set(side, party.id);
+        next.set(`${side}Name`, party.name);
+      } else {
+        next.delete(side);
+        next.delete(`${side}Name`);
+      }
+      return next;
+    }, { replace: true });
+    setCursors([undefined]);
+  };
   const items = events.data?.items ?? [];
   const { can } = useAuth();
   const [exporting, setExporting] = useState(false);
@@ -64,7 +88,7 @@ export function AuditPage() {
     setExporting(true);
     setExportProblem(null);
     try {
-      await download('/api/v1/audit-export', { ...filter });
+      await download('/api/v1/audit-export', { ...filter, actor: actor?.id, target: target?.id });
     } catch (failure) {
       setExportProblem(describeError(failure));
     } finally {
@@ -93,13 +117,35 @@ export function AuditPage() {
       {exportProblem && <p role="alert" className="mb-4 text-sm text-destructive">{exportProblem}</p>}
       {can('organization.manage') && <AuditChainCard />}
       <FilterForm onApply={(f) => { setFilter(f); setCursors([undefined]); }} />
+      {(actor || target) && (
+        <ul className="mb-4 flex list-none flex-wrap gap-2 p-0" aria-label={t('Narrowed to')}>
+          {actor && (
+            <li>
+              <Badge variant="info">
+                {t('Who: {name}', { name: actor.name })}
+                <button type="button" className="ml-1 cursor-pointer" onClick={() => narrow('actor', null)}
+                  aria-label={t('Show records of everyone')}>×</button>
+              </Badge>
+            </li>
+          )}
+          {target && (
+            <li>
+              <Badge variant="info">
+                {t('What: {name}', { name: target.name })}
+                <button type="button" className="ml-1 cursor-pointer" onClick={() => narrow('target', null)}
+                  aria-label={t('Show records of every target')}>×</button>
+              </Badge>
+            </li>
+          )}
+        </ul>
+      )}
       {events.loading && !events.data ? (
         <Loading label={t('Loading audit records')} />
       ) : events.error ? (
         <ErrorState message={describeError(events.error)} onRetry={events.reload} />
       ) : items.length === 0 ? (
         <EmptyState title={t('No audit records')}>
-          {filter.from || filter.to || filter.action ? t('Nothing matches the filter.') : null}
+          {filter.from || filter.to || filter.action || actor || target ? t('Nothing matches the filter.') : null}
         </EmptyState>
       ) : (
         <Card>
@@ -115,7 +161,11 @@ export function AuditPage() {
               </TableRow>
             </TableHeader>
             <TableBody>
-              {items.map((e) => <Row key={e.id} event={e} />)}
+              {items.map((e) => (
+                <Row key={e.id} event={e}
+                  onActor={actor ? undefined : (p) => narrow('actor', p)}
+                  onTarget={target ? undefined : (p) => narrow('target', p)} />
+              ))}
             </TableBody>
           </Table>
           <Pager
@@ -131,7 +181,32 @@ export function AuditPage() {
   );
 }
 
-function Row({ event: e }: { event: AuditEvent }) {
+function partyOf(params: URLSearchParams, side: 'actor' | 'target'): Party | null {
+  const id = params.get(side);
+  if (!id || !/^[0-9a-f-]{36}$/i.test(id)) return null;
+  return { id, name: params.get(`${side}Name`) || id.slice(0, 8) };
+}
+
+function partyName(p: AuditParty): string {
+  return p.name ?? p.kind ?? '—';
+}
+
+/** "Only this" beside a party with an id, to narrow the list to it. */
+function Only({ party, label, onPick }: { party: AuditParty; label: string; onPick?: (p: Party) => void }) {
+  if (!onPick || !party.id) return null;
+  return (
+    <button type="button" className="ml-1 cursor-pointer text-xs text-primary underline-offset-2 hover:underline print:hidden"
+      aria-label={label} onClick={() => onPick({ id: party.id!, name: partyName(party) })}>
+      {t('Only this')}
+    </button>
+  );
+}
+
+function Row({ event: e, onActor, onTarget }: {
+  event: AuditEvent;
+  onActor?: (p: Party) => void;
+  onTarget?: (p: Party) => void;
+}) {
   const label = ACTIONS.find(([code]) => code === e.action)?.[1];
   return (
     <TableRow>
@@ -140,9 +215,13 @@ function Row({ event: e }: { event: AuditEvent }) {
         {label ? t(label) : <span className="font-mono text-xs break-all">{e.action}</span>}
         {label && <div className="font-mono text-xs text-muted-foreground">{e.action}</div>}
       </TableCell>
-      <TableCell>{e.actor.name ?? e.actor.kind ?? '—'}</TableCell>
       <TableCell>
-        {e.target.name ?? '—'}
+        <span>{partyName(e.actor)}</span>
+        <Only party={e.actor} onPick={onActor} label={t('Only records by {name}', { name: partyName(e.actor) })} />
+      </TableCell>
+      <TableCell>
+        <span>{e.target.name ?? '—'}</span>
+        <Only party={e.target} onPick={onTarget} label={t('Only records about {name}', { name: e.target.name ?? e.target.kind ?? '—' })} />
         {e.target.kind && <div className="text-xs text-muted-foreground">{e.target.kind}</div>}
       </TableCell>
       <TableCell>

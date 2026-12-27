@@ -27,16 +27,17 @@ step "1/4 Playwright E2E (21.5)"
 (cd "$ROOT/agent" && CGO_ENABLED=0 go build -o "$OUT/classguard-agent" ./cmd/classguard-agent)
 export CLASSGUARD_E2E_AGENT_BIN="$OUT/classguard-agent"
 mkdir -p "$OUT/e2e-evidence"; export CLASSGUARD_E2E_EVIDENCE="$OUT/e2e-evidence"
-# console.spec expects an organization without active devices, so it runs before the specs that enroll agents.
-e2e() { # name, playwright arguments...
-    local name="$1"; shift
-    export PLAYWRIGHT_JUNIT_OUTPUT_NAME="$OUT/e2e-$name-junit.xml"
-    (cd "$ROOT/console" && npx playwright test --reporter=list,junit "$@" 2>&1 | tee -a "$OUT/e2e.log"
-     exit "${PIPESTATUS[0]}") || FAILED+=("Playwright E2E ($name)")
-}
+# One spec file per server process: the request limits per user (D-159) live in memory, and the whole suite signs the
+# same accounts in more often than a real user would. console.spec expects an organization without active devices,
+# so it runs before the specs that enroll agents.
 : > "$OUT/e2e.log"
-e2e console e2e/console.spec.ts
-e2e rest $(cd "$ROOT/console" && ls e2e/*.spec.ts | grep -v '^e2e/console.spec.ts$')
+for spec in e2e/console.spec.ts $(cd "$ROOT/console" && ls e2e/*.spec.ts | grep -v '^e2e/console.spec.ts$'); do
+    name="$(basename "$spec" .spec.ts)"
+    "$STACK" restart >/dev/null
+    export PLAYWRIGHT_JUNIT_OUTPUT_NAME="$OUT/e2e-$name-junit.xml"
+    (cd "$ROOT/console" && npx playwright test --reporter=list,junit "$spec" 2>&1 | tee -a "$OUT/e2e.log"
+     exit "${PIPESTATUS[0]}") || FAILED+=("Playwright E2E ($name)")
+done
 # A spec skipped for a missing setting would look like a pass: every spec must have run.
 if grep -qE '^\s+-\s' "$OUT/e2e.log"; then
     FAILED+=("Playwright E2E: skipped tests (a setting is missing)")

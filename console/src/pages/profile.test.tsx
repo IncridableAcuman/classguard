@@ -146,3 +146,35 @@ describe('the first own password after a one-time password (PO 2026-12-26)', () 
     });
   });
 });
+
+describe('own second factor (FR-IAM-006)', () => {
+  it('shows the state, warns when few recovery codes are left and creates new ones after confirmation', async () => {
+    const s = server({
+      'GET /api/v1/me/factor': { status: 200, body: { registered: true, confirmedAt: '2026-12-20T09:00:00Z', recoveryCodesLeft: 2 } },
+      'POST /api/v1/me/factor/recovery-codes': { status: 200, body: { recoveryCodes: ['AAAA-1111', 'BBBB-2222'] } },
+    });
+    renderAt('/profile');
+    const card = await screen.findByRole('region', { name: 'Second factor' });
+    expect(await within(card).findByText('Set up')).toBeInTheDocument();
+    expect(within(card).getByTestId('recovery-codes-left')).toHaveTextContent('2');
+    expect(within(card).getByText(/Only a few recovery codes are left/)).toBeInTheDocument();
+    const user = userEvent.setup();
+    await user.click(within(card).getByRole('button', { name: 'New recovery codes…' }));
+    expect(within(card).getByText(/The codes you have now stop working/)).toBeInTheDocument();
+    await user.click(within(card).getByRole('button', { name: 'Create new codes' }));
+    const list = await within(card).findByRole('list', { name: 'Recovery codes' });
+    expect(list).toHaveTextContent('AAAA-1111');
+    expect(s.callsTo('POST /api/v1/me/factor/recovery-codes')).toHaveLength(1);
+  });
+
+  it('tells a user without a factor that it is set up at the next sign-in', async () => {
+    server({
+      'GET /api/v1/me/factor': { status: 200, body: { registered: false, confirmedAt: null, recoveryCodesLeft: 0 } },
+    });
+    renderAt('/profile');
+    const card = await screen.findByRole('region', { name: 'Second factor' });
+    expect(await within(card).findByText('Not set up')).toBeInTheDocument();
+    expect(within(card).getByText('You set up the authenticator at your next sign-in.')).toBeInTheDocument();
+    expect(within(card).queryByRole('button', { name: 'New recovery codes…' })).not.toBeInTheDocument();
+  });
+});

@@ -53,4 +53,36 @@ describe('audit log page', () => {
     expect(screen.getByRole('alert')).toHaveTextContent('The start date is after the end date.');
     expect(server.callsTo('GET /api/v1/audit-events')).toHaveLength(1);
   });
+  it('narrows the list to one person and one target, kept in the address (FR-AUD-003)', async () => {
+    const A = '11111111-1111-1111-1111-111111111111';
+    const D = '22222222-2222-2222-2222-222222222222';
+    const server = fakeServer({
+      'GET /api/v1/me': { status: 200, body: me(IT_ADMIN) },
+      'GET /api/v1/audit-events': page([event({ actor: { kind: 'user', id: A, name: 'Aziza Admin' },
+        target: { kind: 'device', id: D, name: 'Lab-PC-01' } })]),
+    });
+    renderAt('/audit');
+    const user = userEvent.setup();
+    await user.click(await screen.findByRole('button', { name: 'Only records by Aziza Admin' }));
+    expect(await screen.findByText('Who: Aziza Admin')).toBeInTheDocument();
+    expect(server.callsTo('GET /api/v1/audit-events').at(-1)!.query.get('actor')).toBe(A);
+    await user.click(screen.getByRole('button', { name: 'Only records about Lab-PC-01' }));
+    expect(await screen.findByText('What: Lab-PC-01')).toBeInTheDocument();
+    const query = server.callsTo('GET /api/v1/audit-events').at(-1)!.query;
+    expect([query.get('actor'), query.get('target')]).toEqual([A, D]);
+    await user.click(screen.getByRole('button', { name: 'Show records of everyone' }));
+    expect(screen.queryByText('Who: Aziza Admin')).not.toBeInTheDocument();
+    expect(server.callsTo('GET /api/v1/audit-events').at(-1)!.query.get('actor')).toBeNull();
+  });
+
+  it('opens already narrowed from a shared address', async () => {
+    const A = '11111111-1111-1111-1111-111111111111';
+    const server = fakeServer({
+      'GET /api/v1/me': { status: 200, body: me(IT_ADMIN) },
+      'GET /api/v1/audit-events': page([event()]),
+    });
+    renderAt(`/audit?actor=${A}&actorName=Aziza%20Admin`);
+    expect(await screen.findByText('Who: Aziza Admin')).toBeInTheDocument();
+    expect(server.callsTo('GET /api/v1/audit-events')[0]!.query.get('actor')).toBe(A);
+  });
 });

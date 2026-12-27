@@ -36,7 +36,7 @@ import uz.classguard.platform.api.StorageSession;
  * <li>A test e-mail goes at once to the address of the user who asks, and is kept in the history.</li>
  * </ul>
  */
-public class AlertMail {
+public class AlertMail implements uz.classguard.platform.api.OrganizationMail {
 
     static final Duration KEEP = Duration.ofDays(30);
     static final int MAX_ATTEMPTS = 5;
@@ -274,20 +274,45 @@ public class AlertMail {
                 body.length() > 8000 ? body.substring(0, 8000) : body, now, now);
     }
 
+    @Override
+    public boolean available(StorageSession session) {
+        return enabled(session);
+    }
+
+    /** Map 15.8 (D-235): a scheduled report's e-mail; the CSV of the run is attached when it is sent. */
+    @Override
+    public void queueReport(StorageSession s, OrganizationId organization, String recipient, String subject,
+            String body, UUID reportRunId, Instant now) {
+        String flat = subject.replaceAll("[\\r\\n]+", " ");
+        s.update("INSERT INTO app.email_message (organization_id, id, reason, recipient, subject, body, created_at,"
+                + " state, next_attempt_at, report_run_id) VALUES (?, ?, 'report', ?, ?, ?, ?, 'queued', ?, ?)",
+                organization, UUID.randomUUID(), recipient, flat.length() > 200 ? flat.substring(0, 200) : flat,
+                body.length() > 8000 ? body.substring(0, 8000) : body, now, now, reportRunId);
+    }
+
+    /** The attachment of a report e-mail: the run's CSV, or empty when the run is gone. */
+    private Optional<SmtpClient.Attachment> attachment(OrganizationId organization, UUID run) {
+        return storage.inOrganization(organization, Access.READ_ONLY, s -> s.queryOne(
+                "SELECT report_id, generated_at, content FROM app.report_run WHERE id = ?", run)).map(r ->
+                new SmtpClient.Attachment("classguard-" + r.getString("report_id") + "-"
+                        + r.getInstant("generated_at").toString().substring(0, 10) + ".csv", "text/csv",
+                        r.getString("content").getBytes(java.nio.charset.StandardCharsets.UTF_8)));
+    }
+
     /** Sends the due e-mails of one organization (outside any transaction while talking to the server). */
     public int deliver(OrganizationId organization) {
-        record Due(UUID id, String recipient, String subject, String body, int attempts) {
+        record Due(UUID id, String recipient, String subject, String body, int attempts, UUID reportRun) {
         }
         record Batch(Optional<Row> settings, List<Due> due, Instant now) {
         }
         Batch batch = storage.inOrganization(organization, Access.READ_ONLY, s -> {
             Instant now = s.queryOne("SELECT now() AS now").map(r -> r.getInstant("now")).orElseThrow();
             List<Due> due = new ArrayList<>();
-            for (Row r : s.query("SELECT id, recipient, subject, body, attempts FROM app.email_message"
+            for (Row r : s.query("SELECT id, recipient, subject, body, attempts, report_run_id FROM app.email_message"
                     + " WHERE state = 'queued' AND next_attempt_at <= ? ORDER BY next_attempt_at, id LIMIT " + BATCH,
                     now)) {
                 due.add(new Due(r.getUuid("id"), r.getString("recipient"), r.getString("subject"), r.getString("body"),
-                        r.getInteger("attempts")));
+                        r.getInteger("attempts"), r.getUuid("report_run_id")));
             }
             Optional<Row> settings = due.isEmpty() ? Optional.empty() : s.queryOne("SELECT enabled, host, port,"
                     + " security, username, password_sealed, password_key_id, from_address FROM app.email_setting");
@@ -308,16 +333,24 @@ public class AlertMail {
             }
             for (Due d : batch.due()) {
                 String failure = common;
+                SmtpClient.Attachment file = null;
+                if (failure == null && d.reportRun() != null) {
+                    file = attachment(organization, d.reportRun()).orElse(null);
+                    if (file == null) {
+                        failure = "attachment_missing";
+                    }
+                }
                 if (failure == null) {
                     try {
-                        smtp.send(server, d.recipient(), d.subject(), d.body());
+                        smtp.send(server, d.recipient(), d.subject(), d.body(), file);
                     } catch (SmtpClient.Failure f) {
                         failure = f.code();
                     }
                 }
                 Instant now = clock.instant().truncatedTo(ChronoUnit.MICROS);
                 String result = failure;
-                boolean last = "email_off".equals(failure) || d.attempts() + 1 >= MAX_ATTEMPTS;
+                boolean last = "email_off".equals(failure) || "attachment_missing".equals(failure)
+                        || d.attempts() + 1 >= MAX_ATTEMPTS;
                 storage.inOrganization(organization, Access.READ_WRITE, s -> {
                     if (result == null) {
                         s.update("UPDATE app.email_message SET state = 'sent', attempts = attempts + 1,"

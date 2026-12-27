@@ -1,6 +1,6 @@
 import { screen, waitFor, within } from '@testing-library/react';
 import userEvent from '@testing-library/user-event';
-import { describe, expect, it } from 'vitest';
+import { describe, expect, it, vi } from 'vitest';
 import { renderAt } from '../test/render';
 import { details, error, fakeServer, group, IT_ADMIN, me, page, READ_ONLY } from '../test/server';
 import type { DeviceDetails } from '../api/types';
@@ -243,18 +243,36 @@ describe('device details', () => {
     await waitFor(() => expect(server.callsTo('GET /api/v1/devices/d-1').length).toBeGreaterThanOrEqual(2));
   });
 
-  it('adds the device to a group', async () => {
+  it('adds the device to a group after showing the affected policies (FR-DEV-007 AC-09.2)', async () => {
     const server = serve(details(), IT_ADMIN, {
-      'POST /api/v1/groups/g-1/members': { status: 200, body: { affectedPolicies: [], affectedDevices: 1, changed: true } },
+      'POST /api/v1/groups/g-1/members': (call) => ({ status: 200, body: {
+        affectedPolicies: ['Exam rules'], affectedDevices: 1, changed: !(call.body as { previewOnly?: boolean }).previewOnly } }),
     });
     renderAt('/devices/d-1');
     const user = userEvent.setup();
     await user.click(await screen.findByRole('button', { name: 'Add to group…' }));
     const dialog = screen.getByRole('dialog', { name: 'Add to group' });
     await user.selectOptions(await within(dialog).findByLabelText('Group'), 'g-1');
+    expect(await within(dialog).findByText(/Affected policies: Exam rules\./)).toBeInTheDocument();
     await user.click(within(dialog).getByRole('button', { name: 'Add' }));
     expect(await screen.findByText('Lab-PC-01 added to the group.')).toBeInTheDocument();
-    expect(server.callsTo('POST /api/v1/groups/g-1/members')[0]?.body).toEqual({ add: ['d-1'] });
+    expect(server.callsTo('POST /api/v1/groups/g-1/members').map((c) => c.body)).toEqual([
+      { add: ['d-1'], previewOnly: true }, { add: ['d-1'] },
+    ]);
+  });
+
+  it('reads the device again every 30 seconds (FR-ADM-001/3)', async () => {
+    vi.useFakeTimers({ shouldAdvanceTime: true });
+    try {
+      const server = serve(details(), IT_ADMIN);
+      renderAt('/devices/d-1');
+      await screen.findByRole('heading', { name: 'Lab-PC-01' });
+      const before = server.callsTo('GET /api/v1/devices/d-1').length;
+      await vi.advanceTimersByTimeAsync(30_000);
+      await waitFor(() => expect(server.callsTo('GET /api/v1/devices/d-1').length).toBeGreaterThan(before));
+    } finally {
+      vi.useRealTimers();
+    }
   });
 
   it('shows the reported hardware and system with unknown values and their reasons (FR-INV-001)', async () => {
