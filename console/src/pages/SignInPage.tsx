@@ -117,6 +117,7 @@ export function SignInPage() {
               setStep('password');
               setMessage(text);
             }}
+            onRegister={() => setStep('register_factor')}
           />
         ) : (
         <motion.form

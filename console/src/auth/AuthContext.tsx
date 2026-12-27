@@ -15,7 +15,8 @@ interface AuthState {
   /** The password step; an operator signs in without a sign-in name (signInName null). */
   signIn: (signInName: string | null, email: string, password: string) => Promise<SignInOutcome>;
   /** The second step (D-181); answers the recovery codes after a registration, else an empty list. */
-  completeSecondStep: (code: string) => Promise<string[]>;
+  /** The recovery codes after a registration, or 'register_factor' after an access recovery code (D-247). */
+  completeSecondStep: (code: string) => Promise<string[] | 'register_factor'>;
   /** Loads the signed-in account after the recovery codes were shown. */
   finishSignIn: () => Promise<void>;
   signOut: () => Promise<void>;
@@ -82,6 +83,7 @@ export function AuthProvider({ children }: { children: ReactNode }) {
 
   const completeSecondStep = useCallback(async (code: string) => {
     const answer = await api.completeSecondStep(code);
+    if (answer.nextStep === 'register_factor') return 'register_factor' as const;
     const codes = answer.recoveryCodes ?? [];
     // The recovery codes are shown before the console opens; the page calls finishSignIn afterwards.
     if (codes.length === 0) await finishSignIn();

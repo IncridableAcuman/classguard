@@ -37,7 +37,7 @@ Maqsad: foydalanuvchi hisoblarini to‘liq va xavfsiz boshqarish.
 | 1.8 | Password reset | 🟢 | Ends the user's sessions; a second reset within 7 days waits 24 hours and can be stopped (FR-IAM-009/4) |
 | 1.9 | Account activation / deactivation | 🟢 | Disable and enable on the Users page; access ends at once; the last owner cannot be disabled (FR-ORG-003) |
 | 1.10 | Account lockout | 🟢 | Growing waiting times after wrong passwords and codes, no permanent lock (FR-IAM-003) |
-| 1.11 | MFA / 2FA | 🟡 | Built: TOTP for every user, 10 recovery codes, owner resets another user's factor (D-181). Server built for the operator-started recovery with a one-time code (D-247); console pages in progress; operator recovery stays deferred (D-57) |
+| 1.11 | MFA / 2FA | 🟢 | TOTP for every user, 10 recovery codes, owner resets another user's factor (D-181); when no owner can help, the Platform Operator's access recovery with a one-time code, 24 or 72 hours of waiting that any owner can stop, and the recovery contact on the Organization page (D-247, not accepted). Operator recovery stays deferred (D-57) |
 | 1.12 | Login history | 🟢 | Own sign-in history of the last 90 days on the Profile page (D-184) |
 | 1.13 | Active sessions management | 🟢 | A user sees and ends own sessions on the Profile page (D-184) |
 | 1.14 | Force logout | 🟢 | An owner ends all sessions of another user without disabling the account (D-184) |

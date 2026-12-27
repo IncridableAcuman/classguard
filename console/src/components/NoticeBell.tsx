@@ -40,6 +40,15 @@ export function describeNotice(notice: SecurityNotice): string {
     }
     case 'reset_stopped':
       return t('{by} stopped the waiting reset of {email}.', { by: d.by || t('An administrator'), email: d.email ?? '' });
+    case 'access_recovery_started':
+      return t('The Platform Operator started an access recovery for the owner {email} (lost: {lost}). Reason: {reason}. Contact used: {contact}. It can be completed from {time}; any owner can stop it on the Organization page.', {
+        email: d.email ?? '', lost: lostLabel(d.lost), reason: d.reason ?? '', contact: d.contact ?? '',
+        time: d.earliest_completion ? dateTime(d.earliest_completion) : '',
+      });
+    case 'access_recovery_stopped':
+      return t('{by} stopped the access recovery of {email}.', { by: d.by || t('An administrator'), email: d.email ?? '' });
+    case 'access_recovery_completed':
+      return t('The access recovery of {email} was completed (lost: {lost}).', { email: d.email ?? '', lost: lostLabel(d.lost) });
     case 'alert_escalated': {
       const count = Number(d.count ?? '1');
       const what = `${d.device ?? t('A computer')}: ${d.problem ?? t('an alert')}`;
@@ -149,4 +158,8 @@ export function NoticeBell() {
       )}
     </div>
   );
+}
+
+function lostLabel(value: string | undefined): string {
+  return value === 'factor' ? t('second factor') : value === 'both' ? t('password and second factor') : t('password');
 }

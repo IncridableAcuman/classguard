@@ -18,6 +18,7 @@ import { Card, CardHeader } from '../components/ui/card';
 import { Field } from '../components/ui/field';
 import { Input } from '../components/ui/input';
 import { PageHeader } from '../components/ui/page-header';
+import { AccessRecoveriesCard, RecoveryContactCard } from './AccessRecovery';
 
 /**
  * Settings of the own organization (map item 3.5): every user sees them; only the Owner (organization.manage) changes
@@ -71,6 +72,8 @@ export function OrganizationSettingsPage() {
       </Card>
       {owner && <RenameForm settings={s} onDone={settings.replace} onStale={settings.reload} />}
       {owner && <LanguageForm key={s.revision} settings={s} onDone={settings.replace} onStale={settings.reload} />}
+      {owner && <AccessRecoveriesCard />}
+      {owner && <RecoveryContactCard />}
     </section>
   );
 }

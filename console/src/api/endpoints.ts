@@ -1,5 +1,10 @@
 import { request } from './client';
 import type {
+  AccessRecovery,
+  AccessRecoveryLost,
+  AccessRecoveryOverview,
+  RecoveryContact,
+  StartedAccessRecovery,
   DeviceSettingResult,
   PolicyResults,
   SettingResult,
@@ -309,6 +314,18 @@ export const api = {
   /** D-232: the first owner gets an account with a one-time password, shown once. */
   createOrganization: (body: { name: string; signInName: string; ownerEmail: string; ownerName: string; recoveryContact: string | null }) =>
     request<{ id: string; ownerTemporaryPassword: string }>('/api/v1/organizations', { method: 'POST', body }),
+  /** FR-IAM-006 (D-247): the operator's view of an organization's recovery contact and access recoveries. */
+  accessRecoveryOverview: (id: string, signal?: AbortSignal) =>
+    request<AccessRecoveryOverview>(`/api/v1/organizations/${encodeURIComponent(id)}/access-recovery`, { signal }),
+  startAccessRecovery: (id: string, body: { ownerEmail: string; lost: AccessRecoveryLost; contactNote: string }) =>
+    request<StartedAccessRecovery>(`/api/v1/organizations/${encodeURIComponent(id)}/access-recovery`, { method: 'POST', body }),
+  /** The owner's view: open recoveries and those of the last 30 days. */
+  accessRecoveries: (signal?: AbortSignal) => request<{ items: AccessRecovery[] }>('/api/v1/access-recoveries', { signal }),
+  stopAccessRecovery: (id: string) =>
+    request<void>(`/api/v1/access-recoveries/${encodeURIComponent(id)}`, { method: 'DELETE' }),
+  recoveryContact: (signal?: AbortSignal) => request<RecoveryContact>('/api/v1/organization/recovery-contact', { signal }),
+  changeRecoveryContact: (contact: string | null) =>
+    request<RecoveryContact>('/api/v1/organization/recovery-contact', { method: 'PUT', body: { contact } }),
   changeOrganizationState: (id: string, state: 'active' | 'suspended', reason: string) =>
     request<{ id: string; state: string }>(`/api/v1/organizations/${encodeURIComponent(id)}`, { method: 'PATCH', body: { state, reason } }),
   securityEvents: (days: number, signal?: AbortSignal) =>

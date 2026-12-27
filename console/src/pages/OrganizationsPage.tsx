@@ -18,6 +18,7 @@ import { PageHeader } from '../components/ui/page-header';
 import { useAuth } from '../auth/AuthContext';
 import { AuditCheckCard } from '../components/AuditChain';
 import { OrganizationFeaturesDialog } from './OrganizationFeaturesDialog';
+import { AccessRecoveryDialog } from './AccessRecovery';
 import { OneTimePasswordPanel } from './UserControls';
 import { Table, TableBody, TableCell, TableHead, TableHeader, TableRow } from '../components/ui/table';
 import { L, t } from '../i18n';
@@ -36,6 +37,7 @@ export function OrganizationsPage() {
   const list = useLoad((signal) => api.organizations(cursor, signal), [cursor]);
   const [changing, setChanging] = useState<ListedOrganization | null>(null);
   const [features, setFeatures] = useState<ListedOrganization | null>(null);
+  const [recovering, setRecovering] = useState<ListedOrganization | null>(null);
   const items = list.data?.items ?? [];
   const { can } = useAuth();
 
@@ -80,6 +82,9 @@ export function OrganizationsPage() {
                     <Button size="sm" variant="outline" onClick={() => setFeatures(o)} aria-label={t('Features of {name}', { name: o.name })}>
                       {t('Features…')}
                     </Button>
+                    <Button size="sm" variant="outline" onClick={() => setRecovering(o)} aria-label={t('Access recovery of {name}', { name: o.name })}>
+                      {t('Access recovery…')}
+                    </Button>
                     <Button size="sm" variant={o.state === 'active' ? 'destructive' : 'outline'} onClick={() => setChanging(o)}
                       aria-label={o.state === 'active' ? t('Suspend {name}', { name: o.name }) : t('Reactivate {name}', { name: o.name })}>
                       {o.state === 'active' ? t('Suspend…') : t('Reactivate…')}
@@ -100,6 +105,7 @@ export function OrganizationsPage() {
       )}
       {changing && <StateDialog organization={changing} onClose={() => setChanging(null)} onDone={list.reload} />}
       {features && <OrganizationFeaturesDialog organization={features} onClose={() => setFeatures(null)} />}
+      {recovering && <AccessRecoveryDialog organization={recovering} onClose={() => setRecovering(null)} />}
     </section>
   );
 }

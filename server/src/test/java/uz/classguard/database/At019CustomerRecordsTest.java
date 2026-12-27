@@ -188,6 +188,11 @@ class At019CustomerRecordsTest {
                     + " VALUES (?, gen_random_uuid(), gen_random_uuid(), chr(36) || 'argon2id' || chr(36), " + NOW + ")",
             "INSERT INTO app.user_notice (organization_id, id, user_id, kind, details, created_at)"
                     + " VALUES (?, gen_random_uuid(), gen_random_uuid(), 'unusual_sign_in', '{}', " + NOW + ")",
+            // Access recovery by the Platform Operator (0062, D-247).
+            "INSERT INTO app.access_recovery (organization_id, id, user_id, lost, code_hash, contact, contact_note,"
+                    + " started_by, started_at, wait_hours, wait_from, checked_at) VALUES (?, gen_random_uuid(),"
+                    + " gen_random_uuid(), 'password', 'h', 'phone', 'called', gen_random_uuid(), " + NOW + ", 24, "
+                    + NOW + ", " + NOW + ")",
             // Waiting second reset (0061, FR-IAM-009/4).
             "INSERT INTO app.pending_reset (organization_id, id, user_id, kind, requested_by, requested_at,"
                     + " effective_at) VALUES (?, gen_random_uuid(), gen_random_uuid(), 'factor', gen_random_uuid(), "

@@ -29,8 +29,48 @@ export interface FactorRegistration {
 
 /** The answer of the second step; recoveryCodes only right after a registration (shown once). */
 export interface SecondStepAnswer {
-  nextStep: 'none';
+  /** register_factor (D-247): the code of an access recovery removed the lost factor; register a new one. */
+  nextStep: 'none' | 'register_factor';
   recoveryCodes?: string[];
+}
+
+/** The organization's recovery contact (FR-IAM-006, D-247); usableFrom is 7 days after an owner's change. */
+export interface RecoveryContact {
+  contact: string | null;
+  changedAt: string | null;
+  usableFrom: string | null;
+}
+
+export type AccessRecoveryLost = 'password' | 'factor' | 'both';
+export type AccessRecoveryState = 'waiting' | 'ready' | 'completed' | 'stopped' | 'expired';
+
+/** An access recovery by the Platform Operator (FR-IAM-006, D-247); never the code. */
+export interface AccessRecovery {
+  id: string;
+  ownerEmail: string;
+  lost: AccessRecoveryLost;
+  state: AccessRecoveryState;
+  startedAt: string;
+  earliestCompletion: string;
+  waitHours: 24 | 72;
+  startedByName: string | null;
+  contact: string;
+  contactNote: string;
+  finishedAt: string | null;
+  finishedByName: string | null;
+}
+
+export interface AccessRecoveryOverview {
+  contact: string | null;
+  contactUsableFrom: string | null;
+  items: AccessRecovery[];
+}
+
+export interface StartedAccessRecovery {
+  id: string;
+  code: string;
+  earliestCompletion: string;
+  waitHours: 24 | 72;
 }
 
 /** A security notice of the own account (D-182). */

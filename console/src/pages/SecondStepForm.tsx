@@ -20,7 +20,12 @@ type Step = 'register_factor' | 'verify_factor';
  * code. The pending step is the server's HttpOnly cookie (5 minutes); when it has ended, the person starts again
  * with the password.
  */
-export function SecondStepForm({ step, onRestart }: { step: Step; onRestart: (message: string | null) => void }) {
+export function SecondStepForm({ step, onRestart, onRegister }: {
+  step: Step;
+  onRestart: (message: string | null) => void;
+  /** D-247: the code of an access recovery removed the lost factor; the same step now registers a new one. */
+  onRegister?: () => void;
+}) {
   const { completeSecondStep, finishSignIn } = useAuth();
   const [registration, setRegistration] = useState<FactorRegistration | null>(null);
   const [code, setCode] = useState('');
@@ -60,7 +65,12 @@ export function SecondStepForm({ step, onRestart }: { step: Step; onRestart: (me
     setMessage(null);
     try {
       const codes = await completeSecondStep(typed.replace(/\s/g, ''));
-      if (codes.length > 0) setRecoveryCodes(codes);
+      if (codes === 'register_factor') {
+        setCode('');
+        onRegister?.();
+      } else if (codes.length > 0) {
+        setRecoveryCodes(codes);
+      }
     } catch (failure) {
       setCode('');
       refused(failure);
