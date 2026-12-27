@@ -19,6 +19,7 @@ import uz.classguard.audit.api.AuditResult;
 import uz.classguard.identity.internal.password.PasswordGate;
 import uz.classguard.identity.internal.password.PasswordHashing;
 import uz.classguard.identity.internal.password.PasswordRule;
+import uz.classguard.identity.internal.password.TemporaryPassword;
 import uz.classguard.identity.internal.session.Permissions;
 import uz.classguard.identity.internal.session.UserGrants;
 import uz.classguard.organization.api.EmailAddress;
@@ -440,7 +441,7 @@ public final class UserAdministration {
         }
         Role granted = Role.valueOf(stored.toUpperCase(java.util.Locale.ROOT));
         storageState.refuseOrdinaryChange();
-        String temporary = uz.classguard.identity.internal.password.TemporaryPassword.generate();
+        String temporary = TemporaryPassword.generate();
         String hash;
         try {
             hash = gate.run(() -> hashing.hash(temporary));
@@ -679,6 +680,42 @@ public final class UserAdministration {
         if (!PasswordRule.acceptable(password)) {
             throw new InvalidInput("password");
         }
+        return accept(token, checkedName, password, false, requestId, networkAddress);
+    }
+
+    /**
+     * The first owner of a new organization (D-232): the Platform Operator's creation leaves an open first-owner
+     * invitation inside the server; it is accepted here at once with a generated one-time password that the owner must
+     * replace at the first sign-in. The link itself never leaves the server.
+     */
+    public FirstOwner acceptFirstOwner(String token, String name, String requestId, String networkAddress) {
+        String checkedName = name(name);
+        String password = TemporaryPassword.generate();
+        return switch (accept(token, checkedName, password, true, requestId, networkAddress)) {
+            case Acceptance.Accepted accepted -> new FirstOwner.Issued(accepted.user(), password);
+            case Acceptance.Busy busy -> new FirstOwner.Busy();
+            default -> new FirstOwner.Refused();
+        };
+    }
+
+    /** Outcome of {@link #acceptFirstOwner}; {@code toString()} of Issued hides the password. */
+    public sealed interface FirstOwner {
+        record Issued(UUID user, String temporaryPassword) implements FirstOwner {
+            @Override
+            public String toString() {
+                return "Issued[user=" + user + ", temporaryPassword=hidden]";
+            }
+        }
+
+        record Refused() implements FirstOwner {
+        }
+
+        record Busy() implements FirstOwner {
+        }
+    }
+
+    private Acceptance accept(String token, String checkedName, String password, boolean oneTimePassword,
+            String requestId, String networkAddress) {
         storageState.refuseOrdinaryChange();
         Instant now = now();
         Optional<Invitations.Found> found = storage.inPlatform(Access.READ_ONLY,
@@ -712,9 +749,11 @@ public final class UserAdministration {
                 }
                 UUID user = UUID.randomUUID();
                 s.update("INSERT INTO app.user_account (organization_id, id, email, name, role, custom_role_id, scope,"
-                        + " state, password_hash, created_at, revision) VALUES (?, ?, ?, ?, ?, ?, ?, 'active', ?, ?, 1)",
+                        + " state, password_hash, created_at, revision, password_change_required)"
+                        + " VALUES (?, ?, ?, ?, ?, ?, ?, 'active', ?, ?, 1, ?)",
                         invitation.organization(), user, address, checkedName, grant.role().code(),
-                        grant.customRoleId(), grant.organizationWide() ? "organization" : "limited", hash, now);
+                        grant.customRoleId(), grant.organizationWide() ? "organization" : "limited", hash, now,
+                        oneTimePassword);
                 if (!grant.organizationWide()) {
                     writeScope(s, invitation.organization(), user, new ScopeRequest(false, grant.branches(),
                             grant.rooms()));
@@ -722,6 +761,9 @@ public final class UserAdministration {
                 TreeMap<String, String> details = new TreeMap<>();
                 details.put("invitation_id", invitation.id().toString());
                 details.put("role", grant.role().code());
+                if (oneTimePassword) {
+                    details.put("one_time_password", "issued");
+                }
                 if (grant.customRoleId() != null) {
                     details.put("custom_role", grant.customRoleId().toString());
                 }

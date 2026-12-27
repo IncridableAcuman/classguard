@@ -75,7 +75,7 @@ export function DashboardPage() {
           <h1 id="dashboard-title">{t('Dashboard')}</h1>
           <p className="text-muted-foreground">{t('The state of your computers, rules and applications at a glance.')}</p>
         </div>
-        <div className="flex gap-2 print:hidden">
+        <div className="flex flex-wrap gap-2 print:hidden">
           <Button variant="outline" onClick={() => setEditing((v) => !v)} aria-expanded={editing}>
             <Settings2 aria-hidden="true" /> {t('Customize')}
           </Button>

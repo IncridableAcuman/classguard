@@ -18,7 +18,7 @@ export function Card({ as = 'div', className, ...props }: CardProps) {
 
 /** Title row of a card: heading on the left, actions on the right. */
 export function CardHeader({ className, ...props }: HTMLAttributes<HTMLDivElement>) {
-  return <div className={cn('mb-4 flex items-center justify-between gap-3 [&_h2]:m-0', className)} {...props} />;
+  return <div className={cn('mb-4 flex flex-wrap items-center justify-between gap-3 [&_h2]:m-0', className)} {...props} />;
 }
 
 export function CardDescription({ className, ...props }: HTMLAttributes<HTMLParagraphElement>) {

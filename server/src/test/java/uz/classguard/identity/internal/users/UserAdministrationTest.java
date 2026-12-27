@@ -240,11 +240,11 @@ class UserAdministrationTest {
     @Test
     void wrongAccountInputIsRefusedBeforeStorage() {
         assertThatThrownBy(() -> users.create(owner, "not an address", "P", "owner", null, null, "r", null))
-                .isInstanceOf(InvalidInput.class).hasFieldOrPropertyWithValue("field", "email");
+                .isInstanceOf(InvalidInput.class).extracting("field").isEqualTo("email");
         assertThatThrownBy(() -> users.create(owner, "p@x.org", " ", "owner", null, null, "r", null))
-                .isInstanceOf(InvalidInput.class).hasFieldOrPropertyWithValue("field", "name");
+                .isInstanceOf(InvalidInput.class).extracting("field").isEqualTo("name");
         assertThatThrownBy(() -> users.create(owner, "p@x.org", "P", "king", null, null, "r", null))
-                .isInstanceOf(InvalidInput.class).hasFieldOrPropertyWithValue("field", "role");
+                .isInstanceOf(InvalidInput.class).extracting("field").isEqualTo("role");
         verifyNoInteractions(storage);
     }
 
@@ -369,7 +369,7 @@ class UserAdministrationTest {
         ArgumentCaptor<Object> values = ArgumentCaptor.forClass(Object.class);
         verify(session).update(contains("INSERT INTO app.user_account"), values.capture(), values.capture(),
                 values.capture(), values.capture(), values.capture(), values.capture(), values.capture(),
-                values.capture(), values.capture());
+                values.capture(), values.capture(), values.capture());
         List<Object> inserted = values.getAllValues();
         assertThat(inserted.get(0)).isEqualTo(organization);
         assertThat(inserted.get(2)).isEqualTo("p@x.org");
@@ -382,6 +382,40 @@ class UserAdministrationTest {
         verify(audit).recordInOrganization(eq(session), record.capture());
         assertThat(record.getValue().action()).isEqualTo("user.accepted");
         assertThat(record.getValue().toString()).doesNotContain("Tashkent-river-42");
+        assertThat(inserted.get(9)).isEqualTo(false);
+    }
+
+    /** D-232: the Platform Operator's first owner gets a one-time password that must be replaced. */
+    @Test
+    void theFirstOwnerGetsAOneTimePasswordThatMustBeReplaced() {
+        UUID invitation = UUID.randomUUID();
+        when(invitations.find(eq(session), eq("tok"), eq(NOW)))
+                .thenReturn(Optional.of(new Invitations.Found(organization, invitation)));
+        when(invitations.claim(session, invitation, NOW)).thenReturn(Optional.of(
+                new Invitations.Claimed(invitation, new EmailAddress("o@x.org"), Role.OWNER)));
+        when(session.queryOne(anyString(), any())).thenReturn(Optional.empty());
+
+        UserAdministration.FirstOwner result = users.acceptFirstOwner("tok", "Olim Owner", "r", "::1");
+
+        assertThat(result).isInstanceOf(UserAdministration.FirstOwner.Issued.class);
+        String password = ((UserAdministration.FirstOwner.Issued) result).temporaryPassword();
+        assertThat(password).matches("[A-Za-z2-9]{4}(-[A-Za-z2-9]{4}){3}");
+        assertThat(result.toString()).doesNotContain(password);
+        ArgumentCaptor<Object> values = ArgumentCaptor.forClass(Object.class);
+        verify(session).update(contains("password_change_required"), values.capture(), values.capture(),
+                values.capture(), values.capture(), values.capture(), values.capture(), values.capture(),
+                values.capture(), values.capture(), values.capture());
+        List<Object> inserted = values.getAllValues();
+        assertThat(inserted.get(4)).isEqualTo("owner");
+        assertThat((String) inserted.get(7)).startsWith("$argon2id$").doesNotContain(password);
+        assertThat(inserted.get(9)).isEqualTo(true);
+        ArgumentCaptor<AuditRecord> record = ArgumentCaptor.forClass(AuditRecord.class);
+        verify(audit).recordInOrganization(eq(session), record.capture());
+        assertThat(record.getValue().details()).containsEntry("one_time_password", "issued");
+        assertThat(record.getValue().toString()).doesNotContain(password);
+
+        assertThat(users.acceptFirstOwner("unknown", "Olim Owner", "r", "::1"))
+                .isInstanceOf(UserAdministration.FirstOwner.Refused.class);
     }
 
     /** FR-ORG-003/4 with FR-AUD-004/12: in the storage state only disabling is performed. */

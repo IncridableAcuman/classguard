@@ -184,9 +184,26 @@ class ConsoleFiles {
         return page();
     }
 
-    /** Map section 17: the organization's own subscription and the operator's subscriptions. */
-    @GetMapping({"/subscription", "/subscriptions", "/subscriptions/{id}"})
+    /** Map section 17: the organization's own subscription. */
+    @GetMapping("/subscription")
+    ResponseEntity<?> subscription() {
+        return page();
+    }
+
+    /** Map section 17: the operator's subscriptions. */
+    @GetMapping("/subscriptions")
     ResponseEntity<?> subscriptions() {
+        return page();
+    }
+
+    @GetMapping("/subscriptions/{id}")
+    ResponseEntity<?> subscriptionDetails() {
+        return page();
+    }
+
+    /** Map section 19: API tokens, webhooks and the SIEM export of an organization. */
+    @GetMapping("/integrations")
+    ResponseEntity<?> integrations() {
         return page();
     }
 

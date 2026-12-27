@@ -196,7 +196,7 @@ function FilterForm({ onApply }: { onApply: (filter: Filter) => void }) {
       <datalist id="audit-actions">
         {ACTIONS.map(([code, label]) => <option key={code} value={code}>{t(label)}</option>)}
       </datalist>
-      <div className="mb-4 flex gap-2">
+      <div className="mb-4 flex flex-wrap gap-2">
         <Button type="submit">{t('Apply')}</Button>
         <Button variant="outline" onClick={() => { setFrom(''); setTo(''); setAction(''); setProblem(null); onApply({}); }}>
           {t('Clear')}

@@ -101,4 +101,27 @@ describe('audit chain (FR-AUD-002)', () => {
     expect(await screen.findByText(/found a problem in the audit records/)).toBeInTheDocument();
     expect(screen.getByRole('list', { name: 'Problems found' })).toHaveTextContent('organization:o-1 17 value_changed');
   });
+
+  it('creates an organization whose first owner gets a one-time password (D-232)', async () => {
+    const s = fakeServer({
+      'GET /api/v1/me': { status: 200, body: { ...me(['org.manage'], 'platform_operator'), organization: null } },
+      'GET /api/v1/organizations': page([]),
+      'POST /api/v1/organizations': { status: 201, body: { id: 'o-9', ownerTemporaryPassword: 'Ab23-Cd45-Ef67-Gh89' } },
+    });
+    renderAt('/organizations');
+    const user = userEvent.setup();
+    const form = await screen.findByRole('form', { name: 'Create organization' });
+    await user.type(within(form).getByLabelText('Name'), 'School 9');
+    await user.type(within(form).getByLabelText(/Sign-in name/), 'school-9');
+    await user.type(within(form).getByLabelText('E-mail of the first owner'), 'owner@school9.uz');
+    await user.click(within(form).getByRole('button', { name: 'Create organization' }));
+    expect(await screen.findByText('Enter the name of the first owner.')).toBeInTheDocument();
+    await user.type(within(form).getByLabelText('Name of the first owner'), 'Olim Owner');
+    await user.click(within(form).getByRole('button', { name: 'Create organization' }));
+    expect(await screen.findByLabelText('One-time password for owner@school9.uz')).toHaveTextContent('Ab23-Cd45-Ef67-Gh89');
+    expect(screen.getByText('school-9')).toBeInTheDocument();
+    expect(s.callsTo('POST /api/v1/organizations')[0]?.body).toEqual({
+      name: 'School 9', signInName: 'school-9', ownerEmail: 'owner@school9.uz', ownerName: 'Olim Owner', recoveryContact: null,
+    });
+  });
 });

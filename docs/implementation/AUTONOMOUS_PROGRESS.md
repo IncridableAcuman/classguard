@@ -920,3 +920,40 @@ translations were written without a native-speaker review. Checks: console 36 fi
   MonitoringEndpointTest (whole server) pass on native PostgreSQL; console 37 files, 262 tests, tsc. RouteRules,
   OpenApiContract, At019, At107 and TenantIsolation still fail only on the uncommitted subscription (map 17) and
   D-232 work of other sessions. Not accepted.
+
+### Map section 18: system administration (D-222 to D-224, D-233, D-234, 2026-12-27)
+
+- 18.3 to 18.5 (9abd074): operations view for the Platform Operator (`GET /api/v1/operations`, `service.view`):
+  service, database, every background job, backup, log archive (behind after 5 minutes), totals per organization
+  (numbers only), warnings. Console: Operations page in the Platform menu (ce1fd03).
+- 18.6 scheduler (D-222): run now, pause and resume per job (`org.manage`, platform audit log); a paused job is
+  claimed by no server (change file 0050).
+- 18.10 maintenance mode (D-223): organization users may sign in and read, every change answers 503 `maintenance`;
+  operator and agents unaffected. Console: message on the Operations page, banner for organization users.
+- 18.11 features (D-224): five areas per organization (live view, unwanted software, reports, remote actions, e-mail
+  alerts); turned off, they leave the console and their routes answer 403 `feature_disabled`. Console: "Features…" on
+  the Organizations page; the frame reads `GET /api/v1/service-state` every minute.
+- 18.7 request limits (6e67c26, D-233): agent requests count per device key, 100 in 10 minutes (NFR-SEC-005), then
+  429 with `Retry-After`; refusals of the console, agent, enrollment and contact form limits counted per hour in
+  memory; "Request limits" card on the Operations page. Limits are fixed values, not operator settings.
+- 18.8 API documentation (f5a4bea, D-234): the served description carries `x-classguard-access` per route from the
+  enforced route rules; Integrations page: getting-started guide, route details (access, parameters, request fields,
+  answers), token-only filter, JSON download. Example answers per route are not written (3 of 184 have one).
+- 18.1, 18.2, 18.9, 18.12 were already marked done in the map and were not changed here.
+- Checks (each commit tested alone on a HEAD export): OperationsDatabaseTest 6, AgentLimitFilterTest 3,
+  InMemoryRequestLimitsTest 1, ApiDescriptionAccessTest 1, console and enrollment limit tests, architecture; console
+  39 files, 267 tests, tsc. RouteRules (2) and OpenApiContract (3) fail the same way on HEAD without these changes
+  (uncommitted map 17 and D-232 work). Not tried: the pages in a browser against a running server, a real agent
+  against the limit. Not accepted.
+
+### Map section 17: subscription and licensing (D-218 to D-221, 2026-12-27)
+
+- Finished the work a parallel session left uncommitted (service, change file 0049, enrollment limit and read-only
+  were already in HEAD): the routes (`SubscriptionController`), API description, tests, and the console: the owner's
+  Subscription page (state, computers, activation code, invoices, history), a banner for every member when the
+  subscription ends soon, is in grace, is read-only or the computers are full, and for the Platform Operator the
+  Subscriptions page (totals 17.9, organizations, plans 17.1) and one organization's page (apply a plan, one-time
+  activation code, invoice, recorded payment, cancel; 17.2, 17.4, 17.6 to 17.8). No online payment (D-221).
+- Checks on HEAD plus this change: SubscriptionDatabaseTest 7, enrollment tests, RouteRules, At107, architecture pass;
+  console 40 files, 273 tests, tsc. Still failing, not section 17: OpenApiContract on the D-232 parts, At019 table
+  list, TenantIsolation inquiry seed. Not accepted.

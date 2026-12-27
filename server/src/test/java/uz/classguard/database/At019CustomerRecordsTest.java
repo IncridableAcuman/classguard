@@ -89,6 +89,22 @@ class At019CustomerRecordsTest {
                     + " VALUES (?, '{}', " + NOW + ", 1)",
             "INSERT INTO app.user_alert_preference (organization_id, user_id, muted_kinds)"
                     + " VALUES (?, gen_random_uuid(), '{}')",
+            // API tokens (0051, map 19.1).
+            "INSERT INTO app.api_token (organization_id, id, name, prefix, token_hash, permissions, created_by,"
+                    + " created_by_name, created_at, expires_at) VALUES (?, gen_random_uuid(), 'T', 'cg_abcdef',"
+                    + " md5(random()::text) || md5(random()::text), '{device.read}', gen_random_uuid(), 'U', " + NOW
+                    + ", " + NOW + " + interval '1 day')",
+            // Webhooks and SIEM export (0052, map 19.4, 19.7).
+            "INSERT INTO app.webhook_endpoint (organization_id, id, name, url, events, enabled, secret_version,"
+                    + " created_at, created_by_name, changed_at, revision) VALUES (?, gen_random_uuid(), 'W',"
+                    + " 'https://example.org/h', '{alert.opened}', true, 1, " + NOW + ", 'U', " + NOW + ", 1)",
+            "INSERT INTO app.webhook_delivery (organization_id, id, endpoint_id, event_key, event_type, payload,"
+                    + " created_at, state, next_attempt_at) VALUES (?, gen_random_uuid(), gen_random_uuid(), 'k',"
+                    + " 'test', '{}', " + NOW + ", 'queued', " + NOW + ")",
+            "INSERT INTO app.integration_cursor (organization_id, audit_position, alert_since) VALUES (?, 0, " + NOW
+                    + ")",
+            "INSERT INTO app.siem_setting (organization_id, enabled, host, port, changed_at, revision, audit_position,"
+                    + " alert_since) VALUES (?, true, 'siem.example.org', 6514, " + NOW + ", 1, 0, " + NOW + ")",
             // E-mail of alerts (0046, map 12.7).
             "INSERT INTO app.email_setting (organization_id, enabled, host, port, security, from_address, changed_at,"
                     + " revision) VALUES (?, false, 'smtp.example.org', 587, 'starttls', 'a@example.org', " + NOW
@@ -102,6 +118,20 @@ class At019CustomerRecordsTest {
                     + NOW + ", " + NOW + ", gen_random_uuid(), 'U')",
             "INSERT INTO app.report_run (organization_id, id, report_id, generated_at, content, rows_count)"
                     + " VALUES (?, gen_random_uuid(), 'devices', " + NOW + ", 'x', 0)",
+            // Subscription and licensing (0049, map section 17).
+            "INSERT INTO app.subscription (organization_id, plan_id, plan_name, trial, device_limit, starts_at,"
+                    + " ends_at, changed_at, revision) VALUES (?, NULL, 'Trial', true, 10, " + NOW + ", " + NOW
+                    + " + interval '30 days', " + NOW + ", 1)",
+            "INSERT INTO app.activation_code (organization_id, id, code_hash, plan_id, plan_name, device_limit,"
+                    + " period_days, state, created_at, created_by_name, expires_at) VALUES (?, gen_random_uuid(), '"
+                    + HASH + "', gen_random_uuid(), 'P', 10, 30, 'open', " + NOW + ", 'O', " + NOW
+                    + " + interval '30 days')",
+            "INSERT INTO app.invoice (organization_id, id, number, issued_at, plan_id, plan_name, device_limit,"
+                    + " period_days, periods, amount_uzs, state, issued_by_name, revision) VALUES (?,"
+                    + " gen_random_uuid(), 'CG-20261226-ABC123', " + NOW + ", gen_random_uuid(), 'P', 10, 30, 1, 0,"
+                    + " 'issued', 'O', 1)",
+            "INSERT INTO app.subscription_event (organization_id, id, occurred_at, kind, actor_name)"
+                    + " VALUES (?, gen_random_uuid(), " + NOW + ", 'trial_started', 'O')",
             // Dashboard (0042, map section 14).
             "INSERT INTO app.organization_daily_statistic (organization_id, day, devices, active, online,"
                     + " seen_last_day, open_critical, open_warning, devices_unwanted, rules_current, rules_total,"
@@ -174,7 +204,8 @@ class At019CustomerRecordsTest {
             "app.operator_known_browser", "app.operator_setup_link", "app.sign_in_failure", "app.job",
             "app.platform_chain", "app.platform_audit_window", "app.telemetry_hour", "app.sign_in_serial",
             "audit.platform_record", "app.operator_second_factor", "app.operator_recovery_code",
-            "app.sign_in_challenge", "app.inquiry", "app.service_setting", "app.organization_feature_off");
+            "app.sign_in_challenge", "app.inquiry", "app.service_setting", "app.organization_feature_off",
+            "app.subscription_plan");
 
     /** Tables outside both lists, with their written reason. */
     private static final List<String> EXCEPTIONS = List.of(
@@ -229,7 +260,12 @@ class At019CustomerRecordsTest {
                 + " + (SELECT count(*) FROM app.device_alert) + (SELECT count(*) FROM app.alert_setting)"
                 + " + (SELECT count(*) FROM app.user_alert_preference)"
                 + " + (SELECT count(*) FROM app.email_setting) + (SELECT count(*) FROM app.email_message)"
+                + " + (SELECT count(*) FROM app.api_token)"
+                + " + (SELECT count(*) FROM app.webhook_endpoint) + (SELECT count(*) FROM app.webhook_delivery)"
+                + " + (SELECT count(*) FROM app.integration_cursor) + (SELECT count(*) FROM app.siem_setting)"
                 + " + (SELECT count(*) FROM app.report_schedule) + (SELECT count(*) FROM app.report_run)"
+                + " + (SELECT count(*) FROM app.subscription) + (SELECT count(*) FROM app.activation_code)"
+                + " + (SELECT count(*) FROM app.invoice) + (SELECT count(*) FROM app.subscription_event)"
                 + " + (SELECT count(*) FROM app.organization_daily_statistic) + (SELECT count(*) FROM app.user_dashboard)"
                 + " + (SELECT count(*) FROM app.device_metric) + (SELECT count(*) FROM app.device_metric_hour)"
                 + " + (SELECT count(*) FROM app.policy_version) + (SELECT count(*) FROM app.policy_assignment)"

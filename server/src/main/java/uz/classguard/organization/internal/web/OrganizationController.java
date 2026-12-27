@@ -20,6 +20,7 @@ import org.springframework.web.bind.annotation.RequestBody;
 import org.springframework.web.bind.annotation.RequestParam;
 import org.springframework.web.bind.annotation.RestController;
 import uz.classguard.organization.api.CreationResult;
+import uz.classguard.organization.api.FirstOwnerAccounts;
 import uz.classguard.organization.api.InvalidInput;
 import uz.classguard.organization.api.NewOrganization;
 import uz.classguard.organization.api.OperatorActor;
@@ -44,7 +45,7 @@ import uz.classguard.platform.api.RequestNumber;
 class OrganizationController {
 
     /** Typed input; {@link #toString()} shows nothing (personal data, recovery contact). */
-    record CreateBody(String name, String signInName, String ownerEmail, String recoveryContact) {
+    record CreateBody(String name, String signInName, String ownerEmail, String ownerName, String recoveryContact) {
         @Override
         public String toString() {
             return "CreateBody[values hidden]";
@@ -60,10 +61,13 @@ class OrganizationController {
 
     private final OrganizationCreation creation;
     private final OrganizationAdministration administration;
+    private final FirstOwnerAccounts firstOwners;
 
-    OrganizationController(OrganizationCreation creation, OrganizationAdministration administration) {
+    OrganizationController(OrganizationCreation creation, OrganizationAdministration administration,
+            FirstOwnerAccounts firstOwners) {
         this.creation = creation;
         this.administration = administration;
+        this.firstOwners = firstOwners;
     }
 
     @PostMapping(path = "/api/v1/organizations", consumes = MediaType.APPLICATION_JSON_VALUE,
@@ -73,14 +77,25 @@ class OrganizationController {
         if (body == null) {
             return malformed();
         }
+        // D-232: the first owner gets an account with a one-time password, so the name is needed before anything.
+        String ownerName = body.ownerName() == null ? "" : body.ownerName().strip();
+        if (ownerName.isEmpty() || ownerName.length() > 200 || ownerName.chars().anyMatch(Character::isISOControl)) {
+            return invalid("ownerName");
+        }
         CreationResult result = creation.create(new NewOrganization(body.name(), body.signInName(),
                 body.ownerEmail(), body.recoveryContact()), actor(principal, request));
         return switch (result) {
             case CreationResult.Created created -> {
                 Map<String, Object> answer = new LinkedHashMap<>();
                 answer.put("id", created.organization().value().toString());
-                answer.put("invitationLink", ConsoleLinks.invitation(request, created.invitationToken().reveal()));
-                yield ResponseEntity.status(HttpStatus.CREATED).body(answer);
+                FirstOwnerAccounts.Outcome owner = firstOwner(created, ownerName, request);
+                if (owner instanceof FirstOwnerAccounts.Outcome.Issued issued) {
+                    answer.put("ownerTemporaryPassword", issued.temporaryPassword());
+                    yield ResponseEntity.status(HttpStatus.CREATED).header("Cache-Control", "no-store").body(answer);
+                }
+                yield ResponseEntity.status(HttpStatus.SERVICE_UNAVAILABLE).body(new ApiError("temporarily_unavailable",
+                        "The organization exists, but its owner account could not be created now.", null,
+                        RequestNumber.current()));
             }
             case CreationResult.Refused refused -> refused.reason() == CreationResult.Reason.SIGN_IN_NAME_USED
                     ? ResponseEntity.status(HttpStatus.CONFLICT).body(new ApiError("already_exists",
@@ -168,6 +183,30 @@ class OrganizationController {
     private static ResponseEntity<ApiError> invalid(String field) {
         return ResponseEntity.unprocessableContent().body(new ApiError("invalid_value", "Invalid value.", field,
                 RequestNumber.current()));
+    }
+
+    /** Pauses before the second and third try when the password gate is full. */
+    static final long[] RETRY_PAUSE_MILLIS = {200, 600};
+
+    /**
+     * D-232: issues the first owner account. A full password gate refuses before the invitation is used, so the same
+     * invitation is tried again up to twice; only then the organization stays without an owner account (503).
+     */
+    private FirstOwnerAccounts.Outcome firstOwner(CreationResult.Created created, String ownerName,
+            HttpServletRequest request) {
+        FirstOwnerAccounts.Outcome owner = firstOwners.issue(created.invitationToken(), ownerName,
+                RequestNumber.current(), request.getRemoteAddr());
+        for (int i = 0; i < RETRY_PAUSE_MILLIS.length && owner instanceof FirstOwnerAccounts.Outcome.Busy; i++) {
+            try {
+                Thread.sleep(RETRY_PAUSE_MILLIS[i]);
+            } catch (InterruptedException e) {
+                Thread.currentThread().interrupt();
+                break;
+            }
+            owner = firstOwners.issue(created.invitationToken(), ownerName, RequestNumber.current(),
+                    request.getRemoteAddr());
+        }
+        return owner;
     }
 
     private static ResponseEntity<ApiError> malformed() {

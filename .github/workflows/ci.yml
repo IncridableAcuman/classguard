@@ -94,6 +94,58 @@ jobs:
           CGO_ENABLED: "0"
         run: go vet ./... && go build -trimpath -o /dev/null ./...
 
+  qa:
+    name: QA stack (E2E, load, penetration, disaster recovery)
+    # Map 21.5, 21.11 to 21.13: the whole product (insecure-test build on a native PostgreSQL 18 with TLS, invented
+    # data only) and scripts/qa/ci.sh against it: Playwright E2E with the Go agent, load test, 60 attacks, and a
+    # crash with the data folder lost, restored from the encrypted backup folder.
+    runs-on: ubuntu-24.04
+    timeout-minutes: 60
+    steps:
+      - uses: actions/checkout@v4
+      - name: folders of the stack and the reports
+        run: |
+          echo "CLASSGUARD_QA_DIR=$RUNNER_TEMP/classguard-qa" >> "$GITHUB_ENV"
+          echo "CLASSGUARD_QA_OUT=$RUNNER_TEMP/qa-out" >> "$GITHUB_ENV"
+      - uses: actions/setup-java@v4
+        with:
+          distribution: temurin
+          java-version: "21"
+      - uses: gradle/actions/setup-gradle@v4
+      - uses: actions/setup-node@v4
+        with:
+          node-version: "24"
+          cache: npm
+          cache-dependency-path: console/package-lock.json
+      - uses: actions/setup-go@v5
+        with:
+          go-version-file: qa/go.mod
+          cache: false
+      - name: PostgreSQL 18 (programs only; the stack makes its own cluster)
+        run: |
+          sudo mkdir -p /etc/postgresql-common/createcluster.d
+          echo 'create_main_cluster = false' | sudo tee /etc/postgresql-common/createcluster.d/no-main.conf
+          sudo install -d /usr/share/postgresql-common/pgdg
+          sudo curl -fsSo /usr/share/postgresql-common/pgdg/apt.postgresql.org.asc https://www.postgresql.org/media/keys/ACCC4CF8.asc
+          echo "deb [signed-by=/usr/share/postgresql-common/pgdg/apt.postgresql.org.asc] https://apt.postgresql.org/pub/repos/apt $(lsb_release -cs)-pgdg main" \
+            | sudo tee /etc/apt/sources.list.d/pgdg.list
+          sudo apt-get update -q && sudo apt-get install -yq postgresql-18
+          echo "/usr/lib/postgresql/18/bin" >> "$GITHUB_PATH"
+      - name: console libraries and the Playwright browser
+        working-directory: console
+        run: npm ci && npx playwright install --with-deps chromium
+      - name: QA checks
+        run: scripts/qa/ci.sh
+      - name: stop the stack
+        if: always()
+        run: scripts/qa/stack.sh down || true
+      - uses: actions/upload-artifact@v4
+        if: always()
+        with:
+          name: qa-reports
+          path: ${{ runner.temp }}/qa-out
+          retention-days: 14
+
   scans:
     name: secret and dependency scans
     runs-on: ubuntu-24.04

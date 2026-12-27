@@ -284,8 +284,9 @@ export const api = {
     request<OrganizationSettings>('/api/v1/organization', { method: 'PATCH', body: { name, revision } }),
   organizations: (cursor: string | undefined, signal?: AbortSignal) =>
     request<Page<ListedOrganization>>('/api/v1/organizations', { query: { cursor, limit: 50 }, signal }),
-  createOrganization: (body: { name: string; signInName: string; ownerEmail: string; recoveryContact: string | null }) =>
-    request<{ id: string; invitationLink: string }>('/api/v1/organizations', { method: 'POST', body }),
+  /** D-232: the first owner gets an account with a one-time password, shown once. */
+  createOrganization: (body: { name: string; signInName: string; ownerEmail: string; ownerName: string; recoveryContact: string | null }) =>
+    request<{ id: string; ownerTemporaryPassword: string }>('/api/v1/organizations', { method: 'POST', body }),
   changeOrganizationState: (id: string, state: 'active' | 'suspended', reason: string) =>
     request<{ id: string; state: string }>(`/api/v1/organizations/${encodeURIComponent(id)}`, { method: 'PATCH', body: { state, reason } }),
   securityEvents: (days: number, signal?: AbortSignal) =>

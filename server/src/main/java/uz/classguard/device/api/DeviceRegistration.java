@@ -60,10 +60,10 @@ public interface DeviceRegistration {
      */
     /**
      * Map section 17 (D-220): the organization's subscription allows no new computer now; the reason is
-     * {@code subscription_expired} or {@code device_limit_reached}. Nothing was inserted; the caller's transaction
-     * should be rolled back.
+     * {@code subscription_expired} or {@code device_limit_reached}. Nothing was inserted; storage passes this
+     * exception through unchanged and rolls the transaction back.
      */
-    final class NotLicensed extends RuntimeException {
+    final class NotLicensed extends IllegalStateException {
         private static final long serialVersionUID = 1L;
         private final String reason;
 

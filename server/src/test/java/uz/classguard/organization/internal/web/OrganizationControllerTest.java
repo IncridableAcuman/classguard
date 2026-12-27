@@ -4,12 +4,15 @@ import static org.assertj.core.api.Assertions.assertThat;
 import static org.mockito.ArgumentMatchers.any;
 import static org.mockito.ArgumentMatchers.eq;
 import static org.mockito.Mockito.mock;
+import static org.mockito.Mockito.never;
+import static org.mockito.Mockito.times;
 import static org.mockito.Mockito.verify;
 import static org.mockito.Mockito.verifyNoInteractions;
 import static org.mockito.Mockito.when;
 import static org.springframework.test.web.servlet.request.MockMvcRequestBuilders.get;
 import static org.springframework.test.web.servlet.request.MockMvcRequestBuilders.patch;
 import static org.springframework.test.web.servlet.request.MockMvcRequestBuilders.post;
+import static org.springframework.test.web.servlet.result.MockMvcResultMatchers.header;
 import static org.springframework.test.web.servlet.result.MockMvcResultMatchers.jsonPath;
 import static org.springframework.test.web.servlet.result.MockMvcResultMatchers.status;
 
@@ -27,6 +30,7 @@ import org.springframework.security.web.method.annotation.AuthenticationPrincipa
 import org.springframework.test.web.servlet.MockMvc;
 import org.springframework.test.web.servlet.setup.MockMvcBuilders;
 import uz.classguard.organization.api.CreationResult;
+import uz.classguard.organization.api.FirstOwnerAccounts;
 import uz.classguard.organization.api.InvalidInput;
 import uz.classguard.organization.api.InvitationToken;
 import uz.classguard.organization.api.NewOrganization;
@@ -44,12 +48,13 @@ class OrganizationControllerTest {
 
     private final OrganizationCreation creation = mock(OrganizationCreation.class);
     private final OrganizationAdministration administration = mock(OrganizationAdministration.class);
+    private final FirstOwnerAccounts firstOwners = mock(FirstOwnerAccounts.class);
     private final UUID operator = UUID.randomUUID();
     private MockMvc mvc;
 
     @BeforeEach
     void setUp() {
-        mvc = MockMvcBuilders.standaloneSetup(new OrganizationController(creation, administration))
+        mvc = MockMvcBuilders.standaloneSetup(new OrganizationController(creation, administration, firstOwners))
                 .setCustomArgumentResolvers(new AuthenticationPrincipalArgumentResolver()).build();
         ConsolePrincipal principal = new ConsolePrincipal(null, operator, "First Operator", UUID.randomUUID(),
                 java.util.Set.of("org.manage", "service.view", "release.manage"),
@@ -64,18 +69,23 @@ class OrganizationControllerTest {
     }
 
     @Test
-    void creationAnswers201WithTheLinkShownOnce() throws Exception {
+    void creationAnswers201WithTheOwnersOneTimePasswordShownOnce() throws Exception {
         UUID organization = UUID.randomUUID();
+        InvitationToken token = new InvitationToken("secret-token-value");
         when(creation.create(any(), any())).thenReturn(new CreationResult.Created(new OrganizationId(organization),
-                UUID.randomUUID(), new InvitationToken("secret-token-value"), Instant.now()));
+                UUID.randomUUID(), token, Instant.now()));
+        when(firstOwners.issue(eq(token), eq("Olim Owner"), any(), any()))
+                .thenReturn(new FirstOwnerAccounts.Outcome.Issued("Ab23-Cd45-Ef67-Gh89"));
 
         String body = mvc.perform(post("/api/v1/organizations").contentType(MediaType.APPLICATION_JSON)
                 .content("{\"name\":\"Alpha School\",\"signInName\":\"Alpha\",\"ownerEmail\":\"o@example.org\","
-                        + "\"recoveryContact\":\"+998 90 000 00 00\"}"))
+                        + "\"ownerName\":\" Olim Owner \",\"recoveryContact\":\"+998 90 000 00 00\"}"))
                 .andExpect(status().isCreated())
+                .andExpect(header().string("Cache-Control", "no-store"))
                 .andExpect(jsonPath("$.id").value(organization.toString()))
+                .andExpect(jsonPath("$.ownerTemporaryPassword").value("Ab23-Cd45-Ef67-Gh89"))
                 .andReturn().getResponse().getContentAsString();
-        assertThat(body).contains("/invitation#secret-token-value");
+        assertThat(body).doesNotContain("secret-token-value").doesNotContain("invitation");
 
         ArgumentCaptor<NewOrganization> input = ArgumentCaptor.forClass(NewOrganization.class);
         ArgumentCaptor<OperatorActor> actor = ArgumentCaptor.forClass(OperatorActor.class);
@@ -87,11 +97,43 @@ class OrganizationControllerTest {
     }
 
     @Test
+    void withoutAnOwnerNameNothingIsCreatedAndABusyGateIs503() throws Exception {
+        mvc.perform(post("/api/v1/organizations").contentType(MediaType.APPLICATION_JSON)
+                .content("{\"name\":\"A\",\"signInName\":\"alpha\",\"ownerEmail\":\"o@example.org\",\"ownerName\":\" \"}"))
+                .andExpect(status().isUnprocessableContent())
+                .andExpect(jsonPath("$.field").value("ownerName"));
+        verify(creation, never()).create(any(), any());
+
+        when(creation.create(any(), any())).thenReturn(new CreationResult.Created(new OrganizationId(UUID.randomUUID()),
+                UUID.randomUUID(), new InvitationToken("t"), Instant.now()));
+        when(firstOwners.issue(any(), any(), any(), any())).thenReturn(new FirstOwnerAccounts.Outcome.Busy());
+        mvc.perform(post("/api/v1/organizations").contentType(MediaType.APPLICATION_JSON)
+                .content("{\"name\":\"A\",\"signInName\":\"alpha\",\"ownerEmail\":\"o@example.org\",\"ownerName\":\"O\"}"))
+                .andExpect(status().isServiceUnavailable());
+        // The gate refuses before the invitation is used, so the same invitation was tried three times.
+        verify(firstOwners, times(3)).issue(any(), any(), any(), any());
+    }
+
+    @Test
+    void aBusyGateIsTriedAgainWithTheSameInvitationBeforeGivingUp() throws Exception {
+        InvitationToken token = new InvitationToken("t2");
+        when(creation.create(any(), any())).thenReturn(new CreationResult.Created(new OrganizationId(UUID.randomUUID()),
+                UUID.randomUUID(), token, Instant.now()));
+        when(firstOwners.issue(eq(token), eq("O"), any(), any())).thenReturn(new FirstOwnerAccounts.Outcome.Busy(),
+                new FirstOwnerAccounts.Outcome.Issued("Zz23-Cd45-Ef67-Gh89"));
+        mvc.perform(post("/api/v1/organizations").contentType(MediaType.APPLICATION_JSON)
+                .content("{\"name\":\"A\",\"signInName\":\"alpha\",\"ownerEmail\":\"o@example.org\",\"ownerName\":\"O\"}"))
+                .andExpect(status().isCreated())
+                .andExpect(jsonPath("$.ownerTemporaryPassword").value("Zz23-Cd45-Ef67-Gh89"));
+        verify(firstOwners, times(2)).issue(eq(token), eq("O"), any(), any());
+    }
+
+    @Test
     void aUsedSignInNameIs409AndAWrongForm422() throws Exception {
         when(creation.create(any(), any())).thenReturn(
                 new CreationResult.Refused(CreationResult.Reason.SIGN_IN_NAME_USED, "signInName"));
         mvc.perform(post("/api/v1/organizations").contentType(MediaType.APPLICATION_JSON)
-                .content("{\"name\":\"A\",\"signInName\":\"alpha\",\"ownerEmail\":\"o@example.org\"}"))
+                .content("{\"name\":\"A\",\"signInName\":\"alpha\",\"ownerEmail\":\"o@example.org\",\"ownerName\":\"O\"}"))
                 .andExpect(status().isConflict())
                 .andExpect(jsonPath("$.code").value("already_exists"))
                 .andExpect(jsonPath("$.field").value("signInName"));
@@ -99,7 +141,7 @@ class OrganizationControllerTest {
         when(creation.create(any(), any())).thenReturn(
                 new CreationResult.Refused(CreationResult.Reason.INVALID_VALUE, "ownerEmail"));
         mvc.perform(post("/api/v1/organizations").contentType(MediaType.APPLICATION_JSON)
-                .content("{\"name\":\"A\",\"signInName\":\"alpha\",\"ownerEmail\":\"nope\"}"))
+                .content("{\"name\":\"A\",\"signInName\":\"alpha\",\"ownerEmail\":\"nope\",\"ownerName\":\"O\"}"))
                 .andExpect(status().isUnprocessableContent())
                 .andExpect(jsonPath("$.code").value("invalid_value"))
                 .andExpect(jsonPath("$.field").value("ownerEmail"));
