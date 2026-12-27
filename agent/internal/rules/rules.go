@@ -87,6 +87,8 @@ type Document struct {
 	Settings map[string]Setting `json:"settings"`
 	// NextKey announces the key the server will sign with next (map 7.17, D-249); absent outside a key change.
 	NextKey *NextKey `json:"nextKey"`
+	// DNSFilter turns the agent's DNS filter on (map 8.13, D-261), an organization setting; older servers send none.
+	DNSFilter bool `json:"dnsFilter"`
 
 	location *time.Location
 }

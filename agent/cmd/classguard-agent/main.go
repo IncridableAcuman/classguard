@@ -38,6 +38,7 @@ import (
 	"uz.classguard/agent/internal/beat"
 	"uz.classguard/agent/internal/client"
 	"uz.classguard/agent/internal/devicekey"
+	"uz.classguard/agent/internal/dnsfilter"
 	"uz.classguard/agent/internal/enforce"
 	"uz.classguard/agent/internal/inventory"
 	"uz.classguard/agent/internal/metrics"
@@ -82,6 +83,9 @@ func main() {
 		// The rules end with the agent: the browser policies it wrote are removed.
 		if _, e := enforce.Default().Apply(enforce.Build(nil)); e != nil {
 			fmt.Fprintln(os.Stderr, "classguard-agent: browser policies not removed:", e)
+		}
+		if e := dnsfilter.Default(state.DefaultDir).Restore(); e != nil {
+			fmt.Fprintln(os.Stderr, "classguard-agent: original DNS settings not put back:", e)
 		}
 		err = winsvc.Uninstall()
 		if e := update.Remove(state.DefaultDir); e != nil {
@@ -361,6 +365,7 @@ type agent struct {
 	tasks     *tasks.Loop
 	renew     *renew.Renewer
 	settings  *settings.Loop
+	dns       *dnsfilter.Loop
 	update    *update.Installer
 	restart   atomic.Bool
 	ctx       atomic.Value // context.Context of Run, for work started by the heartbeat answer
@@ -386,6 +391,9 @@ func (a *agent) Run(ctx context.Context) {
 	}
 	if a.settings != nil {
 		wg.Go(func() { a.settings.Run(ctx) })
+	}
+	if a.dns != nil {
+		wg.Go(func() { a.dns.Run(ctx) })
 	}
 	a.beat.Run(ctx)
 	wg.Wait()
@@ -448,6 +456,17 @@ func prepare(dir string, log *slog.Logger) (*agent, error) {
 		// Managed device settings of the signed rules (FR-POL-005, D-240): firewall and screen lock.
 		a.settings = &settings.Loop{System: settings.Default(), Sender: c, Rules: a.rules.Current, Dir: dir,
 			Log: log.With("part", "settings")}
+		// DNS filter and block counts (map 8.13, 8.14; D-261, D-262): on while the signed rules turn it on.
+		current := a.rules.Current
+		a.dns = &dnsfilter.Loop{System: dnsfilter.Default(dir), Counts: dnsfilter.LoadCounts(filepath.Join(dir, "blocks.json")),
+			Current: func() *rules.Document { d, _ := current(); return d },
+			Report: func(ctx context.Context, counts []dnsfilter.Count) error {
+				out := make([]client.BlockCount, len(counts))
+				for i, k := range counts {
+					out[i] = client.BlockCount{Day: k.Day, RuleSetID: k.RuleSet, Count: k.Count}
+				}
+				return c.SendBlockCounts(ctx, out)
+			}, Log: log.With("part", "dns")}
 	}
 	// Remote actions of map section 11 (D-200, D-201): typed tasks only, never a free command.
 	a.tasks = &tasks.Loop{Source: c, Runner: &tasks.System{Server: s.Server, Address: s.Address, Version: Version,
