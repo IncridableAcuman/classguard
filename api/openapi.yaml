@@ -4082,7 +4082,7 @@ paths:
     patch:
       tags: [organizations]
       operationId: renameOwnOrganization
-      summary: The Owner changes the display name (organization.manage); the sign-in name never changes (D-37)
+      summary: The Owner changes the display name or the language (organization.manage); the sign-in name never changes (D-37, D-236)
       security:
         - userSession: []
       requestBody:
@@ -4092,9 +4092,11 @@ paths:
             schema:
               type: object
               additionalProperties: false
-              required: [name, revision]
+              description: At least one of name and language.
+              required: [revision]
               properties:
                 name: {type: string, minLength: 1, maxLength: 200}
+                language: {type: string, enum: [uz, ru, en]}
                 revision: {type: integer, minimum: 1}
       responses:
         '200':
@@ -7160,13 +7162,17 @@ components:
     OrganizationSettings:
       type: object
       additionalProperties: false
-      required: [name, signInName, state, createdAt, revision]
+      required: [name, signInName, state, createdAt, revision, language]
       properties:
         name: {type: string}
         signInName: {type: string}
         state: {type: string, enum: [active, suspended]}
         createdAt: {type: string, format: date-time}
         revision: {type: integer}
+        language:
+          type: string
+          enum: [uz, ru, en]
+          description: D-236, the language of e-mails, report titles and columns and CSV files the server writes
     Building:
       type: object
       additionalProperties: false

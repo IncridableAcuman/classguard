@@ -530,6 +530,8 @@ export interface OrganizationSettings {
   state: 'active' | 'suspended';
   createdAt: string;
   revision: number;
+  /** D-236: the language of the e-mails, reports and CSV files the server writes. */
+  language: 'uz' | 'ru' | 'en';
 }
 
 /** An organization in the Platform Operator's list (FR-ORG-001, map items 3.1, 3.4). */

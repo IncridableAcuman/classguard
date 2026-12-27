@@ -63,4 +63,5 @@
     <include file="0051-api-tokens.sql" relativeToChangelogFile="true"/>
     <include file="0052-integrations.sql" relativeToChangelogFile="true"/>
     <include file="0053-report-email.sql" relativeToChangelogFile="true"/>
+    <include file="0054-organization-language.sql" relativeToChangelogFile="true"/>
 </databaseChangeLog>

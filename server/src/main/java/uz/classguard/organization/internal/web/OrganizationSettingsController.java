@@ -19,11 +19,14 @@ import uz.classguard.platform.api.ApiError;
 import uz.classguard.platform.api.ConsoleAuthentication.ConsolePrincipal;
 import uz.classguard.platform.api.RequestNumber;
 
-/** The settings of the own organization (map item 3.5): {@code GET} for every user, {@code PATCH} for the Owner. */
+/**
+ * The settings of the own organization (map item 3.5): {@code GET} for every user, {@code PATCH} for the Owner (display
+ * name and, D-236, the language of the texts the server writes).
+ */
 @RestController
 class OrganizationSettingsController {
 
-    record SettingsBody(String name, Long revision) {
+    record SettingsBody(String name, String language, Long revision) {
     }
 
     private final OrganizationSettings settings;
@@ -44,8 +47,8 @@ class OrganizationSettingsController {
         if (body == null) {
             return ResponseEntity.badRequest().body(ApiError.of("malformed", "Malformed request."));
         }
-        return switch (settings.rename(principal, body.name(), body.revision(), RequestNumber.current(),
-                request.getRemoteAddr())) {
+        return switch (settings.change(principal, body.name(), body.language(), body.revision(),
+                RequestNumber.current(), request.getRemoteAddr())) {
             case OrganizationSettings.Result.Done d -> ResponseEntity.ok(answer(d.settings()));
             case OrganizationSettings.Result.OldRevision o -> ResponseEntity.status(HttpStatus.CONFLICT)
                     .body(new ApiError("old_revision", "Changed by someone else.", "revision", RequestNumber.current()));
@@ -59,6 +62,7 @@ class OrganizationSettingsController {
         item.put("state", s.state());
         item.put("createdAt", s.createdAt().toString());
         item.put("revision", s.revision());
+        item.put("language", s.language());
         return item;
     }
 
