@@ -140,7 +140,7 @@ Server bilan qurilmalar o‘rtasidagi asosiy aloqa qatlami.
 | 6.1 | Linux agent | 🟡 | The Go agent runs on Linux: enrollment, heartbeat, inventory, metrics, tasks. Website rules and device settings are applied on Windows only (D-240); no Linux package or systemd service |
 | 6.2 | Windows agent | 🟡 | Service ClassGuardAgent under LocalSystem; website rules in Chrome, Edge, Firefox; firewall and screen lock (D-240). Built and vetted for Windows, not yet run on a real Windows computer |
 | 6.3 | macOS agent | 🔴 | Deferred until after the pilot (D-09) |
-| 6.4 | Agent installation | 🟡 | Windows MSI (`agent/packaging/windows`): `setup` enrolls with a room code, installs and starts the service; update keys built in; the operator uploads the MSI (Agent releases page) and a new room code shows the download and the exact `msiexec … ROOMCODE=…` command. Not signed yet (D-177), not run on real Windows; no Linux installer |
+| 6.4 | Agent installation | 🟡 | Windows MSI (`agent/packaging/windows`): `setup` enrolls with a room code, installs and starts the service. No Linux installer |
 | 6.5 | Agent enrollment client | 🟢 | `classguard-agent enroll` with an enrollment token or a room code; `POST /agent/v1/enroll` |
 | 6.6 | Device authentication | 🟢 | Device key and certificate on every request (mutual TLS); the key protected with DPAPI on Windows (D-171); key renewal and the earlier-key fallback (FR-AGENT-004, D-217); copied devices quarantined (FR-DEV-003) |
 | 6.7 | Heartbeat | 🟢 | Every 30 s with system version, agent version and the signed-in account (D-157, D-173, D-174); online and offline in the console |
