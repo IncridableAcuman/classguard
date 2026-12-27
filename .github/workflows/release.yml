@@ -1,0 +1,80 @@
+# Map 21.15 (release management): a tag vMAJOR.MINOR.PATCH runs all checks of ci.yml, builds the release files
+# with that version and opens a DRAFT GitHub release with SHA-256 sums. A person reviews and publishes the draft;
+# nothing is deployed. The Windows installer (agent/packaging/windows) is built per school with its server name and
+# CA, so it is not a release file. The insecure-test build is never part of a release (SECURITY_ARCHITECTURE §2.2).
+name: release
+
+on:
+  push:
+    tags: ["v[0-9]+.[0-9]+.[0-9]+"]
+
+permissions:
+  contents: read
+
+jobs:
+  checks:
+    uses: ./.github/workflows/ci.yml
+
+  build:
+    needs: checks
+    runs-on: ubuntu-24.04
+    timeout-minutes: 40
+    permissions:
+      contents: write # the draft release
+    env:
+      VERSION: ${{ github.ref_name }}
+    steps:
+      - uses: actions/checkout@v4
+      - name: version of the tag
+        run: |
+          v="${VERSION#v}"
+          echo "V=$v" >> "$GITHUB_ENV"
+          grep -q "^var Version = \"$v\"$" agent/cmd/classguard-agent/main.go \
+            || echo "::warning::agent/cmd/classguard-agent/main.go names another version; the build sets $v"
+      - uses: actions/setup-java@v4
+        with:
+          distribution: temurin
+          java-version: "21"
+      - uses: gradle/actions/setup-gradle@v4
+      - uses: actions/setup-node@v4
+        with:
+          node-version: "24"
+          cache: npm
+          cache-dependency-path: console/package-lock.json
+      - uses: actions/setup-go@v5
+        with:
+          go-version-file: agent/go.mod
+      - name: server, migration, retention and partition programs
+        working-directory: server
+        run: ./gradlew --no-daemon bootJar installMigration installRetention installPartition verifyRuntimeClasspath
+      - name: console
+        working-directory: console
+        run: npm ci && npm run build
+      - name: agent (Linux, Windows) and backup program
+        env:
+          CGO_ENABLED: "0"
+        run: |
+          mkdir -p out
+          (cd agent && GOOS=linux GOARCH=amd64 go build -trimpath -ldflags "-s -w -X main.Version=$V" \
+            -o ../out/classguard-agent-linux-amd64 ./cmd/classguard-agent)
+          (cd agent && GOOS=windows GOARCH=amd64 go build -trimpath -ldflags "-s -w -X main.Version=$V" \
+            -o ../out/classguard-agent-windows-amd64.exe ./cmd/classguard-agent)
+          (cd backup && GOOS=linux GOARCH=amd64 go build -trimpath -ldflags "-s -w" \
+            -o ../out/classguard-backup-linux-amd64 ./cmd/classguard-backup)
+      - name: package
+        run: |
+          cp server/build/libs/classguard-server-*.jar "out/classguard-server-$V.jar"
+          for d in migration retention partition; do
+            tar -C server/build -czf "out/classguard-$d-$V.tar.gz" "$d-dist"
+          done
+          tar -C console -czf "out/classguard-console-$V.tar.gz" dist
+          tar -czf "out/classguard-database-$V.tar.gz" database/setup database/backup database/scripts database/systemd \
+            server/src/migration/resources/db/changelog
+          (cd out && sha256sum * > SHA256SUMS)
+          cat out/SHA256SUMS >> "$GITHUB_STEP_SUMMARY"
+      - name: draft release
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: |
+          gh release create "$VERSION" out/* --draft --verify-tag --title "ClassGuard $V" \
+            --notes "Draft made by the release workflow from $GITHUB_SHA. Checks: ci.yml passed. Review the files and the SHA256SUMS, then publish."
