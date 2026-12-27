@@ -23,3 +23,8 @@ scripts/qa/stack.sh down
 
 The URL must be `https://localhost:8473` (the console accepts only its own Origin). Each tool exits 1 when a
 threshold or a check fails and can write a JSON report (`-out`).
+
+`scripts/qa/ci.sh` runs everything that needs the running product in one go (the `qa` job of
+`.github/workflows/ci.yml`): the Playwright E2E of `console/e2e` (one spec file per server process, the Go agent built
+from `agent/`), the load test, the penetration test and the disaster recovery drill. `stack.sh env` also prints the
+`CLASSGUARD_E2E_*` values and `stack.sh restart` starts a new server process on the same database.
