@@ -73,9 +73,9 @@ func Build(plan *Plan) Policy {
 		// Firefox DisablePrivateBrowsing 1.
 		off, guestOff = dword(1), dword(0)
 	}
-	var ffPrivate *uint32
+	var ffPrivate, ffDoHOff, ffDoHLock *uint32
 	if off != nil {
-		ffPrivate = dword(1)
+		ffPrivate, ffDoHOff, ffDoHLock = dword(1), dword(0), dword(1)
 	}
 	return Policy{
 		Lists: []List{
@@ -92,6 +92,9 @@ func Build(plan *Plan) Policy {
 			{Edge, edgeKey, "InPrivateModeAvailability", off},
 			{Edge, edgeKey, "BrowserGuestModeEnabled", guestOff},
 			{Firefox, firefoxKey, "DisablePrivateBrowsing", ffPrivate},
+			// Firefox's own DNS over HTTPS would pass by the agent's DNS filter (map 8.13): off and locked.
+			{Firefox, firefoxKey + `\DNSOverHTTPS`, "Enabled", ffDoHOff},
+			{Firefox, firefoxKey + `\DNSOverHTTPS`, "Locked", ffDoHLock},
 		},
 	}
 }

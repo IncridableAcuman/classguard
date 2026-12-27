@@ -66,6 +66,9 @@ func TestLinuxWritesChromiumFilesAndFirefoxKeysAndRemovesThemAfterwards(t *testi
 	if pol["DisableTelemetry"] != true || pol["DisablePrivateBrowsing"] != true {
 		t.Errorf("firefox policies = %v", pol)
 	}
+	if doh, _ := pol["DNSOverHTTPS"].(map[string]any); doh["Enabled"] != false || doh["Locked"] != true {
+		t.Errorf("firefox DNSOverHTTPS = %v", pol["DNSOverHTTPS"])
+	}
 	wf := pol["WebsiteFilter"].(map[string]any)
 	if b := wf["Block"].([]any); len(b) != 1 || b[0] != "<all_urls>" {
 		t.Errorf("firefox block = %v", wf["Block"])

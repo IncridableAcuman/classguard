@@ -66,7 +66,7 @@ func TestNoRulesRemoveEverythingTheAgentOwns(t *testing.T) {
 			t.Errorf("%s still set", f.Name)
 		}
 	}
-	if len(p.Lists) != 6 || len(p.Flags) != 5 {
+	if len(p.Lists) != 6 || len(p.Flags) != 7 {
 		t.Errorf("owned %d lists, %d flags", len(p.Lists), len(p.Flags))
 	}
 }

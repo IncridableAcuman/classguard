@@ -17,9 +17,9 @@ import (
 
 // Linux writes the browsers' managed policy files, which only root can change: Chrome, Chromium and Edge read every
 // JSON file of their managed directory, so the agent owns the file classguard.json there whole; Firefox reads one
-// policies.json, which other tools may also write, so the agent changes only its own keys in it (WebsiteFilter and
-// DisablePrivateBrowsing) and keeps every other key. Chrome and Chromium get the same values; Chromium is the browser
-// most Linux computers have. The service runs as root.
+// policies.json, which other tools may also write, so the agent changes only its own keys in it (WebsiteFilter,
+// DisablePrivateBrowsing and DNSOverHTTPS) and keeps every other key. Chrome and Chromium get the same values;
+// Chromium is the browser most Linux computers have. The service runs as root.
 type Linux struct {
 	Root string // "/" on a computer; a test directory in tests
 	Proc string // "/proc"
@@ -39,10 +39,10 @@ var chromiumDirs = map[Browser][]string{
 const firefoxFile = "etc/firefox/policies/policies.json"
 
 // firefoxOwned are the Firefox policies the agent owns.
-var firefoxOwned = []string{"WebsiteFilter", "DisablePrivateBrowsing"}
+var firefoxOwned = []string{"WebsiteFilter", "DisablePrivateBrowsing", "DNSOverHTTPS"}
 
 // booleanPolicies are written as JSON true or false; the registry keeps them as DWORD 1 or 0.
-var booleanPolicies = []string{"BrowserGuestModeEnabled", "DisablePrivateBrowsing"}
+var booleanPolicies = []string{"BrowserGuestModeEnabled", "DisablePrivateBrowsing", "Enabled", "Locked"}
 
 var roots = map[Browser]string{Chrome: chromeKey, Edge: edgeKey, Firefox: firefoxKey}
 
