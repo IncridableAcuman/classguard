@@ -1,6 +1,6 @@
 import { afterEach, describe, expect, it } from 'vitest';
 import { dictionaries } from './dictionaries';
-import { detectLanguage, L, setLanguageForTest, t } from './index';
+import { detectLanguage, L, setLanguageForTest, t, tc } from './index';
 
 // The console's own source files (tests, test helpers and this folder left out), read as text.
 const SOURCES = import.meta.glob<string>(
@@ -17,6 +17,10 @@ function usedTexts(): Map<string, string> {
       const raw = match[1] ?? match[2] ?? match[3] ?? '';
       used.set(raw.replace(/\\(.)/g, '$1'), file);
     }
+  }
+  const contextual = /\btc\(\s*'([^']*)',\s*'((?:[^'\\]|\\.)*)'/g;
+  for (const [file, text] of Object.entries(SOURCES)) {
+    for (const match of text.matchAll(contextual)) used.set(`${match[1]}|${(match[2] ?? '').replace(/\\(.)/g, '$1')}`, file);
   }
   return used;
 }
@@ -58,6 +62,9 @@ describe('translations (map 20.16)', () => {
     expect(t('A text nobody translated')).toBe('A text nobody translated');
     setLanguageForTest('ru');
     expect(t(L('Devices'))).toBe('Устройства');
+    expect(tc('action', 'Open')).toBe('Открыть');
+    setLanguageForTest('en');
+    expect(tc('action', 'Open')).toBe('Open');
   });
 
   it('chooses the Russian plural form by count', () => {

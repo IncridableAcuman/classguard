@@ -17,6 +17,7 @@ import { Field } from '../components/ui/field';
 import { Input } from '../components/ui/input';
 import { PageActions, PageHeader } from '../components/ui/page-header';
 import { Table, TableBody, TableCell, TableHead, TableHeader, TableRow } from '../components/ui/table';
+import { t } from '../i18n';
 
 /**
  * Branches and their rooms (classroom track C-1, GET /api/v1/branches), with the optional buildings and floors of a
@@ -33,23 +34,23 @@ export function RoomsPage() {
     <section aria-labelledby="rooms-title">
       <PageHeader>
         <div>
-          <h1 id="rooms-title">Rooms</h1>
-          <p className="text-muted-foreground">Branches and their classrooms. Each computer belongs to at most one room.</p>
+          <h1 id="rooms-title">{t('Rooms')}</h1>
+          <p className="text-muted-foreground">{t('Branches and their classrooms. Each computer belongs to at most one room.')}</p>
         </div>
       </PageHeader>
 
-      {manage && <NameForm label="New branch name" button="Create branch" aria="Create branch"
-        create={(name) => api.createBranch(name).then((b) => `Branch ${b.name} created.`)}
-        taken="A branch with this name already exists (capital letters do not matter)."
+      {manage && <NameForm label={t('New branch name')} button={t('Create branch')} aria={t('Create branch')}
+        create={(name) => api.createBranch(name).then((b) => t('Branch {name} created.', { name: b.name }))}
+        taken={t('A branch with this name already exists (capital letters do not matter).')}
         onDone={branches.reload} />}
 
       {branches.loading && !branches.data ? (
-        <Loading label="Loading rooms" />
+        <Loading label={t('Loading rooms')} />
       ) : branches.error ? (
         <ErrorState message={describeError(branches.error)} onRetry={branches.reload} />
       ) : branches.data && branches.data.items.length === 0 ? (
-        <EmptyState title="No branches yet">
-          {manage ? 'Create the first branch above, then add its rooms.' : 'An administrator can create branches and rooms.'}
+        <EmptyState title={t('No branches yet')}>
+          {manage ? t('Create the first branch above, then add its rooms.') : t('An administrator can create branches and rooms.')}
         </EmptyState>
       ) : (
         branches.data?.items.map((b) => <BranchCard key={b.id} branch={b} manage={manage} onChange={branches.reload}
@@ -71,23 +72,23 @@ function BranchCard({ branch, manage, onChange, departments }: {
         {manage && (
           <PageActions>
             <Button variant="outline" onClick={() => setOpen('rename')}
-              aria-label={`Rename branch ${branch.name}`}>Rename…</Button>
+              aria-label={t('Rename branch {name}', { name: branch.name })}>{t('Rename…')}</Button>
             <Button variant="destructive" onClick={() => setOpen('delete')}
-              aria-label={`Delete branch ${branch.name}`}>Delete…</Button>
+              aria-label={t('Delete branch {name}', { name: branch.name })}>{t('Delete…')}</Button>
           </PageActions>
         )}
       </CardHeader>
       <BuildingsPanel branch={branch} manage={manage} onChange={onChange} />
       {branch.rooms.length === 0 ? (
-        <p className="text-muted-foreground">No rooms in this branch yet.</p>
+        <p className="text-muted-foreground">{t('No rooms in this branch yet.')}</p>
       ) : (
         <Table>
           <TableHeader>
             <TableRow>
-              <TableHead scope="col">Room</TableHead>
-              {(branch.buildings?.length ?? 0) > 0 && <TableHead scope="col">Building · floor</TableHead>}
-              <TableHead scope="col">Department</TableHead>
-              <TableHead scope="col">Computers</TableHead>
+              <TableHead scope="col">{t('Room')}</TableHead>
+              {(branch.buildings?.length ?? 0) > 0 && <TableHead scope="col">{t('Building · floor')}</TableHead>}
+              <TableHead scope="col">{t('Department')}</TableHead>
+              <TableHead scope="col">{t('Computers')}</TableHead>
             </TableRow>
           </TableHeader>
           <TableBody>
@@ -102,13 +103,15 @@ function BranchCard({ branch, manage, onChange, departments }: {
           </TableBody>
       </Table>
       )}
-      {manage && <NameForm label={`New room in ${branch.name}`} button="Add room" aria={`Add room to ${branch.name}`}
-        create={(name) => api.createRoom(branch.id, name).then((r) => `Room ${r.name} added to ${branch.name}.`)}
-        taken="This branch already has a room with this name." onDone={onChange} />}
+      {manage && <NameForm label={t('New room in {name}', { name: branch.name })} button={t('Add room')}
+        aria={t('Add room to {name}', { name: branch.name })}
+        create={(name) => api.createRoom(branch.id, name)
+          .then((r) => t('Room {room} added to {branch}.', { room: r.name, branch: branch.name }))}
+        taken={t('This branch already has a room with this name.')} onDone={onChange} />}
       {open === 'rename' && (
-        <RenameDialog title="Rename branch" name={branch.name} onClose={() => setOpen(null)} onDone={onChange}
-          save={(name) => api.renameBranch(branch.id, name, branch.revision).then(() => `Branch renamed to ${name}.`)}
-          taken="Another branch already has this name." />
+        <RenameDialog title={t('Rename branch')} name={branch.name} onClose={() => setOpen(null)} onDone={onChange}
+          save={(name) => api.renameBranch(branch.id, name, branch.revision).then(() => t('Branch renamed to {name}.', { name }))}
+          taken={t('Another branch already has this name.')} />
       )}
       {open === 'delete' && <DeleteBranchDialog branch={branch} onClose={() => setOpen(null)} onDone={onChange} />}
     </Card>
@@ -152,7 +155,7 @@ function NameForm({ label, button, aria, create, taken, onDone }: {
         <span>{label}</span>
         <Input maxLength={100} value={name} onChange={(e) => setName(e.target.value)} aria-invalid={!!problem} />
       </Field>
-      <Button type="submit" disabled={busy}>{busy ? 'Saving…' : button}</Button>
+      <Button type="submit" disabled={busy}>{busy ? t('Saving…') : button}</Button>
       {problem && <FormError className="basis-full">{problem}</FormError>}
     </Card>
   );
@@ -193,17 +196,23 @@ export function RenameDialog({ title, name: initial, save, taken, onClose, onDon
     <Dialog title={title} onClose={onClose} busy={busy}>
       <form onSubmit={onSubmit} noValidate>
         <Field>
-          <span>Name</span>
+          <span>{t('Name')}</span>
           <Input value={name} maxLength={100} onChange={(e) => setName(e.target.value)} aria-invalid={!!problem} />
         </Field>
         {problem && <FormError>{problem}</FormError>}
         <div className="mt-6 flex flex-wrap justify-end gap-2">
-          <Button variant="outline" onClick={onClose} disabled={busy}>Cancel</Button>
-          <Button type="submit" disabled={busy}>{busy ? 'Saving…' : 'Save'}</Button>
+          <Button variant="outline" onClick={onClose} disabled={busy}>{t('Cancel')}</Button>
+          <Button type="submit" disabled={busy}>{busy ? t('Saving…') : t('Save')}</Button>
         </div>
       </form>
     </Dialog>
   );
+}
+
+/** A translated sentence with {name} shown in bold. */
+function withName(text: string, name: string) {
+  const [before, after = ''] = text.split('{name}');
+  return <>{before}<strong>{name}</strong>{after}</>;
 }
 
 function DeleteBranchDialog({ branch, onClose, onDone }: { branch: Branch; onClose: () => void; onDone: () => void }) {
@@ -217,12 +226,12 @@ function DeleteBranchDialog({ branch, onClose, onDone }: { branch: Branch; onClo
     setError(null);
     try {
       await api.deleteBranch(branch.id);
-      toast('success', `Branch ${branch.name} deleted.`);
+      toast('success', t('Branch {name} deleted.', { name: branch.name }));
       onDone();
       onClose();
     } catch (failure) {
       setError(failure instanceof ApiError && failure.field === 'rooms'
-        ? 'Rooms were added to this branch in the meantime. Delete them first.'
+        ? t('Rooms were added to this branch in the meantime. Delete them first.')
         : describeError(failure));
       setBusy(false);
       onDone();
@@ -230,20 +239,22 @@ function DeleteBranchDialog({ branch, onClose, onDone }: { branch: Branch; onClo
   }
 
   return (
-    <Dialog title="Delete branch" onClose={onClose} busy={busy}>
+    <Dialog title={t('Delete branch')} onClose={onClose} busy={busy}>
       {hasRooms ? (
         <Alert as="p" variant="warning" role="alert">
-          <strong>{branch.name}</strong> still has {branch.rooms.length} {branch.rooms.length === 1 ? 'room' : 'rooms'}.
-          Delete the rooms first.
+          {withName(branch.rooms.length === 1
+            ? t('{name} still has {count} room.', { count: 1 })
+            : t('{name} still has {count} rooms.', { count: branch.rooms.length }), branch.name)}{' '}
+          {t('Delete the rooms first.')}
         </Alert>
       ) : (
-        <p>Delete <strong>{branch.name}</strong>? It has no rooms.</p>
+        <p>{withName(t('Delete {name}? It has no rooms.'), branch.name)}</p>
       )}
       {error && <FormError>{error}</FormError>}
       <div className="mt-6 flex flex-wrap justify-end gap-2">
-        <Button variant="outline" onClick={onClose} disabled={busy} data-autofocus>Cancel</Button>
+        <Button variant="outline" onClick={onClose} disabled={busy} data-autofocus>{t('Cancel')}</Button>
         <Button variant="destructive" onClick={onDelete} disabled={busy || hasRooms}>
-          {busy ? 'Deleting…' : 'Delete branch'}
+          {busy ? t('Deleting…') : t('Delete branch')}
         </Button>
       </div>
     </Dialog>

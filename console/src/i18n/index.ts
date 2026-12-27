@@ -113,6 +113,16 @@ export function t(english: string, vars?: Vars): string {
   return fill(entry[current === 'ru' ? russianForm(count) : 0] ?? entry[0], vars);
 }
 
+/**
+ * Translates an English word that means different things in different places, e.g. tc('action', 'Open') for a
+ * button next to 'Open' as a state. The dictionary key is 'action|Open'; English shows the word itself.
+ */
+export function tc(context: string, english: string, vars?: Vars): string {
+  if (current === 'en') return fill(english, vars);
+  const key = `${context}|${english}`;
+  return dictionaries[current][key] === undefined ? fill(english, vars) : t(key, vars);
+}
+
 /** Marks a text kept in a constant for translation; translate it where it is shown with t(value). */
 export function L<T extends string>(english: T): T {
   return english;

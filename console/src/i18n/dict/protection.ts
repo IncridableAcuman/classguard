@@ -7,7 +7,7 @@ const part: Part = {
     Name: 'Nomi',
     Cancel: 'Bekor qilish',
     Save: 'Saqlash',
-    Remove: 'Olib tashlash',
+    "Remove": "Olib tashlash",
     Actions: 'Amallar',
     Archive: 'Arxivlash',
     Archived: 'Arxivlangan',
@@ -28,7 +28,7 @@ const part: Part = {
     Computer: 'Kompyuter',
     Computers: 'Kompyuterlar',
     Note: 'Izoh',
-    Summary: 'Umumiy holat',
+    "Summary": "Umumiy ko'rinish",
     Preview: "Oldindan ko'rish",
     'Saving…': 'Saqlanmoqda…',
     'Creating…': 'Yaratilmoqda…',
@@ -146,7 +146,7 @@ const part: Part = {
 
     // Website rules
     'Block listed sites': "Ro'yxatdagi saytlarni bloklash",
-    'Allow only listed sites': "Faqat ro'yxatdagi saytlarga ruxsat berish",
+    "Allow only listed sites": "Faqat ro'yxatdagi saytlarga ruxsat berish",
     'Block distracting sites in a classroom, or allow only the sites of the lesson.':
       "Sinfda chalg'ituvchi saytlarni bloklang yoki faqat dars saytlariga ruxsat bering.",
     'Loading website rules': 'Sayt qoidalari yuklanmoqda',
@@ -264,7 +264,7 @@ const part: Part = {
     // Compliance
     'Current rules': 'Joriy qoidalar',
     'Older rules': 'Eski qoidalar',
-    'Not reported yet': "Hali ma'lumot berilmagan",
+    "Not reported yet": "Hali ma'lumot berilmagan",
     'Not delivered (no signing key)': 'Yetkazilmagan (imzo kaliti yo\'q)',
     'Rules compliance': 'Qoidalarga muvofiqlik',
     'Which computers apply the website rules they should have now.':
@@ -291,7 +291,7 @@ const part: Part = {
     'Add a part of a program name, for example "Roblox" or "Steam".':
       "Dastur nomining bir qismini qo'shing, masalan \"Roblox\" yoki \"Steam\".",
     'Name contains': 'Nomida bor',
-    'Added by': "Qo'shgan",
+    "Added by": "Kim qo'shgan",
     'Remove {name}': '{name} ni olib tashlash',
     'Found on computers': 'Kompyuterlarda topilgan',
     'Loading findings': 'Topilmalar yuklanmoqda',
@@ -310,7 +310,7 @@ const part: Part = {
     'Add to list': "Ro'yxatga qo'shish",
   },
   ru: {
-    Name: 'Название',
+    "Name": "Название",
     Cancel: 'Отмена',
     Save: 'Сохранить',
     Remove: 'Удалить',
@@ -325,7 +325,7 @@ const part: Part = {
     Time: 'Время',
     Settings: 'Настройки',
     Published: 'Опубликовано',
-    Created: 'Создано',
+    "Created": "Создано",
     Assigned: 'Назначено',
     Group: 'Группа',
     Room: 'Кабинет',
@@ -471,7 +471,7 @@ const part: Part = {
     'Confirm assignment': 'Подтвердить назначение',
 
     'Block listed sites': 'Блокировать сайты из списка',
-    'Allow only listed sites': 'Разрешить только сайты из списка',
+    "Allow only listed sites": "Разрешить только сайты из списка",
     'Block distracting sites in a classroom, or allow only the sites of the lesson.':
       'Блокируйте отвлекающие сайты в классе или разрешите только сайты урока.',
     'Loading website rules': 'Загрузка правил для сайтов',
@@ -564,7 +564,7 @@ const part: Part = {
     'No branches yet. Create them on the Structure page.': 'Филиалов пока нет. Создайте их на странице «Структура».',
     'Rule set': 'Набор правил',
     'Rule set of branch {name}': 'Набор правил филиала {name}',
-    'Computer exceptions': 'Исключения для компьютеров',
+    "Computer exceptions": "Исключения для компьютеров",
     "An exception wins over every other level, also during lessons (for example the teacher's computer). Set it on the computer's page.":
       'Исключение важнее всех остальных уровней, в том числе во время уроков (например, компьютер учителя). Задайте его на странице компьютера.',
     'No exceptions.': 'Исключений нет.',
@@ -583,7 +583,7 @@ const part: Part = {
     'Save group rule set': 'Сохранить набор правил группы',
 
     'Current rules': 'Текущие правила',
-    'Older rules': 'Устаревшие правила',
+    "Older rules": "Устаревшие правила",
     'Not reported yet': 'Данных пока нет',
     'Not delivered (no signing key)': 'Не доставлено (нет ключа подписи)',
     'Rules compliance': 'Соответствие правилам',
@@ -613,7 +613,7 @@ const part: Part = {
     'Add a part of a program name, for example "Roblox" or "Steam".':
       'Добавьте часть названия программы, например «Roblox» или «Steam».',
     'Name contains': 'Название содержит',
-    'Added by': 'Добавил',
+    "Added by": "Кто добавил",
     'Remove {name}': 'Удалить {name}',
     'Found on computers': 'Найдено на компьютерах',
     'Loading findings': 'Загрузка находок',

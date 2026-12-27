@@ -81,6 +81,8 @@ const part: Part = {
     'Use dark theme': "Qorong'i mavzuga o'tish",
     'Light theme': "Yorug' mavzu",
     'Dark theme': "Qorong'i mavzu",
+    'action|Open': 'Ochish',
+    'time|End': 'Tugashi',
   },
   ru: {
     Pending: 'Ожидает',
@@ -148,6 +150,8 @@ const part: Part = {
     'Use dark theme': 'Тёмная тема',
     'Light theme': 'Светлая тема',
     'Dark theme': 'Тёмная тема',
+    'action|Open': 'Открыть',
+    'time|End': 'Окончание',
   },
 };
 

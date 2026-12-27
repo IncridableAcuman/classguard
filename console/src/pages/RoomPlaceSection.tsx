@@ -9,6 +9,7 @@ import { Card, CardHeader } from '../components/ui/card';
 import { Field } from '../components/ui/field';
 import { NativeSelect } from '../components/ui/native-select';
 import { placeLabel } from './BuildingsPanel';
+import { t } from '../i18n';
 
 /**
  * Where a room is (map section 3): a building and floor of its own branch, both optional (D-189), and its department
@@ -47,11 +48,11 @@ export function RoomPlaceSection({ room, branch, departments, manage, onChange }
           await api.changeDepartmentRooms(room.departmentId, { remove: [room.id] });
         }
       }
-      toast('success', `Place of ${room.name} saved.`);
+      toast('success', t('Place of {name} saved.', { name: room.name }));
       onChange();
     } catch (failure) {
       if (failure instanceof ApiError && failure.code === 'old_revision') {
-        setProblem('Someone else changed this room in the meantime. The page shows the new state; choose again.');
+        setProblem(t('Someone else changed this room in the meantime. The page shows the new state; choose again.'));
         onChange();
       } else {
         setProblem(describeError(failure));
@@ -64,49 +65,49 @@ export function RoomPlaceSection({ room, branch, departments, manage, onChange }
   return (
     <Card as="section" className="mt-5" aria-labelledby="room-place-title">
       <CardHeader>
-        <h2 id="room-place-title">Place and department</h2>
+        <h2 id="room-place-title">{t('Place and department')}</h2>
       </CardHeader>
       {!manage ? (
         <dl className="grid grid-cols-[auto_1fr] gap-x-6 gap-y-1 text-sm">
-          <dt className="text-muted-foreground">Building · floor</dt>
+          <dt className="text-muted-foreground">{t('Building · floor')}</dt>
           <dd>{branch ? placeLabel(branch, room.buildingId, room.floorId) : '—'}</dd>
-          <dt className="text-muted-foreground">Department</dt>
+          <dt className="text-muted-foreground">{t('Department')}</dt>
           <dd>{departmentName ?? '—'}</dd>
         </dl>
       ) : (
         <>
           <div className="grid gap-x-4 sm:grid-cols-3">
             <Field>
-              <span>Building</span>
+              <span>{t('Building')}</span>
               <NativeSelect value={building} disabled={busy || buildings.length === 0}
                 onChange={(e) => { setBuilding(e.target.value); setFloor(''); }}>
-                <option value="">{buildings.length === 0 ? 'No buildings in this branch' : 'Directly in the branch'}</option>
+                <option value="">{buildings.length === 0 ? t('No buildings in this branch') : t('Directly in the branch')}</option>
                 {buildings.map((b) => <option key={b.id} value={b.id}>{b.name}</option>)}
               </NativeSelect>
             </Field>
             <Field>
-              <span>Floor</span>
+              <span>{t('Floor')}</span>
               <NativeSelect value={floor} disabled={busy || !building || floors.length === 0}
                 onChange={(e) => setFloor(e.target.value)}>
-                <option value="">{building ? 'No floor' : 'Choose a building first'}</option>
+                <option value="">{building ? t('No floor') : t('Choose a building first')}</option>
                 {floors.map((f) => <option key={f.id} value={f.id}>{f.name}</option>)}
               </NativeSelect>
             </Field>
             <Field>
-              <span>Department</span>
+              <span>{t('Department')}</span>
               <NativeSelect value={department} disabled={busy} onChange={(e) => setDepartment(e.target.value)}>
-                <option value="">No department</option>
+                <option value="">{t('No department')}</option>
                 {departments.map((d) => <option key={d.id} value={d.id}>{d.name}</option>)}
               </NativeSelect>
             </Field>
           </div>
           <p className="text-sm text-muted-foreground">
-            The place and the department are for order and filters; the website rules of the room stay the same.
+            {t('The place and the department are for order and filters; the website rules of the room stay the same.')}
           </p>
           {problem && <FormError>{problem}</FormError>}
           <div className="mt-3 flex justify-end">
             <Button onClick={save} disabled={busy || (!placeChanged && !departmentChanged)}>
-              {busy ? 'Saving…' : 'Save place'}
+              {busy ? t('Saving…') : t('Save place')}
             </Button>
           </div>
         </>

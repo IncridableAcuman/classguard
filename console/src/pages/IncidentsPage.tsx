@@ -5,7 +5,7 @@ import { incidentsApi, type IncidentSeverity, type IncidentState } from '../api/
 import { useLoad } from '../components/useLoad';
 import { EmptyState, ErrorState, Loading } from '../components/States';
 import { dateTime } from '../format';
-import { L, t } from '../i18n';
+import { L, t, tc } from '../i18n';
 import { FormError } from '../components/ui/alert';
 import { Badge } from '../components/ui/badge';
 import { Button } from '../components/ui/button';
@@ -198,7 +198,7 @@ function OpenIncidentForm({ sourceEventId, initialTitle, onCancel }: {
         </Field>
         {error && <FormError>{error}</FormError>}
         <div className="flex gap-2">
-          <Button type="submit" disabled={busy}>{t('Open')}</Button>
+          <Button type="submit" disabled={busy}>{tc('action', 'Open')}</Button>
           <Button type="button" variant="outline" onClick={onCancel}>{t('Cancel')}</Button>
         </div>
       </form>

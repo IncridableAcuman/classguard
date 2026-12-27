@@ -15,6 +15,7 @@ import { Field } from '../components/ui/field';
 import { Input } from '../components/ui/input';
 import { PageHeader } from '../components/ui/page-header';
 import { Table, TableBody, TableCell, TableHead, TableHeader, TableRow } from '../components/ui/table';
+import { t } from '../i18n';
 
 /** Static groups (FR-DEV-007, GET/POST /api/v1/groups). */
 export function GroupsPage() {
@@ -35,14 +36,14 @@ export function GroupsPage() {
     setBusy(true);
     try {
       const group = await api.createGroup(name);
-      toast('success', `Group ${group.name} created.`);
+      toast('success', t('Group {name} created.', { name: group.name }));
       setName('');
       setCursors([undefined]);
       groups.reload();
     } catch (failure) {
       setProblem(
         failure instanceof ApiError && failure.code === 'already_exists'
-          ? 'A group with this name already exists (capital letters do not matter).'
+          ? t('A group with this name already exists (capital letters do not matter).')
           : describeError(failure),
       );
     } finally {
@@ -54,15 +55,15 @@ export function GroupsPage() {
     <section aria-labelledby="groups-title">
       <PageHeader>
         <div>
-          <h1 id="groups-title">Groups</h1>
-          <p className="text-muted-foreground">Static groups collect devices, for example per classroom or department.</p>
+          <h1 id="groups-title">{t('Groups')}</h1>
+          <p className="text-muted-foreground">{t('Static groups collect devices, for example per classroom or department.')}</p>
         </div>
       </PageHeader>
 
       {can('group.manage') && (
-        <Card as="form" className="mb-5 flex flex-wrap items-end gap-3 [&>label]:mb-0" onSubmit={onCreate} noValidate aria-label="Create group">
+        <Card as="form" className="mb-5 flex flex-wrap items-end gap-3 [&>label]:mb-0" onSubmit={onCreate} noValidate aria-label={t('Create group')}>
           <Field className="min-w-56 flex-1">
-            <span>New group name</span>
+            <span>{t('New group name')}</span>
             <Input
               name="name"
               maxLength={100}
@@ -73,7 +74,7 @@ export function GroupsPage() {
             />
           </Field>
           <Button type="submit" disabled={busy}>
-            {busy ? 'Creating…' : 'Create group'}
+            {busy ? t('Creating…') : t('Create group')}
           </Button>
           {problem && (
             <FormError className="basis-full" id="group-problem">
@@ -84,21 +85,21 @@ export function GroupsPage() {
       )}
 
       {groups.loading && !groups.data ? (
-        <Loading label="Loading groups" />
+        <Loading label={t('Loading groups')} />
       ) : groups.error ? (
         <ErrorState message={describeError(groups.error)} onRetry={groups.reload} />
       ) : groups.data && groups.data.items.length === 0 ? (
-        <EmptyState title="No groups yet">
-          {can('group.manage') ? 'Create the first group above.' : 'An administrator can create groups.'}
+        <EmptyState title={t('No groups yet')}>
+          {can('group.manage') ? t('Create the first group above.') : t('An administrator can create groups.')}
         </EmptyState>
       ) : groups.data ? (
         <>
           <Table>
             <TableHeader>
               <TableRow>
-                <TableHead scope="col">Name</TableHead>
-                <TableHead scope="col">Devices</TableHead>
-                <TableHead scope="col">Policies</TableHead>
+                <TableHead scope="col">{t('Name')}</TableHead>
+                <TableHead scope="col">{t('Devices')}</TableHead>
+                <TableHead scope="col">{t('Policies')}</TableHead>
               </TableRow>
             </TableHeader>
             <TableBody>
@@ -106,7 +107,7 @@ export function GroupsPage() {
                 <TableRow key={g.id}>
                   <TableCell><Link to={`/groups/${g.id}`}>{g.name}</Link></TableCell>
                   <TableCell>{g.deviceCount}</TableCell>
-                  <TableCell className="text-muted-foreground">{g.policies.length === 0 ? 'None' : g.policies.join(', ')}</TableCell>
+                  <TableCell className="text-muted-foreground">{g.policies.length === 0 ? t('None') : g.policies.join(', ')}</TableCell>
                 </TableRow>
               ))}
             </TableBody>

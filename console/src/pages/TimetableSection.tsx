@@ -14,8 +14,9 @@ import { Input } from '../components/ui/input';
 import { NativeSelect } from '../components/ui/native-select';
 import { PageActions } from '../components/ui/page-header';
 import { Table, TableBody, TableCell, TableHead, TableHeader, TableRow } from '../components/ui/table';
+import { L, t, tc } from '../i18n';
 
-export const WEEKDAYS = ['', 'Monday', 'Tuesday', 'Wednesday', 'Thursday', 'Friday', 'Saturday', 'Sunday'];
+export const WEEKDAYS = ['', L('Monday'), L('Tuesday'), L('Wednesday'), L('Thursday'), L('Friday'), L('Saturday'), L('Sunday')];
 
 /** Adds minutes to HH:MM, at most 23:59. */
 function later(time: string, minutes: number): string {
@@ -31,14 +32,18 @@ export function lessonProblem(failure: unknown, lessons: NewLesson[]): string | 
   if (!m) return null;
   const n = Number(m[1]);
   const lesson = lessons[n - 1];
-  const name = lesson ? `Lesson ${n} (${WEEKDAYS[lesson.weekday] ?? '?'} ${lesson.start}–${lesson.end})` : `Lesson ${n}`;
-  if (failure.code === 'state_conflict') return `${name}: publish a version of its rule set first.`;
+  const name = lesson
+    ? t('Lesson {n} ({day} {start}–{end})', {
+      n, day: WEEKDAYS[lesson.weekday] ? t(WEEKDAYS[lesson.weekday]!) : '?', start: lesson.start, end: lesson.end,
+    })
+    : t('Lesson {n}', { n });
+  if (failure.code === 'state_conflict') return t('{name}: publish a version of its rule set first.', { name });
   switch (m[2]) {
-    case undefined: return `${name} overlaps another lesson on the same day.`;
-    case 'end': return `${name}: the end must be after the start, on the same day.`;
-    case 'start': return `${name}: the start is not a time.`;
-    case 'weekday': return `${name}: choose a weekday.`;
-    case 'ruleSetId': return `${name}: choose a published rule set that is not archived.`;
+    case undefined: return t('{name} overlaps another lesson on the same day.', { name });
+    case 'end': return t('{name}: the end must be after the start, on the same day.', { name });
+    case 'start': return t('{name}: the start is not a time.', { name });
+    case 'weekday': return t('{name}: choose a weekday.', { name });
+    case 'ruleSetId': return t('{name}: choose a published rule set that is not archived.', { name });
     default: return null;
   }
 }
@@ -50,48 +55,52 @@ export function lessonProblem(failure: unknown, lessons: NewLesson[]): string | 
 export function TimetableSection({ roomId, manage }: { roomId: string; manage: boolean }) {
   const timetable = useLoad((signal) => api.timetable(roomId, signal), [roomId]);
   const [editing, setEditing] = useState(false);
-  const t = timetable.data;
+  const data = timetable.data;
 
   return (
     <Card as="section" className="mt-5" aria-labelledby="timetable-title">
       <CardHeader>
-        <h2 id="timetable-title">Lesson timetable</h2>
-        {manage && t && (
-          <Button variant="outline" onClick={() => setEditing(true)}>Edit timetable…</Button>
+        <h2 id="timetable-title">{t('Lesson timetable')}</h2>
+        {manage && data && (
+          <Button variant="outline" onClick={() => setEditing(true)}>{t('Edit timetable…')}</Button>
         )}
       </CardHeader>
-      {timetable.loading && !t ? (
-        <Loading label="Loading timetable" />
+      {timetable.loading && !data ? (
+        <Loading label={t('Loading timetable')} />
       ) : timetable.error ? (
         <ErrorState message={describeError(timetable.error)} onRetry={timetable.reload} />
-      ) : t ? (
+      ) : data ? (
         <>
           <p data-testid="timetable-now">
-            <strong>Now:</strong>{' '}
-            {t.now.ruleSet ? <Link to={`/site-rules/${t.now.ruleSet.id}`}>{t.now.ruleSet.name}</Link> : 'no website rules'}
-            {t.now.lesson ? ' (lesson)' : ' (outside lessons)'}
-            {t.now.until ? ` until ${t.now.until}` : ''}
+            <strong>{t('Now:')}</strong>{' '}
+            {data.now.ruleSet
+              ? <Link to={`/site-rules/${data.now.ruleSet.id}`}>{data.now.ruleSet.name}</Link>
+              : t('no website rules')}
+            {' '}{data.now.lesson ? t('(lesson)') : t('(outside lessons)')}
+            {data.now.until ? ` ${t('until {time}', { time: data.now.until })}` : ''}
           </p>
           <p className="text-muted-foreground" data-testid="room-site-rules">
-            Website rules outside lessons:{' '}
-            {t.outsideLessons ? <Link to={`/site-rules/${t.outsideLessons.id}`}>{t.outsideLessons.name}</Link> : 'none'}
-            {' · '}Time zone {t.timeZone}
+            {t('Website rules outside lessons:')}{' '}
+            {data.outsideLessons
+              ? <Link to={`/site-rules/${data.outsideLessons.id}`}>{data.outsideLessons.name}</Link>
+              : t('none')}
+            {' · '}{t('Time zone {zone}', { zone: data.timeZone })}
           </p>
-          {t.lessons.length === 0 ? (
-            <p className="text-muted-foreground">No lessons. Add lessons to apply other website rules during them.</p>
+          {data.lessons.length === 0 ? (
+            <p className="text-muted-foreground">{t('No lessons. Add lessons to apply other website rules during them.')}</p>
           ) : (
             <Table>
               <TableHeader>
                 <TableRow>
-                  <TableHead scope="col">Day</TableHead>
-                  <TableHead scope="col">Time</TableHead>
-                  <TableHead scope="col">Website rules</TableHead>
+                  <TableHead scope="col">{t('Day')}</TableHead>
+                  <TableHead scope="col">{t('Time')}</TableHead>
+                  <TableHead scope="col">{t('Website rules')}</TableHead>
                 </TableRow>
               </TableHeader>
               <TableBody>
-                {t.lessons.map((l) => (
-                  <TableRow key={l.id} aria-current={t.now.lesson === l.id ? 'true' : undefined}>
-                    <TableCell>{WEEKDAYS[l.weekday]}</TableCell>
+                {data.lessons.map((l) => (
+                  <TableRow key={l.id} aria-current={data.now.lesson === l.id ? 'true' : undefined}>
+                    <TableCell>{t(WEEKDAYS[l.weekday] ?? '')}</TableCell>
                     <TableCell>{l.start}–{l.end}</TableCell>
                     <TableCell><Link to={`/site-rules/${l.ruleSet.id}`}>{l.ruleSet.name}</Link></TableCell>
                   </TableRow>
@@ -101,8 +110,8 @@ export function TimetableSection({ roomId, manage }: { roomId: string; manage: b
           )}
         </>
       ) : null}
-      {editing && t && (
-        <TimetableDialog timetable={t} onClose={() => setEditing(false)} onDone={timetable.replace} />
+      {editing && data && (
+        <TimetableDialog timetable={data} onClose={() => setEditing(false)} onDone={timetable.replace} />
       )}
     </Card>
   );
@@ -111,7 +120,7 @@ export function TimetableSection({ roomId, manage }: { roomId: string; manage: b
 function TimetableDialog({ timetable, onClose, onDone }: {
   timetable: Timetable;
   onClose: () => void;
-  onDone: (t: Timetable) => void;
+  onDone: (saved: Timetable) => void;
 }) {
   const toast = useToast();
   const sets = useLoad((signal) => api.siteRules(signal), []);
@@ -144,68 +153,70 @@ function TimetableDialog({ timetable, onClose, onDone }: {
     setError(null);
     const missing = rows.findIndex((r) => !r.ruleSetId);
     if (missing >= 0) {
-      setError(`Lesson ${missing + 1}: choose a rule set.`);
+      setError(t('Lesson {n}: choose a rule set.', { n: missing + 1 }));
       return;
     }
     setBusy(true);
     try {
       const saved = await api.replaceTimetable(timetable.roomId, rows, timetable.revision);
-      toast('success', 'Timetable saved.');
+      toast('success', t('Timetable saved.'));
       onDone(saved);
       onClose();
     } catch (failure) {
       setError(failure instanceof ApiError && failure.code === 'old_revision'
-        ? 'Someone else changed this timetable. Close and open it again to see their change.'
+        ? t('Someone else changed this timetable. Close and open it again to see their change.')
         : lessonProblem(failure, rows) ?? describeError(failure));
       setBusy(false);
     }
   }
 
   return (
-    <Dialog title={`Timetable of ${timetable.roomName}`} onClose={onClose} busy={busy}>
-      <p className="text-muted-foreground">Times are in {timetable.timeZone}. Lessons of one day may follow each other but not overlap.</p>
+    <Dialog title={t('Timetable of {name}', { name: timetable.roomName })} onClose={onClose} busy={busy}>
+      <p className="text-muted-foreground">
+        {t('Times are in {zone}. Lessons of one day may follow each other but not overlap.', { zone: timetable.timeZone })}
+      </p>
       {sets.loading && !sets.data ? (
-        <Loading label="Loading rule sets" />
+        <Loading label={t('Loading rule sets')} />
       ) : published.length === 0 ? (
-        <p>Publish a website rule set first; a lesson applies one.</p>
+        <p>{t('Publish a website rule set first; a lesson applies one.')}</p>
       ) : (
         <Table wrapClassName="shadow-none">
           <TableHeader>
             <TableRow>
-              <TableHead scope="col">Day</TableHead>
-              <TableHead scope="col">Start</TableHead>
-              <TableHead scope="col">End</TableHead>
-              <TableHead scope="col">Website rules</TableHead>
-              <TableHead scope="col"><span className="sr-only">Remove</span></TableHead>
+              <TableHead scope="col">{t('Day')}</TableHead>
+              <TableHead scope="col">{t('Start')}</TableHead>
+              <TableHead scope="col">{tc('time', 'End')}</TableHead>
+              <TableHead scope="col">{t('Website rules')}</TableHead>
+              <TableHead scope="col"><span className="sr-only">{t('Remove')}</span></TableHead>
             </TableRow>
           </TableHeader>
           <TableBody>
             {rows.map((r, i) => (
               <TableRow key={i}>
                 <TableCell>
-                  <NativeSelect aria-label={`Day of lesson ${i + 1}`} value={r.weekday}
+                  <NativeSelect aria-label={t('Day of lesson {n}', { n: i + 1 })} value={r.weekday}
                     onChange={(e) => change(i, { weekday: Number(e.target.value) })}>
-                    {[1, 2, 3, 4, 5, 6, 7].map((d) => <option key={d} value={d}>{WEEKDAYS[d]}</option>)}
+                    {[1, 2, 3, 4, 5, 6, 7].map((d) => <option key={d} value={d}>{t(WEEKDAYS[d] ?? '')}</option>)}
                   </NativeSelect>
                 </TableCell>
                 <TableCell>
-                  <Input type="time" aria-label={`Start of lesson ${i + 1}`} value={r.start} required
+                  <Input type="time" aria-label={t('Start of lesson {n}', { n: i + 1 })} value={r.start} required
                     onChange={(e) => change(i, { start: e.target.value })} />
                 </TableCell>
                 <TableCell>
-                  <Input type="time" aria-label={`End of lesson ${i + 1}`} value={r.end} required
+                  <Input type="time" aria-label={t('End of lesson {n}', { n: i + 1 })} value={r.end} required
                     onChange={(e) => change(i, { end: e.target.value })} />
                 </TableCell>
                 <TableCell>
-                  <NativeSelect aria-label={`Rule set of lesson ${i + 1}`} value={r.ruleSetId}
+                  <NativeSelect aria-label={t('Rule set of lesson {n}', { n: i + 1 })} value={r.ruleSetId}
                     onChange={(e) => change(i, { ruleSetId: e.target.value })}>
-                    <option value="">Choose…</option>
+                    <option value="">{t('Choose…')}</option>
                     {published.map((s) => <option key={s.id} value={s.id}>{s.name}</option>)}
                   </NativeSelect>
                 </TableCell>
                 <TableCell>
-                  <Button variant="outline" aria-label={`Remove lesson ${i + 1}`}
-                    onClick={() => setRows(rows.filter((_, j) => j !== i))}>Remove</Button>
+                  <Button variant="outline" aria-label={t('Remove lesson {n}', { n: i + 1 })}
+                    onClick={() => setRows(rows.filter((_, j) => j !== i))}>{t('Remove')}</Button>
                 </TableCell>
               </TableRow>
             ))}
@@ -213,15 +224,15 @@ function TimetableDialog({ timetable, onClose, onDone }: {
         </Table>
       )}
       <PageActions>
-        <Button variant="outline" onClick={add} disabled={busy || published.length === 0}>Add lesson</Button>
+        <Button variant="outline" onClick={add} disabled={busy || published.length === 0}>{t('Add lesson')}</Button>
         <Button variant="outline" onClick={copyMonday}
-          disabled={busy || !rows.some((r) => r.weekday === 1)}>Copy Monday to Tuesday–Friday</Button>
+          disabled={busy || !rows.some((r) => r.weekday === 1)}>{t('Copy Monday to Tuesday–Friday')}</Button>
       </PageActions>
       {error && <FormError>{error}</FormError>}
       <div className="mt-6 flex flex-wrap justify-end gap-2">
-        <Button variant="outline" onClick={onClose} disabled={busy} data-autofocus>Cancel</Button>
+        <Button variant="outline" onClick={onClose} disabled={busy} data-autofocus>{t('Cancel')}</Button>
         <Button onClick={onSave} disabled={busy}>
-          {busy ? 'Saving…' : 'Save timetable'}
+          {busy ? t('Saving…') : t('Save timetable')}
         </Button>
       </div>
     </Dialog>

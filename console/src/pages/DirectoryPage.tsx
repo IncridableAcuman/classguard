@@ -13,6 +13,7 @@ import { Input } from '../components/ui/input';
 import { NativeSelect } from '../components/ui/native-select';
 import { PageHeader } from '../components/ui/page-header';
 import { Table, TableBody, TableCell, TableHead, TableHeader, TableRow } from '../components/ui/table';
+import { t } from '../i18n';
 
 /**
  * Employee directory (map 4.12, register §1.35): the active people of the organization with their work details, for
@@ -53,8 +54,8 @@ export function DirectoryPage() {
     <section aria-labelledby="directory-title">
       <PageHeader>
         <div>
-          <h1 id="directory-title">Employee directory</h1>
-          <p className="text-muted-foreground">The people of your organization, their department and where they work.</p>
+          <h1 id="directory-title">{t('Employee directory')}</h1>
+          <p className="text-muted-foreground">{t('The people of your organization, their department and where they work.')}</p>
         </div>
       </PageHeader>
 
@@ -64,8 +65,8 @@ export function DirectoryPage() {
           <Input
             type="search"
             className="w-72 pl-9"
-            placeholder="Search by name, e-mail or job title"
-            aria-label="Search people by name, e-mail or job title"
+            placeholder={t('Search by name, e-mail or job title')}
+            aria-label={t('Search people by name, e-mail or job title')}
             maxLength={100}
             value={text}
             onChange={(e) => setText(e.target.value)}
@@ -73,12 +74,12 @@ export function DirectoryPage() {
         </span>
         {(departments.data ?? []).length > 0 && (
           <NativeSelect
-            aria-label="Department"
+            aria-label={t('Department')}
             wrapClassName="w-52"
             value={filter.department ?? ''}
             onChange={(e) => choose({ department: e.target.value || undefined })}
           >
-            <option value="">All departments</option>
+            <option value="">{t('All departments')}</option>
             {departments.data!.map((d) => (
               <option key={d.id} value={d.id}>
                 {d.name}
@@ -88,12 +89,12 @@ export function DirectoryPage() {
         )}
         {(branches.data ?? []).length > 0 && (
           <NativeSelect
-            aria-label="Branch"
+            aria-label={t('Branch')}
             wrapClassName="w-52"
             value={filter.branch ?? ''}
             onChange={(e) => choose({ branch: e.target.value || undefined })}
           >
-            <option value="">All branches</option>
+            <option value="">{t('All branches')}</option>
             {branches.data!.map((b) => (
               <option key={b.id} value={b.id}>
                 {b.name}
@@ -104,25 +105,25 @@ export function DirectoryPage() {
       </div>
 
       {people.loading && !people.data ? (
-        <Loading label="Loading the directory" />
+        <Loading label={t('Loading the directory')} />
       ) : people.error ? (
         <ErrorState message={describeError(people.error)} onRetry={people.reload} />
       ) : items.length === 0 ? (
         filtered ? (
-          <EmptyState title="Nobody matches">Change the search text or the filters.</EmptyState>
+          <EmptyState title={t('Nobody matches')}>{t('Change the search text or the filters.')}</EmptyState>
         ) : (
-          <EmptyState title="Nobody here yet">Active people of your organization appear here.</EmptyState>
+          <EmptyState title={t('Nobody here yet')}>{t('Active people of your organization appear here.')}</EmptyState>
         )
       ) : (
         <>
           <Table aria-busy={people.loading}>
             <TableHeader>
               <TableRow>
-                <TableHead scope="col">Person</TableHead>
-                <TableHead scope="col">Phone</TableHead>
-                <TableHead scope="col">Role</TableHead>
-                <TableHead scope="col">Department</TableHead>
-                <TableHead scope="col">Branch / room</TableHead>
+                <TableHead scope="col">{t('Person')}</TableHead>
+                <TableHead scope="col">{t('Phone')}</TableHead>
+                <TableHead scope="col">{t('Role')}</TableHead>
+                <TableHead scope="col">{t('Department')}</TableHead>
+                <TableHead scope="col">{t('Branch / room')}</TableHead>
               </TableRow>
             </TableHeader>
             <TableBody>
@@ -134,7 +135,7 @@ export function DirectoryPage() {
                       <span className="min-w-0">
                         <span className="block font-medium">
                           {p.name}
-                          {p.id === me?.user.id && <span className="ml-1.5 text-xs font-normal text-muted-foreground">(you)</span>}
+                          {p.id === me?.user.id && <span className="ml-1.5 text-xs font-normal text-muted-foreground">{t('(you)')}</span>}
                         </span>
                         {p.jobTitle && <span className="block text-sm text-muted-foreground">{p.jobTitle}</span>}
                         <a className="flex items-center gap-1 truncate text-xs text-muted-foreground hover:underline" href={`mailto:${p.email}`}>

@@ -21,6 +21,7 @@ import { Field } from '../components/ui/field';
 import { Input } from '../components/ui/input';
 import { Breadcrumb, PageActions, PageHeader } from '../components/ui/page-header';
 import { Table, TableBody, TableCell, TableHead, TableHeader, TableRow } from '../components/ui/table';
+import { t } from '../i18n';
 
 /** The server has no route for one group: it is found in the group list (GET /api/v1/groups), page by page. */
 async function findGroup(id: string, signal: AbortSignal): Promise<Group | null> {
@@ -33,6 +34,17 @@ async function findGroup(id: string, signal: AbortSignal): Promise<Group | null>
     cursor = page.nextCursor;
   }
   return null;
+}
+
+/** "1 device" or "3 devices". */
+function deviceCount(count: number): string {
+  return count === 1 ? t('{count} device', { count }) : t('{count} devices', { count });
+}
+
+/** A translated sentence with `value` shown in bold where `mark` stands. */
+function split(text: string, mark: string, value: string) {
+  const [before, after = ''] = text.split(mark);
+  return <>{before}<strong>{value}</strong>{after}</>;
 }
 
 type Open = null | 'rename' | 'delete' | 'add' | { remove: Device[] };
@@ -55,11 +67,11 @@ export function GroupDetailsPage() {
     setSelected(new Set());
   }
 
-  if (group.loading && !group.data) return <Loading label="Loading group" />;
+  if (group.loading && !group.data) return <Loading label={t('Loading group')} />;
   if (group.error) return <ErrorState message={describeError(group.error)} onRetry={group.reload} />;
   const g = group.data;
   if (!g) {
-    return <ErrorState title="Group not found" message="This group does not exist or was deleted." />;
+    return <ErrorState title={t('Group not found')} message={t('This group does not exist or was deleted.')} />;
   }
 
   const items = members.data?.items ?? [];
@@ -67,20 +79,24 @@ export function GroupDetailsPage() {
   return (
     <section aria-labelledby="group-title">
       <Breadcrumb>
-        <Link to="/groups">Groups</Link> / {g.name}
+        <Link to="/groups">{t('Groups')}</Link> / {g.name}
       </Breadcrumb>
       <PageHeader>
         <div>
           <h1 id="group-title">{g.name}</h1>
           <p className="text-muted-foreground">
-            {g.deviceCount} {g.deviceCount === 1 ? 'device' : 'devices'} ·{' '}
-            {g.policies.length === 0 ? 'no policy assigned' : `${g.policies.length} ${g.policies.length === 1 ? 'policy' : 'policies'} assigned`}
+            {deviceCount(g.deviceCount)} ·{' '}
+            {g.policies.length === 0
+              ? t('no policy assigned')
+              : g.policies.length === 1
+                ? t('{count} policy assigned', { count: 1 })
+                : t('{count} policies assigned', { count: g.policies.length })}
           </p>
         </div>
         {manage && (
           <PageActions>
-            <Button variant="outline" onClick={() => setOpen('rename')}>Rename…</Button>
-            <Button variant="destructive" onClick={() => setOpen('delete')}>Delete…</Button>
+            <Button variant="outline" onClick={() => setOpen('rename')}>{t('Rename…')}</Button>
+            <Button variant="destructive" onClick={() => setOpen('delete')}>{t('Delete…')}</Button>
           </PageActions>
         )}
       </PageHeader>
@@ -89,7 +105,7 @@ export function GroupDetailsPage() {
 
       <Card as="section" className="mt-5" aria-labelledby="members-title">
         <CardHeader>
-          <h2 id="members-title">Members</h2>
+          <h2 id="members-title">{t('Members')}</h2>
           {manage && (
             <PageActions>
               {selected.size > 0 && (
@@ -97,33 +113,33 @@ export function GroupDetailsPage() {
                  
                  
                   onClick={() => setOpen({ remove: items.filter((d) => selected.has(d.id)) })}>
-                  Remove {selected.size} selected…
+                  {t('Remove {count} selected…', { count: selected.size })}
                 </Button>
               )}
               <Button onClick={() => setOpen('add')}>
-                Add devices…
+                {t('Add devices…')}
               </Button>
             </PageActions>
           )}
         </CardHeader>
         {members.loading && !members.data ? (
-          <Loading label="Loading members" />
+          <Loading label={t('Loading members')} />
         ) : members.error ? (
           <ErrorState message={describeError(members.error)} onRetry={members.reload} />
         ) : items.length === 0 ? (
-          <EmptyState title="No devices in this group">
-            {manage ? 'Use “Add devices” to add enrolled devices.' : null}
+          <EmptyState title={t('No devices in this group')}>
+            {manage ? t('Use “Add devices” to add enrolled devices.') : null}
           </EmptyState>
         ) : (
           <>
             <Table>
               <TableHeader>
                 <TableRow>
-                  {manage && <TableHead scope="col"><span className="sr-only">Select</span></TableHead>}
-                  <TableHead scope="col">Name</TableHead>
-                  <TableHead scope="col">State</TableHead>
-                  <TableHead scope="col">Connection</TableHead>
-                  <TableHead scope="col">Operating system</TableHead>
+                  {manage && <TableHead scope="col"><span className="sr-only">{t('Select')}</span></TableHead>}
+                  <TableHead scope="col">{t('Name')}</TableHead>
+                  <TableHead scope="col">{t('State')}</TableHead>
+                  <TableHead scope="col">{t('Connection')}</TableHead>
+                  <TableHead scope="col">{t('Operating system')}</TableHead>
                 </TableRow>
               </TableHeader>
               <TableBody>
@@ -133,7 +149,7 @@ export function GroupDetailsPage() {
                       <TableCell>
                         <Checkbox
                           type="checkbox"
-                          aria-label={`Select ${d.name}`}
+                          aria-label={t('Select {name}', { name: d.name })}
                           checked={selected.has(d.id)}
                           onChange={(e) => {
                             const next = new Set(selected);
@@ -187,14 +203,14 @@ function RenameDialog({ group, onClose, onDone }: { group: Group; onClose: () =>
     setBusy(true);
     try {
       await api.renameGroup(group.id, name, group.revision);
-      toast('success', `Group renamed to ${name}.`);
+      toast('success', t('Group renamed to {name}.', { name }));
       onDone();
       onClose();
     } catch (failure) {
       if (failure instanceof ApiError && failure.code === 'old_revision') onDone();
       setProblem(
         failure instanceof ApiError && failure.code === 'already_exists'
-          ? 'Another group already has this name.'
+          ? t('Another group already has this name.')
           : describeError(failure),
       );
     } finally {
@@ -203,16 +219,16 @@ function RenameDialog({ group, onClose, onDone }: { group: Group; onClose: () =>
   }
 
   return (
-    <Dialog title="Rename group" onClose={onClose} busy={busy}>
+    <Dialog title={t('Rename group')} onClose={onClose} busy={busy}>
       <form onSubmit={onSubmit} noValidate>
         <Field>
-          <span>Name</span>
+          <span>{t('Name')}</span>
           <Input value={name} maxLength={100} onChange={(e) => setName(e.target.value)} aria-invalid={!!problem} />
         </Field>
         {problem && <FormError>{problem}</FormError>}
         <div className="mt-6 flex flex-wrap justify-end gap-2">
-          <Button variant="outline" onClick={onClose} disabled={busy}>Cancel</Button>
-          <Button type="submit" disabled={busy}>{busy ? 'Saving…' : 'Save'}</Button>
+          <Button variant="outline" onClick={onClose} disabled={busy}>{t('Cancel')}</Button>
+          <Button type="submit" disabled={busy}>{busy ? t('Saving…') : t('Save')}</Button>
         </div>
       </form>
     </Dialog>
@@ -234,12 +250,12 @@ function AssignedPolicies({ group }: { group: Group }) {
   const byName = new Map((list.data ?? []).map((p) => [p.name, p]));
   return (
     <Card as="section" className="mt-5" aria-labelledby="group-policies-title">
-      <h2 id="group-policies-title">Assigned policies</h2>
+      <h2 id="group-policies-title">{t('Assigned policies')}</h2>
       {group.policies.length === 0 ? (
         <p className="text-muted-foreground">
-          No policy is assigned to this group.
+          {t('No policy is assigned to this group.')}
           {can('policy.manage') && (
-            <> Assign one from its page under <Link to="/policies">Policies</Link>.</>
+            <> {t('Assign one from its page under')} <Link to="/policies">{t('Policies')}</Link>.</>
           )}
         </p>
       ) : (
@@ -251,15 +267,14 @@ function AssignedPolicies({ group }: { group: Group }) {
                 <li key={name}>
                   {policy ? <Link to={`/policies/${policy.id}`}>{name}</Link> : <span>{name}</span>}
                   {policy?.currentVersion != null && (
-                    <Badge variant="success">Version {policy.currentVersion}</Badge>
+                    <Badge variant="success">{t('Version {number}', { number: policy.currentVersion })}</Badge>
                   )}
                 </li>
               );
             })}
           </ul>
           <p className="text-muted-foreground text-xs">
-            Assigned means the devices of this group are meant to receive these policies. No device has received or
-            applied them yet: delivery needs the ClassGuard agent.
+            {t('Assigned means the devices of this group are meant to receive these policies. No device has received or applied them yet: delivery needs the ClassGuard agent.')}
           </p>
         </>
       )}
@@ -292,13 +307,13 @@ function DeleteDialog({ group, onClose, onStale }: { group: Group; onClose: () =
     try {
       await api.deleteGroup(group.id, policies.length > 0 && confirmed);
       toast('success', policies.length > 0 && confirmed
-        ? `Group ${group.name} deleted; its policy assignments ended.`
-        : `Group ${group.name} deleted.`);
+        ? t('Group {name} deleted; its policy assignments ended.', { name: group.name })
+        : t('Group {name} deleted.', { name: group.name }));
       navigate('/groups', { replace: true });
     } catch (failure) {
       if (failure instanceof ApiError && failure.code === 'state_conflict' && failure.field === 'confirm') {
         // A policy was assigned after this page loaded: the server refused (409 confirmation missing).
-        setError('A policy was assigned to this group in the meantime. Check the list below and confirm again.');
+        setError(t('A policy was assigned to this group in the meantime. Check the list below and confirm again.'));
         setConfirmed(false);
         onStale();
       } else {
@@ -309,29 +324,34 @@ function DeleteDialog({ group, onClose, onStale }: { group: Group; onClose: () =
   }
 
   return (
-    <Dialog title="Delete group" onClose={onClose} busy={busy}>
+    <Dialog title={t('Delete group')} onClose={onClose} busy={busy}>
       <p>
-        Delete <strong>{group.name}</strong>? Its {group.deviceCount} {group.deviceCount === 1 ? 'membership' : 'memberships'}{' '}
-        are removed. The devices themselves are not changed.
+        {split(group.deviceCount === 1
+          ? t('Delete {name}? Its {count} membership are removed. The devices themselves are not changed.', { count: 1 })
+          : t('Delete {name}? Its {count} memberships are removed. The devices themselves are not changed.', {
+            count: group.deviceCount,
+          }), '{name}', group.name)}
       </p>
       {policies.length > 0 && (
         <Alert variant="warning" role="alert">
           <p>
-            {policies.length === 1 ? 'This policy is' : 'These policies are'} assigned to the group:{' '}
-            <strong>{policies.join(', ')}</strong>. Deleting the group ends {policies.length === 1 ? 'this assignment' : 'these assignments'}.
+            {split(policies.length === 1
+              ? t('This policy is assigned to the group: {names}. Deleting the group ends this assignment.')
+              : t('These policies are assigned to the group: {names}. Deleting the group ends these assignments.'),
+            '{names}', policies.join(', '))}
           </p>
           <label className="flex cursor-pointer items-center gap-2.5 rounded-md px-2 py-1.5 text-sm hover:bg-accent">
             <Checkbox type="checkbox" checked={confirmed} onChange={(e) => setConfirmed(e.target.checked)} />
-            End the policy {policies.length === 1 ? 'assignment' : 'assignments'} with the group
+            {policies.length === 1 ? t('End the policy assignment with the group') : t('End the policy assignments with the group')}
           </label>
         </Alert>
       )}
       {error && <FormError>{error}</FormError>}
       <div className="mt-6 flex flex-wrap justify-end gap-2">
-        <Button variant="outline" onClick={onClose} disabled={busy} data-autofocus>Cancel</Button>
+        <Button variant="outline" onClick={onClose} disabled={busy} data-autofocus>{t('Cancel')}</Button>
         <Button variant="destructive" onClick={onDelete}
           disabled={busy || (policies.length > 0 && !confirmed)}>
-          {busy ? 'Deleting…' : 'Delete group'}
+          {busy ? t('Deleting…') : t('Delete group')}
         </Button>
       </div>
     </Dialog>
@@ -342,9 +362,13 @@ function PreviewText({ preview }: { preview: MemberChange }) {
   return (
     <Alert as="p" role="status">
       {preview.affectedDevices === 0
-        ? 'Nothing would change.'
-        : `${preview.affectedDevices} ${preview.affectedDevices === 1 ? 'device' : 'devices'} would change.`}{' '}
-      Affected policies: {preview.affectedPolicies.length === 0 ? 'none' : preview.affectedPolicies.join(', ')}.
+        ? t('Nothing would change.')
+        : preview.affectedDevices === 1
+          ? t('{count} device would change.', { count: 1 })
+          : t('{count} devices would change.', { count: preview.affectedDevices })}{' '}
+      {t('Affected policies: {names}.', {
+        names: preview.affectedPolicies.length === 0 ? t('none') : preview.affectedPolicies.join(', '),
+      })}
     </Alert>
   );
 }
@@ -375,7 +399,7 @@ function AddDevicesDialog({ group, onClose, onDone }: { group: Group; onClose: (
   async function onPreview() {
     setError(null);
     if (chosen.size === 0) {
-      setError('Choose at least one device.');
+      setError(t('Choose at least one device.'));
       return;
     }
     setBusy(true);
@@ -393,7 +417,9 @@ function AddDevicesDialog({ group, onClose, onDone }: { group: Group; onClose: (
     setError(null);
     try {
       const answer = await api.changeMembers(group.id, { add: [...chosen.keys()] });
-      toast('success', answer.changed ? `${answer.affectedDevices} added to ${group.name}.` : 'Nothing changed.');
+      toast('success', answer.changed
+        ? t('{count} added to {name}.', { count: answer.affectedDevices, name: group.name })
+        : t('Nothing changed.'));
       onDone();
       onClose();
     } catch (failure) {
@@ -405,7 +431,7 @@ function AddDevicesDialog({ group, onClose, onDone }: { group: Group; onClose: (
   }
 
   return (
-    <Dialog title={`Add devices to ${group.name}`} onClose={onClose} busy={busy}>
+    <Dialog title={t('Add devices to {name}', { name: group.name })} onClose={onClose} busy={busy}>
       <form
         className="flex gap-1.5"
         onSubmit={(e) => {
@@ -413,18 +439,18 @@ function AddDevicesDialog({ group, onClose, onDone }: { group: Group; onClose: (
           setQuery(search.trim());
         }}
       >
-        <label className="sr-only" htmlFor="member-search">Search devices</label>
-        <Input id="member-search" type="search" placeholder="Search by name" maxLength={100} value={search}
+        <label className="sr-only" htmlFor="member-search">{t('Search devices')}</label>
+        <Input id="member-search" type="search" placeholder={t('Search by name')} maxLength={100} value={search}
           onChange={(e) => setSearch(e.target.value)} />
-        <Button variant="outline" type="submit">Search</Button>
+        <Button variant="outline" type="submit">{t('Search')}</Button>
       </form>
       <div className="my-3 max-h-64 overflow-auto rounded-lg border p-1.5">
         {candidates.loading ? (
-          <Loading label="Loading devices" />
+          <Loading label={t('Loading devices')} />
         ) : candidates.error ? (
           <FormError>{describeError(candidates.error)}</FormError>
         ) : offered.length === 0 ? (
-          <p className="text-muted-foreground">No pending or active device found. Devices appear after the agent enrolls them.</p>
+          <p className="text-muted-foreground">{t('No pending or active device found. Devices appear after the agent enrolls them.')}</p>
         ) : (
           offered.map((d) => (
             <label key={d.id} className="flex cursor-pointer items-center gap-2.5 rounded-md px-2 py-1.5 text-sm hover:bg-accent">
@@ -437,14 +463,14 @@ function AddDevicesDialog({ group, onClose, onDone }: { group: Group; onClose: (
       {preview && <PreviewText preview={preview} />}
       {error && <FormError>{error}</FormError>}
       <div className="mt-6 flex flex-wrap justify-end gap-2">
-        <Button variant="outline" onClick={onClose} disabled={busy}>Cancel</Button>
+        <Button variant="outline" onClick={onClose} disabled={busy}>{t('Cancel')}</Button>
         {preview ? (
           <Button onClick={onConfirm} disabled={busy || preview.affectedDevices === 0}>
-            {busy ? 'Adding…' : 'Confirm'}
+            {busy ? t('Adding…') : t('Confirm')}
           </Button>
         ) : (
           <Button onClick={onPreview} disabled={busy}>
-            {busy ? 'Checking…' : `Preview (${chosen.size})`}
+            {busy ? t('Checking…') : t('Preview ({count})', { count: chosen.size })}
           </Button>
         )}
       </div>
@@ -475,7 +501,7 @@ function RemoveDialog({
     setError(null);
     try {
       const answer = await api.changeMembers(group.id, { remove: ids });
-      toast('success', `${answer.affectedDevices} removed from ${group.name}.`);
+      toast('success', t('{count} removed from {name}.', { count: answer.affectedDevices, name: group.name }));
       onDone();
       onClose();
     } catch (failure) {
@@ -486,23 +512,22 @@ function RemoveDialog({
 
   const policies = preview.data?.affectedPolicies ?? [];
   return (
-    <Dialog title="Remove from group" onClose={onClose} busy={busy}>
-      <p>Remove these devices from <strong>{group.name}</strong>? The devices themselves are not changed.</p>
+    <Dialog title={t('Remove from group')} onClose={onClose} busy={busy}>
+      <p>{split(t('Remove these devices from {name}? The devices themselves are not changed.'), '{name}', group.name)}</p>
       <ul>{devices.map((d) => <li key={d.id}>{d.name}</li>)}</ul>
-      {preview.loading && <Loading label="Checking the effect" />}
+      {preview.loading && <Loading label={t('Checking the effect')} />}
       {preview.error !== null && <FormError>{describeError(preview.error)}</FormError>}
       {preview.data && <PreviewText preview={preview.data} />}
       {preview.data && policies.length > 0 && preview.data.affectedDevices > 0 && (
         <Alert as="p" variant="warning">
-          After removal, these devices are no longer meant to receive {policies.join(', ')} through this group (they may
-          still get a policy through another group).
+          {t('After removal, these devices are no longer meant to receive {names} through this group (they may still get a policy through another group).', { names: policies.join(', ') })}
         </Alert>
       )}
       {error && <FormError>{error}</FormError>}
       <div className="mt-6 flex flex-wrap justify-end gap-2">
-        <Button variant="outline" onClick={onClose} disabled={busy} data-autofocus>Cancel</Button>
+        <Button variant="outline" onClick={onClose} disabled={busy} data-autofocus>{t('Cancel')}</Button>
         <Button variant="destructive" onClick={onRemove} disabled={busy || !preview.data}>
-          {busy ? 'Removing…' : 'Remove'}
+          {busy ? t('Removing…') : t('Remove')}
         </Button>
       </div>
     </Dialog>

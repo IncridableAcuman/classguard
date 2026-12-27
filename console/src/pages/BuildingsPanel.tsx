@@ -9,6 +9,7 @@ import { FormError } from '../components/ui/alert';
 import { Button } from '../components/ui/button';
 import { Field } from '../components/ui/field';
 import { Input } from '../components/ui/input';
+import { t } from '../i18n';
 
 /** "Main · 2nd floor" for a room, or "—" when it has no building (D-189). */
 export function placeLabel(branch: Branch, buildingId?: string | null, floorId?: string | null): string {
@@ -27,17 +28,17 @@ export function BuildingsPanel({ branch, manage, onChange }: { branch: Branch; m
   const [adding, setAdding] = useState(false);
   if (buildings.length === 0 && !manage) return null;
   return (
-    <div className="mb-4" aria-label={`Buildings of ${branch.name}`} role="group">
+    <div className="mb-4" aria-label={t('Buildings of {name}', { name: branch.name })} role="group">
       <div className="mb-2 flex flex-wrap items-center gap-2">
-        <h3 className="text-sm font-semibold">Buildings and floors</h3>
+        <h3 className="text-sm font-semibold">{t('Buildings and floors')}</h3>
         {manage && (
           <Button size="sm" variant="outline" onClick={() => setAdding(true)}
-            aria-label={`Add building to ${branch.name}`}>Add building…</Button>
+            aria-label={t('Add building to {name}', { name: branch.name })}>{t('Add building…')}</Button>
         )}
       </div>
       {buildings.length === 0 ? (
         <p className="text-sm text-muted-foreground">
-          No buildings. Rooms can stay directly in the branch; add buildings and floors when the branch has several.
+          {t('No buildings. Rooms can stay directly in the branch; add buildings and floors when the branch has several.')}
         </p>
       ) : (
         <ul className="grid gap-2">
@@ -47,9 +48,9 @@ export function BuildingsPanel({ branch, manage, onChange }: { branch: Branch; m
         </ul>
       )}
       {adding && (
-        <NameLevelDialog title={`New building in ${branch.name}`} withLevel={false} onClose={() => setAdding(false)}
-          onDone={onChange} taken="This branch already has a building with this name."
-          save={(name) => api.createBuilding(branch.id, name).then((b) => `Building ${b.name} added.`)} />
+        <NameLevelDialog title={t('New building in {name}', { name: branch.name })} withLevel={false}
+          onClose={() => setAdding(false)} onDone={onChange} taken={t('This branch already has a building with this name.')}
+          save={(name) => api.createBuilding(branch.id, name).then((b) => t('Building {name} added.', { name: b.name }))} />
       )}
     </div>
   );
@@ -65,10 +66,12 @@ function BuildingRow({ building, branch, manage, onChange }: {
   async function removeBuilding() {
     try {
       await api.deleteBuilding(building.id);
-      toast('success', `Building ${building.name} deleted.`);
+      toast('success', t('Building {name} deleted.', { name: building.name }));
     } catch (failure) {
       toast('error', failure instanceof ApiError && failure.code === 'state_conflict'
-        ? `${building.name} still has ${failure.field === 'floors' ? 'floors' : 'rooms'}. Move or delete them first.`
+        ? failure.field === 'floors'
+          ? t('{name} still has floors. Move or delete them first.', { name: building.name })
+          : t('{name} still has rooms. Move or delete them first.', { name: building.name })
         : describeError(failure));
     }
     onChange();
@@ -77,36 +80,39 @@ function BuildingRow({ building, branch, manage, onChange }: {
   async function removeFloor(floor: Floor) {
     try {
       await api.deleteFloor(floor.id);
-      toast('success', `Floor ${floor.name} deleted.`);
+      toast('success', t('Floor {name} deleted.', { name: floor.name }));
     } catch (failure) {
       toast('error', failure instanceof ApiError && failure.code === 'state_conflict'
-        ? `${floor.name} still has rooms. Move them first.` : describeError(failure));
+        ? t('{name} still has rooms. Move them first.', { name: floor.name }) : describeError(failure));
     }
     onChange();
   }
 
   return (
-    <li className="rounded-md border p-3" aria-label={`Building ${building.name}`}>
+    <li className="rounded-md border p-3" aria-label={t('Building {name}', { name: building.name })}>
       <div className="flex flex-wrap items-center gap-2">
         <strong>{building.name}</strong>
         <span className="text-sm text-muted-foreground">
-          {building.floors.length} {building.floors.length === 1 ? 'floor' : 'floors'}, {rooms} {rooms === 1 ? 'room' : 'rooms'}
+          {building.floors.length === 1
+            ? t('{count} floor', { count: 1 })
+            : t('{count} floors', { count: building.floors.length })}
+          , {rooms === 1 ? t('{count} room', { count: 1 }) : t('{count} rooms', { count: rooms })}
         </span>
         {manage && (
           <span className="ml-auto flex flex-wrap gap-2">
             <Button size="sm" variant="outline" onClick={() => setOpen('floor')}
-              aria-label={`Add floor to ${building.name}`}>Add floor…</Button>
+              aria-label={t('Add floor to {name}', { name: building.name })}>{t('Add floor…')}</Button>
             <Button size="sm" variant="outline" onClick={() => setOpen('rename')}
-              aria-label={`Rename building ${building.name}`}>Rename…</Button>
+              aria-label={t('Rename building {name}', { name: building.name })}>{t('Rename…')}</Button>
             <Button size="sm" variant="destructive" onClick={removeBuilding}
               disabled={rooms > 0 || building.floors.length > 0}
-              title={rooms > 0 || building.floors.length > 0 ? 'Only an empty building can be deleted' : undefined}
-              aria-label={`Delete building ${building.name}`}>Delete</Button>
+              title={rooms > 0 || building.floors.length > 0 ? t('Only an empty building can be deleted') : undefined}
+              aria-label={t('Delete building {name}', { name: building.name })}>{t('Delete')}</Button>
           </span>
         )}
       </div>
       {building.floors.length > 0 && (
-        <ul className="mt-2 flex flex-wrap gap-2" aria-label={`Floors of ${building.name}`}>
+        <ul className="mt-2 flex flex-wrap gap-2" aria-label={t('Floors of {name}', { name: building.name })}>
           {building.floors.map((f) => {
             const inFloor = branch.rooms.filter((r) => r.floorId === f.id).length;
             return (
@@ -116,10 +122,10 @@ function BuildingRow({ building, branch, manage, onChange }: {
                 {manage && (
                   <>
                     <button type="button" className="ml-1 underline" onClick={() => setOpen({ floor: f })}
-                      aria-label={`Change floor ${f.name}`}>change</button>
+                      aria-label={t('Change floor {name}', { name: f.name })}>{t('change')}</button>
                     {inFloor === 0 && (
                       <button type="button" className="ml-1 text-destructive underline" onClick={() => removeFloor(f)}
-                        aria-label={`Delete floor ${f.name}`}>delete</button>
+                        aria-label={t('Delete floor {name}', { name: f.name })}>{t('delete')}</button>
                     )}
                   </>
                 )}
@@ -129,19 +135,21 @@ function BuildingRow({ building, branch, manage, onChange }: {
         </ul>
       )}
       {open === 'rename' && (
-        <NameLevelDialog title="Rename building" initialName={building.name} withLevel={false}
-          onClose={() => setOpen(null)} onDone={onChange} taken="Another building of this branch has this name."
-          save={(name) => api.renameBuilding(building.id, name, building.revision).then(() => `Building renamed to ${name}.`)} />
+        <NameLevelDialog title={t('Rename building')} initialName={building.name} withLevel={false}
+          onClose={() => setOpen(null)} onDone={onChange} taken={t('Another building of this branch has this name.')}
+          save={(name) => api.renameBuilding(building.id, name, building.revision)
+            .then(() => t('Building renamed to {name}.', { name }))} />
       )}
       {open === 'floor' && (
-        <NameLevelDialog title={`New floor in ${building.name}`} withLevel initialLevel={nextLevel(building)}
-          onClose={() => setOpen(null)} onDone={onChange} taken="This building already has a floor with this name."
-          save={(name, level) => api.createFloor(building.id, name, level).then((f) => `Floor ${f.name} added.`)} />
+        <NameLevelDialog title={t('New floor in {name}', { name: building.name })} withLevel initialLevel={nextLevel(building)}
+          onClose={() => setOpen(null)} onDone={onChange} taken={t('This building already has a floor with this name.')}
+          save={(name, level) => api.createFloor(building.id, name, level).then((f) => t('Floor {name} added.', { name: f.name }))} />
       )}
       {open !== null && typeof open === 'object' && (
-        <NameLevelDialog title="Change floor" withLevel initialName={open.floor.name} initialLevel={open.floor.level}
-          onClose={() => setOpen(null)} onDone={onChange} taken="Another floor of this building has this name."
-          save={(name, level) => api.changeFloor(open.floor.id, name, level, open.floor.revision).then(() => `Floor ${name} saved.`)} />
+        <NameLevelDialog title={t('Change floor')} withLevel initialName={open.floor.name} initialLevel={open.floor.level}
+          onClose={() => setOpen(null)} onDone={onChange} taken={t('Another floor of this building has this name.')}
+          save={(name, level) => api.changeFloor(open.floor.id, name, level, open.floor.revision)
+            .then(() => t('Floor {name} saved.', { name }))} />
       )}
     </li>
   );
@@ -173,7 +181,7 @@ function NameLevelDialog({ title, initialName = '', withLevel, initialLevel = 0,
     let issue = groupNameProblem(name);
     const number = Number(level);
     if (!issue && withLevel && (!/^-?\d+$/.test(level.trim()) || number < -10 || number > 200)) {
-      issue = 'The level is a whole number from -10 to 200 (0 is the ground floor).';
+      issue = t('The level is a whole number from -10 to 200 (0 is the ground floor).');
     }
     setProblem(issue);
     if (issue) return;
@@ -194,19 +202,19 @@ function NameLevelDialog({ title, initialName = '', withLevel, initialLevel = 0,
     <Dialog title={title} onClose={onClose} busy={busy}>
       <form onSubmit={onSubmit} noValidate>
         <Field>
-          <span>Name</span>
+          <span>{t('Name')}</span>
           <Input value={name} maxLength={100} onChange={(e) => setName(e.target.value)} aria-invalid={!!problem} />
         </Field>
         {withLevel && (
           <Field className="mt-3">
-            <span>Level (0 ground floor, negative below ground)</span>
+            <span>{t('Level (0 ground floor, negative below ground)')}</span>
             <Input inputMode="numeric" value={level} onChange={(e) => setLevel(e.target.value)} />
           </Field>
         )}
         {problem && <FormError>{problem}</FormError>}
         <div className="mt-6 flex flex-wrap justify-end gap-2">
-          <Button variant="outline" onClick={onClose} disabled={busy}>Cancel</Button>
-          <Button type="submit" disabled={busy}>{busy ? 'Saving…' : 'Save'}</Button>
+          <Button variant="outline" onClick={onClose} disabled={busy}>{t('Cancel')}</Button>
+          <Button type="submit" disabled={busy}>{busy ? t('Saving…') : t('Save')}</Button>
         </div>
       </form>
     </Dialog>

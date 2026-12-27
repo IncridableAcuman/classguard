@@ -13,7 +13,7 @@ const part: Part = {
     Pages: 'Sahifalar',
     Previous: 'Oldingi',
     'Page {page}': '{page}-sahifa',
-    Next: 'Keyingi',
+    "Next": "Keyingi",
     Notifications: 'Bildirishnomalar',
     'Dismiss notification': 'Bildirishnomani yopish',
 
@@ -134,7 +134,7 @@ const part: Part = {
     Pages: 'Страницы',
     Previous: 'Назад',
     'Page {page}': 'Страница {page}',
-    Next: 'Далее',
+    "Next": "Далее",
     Notifications: 'Уведомления',
     'Dismiss notification': 'Закрыть уведомление',
 
