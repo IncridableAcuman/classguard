@@ -912,7 +912,10 @@ translations were written without a native-speaker review. Checks: console 36 fi
 - 20.15: `console/src/test/accessibility.ts` runs after every console unit test (setup.ts): each control and link has a
   name, images have alt text, ids are unique, labels and aria references point to real elements, one h1 per page, no
   skipped heading levels. It found the error pages (not found, not permitted, load failed) without a page heading:
-  `<ErrorState page>` now renders the title as h1. Not covered: colour contrast, keyboard order, screen reader runs.
+  `<ErrorState page>` now renders the title as h1. `console/layout/contrast.spec.ts` measures text contrast (1.4.3)
+  on 13 pages in light and dark and checks that Tab marks the focused control (2.4.7); it found the menu section
+  headings (3.5:1) and the warning/info badges (3.3 and 4.2:1) too pale in light, now fixed (in the owner's snapshot
+  15e4d46). Not covered: screen reader runs, keyboard order inside dialogs.
 - 20.14: `console/layout/` plus `playwright.layout.config.ts`. The built console runs in Chromium with answers faked
   in the browser (no server), across 23 pages at 360/768/1280 px in uz/ru/en; it fails when a page scrolls sideways,
   and it also opens and closes the phone menu. It found the dashboard print button, the profile session button and the
