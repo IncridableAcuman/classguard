@@ -17,7 +17,7 @@ States:
 "Not accepted" in a note: built, but not yet accepted by the Product Owner.
 
 Only the sections the Product Owner has given in this repository's sessions are listed so far: 1, 2, 3, 4, 5, 6, 7,
-8, 9, 10, 11, 12, 13, 14, 15, 17, 19 and 20 (added 2026-12-27). The other sections are added as they are given.
+8, 9, 10, 11, 12, 13, 14, 15, 16, 17, 19 and 20 (added 2026-12-27). The other sections are added as they are given.
 
 ## 1. Identity & Authentication
 
@@ -354,6 +354,24 @@ Dashboard page, the console's start page (D-209 to D-212). Built 2026-12-26; che
 | 15.7 | Web filtering reports | 🟢 | Reports page (2026-12-26) |
 | 15.8 | Scheduled reports | 🟢 | Daily or weekly, runs kept 90 days; e-mailed as CSV to chosen users (D-237, not accepted) |
 | 15.9 | Export reports | 🟢 | CSV with `data.export`, printed page as PDF; no Excel (Product Owner, 2026-12-27) |
+
+## 16. Backup & Recovery
+
+A separate program `classguard-backup` on the host, under its own system user and a replication role; runbook
+`docs/operations/BACKUP_AND_RESTORE.md`. Built on 2026-12-26 (D-213 to D-217), not accepted. Tested end to end on a
+real PostgreSQL 18 cluster; the install script and systemd units (need root), a NAS and a restore with real data were
+not run.
+
+| № | Funksiya | Holati | Izoh |
+|---|---|---|---|
+| 16.1 | Database backup | 🟢 | Daily base backup checked with `pg_verifybackup`, and the database log streamed continuously (new data written every 30 s) to a folder outside the server's disk (D-213) |
+| 16.2 | Automated backup | 🟢 | systemd timers: base backup at 02:00, configuration at 03:30; log streaming as a service |
+| 16.3 | Encrypted backup | 🟢 | Every file encrypted with an age public key before it is written, with a checksum beside it; the private key stays offline (D-214) |
+| 16.4 | Backup retention | 🟢 | 30 days: any point of the last 30 days can be restored; older files removed automatically (D-215) |
+| 16.5 | Restore procedure | 🟢 | `classguard-backup restore`: only a complete chain, to its newest point; refuses a missing or damaged file. Afterwards every session, open invitation, token, room code and password reset ends (D-217) |
+| 16.6 | Restore testing | 🟢 | `restore-test` by hand at least every 35 days (needs the offline key); the Backup page warns when it is missing or failed |
+| 16.7 | Disaster recovery | 🟢 | Runbook; Backup page for the Platform Operator with 12 kinds of warning (D-216). Drill (map 21.13): data folder lost, restored with nothing lost in 12 s |
+| 16.8 | Configuration backup | 🟢 | Encrypted copy of `/etc/classguard` every day |
 
 ## 17. Subscription & Licensing
 
