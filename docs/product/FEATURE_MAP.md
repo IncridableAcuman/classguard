@@ -16,8 +16,8 @@ States:
 
 "Not accepted" in a note: built, but not yet accepted by the Product Owner.
 
-Only the sections the Product Owner has given in this repository's sessions are listed so far: 1, 2, 3, 4, 5, 6, 7,
-8, 9, 10, 11, 12, 13, 14, 15, 16, 17, 19 and 20 (added 2026-12-27). The other sections are added as they are given.
+Only the sections the Product Owner has given in this repository's sessions are listed so far: 1, 2, 3, 4, 5, 6, 7, 8,
+9, 10, 11, 12, 13, 14, 15, 16, 17, 18, 19 and 20 (added 2026-12-27). The other sections are added as they are given.
 
 ## 1. Identity & Authentication
 
@@ -388,6 +388,26 @@ Kelajakda ClassGuard tijoriy mahsulot sifatida sotilishi uchun.
 | 17.7 | Payment integration | 🟢 | Payme and Click pay issued invoices online; the operator still records bank transfers and cash. D-245 approved 2026-12-27; the Click formats are not yet checked in Click's test environment (not accepted) |
 | 17.8 | Subscription history | 🟢 | History on the Owner's and the operator's pages (not accepted) |
 | 17.9 | Usage statistics | 🟢 | Totals on the operator's Subscriptions page (not accepted) |
+
+## 18. System Administration
+
+The Platform Operator's Operations page (D-222 to D-224, D-233, D-234), built by 2026-12-27, not accepted. The pages
+were not tried in a browser against a running server.
+
+| № | Funksiya | Holati | Izoh |
+|---|---|---|---|
+| 18.1 | Global system settings | 🟡 | The server's settings file with secrets in separate files; on the Operations page: maintenance mode, jobs and features per organization. Missing: no page for other server-wide settings |
+| 18.2 | Organization settings | 🟢 | Owner's organization settings page (D-236); suspension and features per organization by the operator |
+| 18.3 | System health | 🟢 | Operations page: service state, backup, log archive, totals per organization, warnings |
+| 18.4 | Database health | 🟢 | Operations page: database reachable or failed, and its structure version; a failure is a warning |
+| 18.5 | Background job monitoring | 🟢 | Every background job: OK, running, late (15 minutes after due), last run failed, paused |
+| 18.6 | Scheduler management | 🟢 | Run now, pause and resume per job; recorded in the platform audit log (D-222) |
+| 18.7 | API rate limiting | 🟢 | 100 agent requests per device key in 10 minutes, then 429 with `Retry-After`; console, enrollment and contact form limits; "Request limits" card (D-233). Limits are fixed, not operator settings |
+| 18.8 | API documentation | 🟢 | Integrations page: getting started, each route's access, parameters, fields and answers, JSON download (D-234). Example answers on 3 of 184 routes only |
+| 18.9 | System logs | 🟡 | One JSON object per line with permitted fields only, request number on every line, no secrets (NFR-OBS-001); log archive state on the Operations page. Missing: logs are read on the host, not in the console |
+| 18.10 | Maintenance mode | 🟢 | Users may sign in and read, every change answers 503 with the operator's message; operator and agents unaffected (D-223) |
+| 18.11 | Feature flags | 🟢 | Five areas per organization: live view, unwanted software, reports, remote actions, e-mail alerts (D-224) |
+| 18.12 | Configuration management | 🟢 | One settings file per server; a secret written as a setting value is refused; secrets only in files with a checked owner and mode; configuration backed up daily, encrypted (16.8) |
 
 ## 19. Integration & API
 
