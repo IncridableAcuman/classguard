@@ -618,6 +618,19 @@ choices of that commit, which already names them; they are not yet accepted by t
 | D-223 | What does maintenance mode do (map 18.10)? | **Organization users may sign in and read; every change (POST, PUT, PATCH, DELETE under `/api/`) answers 503 `maintenance`**, except signing out; the console shows the operator's message and the start time | The Platform Operator and the agents are not affected; the message is required (at most 500 characters); `org.manage`, audited; other servers see a change within a few seconds | `PROPOSED` |
 | D-224 | Which product areas can be turned off per organization (map 18.11)? | **Five: classroom live view, unwanted software, reports, remote actions, e-mail alerts**; all on by default. A turned-off area disappears from the organization's console, its routes answer 403 `feature_disabled` and its background work skips the organization | Set by the Platform Operator per organization (`org.manage`, audited); no per-user or percentage flags | `PROPOSED` |
 
+### 1.45 Map section 19: integration and API (map 19.1 to 19.9)
+
+Request of 2026-12-27: the map rows of section 19 (REST API done, OpenAPI documentation partly done, versioning
+planned, webhooks, external identity provider, LDAP / Active Directory, SIEM, monitoring and external reporting not
+done). Answers of the Product Owner to four questions of the same day (in Uzbek): "Tasdiqlayman (Tavsiya)" for the API
+token design, "Ha, oddiy (Tavsiya)" for webhooks, "Keyinroq (Tavsiya)" for the identity provider and LDAP, "Ikkalasi
+(Tavsiya)" for SIEM and monitoring. D-228 to D-230 (webhooks, SIEM, monitoring) are kept for those steps.
+
+| ID | Question | Decision | Conditions | Status |
+|---|---|---|---|---|
+| D-227 | How do other programs read ClassGuard data (map 19.1 to 19.3, 19.9)? | **API tokens of an organization, sent as `Authorization: Bearer cg_…`**: a user with `user.manage` and the whole organization creates one after a recent verification, gives it a name, a lifetime of 1 to 366 days (90 by default) and some of the reading permissions `device.read`, `policy.read`, `audit.read`, `data.export` that the user holds; the value is shown once, only its SHA-256 is stored; at most 20 active tokens | A token reads only (GET), reaches the whole organization, never the own-account routes (`/api/v1/me…`), the token routes or the operator routes (403 `token_not_allowed`); a token together with a session cookie is refused; revoking stops it at once; creating and revoking are audited (`token.created`, `token.revoked`). `GET /api/v1/api-description` gives the OpenAPI description of the build; every `/api/` answer carries `API-Version: 1`; a breaking change gets `/api/v2` while `/api/v1` stays at least 12 months, announced by `Deprecation` and `Sunset`. Console: the Integrations page. Change file 0051 | `APPROVED` |
+| D-231 | Are an external identity provider (OIDC, SAML) and LDAP / Active Directory part of the MVP (map 19.5, 19.6)? | **Not now**: sign-in stays the own password with the second factor and the one-time first password (D-232) | Taken up again on request of pilot customers; the classroom track and the Windows agent come first | `DEFERRED` |
+
 ## 2. Not decided
 
 | ID | Question | Recommendation or answer | Latest point | Status |

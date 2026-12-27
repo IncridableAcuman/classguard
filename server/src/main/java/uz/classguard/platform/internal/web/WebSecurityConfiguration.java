@@ -48,6 +48,7 @@ class WebSecurityConfiguration {
             org.springframework.beans.factory.ObjectProvider<uz.classguard.platform.internal.config.ClassGuardConfiguration>
                     configuration,
             org.springframework.beans.factory.ObjectProvider<uz.classguard.platform.api.AccessRefusals> refusalLog,
+            org.springframework.beans.factory.ObjectProvider<uz.classguard.platform.api.TokenAuthentication> tokenCheck,
             org.springframework.core.env.Environment environment)
             throws Exception {
         java.util.Set<String> inquiryOrigins = InquiryOrigins.parse(environment.getProperty(InquiryOrigins.KEY));
@@ -68,7 +69,8 @@ class WebSecurityConfiguration {
                 // The landing page's contact form from its own address (only /api/v1/inquiries).
                 .addFilterBefore(new InquiryCorsFilter(inquiryOrigins), AnonymousAuthenticationFilter.class)
                 .addFilterBefore(new ConsoleRequestFilter(inquiryOrigins), AnonymousAuthenticationFilter.class)
-                .addFilterBefore(new SessionCookieFilter(authentication), AnonymousAuthenticationFilter.class)
+                .addFilterBefore(new SessionCookieFilter(authentication, tokenCheck.getIfAvailable(
+                        () -> uz.classguard.platform.api.TokenAuthentication.NONE)), AnonymousAuthenticationFilter.class)
                 // D-159, Q5: the general console limit for every signed-in /api request.
                 .addFilterAfter(new ConsoleLimitFilter(consoleLimit), SessionCookieFilter.class)
                 .authorizeHttpRequests(a -> {

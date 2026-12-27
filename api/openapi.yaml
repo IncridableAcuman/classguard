@@ -13,6 +13,13 @@ info:
     Retry-After, on every route. The agent API (/agent/v1, M4-1) answers only on the agent TLS name (D-158):
     no session, no Origin; it needs a device key in the TLS connection (otherwise 401 credential_refused); the rest
     of its proof is described per route.
+
+    API tokens and versioning (map 19.1 to 19.3, D-227): other programs (Power BI, Excel, scripts) read with
+    Authorization: Bearer cg_... (security scheme apiToken). A token reads only: any GET route its permissions allow,
+    never a changing request, never /api/v1/me... or the token routes (403 token_not_allowed); an unknown, revoked or
+    expired token is 401 token_refused; a token with a session cookie is 401. Reports for other programs:
+    GET /api/v1/reports/{id}/export with data.export (19.9). Every answer carries API-Version: 1. A change that breaks
+    callers gets /api/v2 while /api/v1 stays at least 12 months, announced by the Deprecation and Sunset headers.
 servers:
   - url: https://localhost:8443
     description: Console TLS name. Agent routes answer only on the configured agent TLS name (same port).
@@ -2290,6 +2297,97 @@ paths:
                         failure: {type: [string, 'null']}
         '401': {$ref: '#/components/responses/Error'}
         '403': {$ref: '#/components/responses/Error'}
+        '429': {$ref: '#/components/responses/Error'}
+  /api/v1/api-tokens:
+    get:
+      tags: [users]
+      operationId: listApiTokens
+      summary: API tokens of the organization (map 19.1, D-227)
+      description: user.manage with the whole organization. The value is never answered again.
+      security:
+        - userSession: []
+      responses:
+        '200':
+          description: Newest first, at most 200.
+          content:
+            application/json:
+              schema:
+                type: object
+                additionalProperties: false
+                required: [items, permissions]
+                properties:
+                  items: {type: array, items: {$ref: '#/components/schemas/ApiToken'}}
+                  permissions: {type: array, items: {type: string}, description: 'Permissions a token may hold.'}
+        '401': {$ref: '#/components/responses/Error'}
+        '403': {$ref: '#/components/responses/Error'}
+        '429': {$ref: '#/components/responses/Error'}
+    post:
+      tags: [users]
+      operationId: createApiToken
+      summary: Make an API token; its value is answered once
+      description: >-
+        user.manage with the whole organization and a recent verification; audited (token.created, without the
+        value). permissions: some of device.read, policy.read, audit.read, data.export that the maker holds. days: 1
+        to 366, 90 when omitted. At most 20 active tokens (409 too_many).
+      security:
+        - userSession: []
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              type: object
+              additionalProperties: false
+              required: [name, permissions]
+              properties:
+                name: {type: string, maxLength: 100}
+                permissions: {type: array, items: {type: string, enum: [device.read, policy.read, audit.read, data.export]}}
+                days: {type: integer, minimum: 1, maximum: 366}
+      responses:
+        '201':
+          description: Made. value is shown only now.
+          content:
+            application/json:
+              schema: {$ref: '#/components/schemas/ApiTokenCreated'}
+        '400': {$ref: '#/components/responses/Error'}
+        '401': {$ref: '#/components/responses/Error'}
+        '403': {$ref: '#/components/responses/Error'}
+        '409': {$ref: '#/components/responses/Error'}
+        '422': {$ref: '#/components/responses/Error'}
+        '429': {$ref: '#/components/responses/Error'}
+  /api/v1/api-tokens/{id}:
+    delete:
+      tags: [users]
+      operationId: revokeApiToken
+      summary: Revoke an API token
+      description: user.manage with the whole organization and a recent verification; audited (token.revoked). The token stops at once.
+      security:
+        - userSession: []
+      parameters:
+        - {name: id, in: path, required: true, schema: {type: string, format: uuid}}
+      responses:
+        '204': {description: Revoked (also when it already was).}
+        '401': {$ref: '#/components/responses/Error'}
+        '403': {$ref: '#/components/responses/Error'}
+        '404': {$ref: '#/components/responses/Error'}
+        '429': {$ref: '#/components/responses/Error'}
+  /api/v1/api-description:
+    get:
+      tags: [platform]
+      operationId: getApiDescription
+      summary: This API description as JSON (map 19.2)
+      description: Any signed-in user or API token. The same document as this file, of the running build.
+      security:
+        - userSession: []
+        - apiToken: []
+      responses:
+        '200':
+          description: The OpenAPI document.
+          content:
+            application/json:
+              schema: {type: object}
+        '401': {$ref: '#/components/responses/Error'}
+        '404': {$ref: '#/components/responses/Error'}
         '429': {$ref: '#/components/responses/Error'}
   /api/v1/unwanted-software:
     get:
@@ -5796,6 +5894,10 @@ components:
       type: apiKey
       in: cookie
       name: __Host-cg_operator
+    apiToken:
+      type: http
+      scheme: bearer
+      description: An API token of the organization (D-227); GET routes only.
   parameters:
     Origin:
       name: Origin
@@ -6014,6 +6116,37 @@ components:
         mutedKinds: {type: array, items: {type: string, enum: [offline_long, metrics_missing, agent_restarts, rules_failing, disk_low, cpu_high, memory_high, suspected_copy]}}
         email: {type: boolean, description: 'Whether the user gets alert e-mails (D-225).'}
         emailAvailable: {type: boolean, description: 'Whether the organization sends e-mail now.'}
+    ApiToken:
+      type: object
+      additionalProperties: false
+      required: [id, name, prefix, permissions, createdAt, createdByName, expiresAt, lastUsedAt, revokedAt, revokedByName]
+      properties:
+        id: {type: string, format: uuid}
+        name: {type: string}
+        prefix: {type: string, description: 'The first 9 characters of the value, to recognise it.'}
+        permissions: {type: array, items: {type: string}}
+        createdAt: {type: string, format: date-time}
+        createdByName: {type: string}
+        expiresAt: {type: string, format: date-time}
+        lastUsedAt: {type: [string, 'null'], format: date-time}
+        revokedAt: {type: [string, 'null'], format: date-time}
+        revokedByName: {type: [string, 'null']}
+    ApiTokenCreated:
+      type: object
+      additionalProperties: false
+      required: [id, name, prefix, permissions, createdAt, createdByName, expiresAt, lastUsedAt, revokedAt, revokedByName, value]
+      properties:
+        id: {type: string, format: uuid}
+        name: {type: string}
+        prefix: {type: string}
+        permissions: {type: array, items: {type: string}}
+        createdAt: {type: string, format: date-time}
+        createdByName: {type: string}
+        expiresAt: {type: string, format: date-time}
+        lastUsedAt: {type: [string, 'null'], format: date-time}
+        revokedAt: {type: [string, 'null'], format: date-time}
+        revokedByName: {type: [string, 'null']}
+        value: {type: string, pattern: '^cg_[A-Za-z0-9_-]{43}$'}
     EmailSettings:
       type: object
       additionalProperties: false

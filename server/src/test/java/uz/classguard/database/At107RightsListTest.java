@@ -71,6 +71,7 @@ class At107RightsListTest {
                         "app.alert_setting " + ORG,
                         "app.user_alert_preference " + ORG,
                         "app.email_setting " + ORG,
+                        "app.api_token " + ORG,
                         "app.email_message " + ORG,
                         "app.report_schedule " + ORG,
                         "app.report_run " + ORG,
@@ -167,6 +168,8 @@ class At107RightsListTest {
                         "app.user_alert_preference classguard_app INSERT,SELECT",
                         // Map 12.7 (0046, D-225): the SMTP server of an organization and its e-mails.
                         "app.email_setting classguard_app INSERT,SELECT",
+                        // Map 19.1 (0051, D-227): API tokens of an organization.
+                        "app.api_token classguard_app DELETE,INSERT,SELECT",
                         "app.email_message classguard_app DELETE,INSERT,SELECT",
                         // Map section 15 (0041): report schedules and their stored runs.
                         "app.report_schedule classguard_app DELETE,INSERT,SELECT",
@@ -305,6 +308,7 @@ class At107RightsListTest {
                         "app.email_setting classguard_app UPDATE changed_at,enabled,from_address,host,"
                                 + "password_key_id,password_sealed,port,revision,security,username",
                         "app.email_message classguard_app UPDATE attempts,failure,finished_at,next_attempt_at,state",
+                        "app.api_token classguard_app UPDATE last_used_at,revoked_at,revoked_by_name",
                         "app.report_schedule classguard_app UPDATE next_run_at",
                         "app.organization_daily_statistic classguard_app UPDATE active,devices,devices_unwanted,"
                                 + "online,open_critical,open_warning,recorded_at,rules_current,rules_total,"
@@ -414,6 +418,12 @@ class At107RightsListTest {
                                 + " execute=classguard_app public=false",
                         "lookup column enrollment_token.organization_id", "lookup column enrollment_token.id",
                         "lookup column enrollment_token.token_hash",
+                        // Map 19.1 (change file 0051, D-227): an active API token by hash.
+                        "function lookup.api_token(text) owner=classguard_lookup_owner definer=true"
+                                + " execute=classguard_app public=false",
+                        "lookup column api_token.organization_id", "lookup column api_token.id",
+                        "lookup column api_token.token_hash", "lookup column api_token.revoked_at",
+                        "lookup column api_token.expires_at",
                         // C-7 (change file 0032): room code by hash.
                         "function lookup.room_enrollment_code(text) owner=classguard_lookup_owner definer=true"
                                 + " execute=classguard_app public=false",

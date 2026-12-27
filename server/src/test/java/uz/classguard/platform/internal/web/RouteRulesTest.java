@@ -66,6 +66,7 @@ class RouteRulesTest {
             Map.entry("GET /organizations", "OPEN"),
             Map.entry("GET /backup", "OPEN"),
             Map.entry("GET /inquiries", "OPEN"),
+            Map.entry("GET /integrations", "OPEN"),
             Map.entry("GET /audit", "OPEN"),
             Map.entry("GET /roles", "OPEN"),
             Map.entry("GET /users", "OPEN"),
@@ -167,6 +168,11 @@ class RouteRulesTest {
             Map.entry("PUT /api/v1/email-settings", "policy.manage+W"),
             Map.entry("POST /api/v1/email-settings/test", "policy.manage+W"),
             Map.entry("GET /api/v1/email-messages", "policy.manage+W"),
+            // Map 19.1 to 19.3 (D-227): API tokens and the API description.
+            Map.entry("GET /api/v1/api-tokens", "user.manage+W"),
+            Map.entry("POST /api/v1/api-tokens", "user.manage+V+W"),
+            Map.entry("DELETE /api/v1/api-tokens/{id}", "user.manage+V+W"),
+            Map.entry("GET /api/v1/api-description", "SESSION"),
             // Map section 15: reports; each report's permission is checked by the service.
             Map.entry("GET /api/v1/reports", "SESSION"),
             Map.entry("GET /api/v1/reports/{id}", "SESSION"),

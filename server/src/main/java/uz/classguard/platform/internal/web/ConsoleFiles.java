@@ -190,6 +190,12 @@ class ConsoleFiles {
         return page();
     }
 
+    /** Map section 19: API tokens, webhooks and the SIEM export of an organization. */
+    @GetMapping("/integrations")
+    ResponseEntity<?> integrations() {
+        return page();
+    }
+
     @GetMapping("/audit")
     ResponseEntity<?> audit() {
         return page();

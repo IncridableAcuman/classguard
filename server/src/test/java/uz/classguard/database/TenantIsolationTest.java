@@ -113,6 +113,11 @@ class TenantIsolationTest {
                     + " INSERT INTO app.user_alert_preference (organization_id, user_id, muted_kinds)"
                     + " SELECT " + id + ", u.id, '{}' FROM app.user_account u WHERE u.organization_id = " + id
                     + " LIMIT 1;");
+            // API tokens (0051, map 19.1): one active token.
+            sql("INSERT INTO app.api_token (organization_id, id, name, prefix, token_hash, permissions, created_by,"
+                    + " created_by_name, created_at, expires_at) VALUES (" + id + ", gen_random_uuid(), 'Seed',"
+                    + " 'cg_abcdef', md5(random()::text) || md5(random()::text), '{device.read}', gen_random_uuid(),"
+                    + " 'Seed', now(), now() + interval '30 days');");
             // E-mail of alerts (0046, map 12.7): the SMTP server and one queued e-mail.
             sql("INSERT INTO app.email_setting (organization_id, enabled, host, port, security, from_address,"
                     + " changed_at, revision) VALUES (" + id + ", false, 'smtp.example.org', 587, 'starttls',"

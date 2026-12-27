@@ -11,6 +11,7 @@ import {
   CircleUser,
   Contact,
   ShieldCheck,
+  Plug,
   ShieldAlert,
   Gauge,
   Siren,
@@ -102,6 +103,7 @@ const SECTIONS: { title: string; items: Item[] }[] = [
     items: [
       { to: '/users', label: 'Users', icon: UserCog, permission: 'user.manage' },
       { to: '/roles', label: 'Roles', icon: ShieldCheck, permission: 'user.manage' },
+      { to: '/integrations', label: 'Integrations', icon: Plug, permission: 'user.manage' },
       { to: '/audit', label: 'Audit log', icon: FileClock, permission: 'audit.read' },
       { to: '/security', label: 'Security events', icon: ShieldAlert, permission: 'audit.read' },
       { to: '/incidents', label: 'Security incidents', icon: Siren, permission: 'audit.read' },

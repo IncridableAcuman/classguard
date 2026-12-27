@@ -35,9 +35,25 @@ final class SessionCookieFilter extends OncePerRequestFilter {
             "/api/v1/invitations/accept", "/api/v1/password-resets/complete");
 
     private final ConsoleAuthentication authentication;
+    private final uz.classguard.platform.api.TokenAuthentication tokens;
 
     SessionCookieFilter(ConsoleAuthentication authentication) {
+        this(authentication, uz.classguard.platform.api.TokenAuthentication.NONE);
+    }
+
+    SessionCookieFilter(ConsoleAuthentication authentication, uz.classguard.platform.api.TokenAuthentication tokens) {
         this.authentication = authentication;
+        this.tokens = tokens;
+    }
+
+    /**
+     * Map 19.1 (D-227): an API token reads only, so it is refused on anything but GET, on the own account routes and on
+     * the token routes (403 {@code token_not_allowed}); with a session cookie as well, 401.
+     */
+    static boolean tokenAllowed(String method, String path) {
+        return ("GET".equals(method) || "HEAD".equals(method)) && !path.equals("/api/v1/me")
+                && !path.startsWith("/api/v1/me/") && !path.startsWith("/api/v1/api-tokens")
+                && !path.startsWith("/api/v1/operator");
     }
 
     @Override
@@ -51,6 +67,39 @@ final class SessionCookieFilter extends OncePerRequestFilter {
             throws ServletException, IOException {
         String user = cookie(request, ConsoleAuthentication.USER_COOKIE);
         String operator = cookie(request, ConsoleAuthentication.OPERATOR_COOKIE);
+        String header = request.getHeader("Authorization");
+        if (header != null && header.regionMatches(true, 0, "Bearer ", 0, 7)) {
+            if (user != null || operator != null) {
+                ApiErrorWriter.write(response, 401, "session_ended", "Send a token or a session, not both.");
+                return;
+            }
+            if (!tokenAllowed(request.getMethod(), request.getRequestURI())) {
+                ApiErrorWriter.write(response, 403, "token_not_allowed", "An API token only reads.");
+                return;
+            }
+            Optional<ConsolePrincipal> principal;
+            try {
+                principal = tokens.authenticateToken(header.substring(7).strip());
+            } catch (StorageException e) {
+                response.setHeader("Retry-After", "5");
+                ApiErrorWriter.write(response, 503, "overloaded", "Service unavailable.");
+                return;
+            }
+            if (principal.isEmpty()) {
+                ApiErrorWriter.write(response, 401, "token_refused", "Unknown, revoked or expired token.");
+                return;
+            }
+            SecurityContext context = SecurityContextHolder.createEmptyContext();
+            context.setAuthentication(UsernamePasswordAuthenticationToken.authenticated(principal.get(), null,
+                    principal.get().permissions().stream().sorted().map(SimpleGrantedAuthority::new).toList()));
+            SecurityContextHolder.setContext(context);
+            try {
+                chain.doFilter(request, response);
+            } finally {
+                SecurityContextHolder.clearContext();
+            }
+            return;
+        }
         if (user != null && operator != null) {
             authentication.endUser(user, "two_sessions");
             authentication.endOperator(operator, "two_sessions");

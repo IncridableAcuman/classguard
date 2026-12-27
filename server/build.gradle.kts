@@ -292,6 +292,11 @@ tasks.register("resolveAndLockAll") {
     }
 }
 
+// Map 19.2 (D-227): the API description is shipped in the program and shown to signed-in users.
+tasks.processResources {
+    from(rootProject.layout.projectDirectory.file("../api/openapi.yaml")) { into("api") }
+}
+
 tasks.test {
     useJUnitPlatform()
     // One test process; no parallel tests (readiness plan §5).

@@ -89,6 +89,11 @@ class At019CustomerRecordsTest {
                     + " VALUES (?, '{}', " + NOW + ", 1)",
             "INSERT INTO app.user_alert_preference (organization_id, user_id, muted_kinds)"
                     + " VALUES (?, gen_random_uuid(), '{}')",
+            // API tokens (0051, map 19.1).
+            "INSERT INTO app.api_token (organization_id, id, name, prefix, token_hash, permissions, created_by,"
+                    + " created_by_name, created_at, expires_at) VALUES (?, gen_random_uuid(), 'T', 'cg_abcdef',"
+                    + " md5(random()::text) || md5(random()::text), '{device.read}', gen_random_uuid(), 'U', " + NOW
+                    + ", " + NOW + " + interval '1 day')",
             // E-mail of alerts (0046, map 12.7).
             "INSERT INTO app.email_setting (organization_id, enabled, host, port, security, from_address, changed_at,"
                     + " revision) VALUES (?, false, 'smtp.example.org', 587, 'starttls', 'a@example.org', " + NOW
@@ -229,6 +234,7 @@ class At019CustomerRecordsTest {
                 + " + (SELECT count(*) FROM app.device_alert) + (SELECT count(*) FROM app.alert_setting)"
                 + " + (SELECT count(*) FROM app.user_alert_preference)"
                 + " + (SELECT count(*) FROM app.email_setting) + (SELECT count(*) FROM app.email_message)"
+                + " + (SELECT count(*) FROM app.api_token)"
                 + " + (SELECT count(*) FROM app.report_schedule) + (SELECT count(*) FROM app.report_run)"
                 + " + (SELECT count(*) FROM app.organization_daily_statistic) + (SELECT count(*) FROM app.user_dashboard)"
                 + " + (SELECT count(*) FROM app.device_metric) + (SELECT count(*) FROM app.device_metric_hour)"
