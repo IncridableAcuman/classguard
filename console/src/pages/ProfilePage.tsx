@@ -22,6 +22,8 @@ import { Input } from '../components/ui/input';
 import { PageHeader } from '../components/ui/page-header';
 import { Table, TableBody, TableCell, TableHead, TableHeader, TableRow } from '../components/ui/table';
 import { L, t } from '../i18n';
+import { useServiceState } from '../components/ServiceState';
+import { hasSupport, SupportContactInfo } from '../components/SupportContact';
 
 /** The scope that GET /api/v1/me carries since D-186: identities only. */
 interface MeScope {
@@ -112,6 +114,7 @@ export function ProfilePage() {
       {me.organization && <WorkDetailsCard />}
       <Sessions />
       <SignIns />
+      <HelpCard />
     </section>
   );
 }
@@ -492,6 +495,18 @@ function SignIns() {
           </Table>
         </>
       )}
+    </Card>
+  );
+}
+
+/** Map 18.1 (D-268): whom to contact for help, when the Platform Operator set it. */
+function HelpCard() {
+  const { support } = useServiceState();
+  if (!hasSupport(support)) return null;
+  return (
+    <Card as="section" aria-labelledby="help-title" className="mt-5">
+      <h2 id="help-title">{t('Help and support')}</h2>
+      <SupportContactInfo support={support} className="text-sm [&_ul]:justify-start" />
     </Card>
   );
 }

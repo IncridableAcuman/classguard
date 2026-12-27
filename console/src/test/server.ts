@@ -18,6 +18,7 @@ type Handler = (call: Call) => Answer | Promise<Answer>;
 /** Answers every test gets unless it names its own: the frame asks for the service state (map 18.10, 18.11). */
 const DEFAULTS: Record<string, Answer> = {
   'GET /api/v1/service-state': { status: 200, body: { maintenance: null, disabledFeatures: [] } },
+  'GET /api/v1/public-settings': { status: 200, body: { support: { name: null, email: null, phone: null, link: null }, defaultLanguage: 'uz' } },
   // The profile page reads the own second factor (FR-IAM-006).
   'GET /api/v1/me/factor': { status: 200, body: { registered: true, confirmedAt: '2026-12-20T09:00:00Z', recoveryCodesLeft: 10 } },
   // D-243: the own address is verified, so no banner asks for a code.

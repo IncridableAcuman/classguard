@@ -83,4 +83,5 @@
     <include file="0071-software-packages.sql" relativeToChangelogFile="true"/>
     <include file="0072-site-categories.sql" relativeToChangelogFile="true"/>
     <include file="0073-device-removal-code.sql" relativeToChangelogFile="true"/>
+    <include file="0074-service-settings.sql" relativeToChangelogFile="true"/>
 </databaseChangeLog>

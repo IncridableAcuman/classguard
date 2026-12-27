@@ -64,6 +64,7 @@ export function OperationsPage() {
         </div>
         <PageActions>
           <Button variant="outline" asChild><Link to="/operations/log">{t('Server log')}</Link></Button>
+          <Button variant="outline" asChild><Link to="/operations/settings">{t('Server settings')}</Link></Button>
           <Button variant="outline" onClick={load.reload} disabled={load.loading}>{t('Refresh')}</Button>
         </PageActions>
       </PageHeader>

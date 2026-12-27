@@ -46,10 +46,14 @@ class OrganizationCreationService implements OrganizationCreation {
     private final AuditLog audit;
     private final Clock clock;
     private final AuditStorageState storageState;
+    /** Map 18.1 (D-268): the language a new organization starts with. */
+    private uz.classguard.platform.api.ServiceState settings = uz.classguard.platform.api.ServiceState.NONE;
 
     @Autowired
-    OrganizationCreationService(Storage storage, AuditLog audit, AuditStorageState storageState) {
+    OrganizationCreationService(Storage storage, AuditLog audit, AuditStorageState storageState,
+            uz.classguard.platform.api.ServiceState settings) {
         this(storage, audit, Clock.systemUTC(), storageState);
+        this.settings = settings;
     }
 
     /** For tests that do not concern the storage state. */
@@ -93,8 +97,10 @@ class OrganizationCreationService implements OrganizationCreation {
             return new CreationResult.Refused(CreationResult.Reason.INVALID_VALUE, e.field());
         }
         OrganizationId organization = new OrganizationId(UUID.randomUUID());
+        // Read before the organization's transaction: the platform settings are not readable inside it.
+        String language = settings.settings().defaultLanguage();
         Attempt attempt = storage.inOrganization(organization, Access.READ_WRITE,
-                session -> createIn(session, organization, checked, actor));
+                session -> createIn(session, organization, checked, actor, language));
         if (attempt instanceof Attempt.Done done) {
             return done.created();
         }
@@ -103,12 +109,13 @@ class OrganizationCreationService implements OrganizationCreation {
     }
 
     private Attempt createIn(StorageSession session, OrganizationId organization, Checked checked,
-            OperatorActor actor) {
+            OperatorActor actor, String language) {
         Instant now = clock.instant().truncatedTo(ChronoUnit.MICROS);
         try {
             session.update("INSERT INTO app.organization (id, sign_in_name, display_name, state, created_at,"
-                    + " recovery_contact, revision) VALUES (?, ?, ?, 'active', ?, ?, 1)", organization,
-                    checked.signInName().value(), checked.displayName(), now, checked.recoveryContact());
+                    + " recovery_contact, language, revision) VALUES (?, ?, ?, 'active', ?, ?, ?, 1)", organization,
+                    checked.signInName().value(), checked.displayName(), now, checked.recoveryContact(),
+                    language);
         } catch (StorageException.Conflict e) {
             if ("23505".equals(e.sqlState())) {
                 return new Attempt.NameUsed();

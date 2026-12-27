@@ -12,6 +12,8 @@ import java.util.Set;
  * with 503 {@code maintenance}. Operators and agents are not affected.</li>
  * <li>Features (18.11, D-224): product areas the operator turned off for one organization; their routes answer 403
  * {@code feature_disabled} to its users, and their background work skips the organization.</li>
+ * <li>Server-wide settings (18.1, D-268): the support contact, an announcement for every signed-in user and the
+ * language new organizations start with.</li>
  * </ul>
  * Answers may be a few seconds old on other servers; {@link #refresh()} drops the copy of this server at once.
  */
@@ -25,6 +27,33 @@ public interface ServiceState {
     }
 
     Optional<Maintenance> maintenance();
+
+    /** Whom users contact for help (map 18.1, D-268); every part is optional. */
+    record Support(String name, String email, String phone, String link) {
+        public static final Support NONE = new Support(null, null, null, null);
+
+        public boolean isEmpty() {
+            return name == null && email == null && phone == null && link == null;
+        }
+    }
+
+    /** A banner for every signed-in user (D-268); {@code level} is info or warning, {@code until} optional. */
+    record Announcement(String message, String level, Instant until) {
+        public boolean shownAt(Instant now) {
+            return until == null || until.isAfter(now);
+        }
+    }
+
+    /** The server-wide settings (D-268) with their revision and last change. */
+    record Settings(Support support, Optional<Announcement> announcement, String defaultLanguage, long revision,
+            Instant changedAt, String changedByName) {
+        public static final Settings DEFAULT = new Settings(Support.NONE, Optional.empty(), "uz", 1, null, null);
+    }
+
+    /** The server-wide settings; the defaults when they cannot be read. */
+    default Settings settings() {
+        return Settings.DEFAULT;
+    }
 
     /** The features turned off for the organization (empty for none). */
     Set<String> disabledFeatures(OrganizationId organization);

@@ -401,7 +401,7 @@ were not tried in a browser against a running server.
 
 | № | Funksiya | Holati | Izoh |
 |---|---|---|---|
-| 18.1 | Global system settings | 🟡 | The server's settings file with secrets in separate files; on the Operations page: maintenance mode, jobs and features per organization. Missing: no page for other server-wide settings |
+| 18.1 | Global system settings | 🟢 | Server settings page (from Operations): support contact shown on the sign-in and profile pages, an announcement banner for every signed-in user with an optional end, the language of new organizations, revision-checked and audited (`service.settings_changed`); the startup settings file shown read only, secret files only as set (D-268) |
 | 18.2 | Organization settings | 🟢 | Owner's organization settings page (D-236); suspension and features per organization by the operator |
 | 18.3 | System health | 🟢 | Operations page: service state, backup, log archive, totals per organization, warnings |
 | 18.4 | Database health | 🟢 | Operations page: database reachable or failed, and its structure version; a failure is a warning |

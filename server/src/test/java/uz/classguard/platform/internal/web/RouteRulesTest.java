@@ -133,6 +133,9 @@ class RouteRulesTest {
             Map.entry("GET /api/v1/security-events", "audit.read+W"),
             // Map section 18: operations view, jobs, maintenance mode, features, service state.
             Map.entry("GET /api/v1/operations", "service.view"),
+            Map.entry("GET /api/v1/operations/settings", "service.view"),
+            Map.entry("PUT /api/v1/operations/settings", "org.manage"),
+            Map.entry("GET /api/v1/public-settings", "OPEN"),
             Map.entry("GET /api/v1/operations/log", "service.view"),
             Map.entry("POST /api/v1/operations/jobs/{name}/run", "org.manage"),
             Map.entry("POST /api/v1/operations/jobs/{name}/pause", "org.manage"),

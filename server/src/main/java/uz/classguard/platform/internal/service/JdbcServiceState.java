@@ -34,6 +34,7 @@ public class JdbcServiceState implements ServiceState {
     private final Storage storage;
     private final Clock clock;
     private volatile Copy<Optional<Maintenance>> maintenance;
+    private volatile Copy<Settings> settings;
     private final Map<OrganizationId, Copy<Set<String>>> features = new ConcurrentHashMap<>();
 
     @Autowired
@@ -89,7 +90,35 @@ public class JdbcServiceState implements ServiceState {
     }
 
     @Override
+    public Settings settings() {
+        Copy<Settings> copy = settings;
+        Instant now = clock.instant();
+        if (copy != null && copy.readAt().plus(KEEP).isAfter(now)) {
+            return copy.value();
+        }
+        try {
+            Settings read = storage.inPlatform(Access.READ_ONLY, s -> s.queryOne("SELECT support_name, support_email,"
+                    + " support_phone, support_link, announcement_message, announcement_level, announcement_until,"
+                    + " default_language, revision, changed_at, changed_by_name FROM app.service_setting")
+                    .map(r -> new Settings(
+                            new Support(r.getString("support_name"), r.getString("support_email"),
+                                    r.getString("support_phone"), r.getString("support_link")),
+                            Optional.ofNullable(r.getString("announcement_message")).map(m -> new Announcement(m,
+                                    r.getString("announcement_level"), r.getInstant("announcement_until"))),
+                            r.getString("default_language"), r.getLong("revision"), r.getInstant("changed_at"),
+                            r.getString("changed_by_name")))
+                    .orElse(Settings.DEFAULT));
+            settings = new Copy<>(read, now);
+            return read;
+        } catch (RuntimeException e) {
+            LOG.warn("service settings not readable: {}", e.getClass().getSimpleName());
+            return copy == null ? Settings.DEFAULT : copy.value();
+        }
+    }
+
+    @Override
     public void refresh() {
+        settings = null;
         maintenance = null;
         features.clear();
     }

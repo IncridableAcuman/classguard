@@ -8658,6 +8658,111 @@ paths:
         '404': {$ref: '#/components/responses/Error'}
         '422': {$ref: '#/components/responses/Error'}
         '503': {$ref: '#/components/responses/Error'}
+  /api/v1/operations/settings:
+    get:
+      tags: [operations]
+      operationId: getServiceSettings
+      summary: Server-wide settings (map 18.1, D-268)
+      description: >-
+        service.view. The settings the operator changes (support contact, announcement, default language of new
+        organizations) with their revision and last change, and the startup settings of this server. A setting
+        that names a secret file is shown only as set or not set.
+      security:
+        - operatorSession: []
+      responses:
+        '200':
+          description: The settings.
+          content:
+            application/json:
+              schema:
+                type: object
+                additionalProperties: false
+                required: [support, announcement, defaultLanguage, revision, changedAt, changedByName, startup]
+                properties:
+                  support: {$ref: '#/components/schemas/SupportContact'}
+                  announcement:
+                    oneOf:
+                      - type: 'null'
+                      - $ref: '#/components/schemas/Announcement'
+                  defaultLanguage: {type: string, enum: [uz, ru, en]}
+                  revision: {type: integer, format: int64}
+                  changedAt: {type: [string, 'null'], format: date-time}
+                  changedByName: {type: [string, 'null']}
+                  startup:
+                    type: array
+                    items:
+                      type: object
+                      additionalProperties: false
+                      required: [key, value, set, secret]
+                      properties:
+                        key: {type: string}
+                        value: {type: [string, 'null']}
+                        set: {type: boolean}
+                        secret: {type: boolean}
+        '401': {$ref: '#/components/responses/Error'}
+        '403': {$ref: '#/components/responses/Error'}
+    put:
+      tags: [operations]
+      operationId: changeServiceSettings
+      summary: Change the server-wide settings (map 18.1, D-268)
+      description: >-
+        org.manage. Replaces all changeable settings; an empty or missing text means not set, a null announcement
+        removes it. revision is the one read; 409 revision_conflict when someone changed them meanwhile. Recorded in
+        the platform audit log (service.settings_changed) with the changed fields.
+      security:
+        - operatorSession: []
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              type: object
+              additionalProperties: false
+              required: [defaultLanguage, revision]
+              properties:
+                support:
+                  type: [object, 'null']
+                  additionalProperties: false
+                  properties:
+                    name: {type: [string, 'null'], maxLength: 200}
+                    email: {type: [string, 'null'], maxLength: 254}
+                    phone: {type: [string, 'null'], maxLength: 30}
+                    link: {type: [string, 'null'], maxLength: 300, description: 'An https:// address (web page or Telegram).'}
+                announcement:
+                  type: [object, 'null']
+                  additionalProperties: false
+                  properties:
+                    message: {type: [string, 'null'], maxLength: 500}
+                    level: {type: [string, 'null'], enum: [info, warning, null]}
+                    until: {type: [string, 'null'], format: date-time}
+                defaultLanguage: {type: string, enum: [uz, ru, en]}
+                revision: {type: integer, format: int64}
+      responses:
+        '204': {description: Changed.}
+        '400': {$ref: '#/components/responses/Error'}
+        '401': {$ref: '#/components/responses/Error'}
+        '403': {$ref: '#/components/responses/Error'}
+        '409': {$ref: '#/components/responses/Error'}
+        '422': {$ref: '#/components/responses/Error'}
+  /api/v1/public-settings:
+    get:
+      tags: [operations]
+      operationId: getPublicSettings
+      summary: Support contact and default language for the sign-in page (map 18.1, D-268)
+      description: Open. Only what the sign-in page shows; nothing about organizations or users.
+      security: []
+      responses:
+        '200':
+          description: The public settings.
+          content:
+            application/json:
+              schema:
+                type: object
+                additionalProperties: false
+                required: [support, defaultLanguage]
+                properties:
+                  support: {$ref: '#/components/schemas/SupportContact'}
+                  defaultLanguage: {type: string, enum: [uz, ru, en]}
   /api/v1/service-state:
     get:
       tags: [operations]
@@ -8674,10 +8779,16 @@ paths:
               schema:
                 type: object
                 additionalProperties: false
-                required: [maintenance, disabledFeatures]
+                required: [maintenance, disabledFeatures, announcement, support]
                 properties:
                   maintenance: {$ref: '#/components/schemas/Maintenance'}
                   disabledFeatures: {type: array, items: {$ref: '#/components/schemas/Feature'}}
+                  announcement:
+                    description: Map 18.1, D-268. The operator's announcement while it is shown, or null.
+                    oneOf:
+                      - type: 'null'
+                      - $ref: '#/components/schemas/Announcement'
+                  support: {$ref: '#/components/schemas/SupportContact'}
         '401': {$ref: '#/components/responses/Error'}
         '503': {$ref: '#/components/responses/Error'}
   /api/v1/audit-events:
@@ -8778,6 +8889,25 @@ components:
           schema:
             $ref: '#/components/schemas/Error'
   schemas:
+    SupportContact:
+      description: Map 18.1, D-268. Whom users contact for help; every part may be null.
+      type: object
+      additionalProperties: false
+      required: [name, email, phone, link]
+      properties:
+        name: {type: [string, 'null']}
+        email: {type: [string, 'null']}
+        phone: {type: [string, 'null']}
+        link: {type: [string, 'null']}
+    Announcement:
+      description: Map 18.1, D-268. A banner for every signed-in user.
+      type: object
+      additionalProperties: false
+      required: [message, level, until]
+      properties:
+        message: {type: string}
+        level: {type: string, enum: [info, warning]}
+        until: {type: [string, 'null'], format: date-time}
     AgentInstaller:
       type: object
       additionalProperties: false

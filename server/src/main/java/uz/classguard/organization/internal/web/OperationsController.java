@@ -40,7 +40,8 @@ import uz.classguard.platform.api.TlsCertificates;
  * <li>{@code PUT /api/v1/operations/maintenance} (D-223): {@code active}, {@code message}; 204.</li>
  * <li>{@code GET /api/v1/organizations/{id}/features}, {@code PUT .../features/{feature}} with {@code enabled}
  * (D-224).</li>
- * <li>{@code GET /api/v1/service-state}: maintenance and the features turned off for the own organization.</li>
+ * <li>{@code GET /api/v1/service-state}: maintenance, the features turned off for the own organization, the
+ * announcement while shown and the support contact (D-268).</li>
  * </ul>
  */
 @RestController
@@ -189,6 +190,16 @@ class OperationsController {
         List<String> off = principal.organization() == null ? List.of()
                 : ServiceState.FEATURES.stream().filter(f -> !state.enabled(principal.organization(), f)).toList();
         answer.put("disabledFeatures", off);
+        // Map 18.1 (D-268): the announcement while it is shown, and the support contact.
+        ServiceState.Settings settings = state.settings();
+        answer.put("announcement", settings.announcement().filter(a -> a.shownAt(Instant.now())).map(a -> {
+            Map<String, Object> m = new LinkedHashMap<>();
+            m.put("message", a.message());
+            m.put("level", a.level());
+            m.put("until", time(a.until()));
+            return m;
+        }).orElse(null));
+        answer.put("support", ServiceSettingsController.support(settings.support()));
         return ResponseEntity.ok().cacheControl(CacheControl.noStore()).body(answer);
     }
 

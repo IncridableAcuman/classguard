@@ -999,6 +999,9 @@ The conversion does not depend on the language settings of server or browser. Th
 | Method and route | Actor | Auth | Permission | Request | Response | Additional errors | Requirement |
 |---|---|---|---|---|---|---|---|
 | GET `/api/v1/operations` | Platform Operator | Session | `service.view` | — | service, database, jobs, last backup, log archive, audit check, totals | — | FR-ADM-004 |
+| GET `/api/v1/operations/settings` | Platform Operator | Session | `service.view` | — | `support`, `announcement`, `defaultLanguage`, `revision`, `changedAt`, `changedByName`, `startup` (key, value, set, secret; secret files only as set) | — | Map 18.1 (D-268) |
+| PUT `/api/v1/operations/settings` | Platform Operator | Session | `org.manage` | `support` (name, email, phone, https link), `announcement` (message ≤ 500, level info/warning, until), `defaultLanguage`, `revision` | 204 | 409 `revision_conflict`, 422 `invalid_value` | Map 18.1 (D-268) |
+| GET `/api/v1/public-settings` | Anyone (sign-in page) | None | — | — | `support`, `defaultLanguage` | — | Map 18.1 (D-268) |
 | GET `/api/v1/operations/log` | Platform Operator | Session | `service.view` | — | `lines` (number, time, level, logger, message, request, organization, failure, json), `more`, `kept`, `capacity`, `keptSince`, `startedAt`; filters `level`, `text`, `request`, `before`, `limit` | — | Map 18.9 (D-266) |
 | POST `/api/v1/agent-releases` | Platform Operator | Session, V | `release.manage` | signed release description | `id`, `version`, `os` | 422 signature invalid; 409 version exists | FR-AGENT-009 |
 | GET `/api/v1/agent-releases` | Platform Operator | Session | `release.manage` | `cursor` | `version`, `stage`, `state`, counts | — | FR-AGENT-009 |

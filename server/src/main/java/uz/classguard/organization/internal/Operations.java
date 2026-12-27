@@ -298,6 +298,122 @@ public class Operations {
         return result;
     }
 
+    // ------------------------------------------------------------------ server-wide settings (D-268)
+
+    /** The wanted settings; an empty text means "not set". {@code revision} is the one the operator saw. */
+    public record SettingsChange(String supportName, String supportEmail, String supportPhone, String supportLink,
+            String announcementMessage, String announcementLevel, Instant announcementUntil, String defaultLanguage,
+            Long revision) {
+    }
+
+    static final java.util.regex.Pattern EMAIL = java.util.regex.Pattern.compile("[^@\\s]+@[^@\\s]+\\.[^@\\s]+");
+    static final java.util.regex.Pattern PHONE = java.util.regex.Pattern.compile("\\+?[0-9 ()-]{5,30}");
+    static final Set<String> LANGUAGES = Set.of("uz", "ru", "en");
+    static final Set<String> LEVELS = Set.of("info", "warning");
+
+    /**
+     * Changes the server-wide settings (map 18.1, D-268): 409 {@code revision} when someone changed them since the
+     * operator read them; the changed fields with their new values are recorded in the platform audit log.
+     */
+    public Result setSettings(SettingsChange c, OperatorActor actor) {
+        String name = text(c.supportName());
+        String email = text(c.supportEmail());
+        String phone = text(c.supportPhone());
+        String link = text(c.supportLink());
+        String message = text(c.announcementMessage());
+        String level = message == null ? null : text(c.announcementLevel());
+        Instant until = message == null || c.announcementUntil() == null ? null
+                : c.announcementUntil().truncatedTo(ChronoUnit.SECONDS);
+        if (c.revision() == null) {
+            return new Result.Invalid("revision");
+        }
+        if (name != null && (name.length() > 200 || controls(name))) {
+            return new Result.Invalid("supportName");
+        }
+        if (email != null && (email.length() > 254 || !EMAIL.matcher(email).matches())) {
+            return new Result.Invalid("supportEmail");
+        }
+        if (phone != null && !PHONE.matcher(phone).matches()) {
+            return new Result.Invalid("supportPhone");
+        }
+        if (link != null && !httpsLink(link)) {
+            return new Result.Invalid("supportLink");
+        }
+        if (message != null && (message.length() > 500 || controls(message))) {
+            return new Result.Invalid("announcementMessage");
+        }
+        if (message != null && (level == null || !LEVELS.contains(level))) {
+            return new Result.Invalid("announcementLevel");
+        }
+        if (until != null && !until.isAfter(clock.instant())) {
+            return new Result.Invalid("announcementUntil");
+        }
+        if (c.defaultLanguage() == null || !LANGUAGES.contains(c.defaultLanguage())) {
+            return new Result.Invalid("defaultLanguage");
+        }
+        Result result = storage.inPlatform(Access.READ_WRITE, s -> {
+            Row row = s.queryOne("SELECT support_name, support_email, support_phone, support_link,"
+                    + " announcement_message, announcement_level, announcement_until, default_language, revision"
+                    + " FROM app.service_setting FOR UPDATE").orElseThrow();
+            if (!c.revision().equals(row.getLong("revision"))) {
+                return new Result.Conflict("revision");
+            }
+            TreeMap<String, String> details = new TreeMap<>();
+            changed(details, "support_name", row.getString("support_name"), name);
+            changed(details, "support_email", row.getString("support_email"), email);
+            changed(details, "support_phone", row.getString("support_phone"), phone);
+            changed(details, "support_link", row.getString("support_link"), link);
+            changed(details, "announcement_message", row.getString("announcement_message"), message);
+            changed(details, "announcement_level", row.getString("announcement_level"), level);
+            Instant before = row.getInstant("announcement_until");
+            changed(details, "announcement_until", before == null ? null : before.toString(),
+                    until == null ? null : until.toString());
+            changed(details, "default_language", row.getString("default_language"), c.defaultLanguage());
+            if (details.isEmpty()) {
+                return new Result.Done();
+            }
+            s.update("UPDATE app.service_setting SET support_name = ?, support_email = ?, support_phone = ?,"
+                    + " support_link = ?, announcement_message = ?, announcement_level = ?,"
+                    + " announcement_until = ?::timestamptz, default_language = ?, changed_at = now(),"
+                    + " changed_by_name = ?, revision = revision + 1",
+                    name, email, phone, link, message, level, until, c.defaultLanguage(), name(actor));
+            record(s, actor, "service.settings_changed", "service", null, "settings", details);
+            return new Result.Done();
+        });
+        state.refresh();
+        return result;
+    }
+
+    private static String text(String value) {
+        if (value == null) {
+            return null;
+        }
+        String t = value.strip();
+        return t.isEmpty() ? null : t;
+    }
+
+    private static boolean controls(String value) {
+        return value.chars().anyMatch(Character::isISOControl);
+    }
+
+    private static boolean httpsLink(String value) {
+        if (value.length() > 300 || controls(value) || value.contains(" ")) {
+            return false;
+        }
+        try {
+            java.net.URI uri = new java.net.URI(value);
+            return "https".equals(uri.getScheme()) && uri.getHost() != null && uri.getUserInfo() == null;
+        } catch (java.net.URISyntaxException e) {
+            return false;
+        }
+    }
+
+    private static void changed(TreeMap<String, String> details, String field, String before, String after) {
+        if (!java.util.Objects.equals(before, after)) {
+            details.put(field, after == null ? "" : after);
+        }
+    }
+
     // ------------------------------------------------------------------ features (D-224)
 
     /** The features turned off for an organization; empty when the organization does not exist. */

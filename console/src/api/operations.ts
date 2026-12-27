@@ -89,9 +89,57 @@ export interface ServerLogFilter {
   limit?: number;
 }
 
+/** Map 18.1 (D-268): whom users contact for help; every part may be missing. */
+export interface SupportContact {
+  name: string | null;
+  email: string | null;
+  phone: string | null;
+  link: string | null;
+}
+
+export interface Announcement {
+  message: string;
+  level: 'info' | 'warning';
+  until: string | null;
+}
+
+export type Language = 'uz' | 'ru' | 'en';
+
+export interface StartupSetting {
+  key: string;
+  value: string | null;
+  set: boolean;
+  secret: boolean;
+}
+
+export interface ServiceSettings {
+  support: SupportContact;
+  announcement: Announcement | null;
+  defaultLanguage: Language;
+  revision: number;
+  changedAt: string | null;
+  changedByName: string | null;
+  startup: StartupSetting[];
+}
+
+export interface ServiceSettingsChange {
+  support: SupportContact;
+  announcement: { message: string | null; level: string | null; until: string | null } | null;
+  defaultLanguage: Language;
+  revision: number;
+}
+
+export interface PublicSettings {
+  support: SupportContact;
+  defaultLanguage: Language;
+}
+
 export interface ServiceStateAnswer {
   maintenance: Maintenance | null;
   disabledFeatures: Feature[];
+  /** Map 18.1 (D-268); older servers do not send them. */
+  announcement?: Announcement | null;
+  support?: SupportContact;
 }
 
 export const FEATURES: { value: Feature; label: string; hint: string }[] = [
@@ -117,6 +165,10 @@ export const operationsApi = {
       body: { enabled },
     }),
   serviceState: (signal?: AbortSignal) => request<ServiceStateAnswer>('/api/v1/service-state', { signal }),
+  settings: (signal?: AbortSignal) => request<ServiceSettings>('/api/v1/operations/settings', { signal }),
+  changeSettings: (change: ServiceSettingsChange) =>
+    request<void>('/api/v1/operations/settings', { method: 'PUT', body: change }),
+  publicSettings: (signal?: AbortSignal) => request<PublicSettings>('/api/v1/public-settings', { signal }),
   log: (filter: ServerLogFilter, signal?: AbortSignal) => {
     const query = new URLSearchParams();
     for (const [key, value] of Object.entries(filter)) {

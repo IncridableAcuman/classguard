@@ -11,6 +11,7 @@ import { Button } from '../components/ui/button';
 import { Field } from '../components/ui/field';
 import { Input } from '../components/ui/input';
 import { SecondStepForm } from './SecondStepForm';
+import { PublicSupportContact } from '../components/SupportContact';
 import { LANDING_URL } from '../lib/landing';
 import { L, t } from '../i18n';
 
@@ -215,6 +216,7 @@ export function SignInPage() {
               {t('Back to the ClassGuard website')}
             </a>
           </p>
+          <PublicSupportContact className="text-muted-foreground mt-6 text-center text-xs" />
         </motion.form>
         )}
       </div>

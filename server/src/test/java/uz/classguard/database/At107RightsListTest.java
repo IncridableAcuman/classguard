@@ -447,8 +447,10 @@ class At107RightsListTest {
                         "app.site_category_list_part classguard_app UPDATE data",
                         "app.job classguard_app UPDATE last_finished_at,last_result,last_started_at,locked_by,"
                                 + "locked_until,next_start_at,paused_at,paused_by_name",
-                        "app.service_setting classguard_app UPDATE changed_at,changed_by_name,maintenance,"
-                                + "maintenance_message,maintenance_since,revision",
+                        "app.service_setting classguard_app UPDATE announcement_level,announcement_message,"
+                                + "announcement_until,changed_at,changed_by_name,default_language,maintenance,"
+                                + "maintenance_message,maintenance_since,revision,support_email,support_link,"
+                                + "support_name,support_phone",
                         "app.operator_account classguard_app UPDATE completed_at,name,password_change_required,"
                                 + "password_hash,revision,state",
                         "app.operator_account classguard_operator_setup UPDATE password_hash,revision",
