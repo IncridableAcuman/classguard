@@ -16,7 +16,7 @@ States:
 
 "Not accepted" in a note: built, but not yet accepted by the Product Owner.
 
-Only the sections the Product Owner has given in this repository's sessions are listed so far: 3, 15, 17 and 19
+Only the sections the Product Owner has given in this repository's sessions are listed so far: 3, 15, 17, 19 and 20
 (added 2026-12-27). The other sections are added as they are given.
 
 ## 3. Organization Management
@@ -82,3 +82,24 @@ Kelajakda ClassGuard tijoriy mahsulot sifatida sotilishi uchun.
 | 19.7 | SIEM integration | 🟢 | Syslog RFC 5424 over TLS (D-229, not accepted) |
 | 19.8 | Monitoring integrations | 🟢 | `GET /metrics` for Prometheus with a monitoring token (D-230, not accepted) |
 | 19.9 | External reporting integration | 🟢 | Reports and data read with API tokens (D-227, not accepted) |
+
+## 20. Frontend & User Experience
+
+| № | Funksiya | Holati | Izoh |
+|---|---|---|---|
+| 20.1 | Authentication UI | 🟢 | Sign-in with second factor; one-time administrator passwords, forced change (D-232) |
+| 20.2 | Main dashboard | 🟡 | Widgets, customizing, history with CSV per period (D-235, not accepted); missing: branch/room filter, links from numbers |
+| 20.3 | User management UI | 🟢 | Users, roles, scopes; owner resets a second factor; own factor and recovery codes (D-235, not accepted) |
+| 20.4 | Device management UI | 🟢 | List and page refresh every 30 s, CSV export, protection state, inventory on request, policy settings (D-235, D-238 to D-240, not accepted) |
+| 20.5 | Enrollment management UI | 🟢 | Enrollment tokens and room codes |
+| 20.6 | Organization management UI | 🟢 | Organizations with real computer counts, first owner (D-232, D-238, not accepted) |
+| 20.7 | Policy management UI | 🟢 | Policies, versions, groups; results on computers (D-240, not accepted; applied on Windows only) |
+| 20.8 | Web filtering UI | 🟢 | Website rules, levels, timetable, compliance |
+| 20.9 | Application management UI | 🟢 | Installed software and unwanted software (detection only, nothing blocked) |
+| 20.10 | Monitoring UI | 🟢 | Monitoring page, live room view, device metrics |
+| 20.11 | Notifications UI | 🟢 | Alerts with escalation from 5 minutes (D-235, not accepted) |
+| 20.12 | Reports UI | 🟢 | Reports, schedules, e-mail recipients (D-237, not accepted) |
+| 20.13 | Audit log UI | 🟢 | Audit log narrowed by person and target, security events, incidents (D-235, not accepted) |
+| 20.14 | Responsive design | 🟢 | Layout test at 360/768/1280 px in uz/ru/en, 23 pages (not accepted) |
+| 20.15 | Accessibility | 🟢 | Check after every console test; contrast and focus test (not accepted); no screen reader run |
+| 20.16 | Uzbek / Russian / English localization | 🟢 | Every page in uz/ru/en; server texts in the organization's language (D-236, not accepted); no native review |

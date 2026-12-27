@@ -1041,3 +1041,41 @@ Not accepted.
 ## Policy delivery to agents and results (D-152, D-153, D-240)
 
 2026-12-27. The Product Owner answered "Yes, start policy delivery with the recommendations" (§1.53). The effective device settings of each computer travel in its signed rules document; the Windows agent applies the firewall and the screen-lock time and keeps and restores the original values. A firewall change is reversed when the server is not reached within 5 minutes, and repeated changes by another tool are reported. Results come back through `POST /agent/v1/policy-results` (change file 0057). The device page shows "Device settings from policies" and the policy page "Results on computers". Most files went into the owner snapshot dc82342; this commit adds the D-240 register row, the enrollment boundary test and this note. Checks: RuleLevelsDatabaseTest (effective settings, policy results), DeviceSettingResultsDatabaseTest, EffectiveRules tests, RouteRulesTest, OpenApiContract, architecture, MigrationProgramTest, At107, At019 and TenantIsolation pass on native PostgreSQL 18. Remaining failures in the full run (1026 tests) belong to the parallel e-mail verification work (0058/0059). Agent: `go test ./...`, `go vet` and the Windows build pass. Console: the whole suite passes (295/295). Not checked on a real Windows computer. Not accepted (D-240 `PROPOSED`).
+
+### Map section 20: frontend and user experience (D-232, D-235, D-236, D-238 to D-240, 2026-12-27)
+
+The map listed 20.7 to 20.10, 20.12 and 20.16 as not built; 20.7 to 20.10 and 20.12 already had pages, so they were
+checked, not rebuilt. The Frontend & UX session did 20.14 to 20.16; this session did 20.2 to 20.4, 20.6, 20.11 and
+20.13, after a page-by-page check of what was missing.
+
+- 20.1 authentication UI and 20.5 enrollment UI: marked done in the map; one-time administrator passwords instead of
+  invitation links (D-232, owner snapshot e6a3f16, note 16f5b12).
+- 20.2 dashboard (D-235): the history chart draws active, online and computers with unwanted software too; the CSV
+  exports follow the chosen 30, 90 or 365 days. Not built: narrowing to a branch, room or group, and links from most
+  numbers to their pages (no requirement names them).
+- 20.3 user management UI (D-235): an owner resets another user's second factor with a reason; the own second factor
+  and new recovery codes on the profile page.
+- 20.4 device management UI:
+  - list and device page refresh every 30 s; group preview before adding a computer from its page (D-235);
+  - CSV export of the device list, `GET /api/v1/device-export` (D-238, 1431d73);
+  - protection state, missing system updates and "Collect inventory now" (D-239, 2596650 and 26e65e5);
+  - the managed settings with their source policies and the result on the computer (D-240).
+- 20.6 organization management UI: the first owner of a new organization (D-232); real computer counts in the
+  operator's organizations list (D-238).
+- 20.7 policy management UI: policies were already built; now delivered to computers in the signed rules, with
+  "Results on computers" on the policy page and per-setting results on the device page (D-152, D-153, D-240; owner
+  snapshot dc82342 and ddd4870). Applying them works on Windows only; Linux and macOS report "not supported".
+- 20.8 web filtering, 20.9 application management, 20.10 monitoring, 20.12 reports: pages existed (website rules
+  with levels and compliance; unwanted software, detection only, nothing blocked; monitoring; reports). Reports by
+  e-mail came with D-237 (map 15.8).
+- 20.11 notifications UI (D-235): escalation delays of 5 and 10 minutes besides the longer ones.
+- 20.13 audit log UI (D-235): narrowed by person and by target, with "Only this" buttons, kept in the address.
+- 20.14 responsive, 20.15 accessibility, 20.16 Uzbek, Russian and English: see the notes above (Frontend & UX
+  session). The pages that were still English (organizations, subscription) have since been translated. The
+  organization's language for texts the server writes is D-236.
+- Checks are listed in the D-235, D-238, D-239 and D-240 notes. At the end: the whole console suite passes (295
+  tests); agent `go test ./...`, `go vet` and the Windows build pass; the targeted server tests pass on native
+  PostgreSQL 18. The full server run (1026 tests) failed only on the uncommitted e-mail verification work of
+  another session (0058, 0059), plus one boundary test, fixed in ddd4870.
+- Not tried: the new parts against a real Windows computer (D-175) and in a browser against a running server.
+  Translations had no native-speaker review. Nothing here is accepted (D-235, D-238 to D-240 `PROPOSED`).
