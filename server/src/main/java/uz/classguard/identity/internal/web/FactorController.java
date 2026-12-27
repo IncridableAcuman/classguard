@@ -106,6 +106,9 @@ class FactorController {
                 }
                 yield signedIn.answer(s.session(), earlierUser, earlierOperator, browsers, answer);
             }
+            // D-247: the code of an access recovery removed the lost factor; the same step registers a new one.
+            case SecondFactorStep.Outcome.FactorRecovered f -> ResponseEntity.ok(Map.of("nextStep",
+                    uz.classguard.identity.internal.signin.SignInResult.FactorNeeded.REGISTER));
             case SecondFactorStep.Outcome.CodeRefused c -> ResponseEntity.status(HttpStatus.UNAUTHORIZED)
                     .body(new ApiError("code_refused", "Code refused.", "code", RequestNumber.current()));
             case SecondFactorStep.Outcome.Refused r -> stepRefused();

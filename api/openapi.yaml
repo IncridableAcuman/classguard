@@ -1460,7 +1460,12 @@ paths:
                 additionalProperties: false
                 required: [nextStep]
                 properties:
-                  nextStep: {type: string, enum: [none]}
+                  nextStep:
+                    type: string
+                    enum: [none, register_factor]
+                    description: >-
+                      register_factor (D-247): the code of a ready access recovery of a lost factor removed the
+                      factor; no session yet, the same pending step now registers a new factor.
                   recoveryCodes:
                     type: array
                     minItems: 10
@@ -4505,6 +4510,188 @@ paths:
         '409': {$ref: '#/components/responses/Error'}
         '422': {$ref: '#/components/responses/Error'}
         '503': {$ref: '#/components/responses/Error'}
+  /api/v1/organization/recovery-contact:
+    get:
+      tags: [organizations]
+      operationId: getRecoveryContact
+      summary: The organization's recovery contact (FR-IAM-006, D-247)
+      description: >-
+        Owner (organization.manage, whole organization). The Platform Operator checks an owner's identity
+        through it before an access recovery.
+      security:
+        - userSession: []
+      responses:
+        '200':
+          description: The contact.
+          content:
+            application/json:
+              schema: {$ref: '#/components/schemas/RecoveryContact'}
+        '401': {$ref: '#/components/responses/Error'}
+        '403': {$ref: '#/components/responses/Error'}
+    put:
+      tags: [organizations]
+      operationId: changeRecoveryContact
+      summary: Set or clear the recovery contact (FR-IAM-006/5, D-247)
+      description: >-
+        Owner with a recent verification (V). A blank contact clears it. A changed contact is used by a
+        recovery only 7 days later; audited (organization.recovery_contact_changed).
+      security:
+        - userSession: []
+      parameters:
+        - $ref: '#/components/parameters/Origin'
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              type: object
+              additionalProperties: false
+              required: [contact]
+              properties:
+                contact: {type: [string, 'null'], maxLength: 500}
+      responses:
+        '200':
+          description: The contact as stored.
+          content:
+            application/json:
+              schema: {$ref: '#/components/schemas/RecoveryContact'}
+        '400': {$ref: '#/components/responses/Error'}
+        '401': {$ref: '#/components/responses/Error'}
+        '403': {$ref: '#/components/responses/Error'}
+        '422': {$ref: '#/components/responses/Error'}
+        '503': {$ref: '#/components/responses/Error'}
+  /api/v1/organizations/{id}/access-recovery:
+    parameters:
+      - {name: id, in: path, required: true, schema: {type: string}}
+    get:
+      tags: [platform]
+      operationId: getAccessRecoveries
+      summary: An organization's recovery contact and access recoveries (FR-IAM-006, D-247)
+      description: >-
+        org.manage. Never contains a code or its hash.
+      security:
+        - operatorSession: []
+      responses:
+        '200':
+          description: The contact and the recoveries.
+          content:
+            application/json:
+              schema:
+                type: object
+                additionalProperties: false
+                required: [contact, contactUsableFrom, items]
+                properties:
+                  contact: {type: [string, 'null']}
+                  contactUsableFrom: {type: [string, 'null'], format: date-time}
+                  items:
+                    type: array
+                    items: {$ref: '#/components/schemas/AccessRecovery'}
+        '401': {$ref: '#/components/responses/Error'}
+        '403': {$ref: '#/components/responses/Error'}
+        '404': {$ref: '#/components/responses/Error'}
+    post:
+      tags: [platform]
+      operationId: startAccessRecovery
+      summary: Start an access recovery for an owner who lost a credential (FR-IAM-006, D-247)
+      description: >-
+        org.manage with a recent verification (V). The operator names an active owner by e-mail, what
+        was lost and how the identity was checked through the recovery contact. The one-time code is shown
+        once (Cache-Control no-store). The waiting time is 24 hours, 72 for an only owner or both lost;
+        every user of the organization is told and any owner may stop it. 409 recovery_contact_missing,
+        recovery_contact_too_new (with usableFrom) or recovery_open; 422 not_an_owner or invalid_value.
+      security:
+        - operatorSession: []
+      parameters:
+        - $ref: '#/components/parameters/Origin'
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              type: object
+              additionalProperties: false
+              required: [ownerEmail, lost, contactNote]
+              properties:
+                ownerEmail: {type: string, maxLength: 254}
+                lost: {type: string, enum: [password, factor, both]}
+                contactNote: {type: string, minLength: 1, maxLength: 500}
+      responses:
+        '201':
+          description: Started; the code is shown once.
+          content:
+            application/json:
+              schema:
+                type: object
+                additionalProperties: false
+                required: [id, code, earliestCompletion, waitHours]
+                properties:
+                  id: {type: string, format: uuid}
+                  code: {type: string}
+                  earliestCompletion: {type: string, format: date-time}
+                  waitHours: {type: integer, enum: [24, 72]}
+        '400': {$ref: '#/components/responses/Error'}
+        '401': {$ref: '#/components/responses/Error'}
+        '403': {$ref: '#/components/responses/Error'}
+        '404': {$ref: '#/components/responses/Error'}
+        '409':
+          description: No usable contact, or a recovery of this owner is open.
+          content:
+            application/json:
+              schema:
+                type: object
+                required: [code, message]
+                properties:
+                  code: {type: string}
+                  message: {type: string}
+                  field: {type: [string, 'null']}
+                  requestId: {type: [string, 'null']}
+                  usableFrom: {type: string, format: date-time}
+        '422': {$ref: '#/components/responses/Error'}
+        '503': {$ref: '#/components/responses/Error'}
+  /api/v1/access-recoveries:
+    get:
+      tags: [organizations]
+      operationId: listAccessRecoveries
+      summary: Access recoveries of the own organization (FR-IAM-006, D-247)
+      description: >-
+        Owner (organization.manage, whole organization): open ones and those finished in the last 30 days.
+      security:
+        - userSession: []
+      responses:
+        '200':
+          description: The recoveries.
+          content:
+            application/json:
+              schema:
+                type: object
+                additionalProperties: false
+                required: [items]
+                properties:
+                  items:
+                    type: array
+                    items: {$ref: '#/components/schemas/AccessRecovery'}
+        '401': {$ref: '#/components/responses/Error'}
+        '403': {$ref: '#/components/responses/Error'}
+  /api/v1/access-recoveries/{id}:
+    delete:
+      tags: [organizations]
+      operationId: stopAccessRecovery
+      summary: Stop an open access recovery (FR-IAM-006/3, D-247)
+      description: >-
+        Any owner; audited (user.access_recovery_stopped) and every user of the organization is told. 409
+        not_open when it has already finished.
+      security:
+        - userSession: []
+      parameters:
+        - $ref: '#/components/parameters/Origin'
+        - {name: id, in: path, required: true, schema: {type: string}}
+      responses:
+        '204': {description: Stopped.}
+        '401': {$ref: '#/components/responses/Error'}
+        '403': {$ref: '#/components/responses/Error'}
+        '404': {$ref: '#/components/responses/Error'}
+        '409': {$ref: '#/components/responses/Error'}
+        '503': {$ref: '#/components/responses/Error'}
   /api/v1/branches/{id}/buildings:
     post:
       tags: [devices]
@@ -7081,6 +7268,35 @@ components:
           schema:
             $ref: '#/components/schemas/Error'
   schemas:
+    AccessRecovery:
+      type: object
+      additionalProperties: false
+      required: [id, ownerEmail, lost, state, startedAt, earliestCompletion, waitHours, startedByName, contact,
+        contactNote, finishedAt, finishedByName]
+      properties:
+        id: {type: string, format: uuid}
+        ownerEmail: {type: string}
+        lost: {type: string, enum: [password, factor, both]}
+        state: {type: string, enum: [waiting, ready, completed, stopped, expired]}
+        startedAt: {type: string, format: date-time}
+        earliestCompletion: {type: string, format: date-time}
+        waitHours: {type: integer, enum: [24, 72]}
+        startedByName: {type: [string, 'null']}
+        contact: {type: string}
+        contactNote: {type: string}
+        finishedAt: {type: [string, 'null'], format: date-time}
+        finishedByName: {type: [string, 'null']}
+    RecoveryContact:
+      type: object
+      additionalProperties: false
+      required: [contact, changedAt, usableFrom]
+      properties:
+        contact: {type: [string, 'null'], maxLength: 500}
+        changedAt: {type: [string, 'null'], format: date-time}
+        usableFrom:
+          type: [string, 'null']
+          format: date-time
+          description: 7 days after an owner's change; null when recorded at creation or not recorded.
     SignIn:
       type: object
       additionalProperties: false

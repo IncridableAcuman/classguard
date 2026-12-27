@@ -52,8 +52,11 @@ class SignInConfiguration {
 
     @Bean
     SecondFactorStep secondFactorStep(Storage storage, AuditLog audit, SecondFactors factors, SignInService signIn,
-            PasswordGate gate) {
-        return new SecondFactorStep(storage, audit, factors, signIn, gate);
+            PasswordGate gate,
+            org.springframework.beans.factory.ObjectProvider<SecondFactorStep.FactorRecovery> recovery) {
+        // D-247: the access recoveries accept the code of a ready recovery of a lost factor.
+        return new SecondFactorStep(storage, audit, factors, signIn, gate,
+                recovery.getIfAvailable(() -> SecondFactorStep.FactorRecovery.NONE));
     }
 
     @Bean

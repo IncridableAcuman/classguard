@@ -253,6 +253,13 @@ class RouteRulesTest {
             Map.entry("POST /api/v1/rooms/{id}/devices", "group.manage"),
             Map.entry("GET /api/v1/organization", "SESSION"),
             Map.entry("PATCH /api/v1/organization", "organization.manage+W"),
+            // FR-IAM-006 (D-247): the recovery contact and access recovery by the Platform Operator.
+            Map.entry("GET /api/v1/organization/recovery-contact", "organization.manage+W"),
+            Map.entry("PUT /api/v1/organization/recovery-contact", "organization.manage+V+W"),
+            Map.entry("GET /api/v1/organizations/{id}/access-recovery", "org.manage"),
+            Map.entry("POST /api/v1/organizations/{id}/access-recovery", "org.manage+V"),
+            Map.entry("GET /api/v1/access-recoveries", "organization.manage+W"),
+            Map.entry("DELETE /api/v1/access-recoveries/{id}", "organization.manage+W"),
             Map.entry("POST /api/v1/branches/{id}/buildings", "group.manage"),
             Map.entry("PATCH /api/v1/buildings/{id}", "group.manage"),
             Map.entry("DELETE /api/v1/buildings/{id}", "group.manage"),

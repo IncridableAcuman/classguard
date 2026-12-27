@@ -146,6 +146,20 @@ public final class ServerText {
                         + " если пользователь или владелец не остановит его в консоли.");
         text("{by} stopped the waiting reset of {email}.", "{by} {email} hisobining kutilayotgan tiklashini to'xtatdi.",
                 "{by} остановил(а) ожидающий сброс {email}.");
+        // Access recovery by the Platform Operator (FR-IAM-006, D-247)
+        text("The Platform Operator started an access recovery for the owner {email} (lost: {lost}). Reason: {reason}."
+                + " Contact used: {contact}. It can be completed from {time} (UTC); any owner can stop it in the console.",
+                "Platforma operatori {email} egasi uchun kirishni tiklashni boshladi (yo'qolgan: {lost}). Sabab: {reason}."
+                        + " Foydalanilgan aloqa: {contact}. U {time} (UTC) dan keyin yakunlanishi mumkin; istalgan ega uni"
+                        + " konsolda to'xtata oladi.",
+                "Оператор платформы начал восстановление доступа владельца {email} (утрачено: {lost}). Причина: {reason}."
+                        + " Использованный контакт: {contact}. Его можно завершить с {time} (UTC); любой владелец может"
+                        + " остановить его в консоли.");
+        text("{by} stopped the access recovery of {email}.", "{by} {email} uchun kirishni tiklashni to'xtatdi.",
+                "{by} остановил(а) восстановление доступа {email}.");
+        text("The access recovery of {email} was completed (lost: {lost}).",
+                "{email} uchun kirishni tiklash yakunlandi (yo'qolgan: {lost}).",
+                "Восстановление доступа {email} завершено (утрачено: {lost}).");
         // E-mail verification (map 1.16, D-243)
         text("ClassGuard: your confirmation code", "ClassGuard: tasdiqlash kodingiz",
                 "ClassGuard: ваш код подтверждения");

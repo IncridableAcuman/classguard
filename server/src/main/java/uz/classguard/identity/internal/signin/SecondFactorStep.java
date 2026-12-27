@@ -71,6 +71,13 @@ public final class SecondFactorStep {
         record CodeRefused() implements Outcome {
         }
 
+        /**
+         * D-247: the code of a ready access recovery of a lost factor; the factor was removed and the same pending
+         * step now registers a new one.
+         */
+        record FactorRecovered() implements Outcome {
+        }
+
         /** No pending step (unknown, expired, ended or of the other kind) or a running waiting time. */
         record Refused() implements Outcome {
         }
@@ -80,20 +87,38 @@ public final class SecondFactorStep {
         }
     }
 
+    /**
+     * D-247 (FR-IAM-006/4): the code of a ready access recovery of a lost factor, accepted once at the second step
+     * after the correct password; implemented by the access recoveries, which also remove the factor.
+     */
+    @FunctionalInterface
+    public interface FactorRecovery {
+        boolean use(StorageSession s, SecondFactors.Account account, String code, Instant now);
+
+        FactorRecovery NONE = (s, account, code, now) -> false;
+    }
+
     private final Storage storage;
     private final AuditLog audit;
     private final SecondFactors factors;
     private final SignInService signIn;
     private final PasswordGate gate;
+    private final FactorRecovery factorRecovery;
     private final Map<UUID, ArrayDeque<Instant>> verifyFailures = new ConcurrentHashMap<>();
 
     public SecondFactorStep(Storage storage, AuditLog audit, SecondFactors factors, SignInService signIn,
             PasswordGate gate) {
+        this(storage, audit, factors, signIn, gate, FactorRecovery.NONE);
+    }
+
+    public SecondFactorStep(Storage storage, AuditLog audit, SecondFactors factors, SignInService signIn,
+            PasswordGate gate, FactorRecovery factorRecovery) {
         this.storage = storage;
         this.audit = audit;
         this.factors = factors;
         this.signIn = signIn;
         this.gate = gate;
+        this.factorRecovery = factorRecovery;
     }
 
     private Instant now() {
@@ -169,6 +194,14 @@ public final class SecondFactorStep {
                 boolean correct = recovery
                         ? gate.run(() -> factors.useRecoveryCode(s, account, request.code(), now))
                         : factors.checkCode(s, account, request.code(), now, register);
+                if (!correct && !register && !account.operator()
+                        && factorRecovery.use(s, account, request.code(), now)) {
+                    // D-247: the factor is gone; the same pending step now registers a new one.
+                    s.changeToPlatform();
+                    closeSuccess(s, attemptId);
+                    SignInChallenges.toRegistration(s, c.id());
+                    return Optional.<Outcome>of(new Outcome.FactorRecovered());
+                }
                 if (!correct) {
                     return Optional.<Outcome>empty();
                 }

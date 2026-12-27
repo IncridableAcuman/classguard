@@ -31,6 +31,16 @@ import uz.classguard.platform.api.Storage;
 public class OrganizationSettings {
 
     public static final Set<String> LANGUAGES = Set.of("uz", "ru", "en");
+    /** FR-IAM-006/5: a changed recovery contact is used by a recovery only 7 days later. */
+    public static final java.time.Duration CONTACT_DELAY = java.time.Duration.ofDays(7);
+
+    /** The recovery contact as the Owner sees it; {@code usableFrom} null when recorded at creation. */
+    public record Contact(String contact, Instant changedAt, Instant usableFrom) {
+        @Override
+        public String toString() {
+            return "Contact[values hidden]";
+        }
+    }
 
     public record Settings(String displayName, String signInName, String state, Instant createdAt, long revision,
             String language) {
@@ -113,6 +123,55 @@ public class OrganizationSettings {
             return new Result.Done(new Settings(name, before.signInName(), before.state(), before.createdAt(), after,
                     lang));
         });
+    }
+
+    /**
+     * FR-IAM-006 (D-247): the recovery contact, for the Owner only. It is how the Platform Operator checks the identity
+     * of an owner who lost access; it is never changed during a recovery, and a change counts only after 7 days.
+     */
+    public Contact recoveryContact(ConsolePrincipal owner) {
+        OrganizationId organization = owned(owner);
+        return storage.inOrganization(organization, Access.READ_ONLY, s -> contact(s.queryOne(
+                "SELECT recovery_contact, recovery_contact_changed_at FROM app.organization WHERE id = ?",
+                organization).orElseThrow()));
+    }
+
+    /** Sets or clears (blank) the recovery contact; recorded as {@code organization.recovery_contact_changed}. */
+    public Contact changeRecoveryContact(ConsolePrincipal owner, String contact, String requestId, String address) {
+        OrganizationId organization = owned(owner);
+        String checked = contact == null || contact.isBlank() ? null : FreeText.check(contact.strip(), 500, "contact");
+        storageState.refuseOrdinaryChange();
+        Instant now = java.time.Clock.systemUTC().instant().truncatedTo(java.time.temporal.ChronoUnit.MICROS);
+        return storage.inOrganization(organization, Access.READ_WRITE, s -> {
+            Row row = s.queryOne("SELECT sign_in_name, recovery_contact, recovery_contact_changed_at"
+                    + " FROM app.organization WHERE id = ? FOR UPDATE", organization).orElseThrow();
+            if (java.util.Objects.equals(row.getString("recovery_contact"), checked)) {
+                return contact(row);
+            }
+            s.update("UPDATE app.organization SET recovery_contact = ?, recovery_contact_changed_at = ?,"
+                    + " revision = revision + 1 WHERE id = ?", checked, now, organization);
+            TreeMap<String, String> details = new TreeMap<>();
+            details.put("contact_recorded", checked == null ? "no" : "yes");
+            details.put("usable_from", now.plus(CONTACT_DELAY).toString());
+            audit.recordInOrganization(s, new AuditRecord(requestId, ActorKind.USER, owner.actor(), owner.actorName(),
+                    address, "organization.recovery_contact_changed", AuditResult.SUCCESS, "organization",
+                    organization.value(), row.getString("sign_in_name"), details));
+            return new Contact(checked, now, checked == null ? null : now.plus(CONTACT_DELAY));
+        });
+    }
+
+    private static Contact contact(Row r) {
+        Instant changed = r.getInstant("recovery_contact_changed_at");
+        String value = r.getString("recovery_contact");
+        return new Contact(value, changed, value == null || changed == null ? null : changed.plus(CONTACT_DELAY));
+    }
+
+    private static OrganizationId owned(ConsolePrincipal owner) {
+        OrganizationId organization = own(owner);
+        if (!owner.permissions().contains("organization.manage")) {
+            throw new IllegalStateException("recovery contact: not an owner");
+        }
+        return organization;
     }
 
     private static Settings settings(Row r) {

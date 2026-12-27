@@ -17,6 +17,11 @@ class OrganizationRoutes implements RouteRules {
                 RouteRule.verified("PATCH", "/api/v1/organizations/{id}", "org.manage"),
                 // Map item 3.5: the own organization; only the Owner changes its display name.
                 RouteRule.session("GET", "/api/v1/organization"),
-                RouteRule.permission("PATCH", "/api/v1/organization", "organization.manage").wholeOrganization());
+                RouteRule.permission("PATCH", "/api/v1/organization", "organization.manage").wholeOrganization(),
+                // FR-IAM-006 (D-247): the recovery contact, only the Owner; a change needs a fresh second factor.
+                RouteRule.permission("GET", "/api/v1/organization/recovery-contact", "organization.manage")
+                        .wholeOrganization(),
+                RouteRule.verified("PUT", "/api/v1/organization/recovery-contact", "organization.manage")
+                        .wholeOrganization());
     }
 }

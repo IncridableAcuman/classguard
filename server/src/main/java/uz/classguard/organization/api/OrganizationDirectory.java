@@ -18,4 +18,18 @@ public interface OrganizationDirectory {
      * @throws IllegalStateException in the platform context
      */
     Optional<OrganizationSummary> current(StorageSession session);
+
+    /**
+     * The recovery contact of an organization (FR-IAM-006, D-247): {@code usableFrom} is null when it was recorded at
+     * creation, else 7 days after an owner last changed it; a recovery uses it only from then on.
+     */
+    record RecoveryContact(String contact, java.time.Instant usableFrom) {
+        @Override
+        public String toString() {
+            return "RecoveryContact[values hidden]";
+        }
+    }
+
+    /** The recovery contact of the session's organization, if one is recorded; inside the caller's transaction. */
+    Optional<RecoveryContact> recoveryContact(StorageSession session);
 }

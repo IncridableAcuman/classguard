@@ -68,6 +68,14 @@ final class SignInChallenges {
                 + " WHERE id = ? AND ended_at IS NULL", MAX_FAILURES, now, id);
     }
 
+    /** D-247: after the code of an access recovery of a lost factor, the same step registers a new factor. */
+    static void toRegistration(StorageSession platform, UUID id) {
+        if (platform.update("UPDATE app.sign_in_challenge SET step = 'register', failures = 0 WHERE id = ?"
+                + " AND ended_at IS NULL", id) != 1) {
+            throw new IllegalStateException("sign-in step: not open");
+        }
+    }
+
     static void end(StorageSession platform, UUID id, Instant now) {
         platform.update("UPDATE app.sign_in_challenge SET ended_at = greatest(?, created_at) WHERE id = ?"
                 + " AND ended_at IS NULL", now, id);

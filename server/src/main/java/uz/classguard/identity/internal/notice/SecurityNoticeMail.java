@@ -209,8 +209,24 @@ public final class SecurityNoticeMail implements AutoCloseable {
             }
             case SecurityNotices.RESET_STOPPED -> ServerText.of(language, "{by} stopped the waiting reset of {email}.",
                     Map.of("email", email == null ? "" : email, "by", by == null ? "" : by));
+            case SecurityNotices.ACCESS_RECOVERY_STARTED -> ServerText.of(language, "The Platform Operator started an"
+                    + " access recovery for the owner {email} (lost: {lost}). Reason: {reason}. Contact used: {contact}."
+                    + " It can be completed from {time} (UTC); any owner can stop it in the console.", Map.of(
+                            "email", email == null ? "" : email, "lost", or(details.get("lost")),
+                            "reason", or(details.get("reason")), "contact", or(details.get("contact")),
+                            "time", or(details.get("earliest_completion"))));
+            case SecurityNotices.ACCESS_RECOVERY_STOPPED -> ServerText.of(language,
+                    "{by} stopped the access recovery of {email}.",
+                    Map.of("email", email == null ? "" : email, "by", by == null ? "" : by));
+            case SecurityNotices.ACCESS_RECOVERY_COMPLETED -> ServerText.of(language,
+                    "The access recovery of {email} was completed (lost: {lost}).",
+                    Map.of("email", email == null ? "" : email, "lost", or(details.get("lost"))));
             default -> ServerText.of(language, "There is a new security notice in the ClassGuard console.");
         };
+    }
+
+    private static String or(Object value) {
+        return value == null ? "?" : value.toString();
     }
 
     private static String text(Object value) {

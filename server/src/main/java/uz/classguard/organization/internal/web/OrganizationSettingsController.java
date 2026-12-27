@@ -29,6 +29,14 @@ class OrganizationSettingsController {
     record SettingsBody(String name, String language, Long revision) {
     }
 
+    /** {@link #toString()} shows nothing (personal data). */
+    record ContactBody(String contact) {
+        @Override
+        public String toString() {
+            return "ContactBody[values hidden]";
+        }
+    }
+
     private final OrganizationSettings settings;
 
     OrganizationSettingsController(OrganizationSettings settings) {
@@ -53,6 +61,31 @@ class OrganizationSettingsController {
             case OrganizationSettings.Result.OldRevision o -> ResponseEntity.status(HttpStatus.CONFLICT)
                     .body(new ApiError("old_revision", "Changed by someone else.", "revision", RequestNumber.current()));
         };
+    }
+
+    /** FR-IAM-006 (D-247): the recovery contact, for the Owner. */
+    @GetMapping(path = "/api/v1/organization/recovery-contact", produces = MediaType.APPLICATION_JSON_VALUE)
+    ResponseEntity<?> contact(@AuthenticationPrincipal ConsolePrincipal principal) {
+        return ResponseEntity.ok(contactAnswer(settings.recoveryContact(principal)));
+    }
+
+    @org.springframework.web.bind.annotation.PutMapping(path = "/api/v1/organization/recovery-contact",
+            consumes = MediaType.APPLICATION_JSON_VALUE, produces = MediaType.APPLICATION_JSON_VALUE)
+    ResponseEntity<?> changeContact(@RequestBody ContactBody body, @AuthenticationPrincipal ConsolePrincipal principal,
+            HttpServletRequest request) {
+        if (body == null) {
+            return ResponseEntity.badRequest().body(ApiError.of("malformed", "Malformed request."));
+        }
+        return ResponseEntity.ok(contactAnswer(settings.changeRecoveryContact(principal, body.contact(),
+                RequestNumber.current(), request.getRemoteAddr())));
+    }
+
+    private static Map<String, Object> contactAnswer(OrganizationSettings.Contact c) {
+        Map<String, Object> item = new LinkedHashMap<>();
+        item.put("contact", c.contact());
+        item.put("changedAt", c.changedAt() == null ? null : c.changedAt().toString());
+        item.put("usableFrom", c.usableFrom() == null ? null : c.usableFrom().toString());
+        return item;
     }
 
     private static Map<String, Object> answer(OrganizationSettings.Settings s) {
