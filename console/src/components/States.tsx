@@ -16,9 +16,12 @@ export function ErrorState({
   title,
   message,
   onRetry,
+  action,
   page = false,
 }: {
   title?: string;
+  /** A way out under the message, such as a link to another sign-in. */
+  action?: ReactNode;
   /** The error stands for the whole page: its title is the page's h1 heading (map 20.15). */
   page?: boolean;
   message: string;
@@ -35,6 +38,7 @@ export function ErrorState({
         <strong>{title ?? t('Could not load')}</strong>
       )}
       <p className="text-muted-foreground">{message}</p>
+      {action && <div className="mt-2">{action}</div>}
       {onRetry && (
         <Button variant="outline" className="mt-2" onClick={onRetry}>
           <RotateCw aria-hidden="true" />

@@ -1,5 +1,6 @@
 import type { ReactNode } from 'react';
 import { Navigate, useLocation } from 'react-router';
+import { Button } from '../components/ui/button';
 import { useAuth } from './AuthContext';
 import { ErrorState, Loading } from '../components/States';
 import { describeError } from '../api/client';
@@ -34,6 +35,9 @@ export function RequireAuth({ children, permission, signedInOnly = false }: {
       />
     );
   }
+  // A user of an organization (the Owner too) on a Platform Operator page: the page needs the separate operator
+  // account (SRS §5), so the guard says so and offers the operator sign-in instead of "ask an owner".
+  if (permission && OPERATOR_PERMISSIONS.includes(permission) && !can(permission)) return <OperatorOnly />;
   if (permission && !can(permission)) return <Forbidden />;
   return <>{children}</>;
 }
@@ -43,6 +47,26 @@ export function Forbidden() {
     <ErrorState page
       title={t('Not permitted')}
       message={t('Your role does not include this page. Ask an owner of your organization if you need access.')}
+    />
+  );
+}
+
+/** A Platform Operator page opened with an organization's session: sign out, then the operator sign-in. */
+export function OperatorOnly() {
+  const { signOut } = useAuth();
+  // A full load after the sign-out, so the guard's own redirect to the user sign-in cannot win.
+  const toOperator = async () => {
+    try {
+      await signOut();
+    } finally {
+      window.location.assign('/sign-in?operator');
+    }
+  };
+  return (
+    <ErrorState page
+      title={t('Platform Operator page')}
+      message={t('This page belongs to the Platform Operator account, not to an organization account, the Owner included. Sign in as the Platform Operator to open it.')}
+      action={<Button variant="outline" onClick={() => void toOperator()}>{t('Sign in as Platform Operator')}</Button>}
     />
   );
 }

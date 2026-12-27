@@ -104,6 +104,22 @@ describe('authentication and protected routes', () => {
     expect(screen.queryByRole('link', { name: 'Devices' })).not.toBeInTheDocument();
   });
 
+  it('sends the Owner on a Platform Operator page to the operator sign-in', async () => {
+    const assign = vi.fn();
+    vi.stubGlobal('location', { ...window.location, assign });
+    const server = fakeServer({
+      'GET /api/v1/me': { status: 200, body: me(['user.manage', 'audit.read', 'device.read', 'organization.manage'], 'owner') },
+      'DELETE /api/v1/session': { status: 204 },
+    });
+    renderAt('/organizations');
+    expect(await screen.findByRole('heading', { name: 'Platform Operator page' })).toBeInTheDocument();
+    expect(screen.queryByText('Not permitted')).not.toBeInTheDocument();
+    await userEvent.setup().click(screen.getByRole('button', { name: 'Sign in as Platform Operator' }));
+    await waitFor(() => expect(assign).toHaveBeenCalledWith('/sign-in?operator'));
+    expect(server.callsTo('DELETE /api/v1/session')).toHaveLength(1);
+    vi.unstubAllGlobals();
+  });
+
   it('tells a Platform Operator that devices belong to organizations', async () => {
     fakeServer({ 'GET /api/v1/me': { status: 200, body: { ...me(READ_ONLY), organization: null } } });
     renderAt('/devices');

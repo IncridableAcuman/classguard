@@ -73,7 +73,7 @@ describe('backup page', () => {
   it('is not shown to an organization administrator', async () => {
     fakeServer({ 'GET /api/v1/me': { status: 200, body: me(IT_ADMIN) }, 'GET /api/v1/organizations': page([]) });
     renderAt('/backup');
-    expect(await screen.findByText('Not permitted')).toBeInTheDocument();
+    expect(await screen.findByText('Platform Operator page')).toBeInTheDocument();
     expect(screen.queryByRole('link', { name: /Backup/ })).not.toBeInTheDocument();
   });
 });

@@ -36,6 +36,9 @@ const part: Part = {
     "Device management belongs to organizations. Operators cannot read devices of customers.": "Qurilmalarni boshqarish tashkilotlarga tegishli. Operatorlar mijozlarning qurilmalarini ko'ra olmaydi.",
     "Not permitted": "Ruxsat yo'q",
     "Your role does not include this page. Ask an owner of your organization if you need access.": "Rolingizga bu sahifa kirmaydi. Kirish kerak bo'lsa, tashkilotingiz egasidan so'rang.",
+    "Platform Operator page": "Platforma operatori sahifasi",
+    "This page belongs to the Platform Operator account, not to an organization account, the Owner included. Sign in as the Platform Operator to open it.": "Bu sahifa tashkilot hisobiga (egasi ham shu jumladan) emas, platforma operatori hisobiga tegishli. Uni ochish uchun platforma operatori sifatida kiring.",
+    "Sign in as Platform Operator": "Platforma operatori sifatida kirish",
     "Page not found": "Sahifa topilmadi",
     "This page does not exist.": "Bunday sahifa mavjud emas.",
 
@@ -437,6 +440,9 @@ const part: Part = {
     "Device management belongs to organizations. Operators cannot read devices of customers.": "Управление устройствами относится к организациям. Операторы не могут просматривать устройства клиентов.",
     "Not permitted": "Нет доступа",
     "Your role does not include this page. Ask an owner of your organization if you need access.": "Ваша роль не включает эту страницу. Если нужен доступ, обратитесь к владельцу организации.",
+    "Platform Operator page": "Страница оператора платформы",
+    "This page belongs to the Platform Operator account, not to an organization account, the Owner included. Sign in as the Platform Operator to open it.": "Эта страница относится к учётной записи оператора платформы, а не к учётной записи организации (включая владельца). Чтобы открыть её, войдите как оператор платформы.",
+    "Sign in as Platform Operator": "Войти как оператор платформы",
     "Page not found": "Страница не найдена",
     "This page does not exist.": "Такой страницы не существует.",
 
