@@ -17,7 +17,7 @@ States:
 "Not accepted" in a note: built, but not yet accepted by the Product Owner.
 
 Only the sections the Product Owner has given in this repository's sessions are listed so far: 1, 2, 3, 4, 5, 6, 7,
-8, 9, 10, 11, 15, 17, 19 and 20 (added 2026-12-27). The other sections are added as they are given.
+8, 9, 10, 11, 12, 15, 17, 19 and 20 (added 2026-12-27). The other sections are added as they are given.
 
 ## 1. Identity & Authentication
 
@@ -279,6 +279,25 @@ computer. Open: tasks are not signed (they arrive over the agent's TLS connectio
 | 11.9 | Remote desktop | 🔴 | Not now (D-202); release 2 |
 | 11.10 | Remote file transfer | 🔴 | Release 2 (D-203) |
 | 11.11 | Remote troubleshooting | 🟢 | Read-only checks: network interfaces, DNS and connection to the server, disks; output shown on the device page (D-200) |
+
+## 12. Notifications & Alerts
+
+Alerts come from the server's fixed problem rules of D-207 (thresholds not adjustable yet) and from suspected device
+copies; the server checks every minute. Built on 2026-12-26, not accepted; e-mail was not sent through a real mail
+provider.
+
+| № | Funksiya | Holati | Izoh |
+|---|---|---|---|
+| 12.1 | In-app notifications | 🟢 | Alerts page and a count in the header; the Notifications bell with security notices and escalations (D-182, D-226) |
+| 12.2 | Device offline alerts | 🟢 | Offline more than 24 hours, or online without metrics for 15 minutes (D-207) |
+| 12.3 | Agent failure alerts | 🟢 | Agent started 3 or more times in 24 hours (D-207) |
+| 12.4 | Security alerts | 🟢 | Suspected device copy as an alert; sign-in security events as security notices to the user (D-182) |
+| 12.5 | Policy failure alerts | 🟢 | Website rules cannot be applied on the computer (D-207) |
+| 12.6 | Storage alerts | 🟢 | System disk free below 10 % (warning) or 5 % (critical) (D-207) |
+| 12.7 | Email notifications | 🟢 | Through the organization's own mail server: settings, test e-mail, recent e-mails; each user turns e-mail on for themselves (D-225). Not tried with a real mail provider |
+| 12.8 | Notification preferences | 🟢 | Kinds the organization does not raise; kinds a user does not count as new; own e-mail choice |
+| 12.9 | Notification history | 🟢 | Alerts page: open and closed alerts (closed kept 90 days); acknowledging is recorded in the audit log |
+| 12.10 | Alert escalation | 🟢 | An alert nobody acknowledged within the organization's delay (30 minutes by default) is marked escalated once; every owner gets a notice and, with e-mail on, an e-mail (D-226). One level only |
 
 ## 15. Reports
 
