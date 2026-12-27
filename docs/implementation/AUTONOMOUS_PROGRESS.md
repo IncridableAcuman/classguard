@@ -874,3 +874,33 @@ chain unit tests pass. Server: full suite 918 tests, 6 failures, all already on 
 AfterRestoreSqlTest 1/1 on the real structure, At107 roles, RouteRules, OpenAPI, ConsoleFiles. Console: tsc and 222
 tests. Not run: `install-backup.sh` and the systemd units (they need root), a restore of the Docker database volume
 with real data, and a NAS. The owner's WIP commit f9f1d16 holds the second step. Not accepted.
+
+### Map section 21: QA, testing and release engineering (2026-12-27)
+
+- 21.14 CI/CD: `.github/workflows/ci.yml` (server build with every test, the Testcontainers ones included, so 21.2 and
+  21.7 run on GitHub's Docker; console tsc, vitest, build, npm audit; Go vet and test of agent, backup and qa, Windows
+  build of the agent; `scripts/check.sh --scans`). 21.15: `release.yml` on tags `vX.Y.Z`, all checks, then a draft
+  release with SHA256SUMS. The first GitHub runs were not looked at from here (no `gh`): check the Actions tab.
+- QA stack `scripts/qa/stack.sh` (ports 8473, 55470, seeded accounts); tools in `qa/` (README there).
+- 21.11 load test `qa/load`: 2,000 simulated agents, heartbeat every 30 s, 3 min: 12,005 heartbeats, 0 errors,
+  p95 13.9 ms; 2,000 enrollments, p95 21.8 ms. Found and fixed three defects: every enrollment 500 (advisory lock
+  refused by SqlTextCheck, 3a77f3a); the storage state started by a pool waiting on itself and never ended, so every
+  sign-in got 503 until a restart (1abf091); the agent gave up on enrollment 429 when a room enrolls at once behind
+  one address (ce10927).
+- 21.12 penetration test `qa/pentest`: 60 automated attacks, 0 got through.
+- 21.13 disaster recovery drill `scripts/qa/dr-drill.sh`: hard crash with the data folder lost, restore with the
+  offline key: RPO 0 (106 of 106 confirmed writes back), RTO 12 s, old session ended, 2,200 devices back.
+- Not done: the QA stack and the Playwright E2E (21.5) in CI (needs PostgreSQL 18 on the runner); an outside
+  (human) penetration test; the load test was run before D-233 (agent request limit per device, 6e67c26) was in the
+  build. Not accepted.
+
+### Map 20.16: console in Uzbek, Russian and English (2026-12-27)
+
+`console/src/i18n`: `t('English text', vars)` with the English text as key, `L()` for texts in constants, `tc(context,
+text)` for words with two meanings; Uzbek (Latin) and Russian per console part in `i18n/dict/*.ts`, Russian plural
+forms by `count`. Language: the user's choice (switcher in the header and on the sign-in page, kept in localStorage,
+page reloads), otherwise the browser's language, otherwise Uzbek; dates follow it; `<html lang>` is set. Every page,
+the menu, shared components and the server error messages (`describeError`) are translated. `i18n.test.ts` fails when
+a text has no uz or ru entry or a placeholder differs. Not yet: OrganizationsPage, AccountLinkPages and the
+subscription components (another session is still changing them), texts the server sends, agent messages. The
+translations were written without a native-speaker review. Checks: console 36 files, 254 tests, tsc. Not accepted.
