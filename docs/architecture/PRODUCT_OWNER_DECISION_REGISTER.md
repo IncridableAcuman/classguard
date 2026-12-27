@@ -669,6 +669,16 @@ Owner chose the organization language ("tashkilot tili").
 |---|---|---|---|---|
 | D-236 | In which language does the server write e-mails, reports and CSV files? | **The organization's language**: each organization has one language, Uzbek (Latin), Russian or English, Uzbek for a new and an existing organization; the Owner changes it in the organization settings. Alert e-mails, report e-mails, report titles, sections and columns, and CSV files follow it | The console keeps each person's own choice (browser or switcher, map 20.16); data such as names, programs and audit codes stay as they are; the change is audited (`organization.changed`, language before and after) | `APPROVED` |
 
+### 1.50 Map 15.8: scheduled reports by e-mail
+
+Asked on 2026-12-27 after the Reports section (map 15) was found already built: now that an organization can have its
+own e-mail (D-225), should a schedule also send the finished report? The Product Owner chose "Yes, e-mail
+(Recommended)"; asked in the same round, Excel export was declined ("No, CSV is enough (Recommended)").
+
+| ID | Question | Decision | Conditions | Status |
+|---|---|---|---|---|
+| D-237 | May a scheduled report be e-mailed (map 15.8)? | **Yes, to chosen users of the organization, as a CSV attachment through the organization's own e-mail (D-225)**: a schedule names up to 20 users; each run is stored as before and then queued once per recipient; the e-mail queue keeps only the run, and the CSV is attached when the message is sent (a removed run removes its messages). This lifts "nothing is e-mailed" of D-182 for scheduled reports | A recipient is an active user of the whole organization with the report's permission and `data.export` (e-mailing a CSV takes data out like a download), checked when chosen and again at each run (a user who lost it is skipped and shown struck through); only a user with `data.export` chooses recipients; needs the e-mail set up and on and the operator's `email_alerts` switch (D-224) on; the picker shows names only, never addresses; changes are audited (`report.schedule_created` with the count, `report.schedule_changed`) and each e-mailed run is audited (`report.emailed`, system, with recipients and skipped counts); no Excel file | `APPROVED` |
+
 ## 2. Not decided
 
 | ID | Question | Recommendation or answer | Latest point | Status |

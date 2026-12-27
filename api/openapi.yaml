@@ -5944,7 +5944,7 @@ paths:
       description: >-
         The report's permission and the whole organization (403 otherwise). periodDays (1 to 90) is the period of a
         periodic report, by default 1 for daily and 7 for weekly. The job report_schedule (every 15 minutes) stores each
-        run for 90 days. recipients (D-235, at most 20 user ids) get each run's CSV by the organization's own e-mail;
+        run for 90 days. recipients (D-237, at most 20 user ids) get each run's CSV by the organization's own e-mail;
         choosing them needs data.export (403), the e-mail set up and on (409 email_not_available), and each user active
         in the whole organization with the report's permission and data.export (422 invalid_value, field recipients).
         At most 50 schedules (409 too_many_schedules). Audited.
@@ -5978,7 +5978,7 @@ paths:
     get:
       tags: [reports]
       operationId: listReportRecipients
-      summary: Users who may get a report by e-mail (map 15.8, D-235)
+      summary: Users who may get a report by e-mail (map 15.8, D-237)
       description: >-
         data.export, the report's permission and the whole organization (otherwise empty). Active users of the whole
         organization with the report's permission and data.export; names only, no e-mail addresses.
@@ -6012,7 +6012,7 @@ paths:
     patch:
       tags: [reports]
       operationId: changeReportScheduleRecipients
-      summary: Replace who gets a scheduled report by e-mail (map 15.8, D-235)
+      summary: Replace who gets a scheduled report by e-mail (map 15.8, D-237)
       description: >-
         data.export, the report's permission and the whole organization. An empty list stops the e-mail. Same checks as
         when creating (409 email_not_available, 422 recipients). Audited (report.schedule_changed).
@@ -7059,7 +7059,7 @@ components:
         createdByName: {type: string}
         recipients:
           type: array
-          description: D-235. receives is false when the user may no longer get the report (skipped at the next run).
+          description: D-237. receives is false when the user may no longer get the report (skipped at the next run).
           items:
             type: object
             additionalProperties: false

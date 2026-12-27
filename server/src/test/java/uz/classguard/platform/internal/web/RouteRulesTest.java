@@ -210,7 +210,7 @@ class RouteRulesTest {
             Map.entry("GET /api/v1/report-schedules", "SESSION"),
             Map.entry("POST /api/v1/report-schedules", "SESSION"),
             Map.entry("DELETE /api/v1/report-schedules/{id}", "SESSION"),
-            // D-235: recipients of a scheduled report by e-mail.
+            // D-237: recipients of a scheduled report by e-mail.
             Map.entry("PATCH /api/v1/report-schedules/{id}", "data.export"),
             Map.entry("GET /api/v1/report-recipients", "data.export"),
             Map.entry("GET /api/v1/report-runs", "SESSION"),

@@ -990,3 +990,29 @@ tests, tsc. Still failing, older than this: At019 table list, TenantIsolation in
 ## Map section 20: console-only requirement gaps (D-235)
 
 2026-12-27. Built on server routes that already existed: device list and device page refresh every 30 s; group preview before adding a device from its page; escalation delays of 5 and 10 minutes; owner reset of another user's second factor; own second factor on the profile with new recovery codes; dashboard history with active, online and unwanted-software lines, and CSV exports that follow the chosen period; audit log narrowed by person and target, kept in the address. Most of it went into the owner snapshot 15e4d46; the translations (`console/src/i18n/dict/consoleGaps.ts`) and the device list refresh test follow separately. Console: 40 files, 282 tests pass; tsc clean. Still needs the server: device CSV export, organization device counts, inventory request, health and OS updates. Not accepted (D-235 `PROPOSED`).
+
+### Map 15.8: scheduled reports by e-mail (D-237, 2026-12-27)
+
+Map section 15 (reports 15.1 to 15.9) was pasted as not started, but every item had been built on 2026-12-26. Asked
+the Product Owner two questions: report e-mail (yes) and Excel (no, CSV stays). Built:
+
+- Change file 0053: `report_schedule.recipients` (up to 20 user ids); `email_message` gets reason `report` and
+  `report_run_id` (removed with the run). `platform.api.OrganizationMail`, implemented by `AlertMail`, lets reports queue
+  mail without depending on the device module.
+- `Reports`: recipients on create, `changeRecipients` (`PATCH /api/v1/report-schedules/{id}`) and the eligible users
+  (`GET /api/v1/report-recipients`, names only); both routes need `data.export`. A recipient is an active user of the
+  whole organization with the report's permission and `data.export`, checked again at each run. Each e-mailed run is
+  audited (`report.emailed`).
+- `SmtpClient`: multipart/mixed messages with a base64 attachment; `AlertMail.deliver` attaches the run's CSV when it
+  sends (`attachment_missing` if the run is gone).
+- Console Reports page: a recipient picker in the schedule form, recipients per schedule (struck through when one may no
+  longer receive), and a dialog to change them; Uzbek and Russian texts; error text for `email_not_available`.
+
+Checks (scratch copy, native PostgreSQL 18): `ReportMailDatabaseTest` (eligibility, the queue, the CSV received by a
+fake SMTP server, skipping a user who lost the permission, cascade), `SmtpClientTest`, `ReportsDatabaseTest`,
+`DeviceAlertsDatabaseTest`, migrations, routes, rights, OpenAPI contract and architecture: 284 of 287 pass. The 3
+failures are not from this change: At019 and TenantIsolation (older, known), and `TimeZoneIndependentChecksTest`:
+`api_token_check` (0051, `interval '366 days'`) and `room_enrollment_code_check3` (0032, `interval '7 days'`) use calendar
+intervals. That needs a new change file after 0054 (organization language, not yet committed). Console: 40 files, 284
+tests pass; tsc clean. The e-mail body and subject are still English; D-236 (organization language) should cover them.
+Not accepted by the Product Owner.

@@ -5,7 +5,7 @@ import java.util.UUID;
 
 /**
  * The organization's own e-mail (map 12.7, D-225) for other modules: scheduled reports send their CSV with it (map
- * 15.8, D-235). Implemented by the module that keeps the e-mail settings and the queue; delivery, retries and the
+ * 15.8, D-237). Implemented by the module that keeps the e-mail settings and the queue; delivery, retries and the
  * history are the same as for alert e-mails.
  */
 public interface OrganizationMail {
