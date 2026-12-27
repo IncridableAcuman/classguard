@@ -34,6 +34,9 @@ import uz.classguard.platform.api.StorageSession;
  * <li>The session ends when the viewer ends it, the person at the computer stops it, the viewer stops looking for
  * {@link #VIEWER_IDLE}, no picture comes for {@link #AGENT_IDLE}, or after {@link #TIME_LIMIT}.</li>
  * </ul>
+ * <li>D-272: a session may also ask for control. Then the viewer's clicks, scrolls, typed text and a fixed list of
+ * keys ({@link #KEYS}) wait in memory until the agent fetches them ({@link #agentInput}); the helper at the computer
+ * plays them. Nothing typed is stored or logged: the session keeps only how many inputs were sent.</li>
  * Every request, answer and end writes an audit record. The pictures live in this server's memory, so one server
  * process serves a session.
  */
@@ -45,10 +48,18 @@ public class ScreenSessions {
     public static final Duration TIME_LIMIT = Duration.ofMinutes(60);
     public static final int MAX_FRAME = 2 << 20;
     static final Duration TASK_LIFETIME = Duration.ofMinutes(15);
+    /** Keys and key combinations the viewer may press (D-272); nothing else, so no Windows key or system keys. */
+    public static final java.util.Set<String> KEYS = java.util.Set.of("enter", "tab", "backspace", "escape", "delete",
+            "space", "up", "down", "left", "right", "home", "end", "pageup", "pagedown", "f5", "ctrl+a", "ctrl+c",
+            "ctrl+v", "ctrl+x", "ctrl+z", "ctrl+y", "ctrl+s", "ctrl+f", "alt+tab", "alt+f4", "shift+tab");
+    public static final int MAX_EVENTS = 50;
+    public static final int MAX_TEXT = 200;
+    static final int QUEUE = 200;
     static final List<String> REFUSALS = List.of("refused", "no_answer", "not_supported", "failed");
 
     public record Session(UUID id, UUID device, String deviceName, UUID requestedBy, String requestedByName,
-            String state, Instant createdAt, Instant answeredAt, Instant endedAt, String endReason) {
+            String state, Instant createdAt, Instant answeredAt, Instant endedAt, String endReason, boolean control,
+            int inputs) {
     }
 
     public record Picture(byte[] jpeg, Instant at) {
@@ -82,9 +93,31 @@ public class ScreenSessions {
         }
     }
 
+    /** The answer to the viewer's inputs (D-272). */
+    public sealed interface Input {
+        record Sent(int count) implements Input {
+        }
+
+        record NotFound() implements Input {
+        }
+
+        record Ended() implements Input {
+        }
+
+        record NoControl() implements Input {
+        }
+
+        record Invalid(String field) implements Input {
+        }
+    }
+
     /** What the agent hears. */
     public sealed interface AgentAnswer {
-        record Go(String viewer, long limitSeconds) implements AgentAnswer {
+        record Go(String viewer, long limitSeconds, boolean control) implements AgentAnswer {
+        }
+
+        /** Inputs of the viewer for the helper (D-272), possibly none after the wait. */
+        record Inputs(List<Map<String, Object>> events) implements AgentAnswer {
         }
 
         record Ok() implements AgentAnswer {
@@ -111,6 +144,9 @@ public class ScreenSessions {
     private final Map<UUID, Picture> pictures = new ConcurrentHashMap<>();
     private final Map<UUID, Instant> viewerSeen = new ConcurrentHashMap<>();
     private final Map<UUID, Instant> agentSeen = new ConcurrentHashMap<>();
+    private final Map<UUID, java.util.concurrent.LinkedBlockingDeque<Map<String, Object>>> inputs =
+            new ConcurrentHashMap<>();
+    private final Map<UUID, java.util.concurrent.atomic.AtomicInteger> sent = new ConcurrentHashMap<>();
 
     public ScreenSessions(Storage storage, AuditLog audit, AuditStorageState storageState, AgentIdentity identity,
             Clock clock) {
@@ -125,6 +161,11 @@ public class ScreenSessions {
 
     /** Asks for a session on one computer and sends it the signed screen task. */
     public Request request(ConsolePrincipal actor, UUID device, String requestId, String address) {
+        return request(actor, device, false, requestId, address);
+    }
+
+    /** Asks for a session; with {@code control} (D-272) the person is asked to allow mouse and keyboard too. */
+    public Request request(ConsolePrincipal actor, UUID device, boolean control, String requestId, String address) {
         OrganizationId org = organization(actor, "device.manage");
         storageState.refuseOrdinaryChange();
         Instant now = clock.instant();
@@ -146,13 +187,14 @@ public class ScreenSessions {
             UUID id = UUID.randomUUID();
             String by = shortName(actor.actorName());
             s.update("INSERT INTO app.screen_session (organization_id, id, device_id, requested_by, requested_by_name,"
-                    + " state, created_at) VALUES (?, ?, ?, ?, ?, 'requested', ?)", org, id, device, actor.actor(), by,
-                    now);
+                    + " state, created_at, control) VALUES (?, ?, ?, ?, ?, 'requested', ?, ?)", org, id, device,
+                    actor.actor(), by, now, control);
             s.update("INSERT INTO app.device_task (organization_id, id, device_id, kind, state, created_at, created_by,"
                     + " created_by_name, expires_at, screen_session_id) VALUES (?, ?, ?, 'screen', 'waiting', ?, ?, ?,"
                     + " ?, ?)", org, UUID.randomUUID(), device, now, actor.actor(), by, now.plus(TASK_LIFETIME), id);
             TreeMap<String, String> details = new TreeMap<>();
             details.put("session", id.toString());
+            details.put("control", Boolean.toString(control));
             audit.recordInOrganization(s, new AuditRecord(requestId, ActorKind.USER, actor.actor(), actor.actorName(),
                     address, "screen.session_requested", AuditResult.SUCCESS, "device", device,
                     shortName(d.get().getString("name")), details));
@@ -224,7 +266,7 @@ public class ScreenSessions {
             if (!"requested".equals(x.state())) {
                 return new AgentAnswer.Gone();
             }
-            return new AgentAnswer.Go(x.requestedByName(), TIME_LIMIT.toSeconds());
+            return new AgentAnswer.Go(x.requestedByName(), TIME_LIMIT.toSeconds(), x.control());
         });
     }
 
@@ -288,6 +330,132 @@ public class ScreenSessions {
         });
     }
 
+    // ---------------------------------------------------------------- control (D-272)
+
+    /** Queues the viewer's inputs for a running session with control. */
+    public Input input(ConsolePrincipal viewer, UUID id, List<Map<String, Object>> events) {
+        if (events == null || events.isEmpty() || events.size() > MAX_EVENTS) {
+            return new Input.Invalid("events");
+        }
+        List<Map<String, Object>> clean = new java.util.ArrayList<>();
+        for (Map<String, Object> e : events) {
+            Map<String, Object> c = event(e);
+            if (c == null) {
+                return new Input.Invalid("events");
+            }
+            clean.add(c);
+        }
+        Optional<Session> session = get(viewer, id);
+        if (session.isEmpty()) {
+            return new Input.NotFound();
+        }
+        if (!"active".equals(session.get().state())) {
+            return new Input.Ended();
+        }
+        if (!session.get().control()) {
+            return new Input.NoControl();
+        }
+        viewerSeen.put(id, clock.instant());
+        java.util.concurrent.LinkedBlockingDeque<Map<String, Object>> queue = inputs.computeIfAbsent(id,
+                k -> new java.util.concurrent.LinkedBlockingDeque<>(QUEUE));
+        for (Map<String, Object> c : clean) {
+            while (!queue.offerLast(c)) {
+                queue.pollFirst(); // the oldest input gives way when the computer does not fetch
+            }
+        }
+        sent.computeIfAbsent(id, k -> new java.util.concurrent.atomic.AtomicInteger()).addAndGet(clean.size());
+        return new Input.Sent(clean.size());
+    }
+
+    /**
+     * The viewer's inputs for the agent; waits up to {@code wait} for the first one, outside any transaction. Gone
+     * when the session is over or has no control.
+     */
+    public AgentAnswer agentInput(Object certificates, UUID id, Duration wait) {
+        AgentAnswer check = asDevice(certificates, id, (s, v, x, now) -> "active".equals(x.state()) && x.control()
+                ? new AgentAnswer.Ok() : new AgentAnswer.Gone());
+        if (!(check instanceof AgentAnswer.Ok)) {
+            return check;
+        }
+        java.util.concurrent.LinkedBlockingDeque<Map<String, Object>> queue = inputs.computeIfAbsent(id,
+                k -> new java.util.concurrent.LinkedBlockingDeque<>(QUEUE));
+        List<Map<String, Object>> out = new java.util.ArrayList<>();
+        try {
+            Map<String, Object> first = queue.pollFirst(wait.toMillis(), java.util.concurrent.TimeUnit.MILLISECONDS);
+            if (first != null) {
+                out.add(first);
+                queue.drainTo(out, MAX_EVENTS - 1);
+            }
+        } catch (InterruptedException e) {
+            Thread.currentThread().interrupt();
+        }
+        return new AgentAnswer.Inputs(List.copyOf(out));
+    }
+
+    /** A checked copy of one input, or null: click, scroll, text or one of {@link #KEYS}. */
+    static Map<String, Object> event(Map<String, Object> e) {
+        if (e == null || !(e.get("type") instanceof String type)) {
+            return null;
+        }
+        Map<String, Object> c = new java.util.LinkedHashMap<>();
+        c.put("type", type);
+        switch (type) {
+            case "click" -> {
+                if (!point(e, c)) {
+                    return null;
+                }
+                Object button = e.getOrDefault("button", "left");
+                if (!"left".equals(button) && !"right".equals(button)) {
+                    return null;
+                }
+                Object count = e.getOrDefault("count", 1);
+                if (!(count instanceof Number n) || (n.intValue() != 1 && n.intValue() != 2)) {
+                    return null;
+                }
+                c.put("button", button);
+                c.put("count", n.intValue());
+            }
+            case "scroll" -> {
+                if (!point(e, c) || !(e.get("dy") instanceof Number dy) || dy.intValue() == 0
+                        || Math.abs(dy.intValue()) > 10) {
+                    return null;
+                }
+                c.put("dy", dy.intValue());
+            }
+            case "text" -> {
+                if (!(e.get("text") instanceof String text) || text.isEmpty() || text.length() > MAX_TEXT
+                        || text.chars().anyMatch(Character::isISOControl)) {
+                    return null;
+                }
+                c.put("text", text);
+            }
+            case "key" -> {
+                if (!(e.get("key") instanceof String key) || !KEYS.contains(key)) {
+                    return null;
+                }
+                c.put("key", key);
+            }
+            default -> {
+                return null;
+            }
+        }
+        return c;
+    }
+
+    private static boolean point(Map<String, Object> e, Map<String, Object> c) {
+        if (!(e.get("x") instanceof Number x) || !(e.get("y") instanceof Number y)) {
+            return false;
+        }
+        double dx = x.doubleValue();
+        double dy = y.doubleValue();
+        if (!(dx >= 0 && dx <= 1 && dy >= 0 && dy <= 1)) {
+            return false;
+        }
+        c.put("x", dx);
+        c.put("y", dy);
+        return true;
+    }
+
     // ---------------------------------------------------------------- helpers
 
     private interface AgentWork {
@@ -340,8 +508,11 @@ public class ScreenSessions {
 
     private void close(StorageSession s, Session x, String state, String reason, Instant now, ActorKind kind,
             UUID actor, String actorName, String requestId, String address) {
-        s.update("UPDATE app.screen_session SET state = ?, ended_at = ?, end_reason = ? WHERE id = ?", state, now,
-                reason, x.id());
+        java.util.concurrent.atomic.AtomicInteger count = sent.remove(x.id());
+        int inputCount = count == null ? 0 : count.get();
+        s.update("UPDATE app.screen_session SET state = ?, ended_at = ?, end_reason = ?, inputs = ? WHERE id = ?",
+                state, now, reason, x.control() ? inputCount : 0, x.id());
+        inputs.remove(x.id());
         pictures.remove(x.id());
         viewerSeen.remove(x.id());
         agentSeen.remove(x.id());
@@ -351,6 +522,9 @@ public class ScreenSessions {
         details.put("reason", reason);
         if (x.answeredAt() != null && "ended".equals(state)) {
             details.put("seconds", Long.toString(Duration.between(x.answeredAt(), now).toSeconds()));
+        }
+        if (x.control()) {
+            details.put("inputs", Integer.toString(inputCount));
         }
         audit.recordInOrganization(s, new AuditRecord(requestId, kind, actor, actorName, address,
                 "refused".equals(state) ? "screen.session_refused" : "screen.session_ended", AuditResult.SUCCESS,
@@ -372,7 +546,8 @@ public class ScreenSessions {
         return new Session(r.getUuid("id"), r.getUuid("device_id"), r.getString("device_name"),
                 r.getUuid("requested_by"), r.getString("requested_by_name"), r.getString("state"),
                 r.getInstant("created_at"), r.getInstant("answered_at"), r.getInstant("ended_at"),
-                r.getString("end_reason"));
+                r.getString("end_reason"), Boolean.TRUE.equals(r.getBoolean("control")),
+                r.getInteger("inputs") == null ? 0 : r.getInteger("inputs"));
     }
 
     private static String shortName(String name) {

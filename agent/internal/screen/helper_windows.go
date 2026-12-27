@@ -8,7 +8,6 @@ import (
 	"encoding/json"
 	"errors"
 	"fmt"
-	"io"
 	"os"
 	"runtime"
 	"sync"
@@ -136,10 +135,14 @@ func RunHelper() error {
 	if err != nil {
 		return err
 	}
-	var viewer string
-	if err := json.Unmarshal([]byte(line), &viewer); err != nil || viewer == "" {
+	var first struct {
+		Viewer  string `json:"viewer"`
+		Control bool   `json:"control"`
+	}
+	if err := json.Unmarshal([]byte(line), &first); err != nil || first.Viewer == "" {
 		return errors.New("screen helper: no viewer")
 	}
+	viewer, control := first.Viewer, first.Control
 	var out sync.Mutex
 	write := func(b []byte) error {
 		out.Lock()
@@ -147,7 +150,7 @@ func RunHelper() error {
 		_, err := os.Stdout.Write(b)
 		return err
 	}
-	switch ask(viewer) {
+	switch ask(viewer, control) {
 	case idYes:
 		if err := write([]byte("accepted\n")); err != nil {
 			return err
@@ -157,11 +160,24 @@ func RunHelper() error {
 	default:
 		return write([]byte("refused\n"))
 	}
-	return show(viewer, in, write)
+	return show(viewer, control, in, write)
 }
 
 // ask shows the question with "No" as the default button; it closes by itself after 60 seconds.
-func ask(viewer string) uintptr {
+func ask(viewer string, control bool) uintptr {
+	if control {
+		// D-272: the person sees that the viewer will also use the mouse and keyboard.
+		question := fmt.Sprintf("%[1]s ekraningizni ko'rmoqchi va sichqoncha hamda klaviaturani boshqarmoqchi. "+
+			"Ruxsat berasizmi?\n"+
+			"Boshqarish davomida ekran yuqorisida yozuv turadi va uni istalgan vaqtda to'xtatishingiz mumkin. "+
+			"Hech narsa yozib olinmaydi.\n\n"+
+			"%[1]s хочет посмотреть ваш экран и управлять мышью и клавиатурой. Разрешить?\n"+
+			"Пока идёт управление, вверху экрана видна надпись, и его можно остановить в любой момент. "+
+			"Ничего не записывается.", viewer)
+		r, _, _ := procMessageBoxTimeout.Call(0, text(question), text("ClassGuard"),
+			mbYesNo|mbIconQuestion|mbDefButton2|mbSystemModal|mbSetForeground|mbTopMost, 0, 60000)
+		return r
+	}
 	question := fmt.Sprintf("%[1]s ekraningizni ko'rmoqchi. Ruxsat berasizmi?\n"+
 		"Ko'rish davomida ekran yuqorisida yozuv turadi va uni istalgan vaqtda to'xtatishingiz mumkin. "+
 		"Hech narsa yozib olinmaydi.\n\n"+
@@ -175,17 +191,31 @@ func ask(viewer string) uintptr {
 
 // show keeps the banner on screen and sends a picture every second until the person presses stop or the agent
 // closes the input.
-func show(viewer string, in io.Reader, write func([]byte) error) error {
+func show(viewer string, control bool, in *bufio.Reader, write func([]byte) error) error {
 	runtime.LockOSThread()
 	defer runtime.UnlockOSThread()
 	var byUser atomic.Bool
-	hwnd, err := banner(viewer, &byUser)
+	hwnd, err := banner(viewer, control, &byUser)
 	if err != nil {
 		return err
 	}
 	done := make(chan struct{})
 	go func() {
-		_, _ = io.Copy(io.Discard, in)
+		// Each further line is one input of the viewer (D-272); played only in a session accepted with control.
+		for {
+			line, err := in.ReadString('\n')
+			if err != nil {
+				break
+			}
+			var e Event
+			if control && json.Unmarshal([]byte(line), &e) == nil {
+				select {
+				case <-done:
+				default:
+					play(e)
+				}
+			}
+		}
 		_, _, _ = procPostMessage.Call(hwnd, wmClose, 0, 0)
 	}()
 	go func() {
@@ -227,7 +257,7 @@ func show(viewer string, in io.Reader, write func([]byte) error) error {
 
 // banner is a small window at the top of the screen, always on top, with the viewer's name and a stop button. It is
 // left out of the pictures where Windows allows it.
-func banner(viewer string, byUser *atomic.Bool) (uintptr, error) {
+func banner(viewer string, control bool, byUser *atomic.Bool) (uintptr, error) {
 	instance, _, _ := windows.NewLazySystemDLL("kernel32.dll").NewProc("GetModuleHandleW").Call(0)
 	proc := windows.NewCallback(func(hwnd, message, wparam, lparam uintptr) uintptr {
 		switch message {
@@ -263,8 +293,11 @@ func banner(viewer string, byUser *atomic.Bool) (uintptr, error) {
 		return 0, fmt.Errorf("banner: %w", err)
 	}
 	font, _, _ := procGetStockObject.Call(17) // DEFAULT_GUI_FONT
-	label, _, _ := procCreateWindowEx.Call(0, text("STATIC"),
-		text(fmt.Sprintf("Ekraningizni %[1]s ko'rmoqda · Ваш экран просматривает %[1]s", viewer)),
+	caption := fmt.Sprintf("Ekraningizni %[1]s ko'rmoqda · Ваш экран просматривает %[1]s", viewer)
+	if control {
+		caption = fmt.Sprintf("Kompyuterni %[1]s boshqarmoqda · Компьютером управляет %[1]s", viewer)
+	}
+	label, _, _ := procCreateWindowEx.Call(0, text("STATIC"), text(caption),
 		wsChild|wsVisible, 10, 11, 590, 20, hwnd, 0, instance, 0)
 	button, _, _ := procCreateWindowEx.Call(0, text("BUTTON"), text("To'xtatish / Стоп"),
 		wsChild|wsVisible, 610, 6, 140, 28, hwnd, stopButton, instance, 0)

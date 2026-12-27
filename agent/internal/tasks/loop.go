@@ -48,7 +48,7 @@ var Kinds = []string{"lock", "restart", "shutdown", "sign_out", "diagnose", "com
 
 // Screen runs a screen session after the person at the computer accepts it (D-270).
 type Screen interface {
-	Run(ctx context.Context, session, viewer string) (string, error)
+	Run(ctx context.Context, session, viewer string, control bool) (string, error)
 }
 
 // SoftwareTimeout bounds one install or removal.
@@ -199,7 +199,7 @@ func (l *Loop) screen(ctx context.Context, t client.Task, doc *signedTask) clien
 	if l.Screen == nil {
 		return client.TaskResult{Result: "failed", Message: "screen viewing is not supported on this system"}
 	}
-	text, err := l.Screen.Run(ctx, doc.ScreenSessionID, doc.Viewer)
+	text, err := l.Screen.Run(ctx, doc.ScreenSessionID, doc.Viewer, doc.Control)
 	if err != nil {
 		return client.TaskResult{Result: "failed", Message: cut(err.Error(), 500)}
 	}

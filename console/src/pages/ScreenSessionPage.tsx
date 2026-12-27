@@ -1,7 +1,7 @@
-import { useEffect, useRef, useState } from 'react';
+import { useCallback, useEffect, useRef, useState, type KeyboardEvent, type MouseEvent, type WheelEvent } from 'react';
 import { Link, useParams } from 'react-router';
 import { describeError } from '../api/client';
-import { screenApi, screenOpen, type ScreenSession } from '../api/screen';
+import { SCREEN_KEYS, screenApi, screenOpen, type ScreenInput, type ScreenSession } from '../api/screen';
 import { ErrorState, Loading } from '../components/States';
 import { useToast } from '../components/Toasts';
 import { L, t } from '../i18n';
@@ -31,6 +31,28 @@ export function screenStateText(s: ScreenSession): string {
   return reason ? `${state}: ${reason}` : state;
 }
 
+/** Browser key names to the computer's key names (D-272); other keys are not sent. */
+const KEY_NAMES: Record<string, string> = {
+  Enter: 'enter', Tab: 'tab', Backspace: 'backspace', Escape: 'escape', Delete: 'delete', ArrowUp: 'up',
+  ArrowDown: 'down', ArrowLeft: 'left', ArrowRight: 'right', Home: 'home', End: 'end', PageUp: 'pageup',
+  PageDown: 'pagedown', F5: 'f5', F4: 'f4',
+};
+
+/** The input a key press means for the computer, or null when it is not sent. */
+export function keyInput(e: { key: string; ctrlKey: boolean; altKey: boolean; metaKey: boolean; shiftKey: boolean }): ScreenInput | null {
+  if (e.metaKey) return null;
+  if (!e.ctrlKey && !e.altKey && e.key.length === 1) {
+    return e.key === ' ' ? { type: 'key', key: 'space' } : { type: 'text', text: e.key };
+  }
+  const base = KEY_NAMES[e.key] ?? (e.key.length === 1 ? e.key.toLowerCase() : null);
+  if (!base) return null;
+  const name = e.ctrlKey ? `ctrl+${base}` : e.altKey ? `alt+${base}` : e.shiftKey && base === 'tab' ? 'shift+tab' : base;
+  return SCREEN_KEYS.has(name) ? { type: 'key', key: name } : null;
+}
+
+/** Inputs wait this long so that typing goes in one request. */
+export const INPUT_EVERY = 150;
+
 /** Polling rhythm: the state every 2 seconds, a picture every second while running. */
 export const STATE_EVERY = 2000;
 export const FRAME_EVERY = 1000;
@@ -47,6 +69,30 @@ export function ScreenSessionPage() {
   const [ending, setEnding] = useState(false);
   const toast = useToast();
   const url = useRef<string | null>(null);
+  const queue = useRef<ScreenInput[]>([]);
+  const timer = useRef<ReturnType<typeof setTimeout> | null>(null);
+
+  const flush = useCallback(() => {
+    timer.current = null;
+    const events = queue.current.splice(0, 50);
+    if (events.length === 0) return;
+    // A refused batch is dropped: the state poll shows when the session has ended.
+    void screenApi.input(id, events).catch(() => undefined).finally(() => {
+      if (queue.current.length > 0 && !timer.current) timer.current = setTimeout(flush, INPUT_EVERY);
+    });
+  }, [id]);
+
+  const send = useCallback((e: ScreenInput) => {
+    const last = queue.current[queue.current.length - 1];
+    if (e.type === 'text' && last?.type === 'text' && last.text.length + e.text.length <= 200) {
+      last.text += e.text;
+    } else {
+      queue.current.push(e);
+    }
+    if (!timer.current) timer.current = setTimeout(flush, INPUT_EVERY);
+  }, [flush]);
+
+  useEffect(() => () => { if (timer.current) clearTimeout(timer.current); }, []);
 
   useEffect(() => {
     let stop = false;
@@ -113,6 +159,31 @@ export function ScreenSessionPage() {
     }
   }
 
+  const controlling = session?.state === 'active' && session.control;
+  function at(e: MouseEvent<HTMLElement> | WheelEvent<HTMLElement>) {
+    const box = e.currentTarget.getBoundingClientRect();
+    const share = (v: number, size: number) => (size > 0 ? Math.min(1, Math.max(0, v / size)) : 0);
+    return { x: share(e.clientX - box.left, box.width), y: share(e.clientY - box.top, box.height) };
+  }
+  function onClick(e: MouseEvent<HTMLImageElement>) {
+    e.currentTarget.focus();
+    send({ type: 'click', ...at(e), button: 'left', count: 1 });
+  }
+  function onContextMenu(e: MouseEvent<HTMLImageElement>) {
+    e.preventDefault();
+    send({ type: 'click', ...at(e), button: 'right', count: 1 });
+  }
+  function onWheel(e: WheelEvent<HTMLImageElement>) {
+    const steps = Math.max(1, Math.min(10, Math.round(Math.abs(e.deltaY) / 100)));
+    if (e.deltaY !== 0) send({ type: 'scroll', ...at(e), dy: Math.sign(e.deltaY) * steps });
+  }
+  function onKeyDown(e: KeyboardEvent<HTMLImageElement>) {
+    const input = keyInput(e);
+    if (!input) return;
+    e.preventDefault();
+    send(input);
+  }
+
   if (!session && error) return <ErrorState message={describeError(error)} />;
   if (!session) return <Loading label={t('Loading the screen session')} />;
   const open = screenOpen(session);
@@ -133,8 +204,19 @@ export function ScreenSessionPage() {
       {session.state === 'requested' && (
         <p role="status">{t('The question is shown on the computer. The picture appears when the person accepts.')}</p>
       )}
+      {controlling && (
+        <p className="text-muted-foreground mb-2 text-sm">
+          {t('Click the picture to control the computer; while it has focus, your typing goes to the computer. The person at the computer can stop you at any time.')}
+        </p>
+      )}
       {session.state === 'active' && (picture
-        ? <img src={picture} alt={t('Screen of {device}', { device: session.deviceName })} className="w-full rounded-lg border" />
+        ? controlling
+          ? (
+            <img src={picture} alt={t('Screen of {device}, under your control', { device: session.deviceName })}
+              tabIndex={0} draggable={false} onClick={onClick} onContextMenu={onContextMenu} onWheel={onWheel}
+              onKeyDown={onKeyDown} className="w-full cursor-crosshair rounded-lg border focus:outline-2 focus:outline-primary" />
+          )
+          : <img src={picture} alt={t('Screen of {device}', { device: session.deviceName })} className="w-full rounded-lg border" />
         : <p role="status">{t('Waiting for the first picture…')}</p>)}
     </section>
   );

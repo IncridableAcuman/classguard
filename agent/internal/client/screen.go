@@ -46,6 +46,16 @@ func (c *Client) ScreenEnd(ctx context.Context, id string, reason string) error 
 	return c.screen(ctx, http.MethodPost, id, "end", "application/json", data, nil)
 }
 
+// ScreenInput fetches the viewer's waiting inputs of a session with control (D-272); the server waits up to ten
+// seconds for the first one. ErrScreenEnded tells the agent to stop.
+func (c *Client) ScreenInput(ctx context.Context, id string) ([]json.RawMessage, error) {
+	var out struct {
+		Events []json.RawMessage `json:"events"`
+	}
+	err := c.screen(ctx, http.MethodGet, id, "input", "application/json", nil, &out)
+	return out.Events, err
+}
+
 func (c *Client) screen(ctx context.Context, method, id, action, contentType string, body []byte, out any) error {
 	req, err := http.NewRequestWithContext(ctx, method,
 		c.base+"/agent/v1/screen-sessions/"+url.PathEscape(id)+"/"+action, bytes.NewReader(body))

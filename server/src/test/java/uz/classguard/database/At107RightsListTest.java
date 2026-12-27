@@ -386,7 +386,7 @@ class At107RightsListTest {
                         "app.device_task classguard_app UPDATE delivered_at,finished_at,output,result_message,state",
                         "app.software_package classguard_app UPDATE archived_at,ready_at,sha256,state",
                         "app.software_package_part classguard_app UPDATE data",
-                        "app.screen_session classguard_app UPDATE answered_at,end_reason,ended_at,state",
+                        "app.screen_session classguard_app UPDATE answered_at,end_reason,ended_at,inputs,state",
                         "app.device_rules_key classguard_app UPDATE key_ids,reported_at",
                         // Map section 12 (0040): alerts, organization kinds, muted kinds of a user.
                         "app.device_alert classguard_app UPDATE acknowledged_at,acknowledged_by_name,closed_at,"

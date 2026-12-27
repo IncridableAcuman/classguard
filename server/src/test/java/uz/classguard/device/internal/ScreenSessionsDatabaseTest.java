@@ -8,6 +8,7 @@ import java.time.Duration;
 import java.time.Instant;
 import java.time.ZoneOffset;
 import java.util.List;
+import java.util.Map;
 import java.util.Set;
 import java.util.UUID;
 import org.junit.jupiter.api.AfterAll;
@@ -173,7 +174,7 @@ class ScreenSessionsDatabaseTest {
         assertThat(screens.agentStart(tls(other), asked.id())).isEqualTo(new ScreenSessions.AgentAnswer.NotFound());
         assertThat(screens.agentFrame(tls(key), asked.id(), JPEG)).isEqualTo(new ScreenSessions.AgentAnswer.Gone());
         assertThat(screens.agentStart(tls(key), asked.id())).isEqualTo(new ScreenSessions.AgentAnswer.Go("IT",
-                ScreenSessions.TIME_LIMIT.toSeconds()));
+                ScreenSessions.TIME_LIMIT.toSeconds(), false));
         assertThat(screens.agentAnswer(tls(key), asked.id(), true, null)).isEqualTo(new ScreenSessions.AgentAnswer.Ok());
         assertThat(records(school.id(), "screen.session_accepted")).isEqualTo(1);
 
@@ -261,5 +262,102 @@ class ScreenSessionsDatabaseTest {
         ConsolePrincipal limited = principal(school.id(), UUID.randomUUID(),
                 AccessScope.limited(Set.of(), Set.of(school.otherRoom())));
         assertThat(screens.request(limited, pc, "r", null)).isEqualTo(new ScreenSessions.Request.NotFound());
+    }
+
+    @Test
+    void controlIsSignedAskedAndCountedButNoInputIsStored() throws Exception {
+        java.security.KeyPair pair = java.security.KeyPairGenerator.getInstance("Ed25519").generateKeyPair();
+        DeviceTasks tasks = new DeviceTasks(storage, audit, () -> false, new DeviceAgentIdentity(storage),
+                Clock.systemUTC(), new uz.classguard.platform.api.RulesSigningKey() {
+                    @Override
+                    public boolean available() {
+                        return true;
+                    }
+
+                    @Override
+                    public String keyId() {
+                        return "0123456789abcdef";
+                    }
+
+                    @Override
+                    public byte[] publicKey() {
+                        byte[] e = pair.getPublic().getEncoded();
+                        return java.util.Arrays.copyOfRange(e, 12, e.length);
+                    }
+
+                    @Override
+                    public byte[] sign(byte[] data) {
+                        try {
+                            java.security.Signature s = java.security.Signature.getInstance("Ed25519");
+                            s.initSign(pair.getPrivate());
+                            s.update(data);
+                            return s.sign();
+                        } catch (java.security.GeneralSecurityException e) {
+                            throw new IllegalStateException(e);
+                        }
+                    }
+                });
+        ScreenSessions screens = sessions();
+        School school = school();
+        DeviceKeyMaterial.Key key = keys.p256();
+        UUID pc = device(school, key, "active", false, school.room());
+
+        // A session without control takes no input.
+        UUID view = ((ScreenSessions.Request.Created) screens.request(school.admin(), pc, "r", null)).session().id();
+        screens.agentAnswer(tls(key), view, true, null);
+        List<Map<String, Object>> click = List.of(Map.of("type", "click", "x", 0.5, "y", 0.5));
+        assertThat(screens.input(school.admin(), view, click)).isEqualTo(new ScreenSessions.Input.NoControl());
+        assertThat(screens.agentInput(tls(key), view, Duration.ZERO)).isEqualTo(new ScreenSessions.AgentAnswer.Gone());
+        screens.end(school.admin(), view, "r", null);
+        tasks.fetch(tls(key)); // the first screen task is delivered
+
+        // With control the signed task says so and the agent hears it at the start.
+        UUID id = ((ScreenSessions.Request.Created) screens.request(school.admin(), pc, true, "r", null)).session().id();
+        DeviceTasks.Delivery task = ((DeviceTasks.AgentAnswer.Tasks) tasks.fetch(tls(key))).tasks().stream()
+                .filter(t -> new String(t.document(), java.nio.charset.StandardCharsets.UTF_8).contains(id.toString()))
+                .findFirst().orElseThrow();
+        assertThat(new String(task.document(), java.nio.charset.StandardCharsets.UTF_8)).contains("\"control\":true");
+        assertThat(screens.agentStart(tls(key), id)).isEqualTo(new ScreenSessions.AgentAnswer.Go("IT",
+                ScreenSessions.TIME_LIMIT.toSeconds(), true));
+        // Before the answer no input is taken.
+        assertThat(screens.input(school.admin(), id, click)).isEqualTo(new ScreenSessions.Input.Ended());
+        screens.agentAnswer(tls(key), id, true, null);
+
+        // Only the listed inputs pass; a key outside the list refuses the whole batch.
+        assertThat(screens.input(school.admin(), id, List.of(Map.of("type", "key", "key", "win+r"))))
+                .isEqualTo(new ScreenSessions.Input.Invalid("events"));
+        assertThat(screens.input(school.admin(), id, List.of(Map.of("type", "text", "text", "a\nb"))))
+                .isEqualTo(new ScreenSessions.Input.Invalid("events"));
+        assertThat(screens.input(school.admin(), id, List.of(Map.of("type", "click", "x", 2, "y", 0.5))))
+                .isEqualTo(new ScreenSessions.Input.Invalid("events"));
+        ConsolePrincipal colleague = principal(school.id(), UUID.randomUUID(), AccessScope.ORGANIZATION);
+        assertThat(screens.input(colleague, id, click)).isEqualTo(new ScreenSessions.Input.NotFound());
+        assertThat(screens.input(school.admin(), id, List.of(Map.of("type", "click", "x", 0.25, "y", 0.75,
+                "button", "right", "count", 2), Map.of("type", "text", "text", "parol123"),
+                Map.of("type", "key", "key", "ctrl+s")))).isEqualTo(new ScreenSessions.Input.Sent(3));
+
+        // The agent of the device gets them in order; another computer does not.
+        DeviceKeyMaterial.Key other = keys.p256();
+        device(school, other, "active", false, school.otherRoom());
+        assertThat(screens.agentInput(tls(other), id, Duration.ZERO)).isEqualTo(new ScreenSessions.AgentAnswer.NotFound());
+        ScreenSessions.AgentAnswer.Inputs got = (ScreenSessions.AgentAnswer.Inputs) screens.agentInput(tls(key), id,
+                Duration.ofMillis(100));
+        assertThat(got.events()).containsExactly(
+                Map.of("type", "click", "x", 0.25, "y", 0.75, "button", "right", "count", 2),
+                Map.of("type", "text", "text", "parol123"), Map.of("type", "key", "key", "ctrl+s"));
+        assertThat(((ScreenSessions.AgentAnswer.Inputs) screens.agentInput(tls(key), id, Duration.ofMillis(50)))
+                .events()).isEmpty();
+
+        // The end records how many inputs were sent, never what was typed.
+        assertThat(screens.end(school.admin(), id, "r", null)).hasValueSatisfying(x -> {
+            assertThat(x.control()).isTrue();
+            assertThat(x.inputs()).isEqualTo(3);
+        });
+        assertThat(sql("SELECT count(*) FROM audit.organization_record WHERE organization_id = '"
+                + school.id().value() + "' AND details::text LIKE '%parol123%';")).isEqualTo("0");
+        assertThat(sql("SELECT details->>'inputs' FROM audit.organization_record WHERE organization_id = '"
+                + school.id().value() + "' AND action = 'screen.session_ended' AND details->>'session' = '" + id
+                + "';")).isEqualTo("3");
+        assertThat(screens.agentInput(tls(key), id, Duration.ZERO)).isEqualTo(new ScreenSessions.AgentAnswer.Gone());
     }
 }

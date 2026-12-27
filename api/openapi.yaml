@@ -374,10 +374,11 @@ paths:
               schema:
                 type: object
                 additionalProperties: false
-                required: [viewer, limitSeconds]
+                required: [viewer, limitSeconds, control]
                 properties:
                   viewer: {type: string}
                   limitSeconds: {type: integer}
+                  control: {type: boolean}
         '401': {$ref: '#/components/responses/Error'}
         '404': {$ref: '#/components/responses/Error'}
         '410': {$ref: '#/components/responses/Error'}
@@ -426,6 +427,30 @@ paths:
         '404': {$ref: '#/components/responses/Error'}
         '410': {$ref: '#/components/responses/Error'}
         '422': {$ref: '#/components/responses/Error'}
+  /agent/v1/screen-sessions/{id}/input:
+    parameters:
+      - {name: id, in: path, required: true, schema: {type: string}}
+    get:
+      tags: [agent]
+      operationId: agentScreenInput
+      summary: The viewer's waiting inputs (D-272)
+      description: >-
+        Device key in TLS; only a running session of this device that asked for control. Waits up to 10 seconds for
+        the first input; an empty list after the wait. 410 session_ended when it is over or has no control.
+      responses:
+        '200':
+          description: The inputs, oldest first.
+          content:
+            application/json:
+              schema:
+                type: object
+                additionalProperties: false
+                required: [events]
+                properties:
+                  events: {type: array, items: {$ref: '#/components/schemas/ScreenInput'}}
+        '401': {$ref: '#/components/responses/Error'}
+        '404': {$ref: '#/components/responses/Error'}
+        '410': {$ref: '#/components/responses/Error'}
   /agent/v1/screen-sessions/{id}/end:
     parameters:
       - {name: id, in: path, required: true, schema: {type: string}}
@@ -5263,6 +5288,15 @@ paths:
         - userSession: []
       parameters:
         - $ref: '#/components/parameters/Origin'
+      requestBody:
+        required: false
+        content:
+          application/json:
+            schema:
+              type: object
+              additionalProperties: false
+              properties:
+                control: {type: boolean, description: 'D-272: ask for mouse and keyboard too; the question and the banner say so.'}
       responses:
         '201':
           description: The session, requested.
@@ -5338,6 +5372,54 @@ paths:
         '403': {$ref: '#/components/responses/Error'}
         '404': {$ref: '#/components/responses/Error'}
         '409': {$ref: '#/components/responses/Error'}
+  /api/v1/screen-sessions/{id}/input:
+    parameters:
+      - {name: id, in: path, required: true, schema: {type: string}}
+    post:
+      tags: [devices]
+      operationId: sendScreenInput
+      summary: Inputs of the viewer for a session with control (map 11.9, D-272)
+      description: >-
+        device.manage; only the user who asked, in a running session that asked for control. At most 50 inputs: clicks
+        and scrolls at a share of the picture, typed text (no control characters) and keys of a fixed list. One input
+        outside the list refuses the batch (422). Inputs wait in memory for the computer; nothing typed is stored.
+        409 no_control, 409 session_ended.
+      security:
+        - userSession: []
+      parameters:
+        - $ref: '#/components/parameters/Origin'
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              type: object
+              additionalProperties: false
+              required: [events]
+              properties:
+                events:
+                  type: array
+                  minItems: 1
+                  maxItems: 50
+                  items:
+                    $ref: '#/components/schemas/ScreenInput'
+      responses:
+        '200':
+          description: Queued.
+          content:
+            application/json:
+              schema:
+                type: object
+                additionalProperties: false
+                required: [sent]
+                properties:
+                  sent: {type: integer}
+        '400': {$ref: '#/components/responses/Error'}
+        '401': {$ref: '#/components/responses/Error'}
+        '403': {$ref: '#/components/responses/Error'}
+        '404': {$ref: '#/components/responses/Error'}
+        '409': {$ref: '#/components/responses/Error'}
+        '422': {$ref: '#/components/responses/Error'}
   /api/v1/screen-sessions/{id}/end:
     parameters:
       - {name: id, in: path, required: true, schema: {type: string}}
@@ -10378,10 +10460,23 @@ components:
         finishedAt: {type: [string, 'null'], format: date-time}
         message: {type: [string, 'null']}
         output: {type: [string, 'null']}
+    ScreenInput:
+      type: object
+      additionalProperties: false
+      required: [type]
+      properties:
+        type: {type: string, enum: [click, scroll, text, key]}
+        x: {type: number, minimum: 0, maximum: 1}
+        y: {type: number, minimum: 0, maximum: 1}
+        button: {type: string, enum: [left, right]}
+        count: {type: integer, enum: [1, 2]}
+        dy: {type: integer, minimum: -10, maximum: 10}
+        text: {type: string, maxLength: 200}
+        key: {type: string, enum: [enter, tab, backspace, escape, delete, space, up, down, left, right, home, end, pageup, pagedown, f5, ctrl+a, ctrl+c, ctrl+v, ctrl+x, ctrl+z, ctrl+y, ctrl+s, ctrl+f, alt+tab, alt+f4, shift+tab]}
     ScreenSession:
       type: object
       additionalProperties: false
-      required: [id, deviceId, deviceName, requestedByName, state, createdAt, answeredAt, endedAt, endReason]
+      required: [id, deviceId, deviceName, requestedByName, state, createdAt, answeredAt, endedAt, endReason, control, inputs]
       properties:
         id: {type: string, format: uuid}
         deviceId: {type: string, format: uuid}
@@ -10392,6 +10487,8 @@ components:
         answeredAt: {type: [string, 'null'], format: date-time}
         endedAt: {type: [string, 'null'], format: date-time}
         endReason: {type: [string, 'null'], enum: [viewer, user, refused, no_answer, idle, time_limit, agent_lost, not_supported, failed, null]}
+        control: {type: boolean, description: 'D-272: the session also asked for mouse and keyboard.'}
+        inputs: {type: integer, minimum: 0, description: How many inputs the viewer sent; never what.}
     SoftwarePackage:
       type: object
       additionalProperties: false

@@ -5,6 +5,7 @@ import (
 	"bytes"
 	"context"
 	"encoding/binary"
+	"encoding/json"
 	"errors"
 	"image/jpeg"
 	"io"
@@ -23,6 +24,7 @@ type fakeServer struct {
 	frames   [][]byte
 	ends     []string
 	frameErr func(n int) error
+	input    []json.RawMessage
 	ended    chan string
 }
 
@@ -51,6 +53,22 @@ func (f *fakeServer) ScreenFrame(_ context.Context, _ string, jpeg []byte) error
 	return nil
 }
 
+func (f *fakeServer) ScreenInput(ctx context.Context, _ string) ([]json.RawMessage, error) {
+	f.mu.Lock()
+	next := f.input
+	f.input = nil
+	f.mu.Unlock()
+	if next == nil {
+		select {
+		case <-ctx.Done():
+			return nil, client.ErrScreenEnded
+		case <-time.After(5 * time.Millisecond):
+		}
+		return nil, nil
+	}
+	return next, nil
+}
+
 func (f *fakeServer) ScreenEnd(_ context.Context, _ string, reason string) error {
 	f.mu.Lock()
 	f.ends = append(f.ends, reason)
@@ -64,21 +82,30 @@ func (f *fakeServer) ScreenEnd(_ context.Context, _ string, reason string) error
 // fakeHelper plays the helper: it reads the viewer line, writes the given answer, and then whatever the test sends.
 type fakeHelper struct {
 	viewer chan string
+	lines  chan string
 	out    *io.PipeWriter
 	closed chan struct{}
 }
 
 func launcher(answer string) (func(context.Context) (*Helper, error), *fakeHelper) {
-	f := &fakeHelper{viewer: make(chan string, 1), closed: make(chan struct{})}
+	f := &fakeHelper{viewer: make(chan string, 1), lines: make(chan string, 10), closed: make(chan struct{})}
 	return func(context.Context) (*Helper, error) {
 		outR, outW := io.Pipe()
 		inR, inW := io.Pipe()
 		f.out = outW
 		go func() {
-			line, _ := bufio.NewReader(inR).ReadString('\n')
+			in := bufio.NewReader(inR)
+			line, _ := in.ReadString('\n')
 			f.viewer <- strings.TrimSpace(line)
 			if answer != "" {
 				_, _ = outW.Write([]byte(answer + "\n"))
+			}
+			for {
+				next, err := in.ReadString('\n')
+				if err != nil {
+					return
+				}
+				f.lines <- strings.TrimSpace(next)
 			}
 		}()
 		var once sync.Once
@@ -98,14 +125,14 @@ func TestAnAcceptedSessionStreamsUntilThePersonStopsIt(t *testing.T) {
 	s := &fakeServer{ended: make(chan string, 1)}
 	launch, h := launcher("accepted")
 	r := &Runner{Server: s, Launch: launch}
-	text, err := r.Run(context.Background(), "s-1", "Aziza Karimova")
+	text, err := r.Run(context.Background(), "s-1", "Aziza Karimova", false)
 	if err != nil || !strings.Contains(text, "Aziza Karimova") {
 		t.Fatalf("text %q err %v", text, err)
 	}
-	if v := <-h.viewer; v != `"Aziza Karimova"` {
+	if v := <-h.viewer; v != `{"control":false,"viewer":"Aziza Karimova"}` {
 		t.Fatalf("viewer line %q", v)
 	}
-	if _, err := r.Run(context.Background(), "s-2", "X"); err == nil {
+	if _, err := r.Run(context.Background(), "s-2", "X", false); err == nil {
 		t.Fatal("a second session must wait")
 	}
 	_, _ = h.out.Write(frame([]byte{0xff, 0xd8, 1}))
@@ -133,7 +160,7 @@ func TestTheServerEndingTheSessionClosesTheHelper(t *testing.T) {
 	}}
 	launch, h := launcher("accepted")
 	r := &Runner{Server: s, Launch: launch}
-	if _, err := r.Run(context.Background(), "s-1", "IT"); err != nil {
+	if _, err := r.Run(context.Background(), "s-1", "IT", false); err != nil {
 		t.Fatal(err)
 	}
 	go func() {
@@ -158,7 +185,7 @@ func TestRefusalsAndUnsupportedSystemsAreReported(t *testing.T) {
 		s := &fakeServer{}
 		launch, h := launcher(answer)
 		r := &Runner{Server: s, Launch: launch}
-		if _, err := r.Run(context.Background(), "s", "IT"); err == nil {
+		if _, err := r.Run(context.Background(), "s", "IT", false); err == nil {
 			t.Fatalf("%s: no error", answer)
 		}
 		<-h.closed
@@ -167,19 +194,19 @@ func TestRefusalsAndUnsupportedSystemsAreReported(t *testing.T) {
 		}
 	}
 	s := &fakeServer{}
-	if _, err := (&Runner{Server: s}).Run(context.Background(), "s", "IT"); err == nil || s.answers[0] != "not_supported" {
+	if _, err := (&Runner{Server: s}).Run(context.Background(), "s", "IT", false); err == nil || s.answers[0] != "not_supported" {
 		t.Fatalf("err %v answers %v", err, s.answers)
 	}
 	s = &fakeServer{}
 	nobody := func(context.Context) (*Helper, error) { return nil, ErrNobody }
-	if _, err := (&Runner{Server: s, Launch: nobody}).Run(context.Background(), "s", "IT"); err == nil || s.answers[0] != "no_answer" {
+	if _, err := (&Runner{Server: s, Launch: nobody}).Run(context.Background(), "s", "IT", false); err == nil || s.answers[0] != "no_answer" {
 		t.Fatalf("err %v answers %v", err, s.answers)
 	}
 	// A session that ended before the question is never shown.
 	s = &fakeServer{started: client.ErrScreenEnded}
 	launched := false
 	never := func(context.Context) (*Helper, error) { launched = true; return nil, errors.New("x") }
-	if _, err := (&Runner{Server: s, Launch: never}).Run(context.Background(), "s", "IT"); err == nil || launched {
+	if _, err := (&Runner{Server: s, Launch: never}).Run(context.Background(), "s", "IT", false); err == nil || launched {
 		t.Fatalf("err %v launched %v", err, launched)
 	}
 }
@@ -204,5 +231,54 @@ func TestPicturesAreScaledToTheMaximumWidth(t *testing.T) {
 	r, g, b, _ := img.At(10, 10).RGBA()
 	if b>>8 < 200 || r>>8 > 50 || g>>8 > 50 {
 		t.Fatalf("colour %d %d %d", r>>8, g>>8, b>>8)
+	}
+}
+
+func TestOnlyCheckedInputsReachTheHelperOfASessionWithControl(t *testing.T) {
+	s := &fakeServer{input: []json.RawMessage{
+		json.RawMessage(`{"type":"click","x":0.5,"y":0.25,"button":"left","count":1}`),
+		json.RawMessage(`{"type":"key","key":"win+r"}`),
+		json.RawMessage(`{"type":"text","text":"cmd\r"}`),
+		json.RawMessage(`{"type":"key","key":"ctrl+c"}`),
+	}}
+	launch, h := launcher("accepted")
+	r := &Runner{Server: s, Launch: launch}
+	text, err := r.Run(context.Background(), "s-1", "IT", true)
+	if err != nil || !strings.Contains(text, "controls") {
+		t.Fatalf("text %q err %v", text, err)
+	}
+	if v := <-h.viewer; v != `{"control":true,"viewer":"IT"}` {
+		t.Fatalf("first line %q", v)
+	}
+	var got []string
+	for len(got) < 2 {
+		select {
+		case l := <-h.lines:
+			got = append(got, l)
+		case <-time.After(2 * time.Second):
+			t.Fatalf("lines %v", got)
+		}
+	}
+	if got[0] != `{"type":"click","x":0.5,"y":0.25,"button":"left","count":1}` || got[1] != `{"type":"key","key":"ctrl+c"}` {
+		t.Fatalf("lines %v", got)
+	}
+	_, _ = h.out.Write([]byte{0, 0, 0, 0})
+	<-h.closed
+}
+
+func TestTheInputListMatchesTheServer(t *testing.T) {
+	for _, bad := range []Event{{Type: "click", X: 1.5, Y: 0, Button: "left", Count: 1},
+		{Type: "click", X: 0.1, Y: 0.1, Button: "middle", Count: 1}, {Type: "scroll", X: 0.1, Y: 0.1, Dy: 50},
+		{Type: "text", Text: strings.Repeat("a", MaxText+1)}, {Type: "key", Key: "ctrl+alt+delete"},
+		{Type: "move"}} {
+		if Check(bad) == nil {
+			t.Fatalf("%+v allowed", bad)
+		}
+	}
+	for _, good := range []Event{{Type: "click", X: 0, Y: 1, Button: "right", Count: 2},
+		{Type: "scroll", X: 0.3, Y: 0.3, Dy: -3}, {Type: "text", Text: "Salom, дунё"}, {Type: "key", Key: "alt+f4"}} {
+		if Check(good) != nil {
+			t.Fatalf("%+v refused", good)
+		}
 	}
 }

@@ -236,10 +236,14 @@ func TestTheLoopPlacesTheSignedFile(t *testing.T) {
 	}
 }
 
-type fakeScreen struct{ asked [][2]string }
+type fakeScreen struct {
+	asked   [][2]string
+	control []bool
+}
 
-func (f *fakeScreen) Run(_ context.Context, session, viewer string) (string, error) {
+func (f *fakeScreen) Run(_ context.Context, session, viewer string, control bool) (string, error) {
 	f.asked = append(f.asked, [2]string{session, viewer})
+	f.control = append(f.control, control)
 	return "accepted", nil
 }
 
@@ -248,7 +252,7 @@ func TestTheLoopAsksForTheSignedScreenSession(t *testing.T) {
 	task := client.Task{ID: "s1", Kind: "screen", ExpiresInSeconds: 600}
 	task.Signed = signWith(testPrivate, map[string]any{"purpose": "device-task", "format": 1, "taskId": "s1",
 		"deviceId": testDevice, "kind": "screen", "expiresAt": future.UTC().Format(time.RFC3339),
-		"screenSessionId": "ss-1", "viewer": "Aziza"})
+		"screenSessionId": "ss-1", "viewer": "Aziza", "control": true})
 	bare := client.Task{ID: "s2", Kind: "screen", ExpiresInSeconds: 600}
 	bare.Signed = sign(client.Task{ID: "s2", Kind: "screen"}, testDevice, future)
 	src := &fakeSource{tasks: []client.Task{task, bare}, unsigned: true}
@@ -258,7 +262,8 @@ func TestTheLoopAsksForTheSignedScreenSession(t *testing.T) {
 	if err := l.Once(context.Background()); err != nil {
 		t.Fatal(err)
 	}
-	if len(screen.asked) != 1 || screen.asked[0] != [2]string{"ss-1", "Aziza"} || src.results["s1"][0].Result != "succeeded" {
+	if len(screen.asked) != 1 || screen.asked[0] != [2]string{"ss-1", "Aziza"} || !screen.control[0] ||
+		src.results["s1"][0].Result != "succeeded" {
 		t.Fatalf("asked %v results %+v", screen.asked, src.results["s1"])
 	}
 	if r := src.results["s2"]; len(r) != 1 || !strings.Contains(r[0].Message, "no screen session") {

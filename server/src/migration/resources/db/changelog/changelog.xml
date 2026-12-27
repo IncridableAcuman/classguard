@@ -87,4 +87,5 @@
     <include file="0075-file-transfer.sql" relativeToChangelogFile="true"/>
     <include file="0076-screen-sessions.sql" relativeToChangelogFile="true"/>
     <include file="0077-device-health.sql" relativeToChangelogFile="true"/>
+    <include file="0078-screen-control.sql" relativeToChangelogFile="true"/>
 </databaseChangeLog>

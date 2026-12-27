@@ -37,6 +37,13 @@ const part: Part = {
     'Install a program': "Dastur o'rnatish",
     'Send a file': 'Fayl yuborish',
     'Screen viewing': "Ekranni ko'rish",
+    'with control ({count} inputs)': 'boshqaruv bilan ({count} ta harakat)',
+    'Also control the mouse and keyboard': 'Sichqoncha va klaviaturani ham boshqarish',
+    'The question and the banner on the computer say so. Clicks, scrolling, typed text and a few common keys only; no system keys and no windows that need administrator rights.':
+      "Kompyuterdagi savol va yozuvda bu aytiladi. Faqat bosish, aylantirish, matn yozish va bir nechta oddiy tugmalar; tizim tugmalari va administrator huquqi kerak bo'lgan oynalar yo'q.",
+    'Click the picture to control the computer; while it has focus, your typing goes to the computer. The person at the computer can stop you at any time.':
+      "Kompyuterni boshqarish uchun tasvirni bosing; tasvir tanlangan paytda yozganingiz kompyuterga boradi. Kompyuterdagi odam sizni istalgan vaqtda to'xtatishi mumkin.",
+    'Screen of {device}, under your control': '{device} ekrani, sizning boshqaruvingizda',
   },
   ru: {
     'Screen': 'Экран',
@@ -73,6 +80,13 @@ const part: Part = {
     'Install a program': 'Установить программу',
     'Send a file': 'Отправить файл',
     'Screen viewing': 'Просмотр экрана',
+    'with control ({count} inputs)': 'с управлением (действий: {count})',
+    'Also control the mouse and keyboard': 'Также управлять мышью и клавиатурой',
+    'The question and the banner on the computer say so. Clicks, scrolling, typed text and a few common keys only; no system keys and no windows that need administrator rights.':
+      'Об этом сказано в вопросе и в надписи на компьютере. Только щелчки, прокрутка, ввод текста и несколько обычных клавиш; без системных клавиш и без окон, которым нужны права администратора.',
+    'Click the picture to control the computer; while it has focus, your typing goes to the computer. The person at the computer can stop you at any time.':
+      'Щёлкните по изображению, чтобы управлять компьютером; пока оно в фокусе, ваш ввод идёт на компьютер. Человек за компьютером может остановить вас в любой момент.',
+    'Screen of {device}, under your control': 'Экран {device} под вашим управлением',
   },
 };
 

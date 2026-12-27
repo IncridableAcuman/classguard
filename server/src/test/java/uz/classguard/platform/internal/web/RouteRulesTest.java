@@ -360,6 +360,9 @@ class RouteRulesTest {
             Map.entry("POST /agent/v1/screen-sessions/{id}/answer", "DEVICE_KEY"),
             Map.entry("PUT /agent/v1/screen-sessions/{id}/frame", "DEVICE_KEY"),
             Map.entry("POST /agent/v1/screen-sessions/{id}/end", "DEVICE_KEY"),
+            // Map 11.9 (D-272): control with consent; inputs only from the viewer who asked.
+            Map.entry("POST /api/v1/screen-sessions/{id}/input", "device.manage"),
+            Map.entry("GET /agent/v1/screen-sessions/{id}/input", "DEVICE_KEY"),
             Map.entry("PUT /agent/v1/metrics", "DEVICE_KEY"),
             // Map 8.13 to 8.15 (D-261, D-262): DNS filter switch, block counts from the agent, their statistics.
             Map.entry("PUT /agent/v1/web-blocks", "DEVICE_KEY"),

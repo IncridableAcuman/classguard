@@ -511,7 +511,7 @@ public class DeviceTasks {
                     List<Row> open = s.query("SELECT t.id, t.kind, t.command, t.state, t.created_at, t.expires_at,"
                             + " t.program_name, p.id AS package_id, p.name AS package_name, p.version AS package_version,"
                             + " p.file_type, p.silent, p.size AS package_size, p.sha256, t.screen_session_id,"
-                            + " ss.requested_by_name AS viewer FROM app.device_task t"
+                            + " ss.requested_by_name AS viewer, ss.control AS screen_control FROM app.device_task t"
                             + " LEFT JOIN app.software_package p ON p.organization_id = t.organization_id"
                             + " AND p.id = t.package_id"
                             + " LEFT JOIN app.screen_session ss ON ss.organization_id = t.organization_id"
@@ -713,6 +713,8 @@ public class DeviceTasks {
         if (r.getUuid("screen_session_id") != null) {
             document.put("screenSessionId", r.getUuid("screen_session_id").toString());
             document.put("viewer", r.getString("viewer"));
+            // D-272: control of mouse and keyboard is asked only when the signed task says so.
+            document.put("control", Boolean.TRUE.equals(r.getBoolean("screen_control")));
         }
         byte[] bytes = JSON.writeValueAsBytes(document);
         return new Delivery(id, kind, command, left, bytes, key.sign(bytes), key.keyId());

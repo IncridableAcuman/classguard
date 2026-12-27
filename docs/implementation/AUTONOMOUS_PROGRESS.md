@@ -1269,3 +1269,12 @@ card on the device page with the latest sessions, viewer page with the live pict
 ScreenSessionsDatabaseTest, database, migration, contract, architecture and route tests on a HEAD export; agent
 screen runner with a fake helper, picture scaling, task loop; console screen pages and i18n. The Windows helper is only
 compiled and vetted here: not run on a real Windows computer. Not accepted.
+
+**2026-12-27, remote control with consent (map 11.9, 11.8, D-272).** A screen request may ask for control of the
+mouse and keyboard (change file 0078: `control`, `inputs` on the screen session). The signed screen task carries
+`control`; the helper's question and banner name it. Inputs (clicks, scrolls, text, a fixed key list) are checked on
+the server, by the agent and by the helper, wait in memory for the agent's long poll, and are played with SendInput at
+the user's rights; only their number is stored. Console: "Also control the mouse and keyboard" in the request
+dialog; the picture takes clicks, right clicks, wheel and typing. Tests: ScreenSessionsDatabaseTest control case,
+agent input filtering with a fake helper, record sizes for SendInput checked at build time for 386, amd64 and
+arm64, console input batching and key mapping. Not run on a real Windows computer. Not accepted.

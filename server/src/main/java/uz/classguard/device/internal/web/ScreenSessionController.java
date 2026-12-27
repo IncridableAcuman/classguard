@@ -46,6 +46,11 @@ import uz.classguard.platform.api.RouteRules;
  * <li>Agent of the device key: {@code POST /agent/v1/screen-sessions/{id}/start} ({@code {viewer, limitSeconds}},
  * 410 {@code session_ended}), {@code .../answer} {@code {accepted, reason?}}, {@code PUT .../frame} (a JPEG of at
  * most 2 MiB; 410 tells the agent to stop), {@code .../end} {@code {reason}} ({@code user} or {@code failed}).</li>
+ * <li>D-272 control: {@code POST .../devices/{id}/screen-sessions} takes {@code {control: true}} to ask for mouse
+ * and keyboard too. {@code POST /api/v1/screen-sessions/{id}/input} ({@code device.manage}, the viewer who asked)
+ * {@code {events: [...]}}: clicks and scrolls at a place given as a share of the picture, typed text, and keys of a
+ * fixed list; 409 {@code no_control}, {@code session_ended}. {@code GET /agent/v1/screen-sessions/{id}/input}: the
+ * waiting inputs, after up to {@value #INPUT_WAIT_SECONDS} seconds; 410 when the session ended.</li>
  * </ul>
  */
 @RestController
@@ -57,6 +62,14 @@ class ScreenSessionController {
     record EndBody(String reason) {
     }
 
+    record AskBody(Boolean control) {
+    }
+
+    record InputBody(List<Map<String, Object>> events) {
+    }
+
+    static final int INPUT_WAIT_SECONDS = 10;
+
     private final ScreenSessions sessions;
 
     ScreenSessionController(ScreenSessions sessions) {
@@ -64,13 +77,16 @@ class ScreenSessionController {
     }
 
     @PostMapping(path = "/api/v1/devices/{id}/screen-sessions", produces = MediaType.APPLICATION_JSON_VALUE)
-    ResponseEntity<?> request(@PathVariable("id") String id, @AuthenticationPrincipal ConsolePrincipal principal,
-            HttpServletRequest request) {
+    ResponseEntity<?> request(@PathVariable("id") String id,
+            @RequestBody(required = false) AskBody body,
+            @AuthenticationPrincipal ConsolePrincipal principal, HttpServletRequest request) {
         UUID device = DeviceAnswers.uuid(id);
         if (device == null) {
             return DeviceAnswers.notFound();
         }
-        return switch (sessions.request(principal, device, RequestNumber.current(), request.getRemoteAddr())) {
+        boolean control = body != null && Boolean.TRUE.equals(body.control());
+        return switch (sessions.request(principal, device, control, RequestNumber.current(),
+                request.getRemoteAddr())) {
             case Request.Created c -> ResponseEntity.status(HttpStatus.CREATED).body(session(c.session()));
             case Request.NotFound n -> DeviceAnswers.notFound();
             case Request.NotActive n -> ResponseEntity.status(HttpStatus.CONFLICT)
@@ -126,6 +142,39 @@ class ScreenSessionController {
         }
         return sessions.end(principal, session, RequestNumber.current(), request.getRemoteAddr())
                 .<ResponseEntity<?>>map(x -> ResponseEntity.ok(session(x))).orElseGet(DeviceAnswers::notFound);
+    }
+
+    @PostMapping(path = "/api/v1/screen-sessions/{id}/input", consumes = MediaType.APPLICATION_JSON_VALUE,
+            produces = MediaType.APPLICATION_JSON_VALUE)
+    ResponseEntity<?> input(@PathVariable("id") String id,
+            @RequestBody InputBody body,
+            @AuthenticationPrincipal ConsolePrincipal principal) {
+        UUID session = DeviceAnswers.uuid(id);
+        if (session == null) {
+            return DeviceAnswers.notFound();
+        }
+        if (body == null) {
+            return DeviceAnswers.malformed();
+        }
+        return switch (sessions.input(principal, session, body.events())) {
+            case ScreenSessions.Input.Sent sent -> ResponseEntity.ok(Map.of("sent", sent.count()));
+            case ScreenSessions.Input.NotFound n -> DeviceAnswers.notFound();
+            case ScreenSessions.Input.Ended e -> ResponseEntity.status(HttpStatus.CONFLICT)
+                    .body(ApiError.of("session_ended", "The screen session has ended."));
+            case ScreenSessions.Input.NoControl n -> ResponseEntity.status(HttpStatus.CONFLICT)
+                    .body(ApiError.of("no_control", "Control was not asked for in this session."));
+            case ScreenSessions.Input.Invalid i -> DeviceAnswers.invalid(i.field());
+        };
+    }
+
+    @GetMapping(path = "/agent/v1/screen-sessions/{id}/input", produces = MediaType.APPLICATION_JSON_VALUE)
+    ResponseEntity<?> agentInput(@PathVariable("id") String id, HttpServletRequest request) {
+        UUID session = DeviceAnswers.uuid(id);
+        if (session == null) {
+            return DeviceAnswers.notFound();
+        }
+        return agent(sessions.agentInput(request.getAttribute(DeviceKeys.CERTIFICATE_ATTRIBUTE), session,
+                java.time.Duration.ofSeconds(INPUT_WAIT_SECONDS)));
     }
 
     @PostMapping(path = "/agent/v1/screen-sessions/{id}/start", produces = MediaType.APPLICATION_JSON_VALUE)
@@ -192,8 +241,11 @@ class ScreenSessionController {
                 Map<String, Object> m = new LinkedHashMap<>();
                 m.put("viewer", g.viewer());
                 m.put("limitSeconds", g.limitSeconds());
+                m.put("control", g.control());
                 yield ResponseEntity.ok(m);
             }
+            case AgentAnswer.Inputs in -> ResponseEntity.ok().cacheControl(CacheControl.noStore())
+                    .body(Map.of("events", in.events()));
             case AgentAnswer.Ok o -> ResponseEntity.noContent().build();
             case AgentAnswer.Gone g -> ResponseEntity.status(HttpStatus.GONE)
                     .body(ApiError.of("session_ended", "The screen session has ended."));
@@ -215,6 +267,8 @@ class ScreenSessionController {
         m.put("answeredAt", text(x.answeredAt()));
         m.put("endedAt", text(x.endedAt()));
         m.put("endReason", x.endReason());
+        m.put("control", x.control());
+        m.put("inputs", x.inputs());
         return m;
     }
 
@@ -233,6 +287,8 @@ class ScreenSessionController {
                     RouteRule.permission("GET", "/api/v1/screen-sessions/{id}", "device.manage"),
                     RouteRule.permission("GET", "/api/v1/screen-sessions/{id}/frame", "device.manage"),
                     RouteRule.permission("POST", "/api/v1/screen-sessions/{id}/end", "device.manage"),
+                    RouteRule.permission("POST", "/api/v1/screen-sessions/{id}/input", "device.manage"),
+                    RouteRule.enrollment("GET", "/agent/v1/screen-sessions/{id}/input"),
                     RouteRule.enrollment("POST", "/agent/v1/screen-sessions/{id}/start"),
                     RouteRule.enrollment("POST", "/agent/v1/screen-sessions/{id}/answer"),
                     RouteRule.enrollment("PUT", "/agent/v1/screen-sessions/{id}/frame"),

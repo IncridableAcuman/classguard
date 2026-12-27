@@ -9,6 +9,10 @@
 // Protocol of the helper. Standard input: the first line is the viewer's name as JSON text; the end of input asks the
 // helper to stop. Standard output: one line, accepted, refused or no_answer; after accepted, pictures as a 4-byte
 // big-endian length and that many JPEG bytes; a length of 0 means the person pressed stop.
+//
+// D-272: the first input line is {"viewer": name, "control": bool}. With control the question names it, the banner
+// says so, and after the answer each further input line is one Event of the viewer, which the helper checks and plays.
+// The agent passes on only inputs that pass Check.
 package screen
 
 import (
@@ -39,6 +43,7 @@ type Server interface {
 	ScreenAnswer(ctx context.Context, id string, accepted bool, reason string) error
 	ScreenFrame(ctx context.Context, id string, jpeg []byte) error
 	ScreenEnd(ctx context.Context, id string, reason string) error
+	ScreenInput(ctx context.Context, id string) ([]json.RawMessage, error)
 }
 
 // Helper is a started helper process: its output, its input and a way to end it.
@@ -63,7 +68,7 @@ var ErrNobody = errors.New("nobody is signed in at the computer")
 
 // Run asks the person at the computer for the session and, once accepted, streams in the background. The text is
 // the task result.
-func (r *Runner) Run(ctx context.Context, session, viewer string) (string, error) {
+func (r *Runner) Run(ctx context.Context, session, viewer string, control bool) (string, error) {
 	if r.Launch == nil {
 		_ = r.Server.ScreenAnswer(ctx, session, false, "not_supported")
 		return "", errors.New("screen viewing is not supported on this system")
@@ -92,8 +97,8 @@ func (r *Runner) Run(ctx context.Context, session, viewer string) (string, error
 		_ = r.Server.ScreenAnswer(ctx, session, false, reason)
 		return "", fmt.Errorf("nobody could be asked: %w", err)
 	}
-	name, _ := json.Marshal(viewer)
-	if _, err := fmt.Fprintf(h.In, "%s\n", name); err != nil {
+	first, _ := json.Marshal(map[string]any{"viewer": viewer, "control": control})
+	if _, err := fmt.Fprintf(h.In, "%s\n", first); err != nil {
 		h.Close()
 		_ = r.Server.ScreenAnswer(ctx, session, false, "failed")
 		return "", fmt.Errorf("helper not reached: %w", err)
@@ -132,15 +137,22 @@ func (r *Runner) Run(ctx context.Context, session, viewer string) (string, error
 		return "", fmt.Errorf("answer not sent: %w", err)
 	}
 	keep = true
-	go r.stream(session, out, h)
+	go r.stream(session, out, h, control)
+	if control {
+		return "accepted by the person at the computer; " + viewer + " sees and controls the screen", nil
+	}
 	return "accepted by the person at the computer; the screen is shown to " + viewer, nil
 }
 
 // stream sends the helper's pictures until the server, the person or the helper ends the session.
-func (r *Runner) stream(session string, out *bufio.Reader, h *Helper) {
+func (r *Runner) stream(session string, out *bufio.Reader, h *Helper, control bool) {
 	defer r.busy.Store(false)
 	defer h.Close()
-	ctx := context.Background()
+	ctx, stop := context.WithCancel(context.Background())
+	defer stop()
+	if control {
+		go r.inputs(ctx, session, h.In)
+	}
 	frames := make(chan []byte, 1)
 	stopped := make(chan bool, 1)
 	go func() {
@@ -203,6 +215,44 @@ func (r *Runner) stream(session string, out *bufio.Reader, h *Helper) {
 	}
 	r.log().Info("screen session stopped at the computer", "session", session, "reason", reason)
 	_ = r.Server.ScreenEnd(ctx, session, reason)
+}
+
+// inputs passes the viewer's checked inputs to the helper until the session ends.
+func (r *Runner) inputs(ctx context.Context, session string, in io.Writer) {
+	failures := 0
+	for ctx.Err() == nil {
+		askCtx, cancel := context.WithTimeout(ctx, 25*time.Second)
+		events, err := r.Server.ScreenInput(askCtx, session)
+		cancel()
+		if errors.Is(err, client.ErrScreenEnded) || ctx.Err() != nil {
+			return
+		}
+		if err != nil {
+			failures++
+			if failures >= 10 {
+				r.log().Warn("screen inputs not fetched", "session", session, "error", err)
+				return
+			}
+			select {
+			case <-ctx.Done():
+				return
+			case <-time.After(time.Second):
+			}
+			continue
+		}
+		failures = 0
+		for _, raw := range events {
+			var e Event
+			if json.Unmarshal(raw, &e) != nil || Check(e) != nil {
+				r.log().Warn("screen input refused", "session", session)
+				continue
+			}
+			line, _ := json.Marshal(e)
+			if _, err := fmt.Fprintf(in, "%s\n", line); err != nil {
+				return
+			}
+		}
+	}
 }
 
 func (r *Runner) log() *slog.Logger {

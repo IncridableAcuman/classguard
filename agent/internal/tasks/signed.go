@@ -37,6 +37,8 @@ type signedTask struct {
 	// ScreenSessionID and Viewer are the subject of a screen task (D-270).
 	ScreenSessionID string `json:"screenSessionId"`
 	Viewer          string `json:"viewer"`
+	// Control asks for mouse and keyboard too (D-272); the helper never plays inputs without it.
+	Control bool `json:"control"`
 }
 
 // errRefused is a reason to refuse a task; its text goes to the console as the task's message.
