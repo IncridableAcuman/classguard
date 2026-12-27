@@ -230,10 +230,10 @@ public class SubscriptionService implements Licensing {
     public Optional<String> refuseEnrollment(StorageSession s, Instant now) {
         OrganizationId organization = s.organization()
                 .orElseThrow(() -> new IllegalStateException("licensing: not in an organization context"));
-        // Serializes the enrollments of this organization until the end of the transaction (the last free place).
-        s.queryOne("SELECT pg_advisory_xact_lock(hashtextextended(?::text, 17)) IS NULL AS locked",
-                organization.value().toString());
-        Optional<Row> row = s.queryOne("SELECT device_limit, ends_at FROM app.subscription");
+        // The lock on the subscription row serializes the enrollments of this organization until the end of the
+        // transaction (the last free place). A module may not call pg_advisory_xact_lock (SqlTextCheck refuses it:
+        // every enrollment answered 500, found by the load test of map 21.11).
+        Optional<Row> row = s.queryOne("SELECT device_limit, ends_at FROM app.subscription FOR UPDATE");
         if (row.isEmpty()) {
             return Optional.empty();
         }
