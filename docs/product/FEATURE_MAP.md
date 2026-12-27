@@ -16,8 +16,34 @@ States:
 
 "Not accepted" in a note: built, but not yet accepted by the Product Owner.
 
-Only the sections the Product Owner has given in this repository's sessions are listed so far: 3, 15, 17, 19 and 20
+Only the sections the Product Owner has given in this repository's sessions are listed so far: 1, 3, 15, 17, 19 and 20
 (added 2026-12-27). The other sections are added as they are given.
+
+## 1. Identity & Authentication
+
+Foydalanuvchilarni identifikatsiya qilish va tizimga kirishni boshqarish.
+
+Maqsad: foydalanuvchi hisoblarini to‘liq va xavfsiz boshqarish.
+
+| № | Funksiya | Holati | Izoh |
+|---|---|---|---|
+| 1.1 | User registration / provisioning | 🟢 | No sign-up: the administrator creates the account and the server gives a one-time password (D-232); the first operator by the setup command (D-246) |
+| 1.2 | Login / Logout | 🟢 | Organization sign-in name, e-mail, password, then the second factor (FR-IAM-001) |
+| 1.3 | Server-side session management | 🟢 | Sessions stored on the server, a session cookie only (FR-IAM-004) |
+| 1.4 | Session expiration | 🟢 | Ends after 30 minutes without activity or 12 hours (FR-IAM-004) |
+| 1.5 | Password hashing | 🟢 | Argon2id (`PasswordHashing`); recovery codes also stored as Argon2id hashes (D-181) |
+| 1.6 | Change password | 🟢 | Profile page; forced at the first sign-in with a one-time password (D-232) |
+| 1.7 | Forgot password | 🟢 | The administrator's password reset gives a new one-time password (D-232) |
+| 1.8 | Password reset | 🟢 | Ends the user's sessions; a second reset within 7 days waits 24 hours and can be stopped (FR-IAM-009/4) |
+| 1.9 | Account activation / deactivation | 🟢 | Disable and enable on the Users page; access ends at once; the last owner cannot be disabled (FR-ORG-003) |
+| 1.10 | Account lockout | 🟢 | Growing waiting times after wrong passwords and codes, no permanent lock (FR-IAM-003) |
+| 1.11 | MFA / 2FA | 🟡 | Built: TOTP for every user, 10 recovery codes, owner resets another user's factor (D-181). Missing: the operator-started recovery for an only owner (FR-IAM-006, steps 2 to 6); operator recovery stays deferred (D-57) |
+| 1.12 | Login history | 🟢 | Own sign-in history of the last 90 days on the Profile page (D-184) |
+| 1.13 | Active sessions management | 🟢 | A user sees and ends own sessions on the Profile page (D-184) |
+| 1.14 | Force logout | 🟢 | An owner ends all sessions of another user without disabling the account (D-184) |
+| 1.15 | Suspicious login detection | 🟢 | New browser and new network: recorded, the user and every active owner are told (D-183) |
+| 1.16 | Email verification | 🟢 | A 6-digit code at the first sign-in when the organization's e-mail is on; shown on the Users page (D-243) |
+| 1.17 | Security notifications | 🟢 | Notices in the console (D-182), also e-mailed through the organization's e-mail (D-244) |
 
 ## 3. Organization Management
 
