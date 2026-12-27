@@ -1,7 +1,8 @@
 import { screen, waitFor, within } from '@testing-library/react';
 import userEvent from '@testing-library/user-event';
-import { describe, expect, it } from 'vitest';
+import { describe, expect, it, vi } from 'vitest';
 import { renderAt } from '../test/render';
+import { REFRESH_MS } from './DevicesPage';
 import { device, error, fakeServer, group, me, page } from '../test/server';
 
 function base(devices: Parameters<typeof fakeServer>[0][string]) {
@@ -129,5 +130,19 @@ describe('device list', () => {
     expect(await screen.findByText(/Loading devices/)).toBeInTheDocument();
     release();
     expect(await screen.findByRole('link', { name: 'Lab-PC-01' })).toBeInTheDocument();
+  });
+  it('reads the list again every 30 seconds while the page is open (FR-ADM-001/3)', async () => {
+    vi.useFakeTimers({ shouldAdvanceTime: true });
+    try {
+      const server = base(page([device()]));
+      renderAt('/devices');
+      await screen.findByText(device().name);
+      const before = server.callsTo('GET /api/v1/devices').length;
+      expect(REFRESH_MS).toBe(30_000);
+      await vi.advanceTimersByTimeAsync(REFRESH_MS);
+      await waitFor(() => expect(server.callsTo('GET /api/v1/devices').length).toBeGreaterThan(before));
+    } finally {
+      vi.useRealTimers();
+    }
   });
 });

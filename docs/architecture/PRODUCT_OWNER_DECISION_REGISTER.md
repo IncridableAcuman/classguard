@@ -652,6 +652,14 @@ Built on 2026-12-27 on top of the API description of D-227 (map 19.2). Not yet a
 |---|---|---|---|---|
 | D-234 | What API documentation does an organization get (map 18.8)? | **The served description says what each route needs, and the console documents it**: `GET /api/v1/api-description` adds `x-classguard-access` to every operation (access kind, permission, verification, whole organization, and whether an API token may call it), taken from the route rules the server enforces. The Integrations page has a getting-started guide (token, `Authorization` header, an example `curl`, pages, errors, the limit of 300 requests a minute) and an API reference where each route opens to its access, parameters, request fields and answers; routes for tokens can be filtered; the whole description downloads as JSON | The file `api/openapi.yaml` is not changed by this; nothing new is public (the description stays for signed-in users and tokens); example answers per route are not written | `PROPOSED` |
 
+### 1.48 Map 20: requirement gaps closed in the console alone
+
+Built on 2026-12-27 on routes the server already had. Not yet accepted by the Product Owner.
+
+| ID | Question | Decision | Conditions | Status |
+|---|---|---|---|---|
+| D-235 | How does the console close the console-only gaps of map section 20? | **Seven changes, no server change**: the device list and a device page read again every 30 s while visible (FR-ADM-001/3); adding a device to a group from its page first shows the affected devices and policies (`previewOnly`, FR-DEV-007 AC-09.2); the escalation delay offers 5 and 10 minutes (D-226); an owner resets another user's second factor from Manage with a reason (FR-IAM-006/1); the profile shows the own factor (set up, since when, recovery codes left, a warning at 3 or fewer) and creates 10 new recovery codes after confirmation, shown once (FR-IAM-006); the dashboard history also charts active and online computers and computers with unwanted software, and every CSV export uses the period chosen in the history (D-211, D-212); the audit log narrows to one person and one target with "Only this", kept in the address as `?actor=` and `?target=` (FR-AUD-003) | Names in the address are only for showing; the server filters by id. Still open in map 20 because they need the server: device CSV export (FR-ADM-003), organization device counts, inventory request, health and OS update views | `PROPOSED` |
+
 ## 2. Not decided
 
 | ID | Question | Recommendation or answer | Latest point | Status |

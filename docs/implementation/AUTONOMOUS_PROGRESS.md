@@ -986,3 +986,7 @@ one-time password panel, and Uzbek and Russian texts (`i18n/dict/organizations.t
 lists invitation routes. Checks on HEAD e6a3f16: OpenApiContract 4/4 and RouteRules 9/9 pass again,
 OrganizationControllerTest 10, UserAdministrationTest 21, PasswordChange tests, architecture; console 40 files, 274
 tests, tsc. Still failing, older than this: At019 table list, TenantIsolation inquiry seed. Not accepted.
+
+## Map section 20: console-only requirement gaps (D-235)
+
+2026-12-27. Built on server routes that already existed: device list and device page refresh every 30 s; group preview before adding a device from its page; escalation delays of 5 and 10 minutes; owner reset of another user's second factor; own second factor on the profile with new recovery codes; dashboard history with active, online and unwanted-software lines, and CSV exports that follow the chosen period; audit log narrowed by person and target, kept in the address. Most of it went into the owner snapshot 15e4d46; the translations (`console/src/i18n/dict/consoleGaps.ts`) and the device list refresh test follow separately. Console: 40 files, 282 tests pass; tsc clean. Still needs the server: device CSV export, organization device counts, inventory request, health and OS updates. Not accepted (D-235 `PROPOSED`).
