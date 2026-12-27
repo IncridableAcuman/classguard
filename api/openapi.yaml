@@ -2378,6 +2378,253 @@ paths:
         '403': {$ref: '#/components/responses/Error'}
         '404': {$ref: '#/components/responses/Error'}
         '429': {$ref: '#/components/responses/Error'}
+  /api/v1/webhooks:
+    get:
+      tags: [users]
+      operationId: listWebhooks
+      summary: Webhooks of the organization (map 19.4, D-228)
+      description: user.manage with the whole organization. Secrets are never answered here.
+      security:
+        - userSession: []
+      responses:
+        '200':
+          description: Oldest first, at most 10.
+          content:
+            application/json:
+              schema:
+                type: object
+                additionalProperties: false
+                required: [items, events]
+                properties:
+                  items: {type: array, items: {$ref: '#/components/schemas/Webhook'}}
+                  events: {type: array, items: {type: string}, description: 'Events an address may want.'}
+        '401': {$ref: '#/components/responses/Error'}
+        '403': {$ref: '#/components/responses/Error'}
+        '429': {$ref: '#/components/responses/Error'}
+    post:
+      tags: [users]
+      operationId: createWebhook
+      summary: Add a webhook address; its signing secret is answered once
+      description: >-
+        user.manage with the whole organization and a recent verification; audited (webhook.created). url: https only,
+        a public address, port 443 or 1024 to 65535. events: some of alert.opened, alert.escalated, alert.closed,
+        audit.recorded (this one needs audit.read). Each request carries X-ClassGuard-Event, X-ClassGuard-Delivery and
+        X-ClassGuard-Signature (t=unix seconds,v1=hex HMAC-SHA-256 of "t.body" with the secret). At most 10 addresses
+        (409 too_many).
+      security:
+        - userSession: []
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema: {$ref: '#/components/schemas/WebhookChange'}
+      responses:
+        '201':
+          description: Added. secret is shown only now.
+          content:
+            application/json:
+              schema: {$ref: '#/components/schemas/WebhookWithSecret'}
+        '400': {$ref: '#/components/responses/Error'}
+        '401': {$ref: '#/components/responses/Error'}
+        '403': {$ref: '#/components/responses/Error'}
+        '409': {$ref: '#/components/responses/Error'}
+        '422': {$ref: '#/components/responses/Error'}
+        '429': {$ref: '#/components/responses/Error'}
+  /api/v1/webhooks/{id}:
+    patch:
+      tags: [users]
+      operationId: changeWebhook
+      summary: Change, turn off or on a webhook address
+      description: >-
+        user.manage with the whole organization and a recent verification; audited (webhook.changed). revision is
+        required (409 old_revision). Turned on again, it starts at the current end: missed events are not sent.
+      security:
+        - userSession: []
+      parameters:
+        - {name: id, in: path, required: true, schema: {type: string, format: uuid}}
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema: {$ref: '#/components/schemas/WebhookChange'}
+      responses:
+        '200':
+          description: Changed.
+          content:
+            application/json:
+              schema: {$ref: '#/components/schemas/Webhook'}
+        '400': {$ref: '#/components/responses/Error'}
+        '401': {$ref: '#/components/responses/Error'}
+        '403': {$ref: '#/components/responses/Error'}
+        '404': {$ref: '#/components/responses/Error'}
+        '409': {$ref: '#/components/responses/Error'}
+        '422': {$ref: '#/components/responses/Error'}
+        '429': {$ref: '#/components/responses/Error'}
+    delete:
+      tags: [users]
+      operationId: deleteWebhook
+      summary: Remove a webhook address with its deliveries
+      description: user.manage with the whole organization and a recent verification; audited (webhook.deleted).
+      security:
+        - userSession: []
+      parameters:
+        - {name: id, in: path, required: true, schema: {type: string, format: uuid}}
+      responses:
+        '204': {description: Removed.}
+        '401': {$ref: '#/components/responses/Error'}
+        '403': {$ref: '#/components/responses/Error'}
+        '404': {$ref: '#/components/responses/Error'}
+        '429': {$ref: '#/components/responses/Error'}
+  /api/v1/webhooks/{id}/secret:
+    post:
+      tags: [users]
+      operationId: renewWebhookSecret
+      summary: A new signing secret for a webhook address; answered once
+      description: user.manage with the whole organization and a recent verification; audited (webhook.secret_renewed). The old secret stops at once.
+      security:
+        - userSession: []
+      parameters:
+        - {name: id, in: path, required: true, schema: {type: string, format: uuid}}
+      responses:
+        '201':
+          description: Renewed. secret is shown only now.
+          content:
+            application/json:
+              schema: {$ref: '#/components/schemas/WebhookWithSecret'}
+        '401': {$ref: '#/components/responses/Error'}
+        '403': {$ref: '#/components/responses/Error'}
+        '404': {$ref: '#/components/responses/Error'}
+        '429': {$ref: '#/components/responses/Error'}
+  /api/v1/webhooks/{id}/test:
+    post:
+      tags: [users]
+      operationId: testWebhook
+      summary: Send a test event to a webhook address at once
+      description: user.manage with the whole organization. Kept in the deliveries; not repeated when it fails.
+      security:
+        - userSession: []
+      parameters:
+        - {name: id, in: path, required: true, schema: {type: string, format: uuid}}
+      responses:
+        '200':
+          description: The result of the attempt.
+          content:
+            application/json:
+              schema:
+                type: object
+                additionalProperties: false
+                required: [delivered, responseStatus, failure]
+                properties:
+                  delivered: {type: boolean}
+                  responseStatus: {type: [integer, 'null']}
+                  failure: {type: [string, 'null']}
+        '401': {$ref: '#/components/responses/Error'}
+        '403': {$ref: '#/components/responses/Error'}
+        '404': {$ref: '#/components/responses/Error'}
+        '429': {$ref: '#/components/responses/Error'}
+  /api/v1/webhooks/{id}/deliveries:
+    get:
+      tags: [users]
+      operationId: listWebhookDeliveries
+      summary: The latest deliveries of a webhook address
+      description: user.manage with the whole organization. Newest first, at most 100; kept 30 days.
+      security:
+        - userSession: []
+      parameters:
+        - {name: id, in: path, required: true, schema: {type: string, format: uuid}}
+      responses:
+        '200':
+          description: The deliveries.
+          content:
+            application/json:
+              schema:
+                type: object
+                additionalProperties: false
+                required: [items]
+                properties:
+                  items: {type: array, items: {$ref: '#/components/schemas/WebhookDelivery'}}
+        '401': {$ref: '#/components/responses/Error'}
+        '403': {$ref: '#/components/responses/Error'}
+        '404': {$ref: '#/components/responses/Error'}
+        '429': {$ref: '#/components/responses/Error'}
+  /api/v1/siem-settings:
+    get:
+      tags: [audit]
+      operationId: getSiemSettings
+      summary: The SIEM export of the organization (map 19.7, D-229)
+      description: user.manage and audit.read with the whole organization.
+      security:
+        - userSession: []
+      responses:
+        '200':
+          description: The settings and the state of the export.
+          content:
+            application/json:
+              schema: {$ref: '#/components/schemas/SiemSettings'}
+        '401': {$ref: '#/components/responses/Error'}
+        '403': {$ref: '#/components/responses/Error'}
+        '429': {$ref: '#/components/responses/Error'}
+    put:
+      tags: [audit]
+      operationId: saveSiemSettings
+      summary: Set the syslog server that receives the audit log and alerts
+      description: >-
+        user.manage and audit.read with the whole organization and a recent verification; audited (siem.changed).
+        RFC 5424 messages over TLS (RFC 5425) to host:port (6514 by default); caCertificate optionally holds the PEM
+        certificates of the organization's own authority. revision 0 for the first save (409 old_revision). Turned on,
+        the export starts at the current end.
+      security:
+        - userSession: []
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              type: object
+              additionalProperties: false
+              required: [host, revision]
+              properties:
+                enabled: {type: boolean}
+                host: {type: string, maxLength: 253}
+                port: {type: integer, minimum: 1, maximum: 65535}
+                caCertificate: {type: [string, 'null'], maxLength: 20000}
+                revision: {type: integer, minimum: 0}
+      responses:
+        '200':
+          description: Saved.
+          content:
+            application/json:
+              schema: {$ref: '#/components/schemas/SiemSettings'}
+        '400': {$ref: '#/components/responses/Error'}
+        '401': {$ref: '#/components/responses/Error'}
+        '403': {$ref: '#/components/responses/Error'}
+        '409': {$ref: '#/components/responses/Error'}
+        '422': {$ref: '#/components/responses/Error'}
+        '429': {$ref: '#/components/responses/Error'}
+  /api/v1/siem-settings/test:
+    post:
+      tags: [audit]
+      operationId: testSiem
+      summary: Send one test message to the saved syslog server at once
+      description: user.manage and audit.read with the whole organization. 409 not_configured without a saved server.
+      security:
+        - userSession: []
+      responses:
+        '200':
+          description: The result of the attempt.
+          content:
+            application/json:
+              schema:
+                type: object
+                additionalProperties: false
+                required: [delivered, failure]
+                properties:
+                  delivered: {type: boolean}
+                  failure: {type: [string, 'null']}
+        '401': {$ref: '#/components/responses/Error'}
+        '403': {$ref: '#/components/responses/Error'}
+        '409': {$ref: '#/components/responses/Error'}
+        '429': {$ref: '#/components/responses/Error'}
   /api/v1/api-description:
     get:
       tags: [platform]
@@ -6170,6 +6417,82 @@ components:
         revokedAt: {type: [string, 'null'], format: date-time}
         revokedByName: {type: [string, 'null']}
         value: {type: string, pattern: '^cg_[A-Za-z0-9_-]{43}$'}
+    Webhook:
+      type: object
+      additionalProperties: false
+      required: [id, name, url, events, enabled, createdAt, createdByName, changedAt, revision, failuresInRow, lastSuccessAt, lastFailureAt, lastFailure]
+      properties:
+        id: {type: string, format: uuid}
+        name: {type: string}
+        url: {type: string}
+        events: {type: array, items: {type: string}}
+        enabled: {type: boolean}
+        createdAt: {type: string, format: date-time}
+        createdByName: {type: string}
+        changedAt: {type: string, format: date-time}
+        revision: {type: integer}
+        failuresInRow: {type: integer, description: 'Failed attempts since the last delivered one.'}
+        lastSuccessAt: {type: [string, 'null'], format: date-time}
+        lastFailureAt: {type: [string, 'null'], format: date-time}
+        lastFailure: {type: [string, 'null']}
+    WebhookWithSecret:
+      type: object
+      additionalProperties: false
+      required: [id, name, url, events, enabled, createdAt, createdByName, changedAt, revision, failuresInRow, lastSuccessAt, lastFailureAt, lastFailure, secret]
+      properties:
+        id: {type: string, format: uuid}
+        name: {type: string}
+        url: {type: string}
+        events: {type: array, items: {type: string}}
+        enabled: {type: boolean}
+        createdAt: {type: string, format: date-time}
+        createdByName: {type: string}
+        changedAt: {type: string, format: date-time}
+        revision: {type: integer}
+        failuresInRow: {type: integer, description: 'Failed attempts since the last delivered one.'}
+        lastSuccessAt: {type: [string, 'null'], format: date-time}
+        lastFailureAt: {type: [string, 'null'], format: date-time}
+        lastFailure: {type: [string, 'null']}
+        secret: {type: string, pattern: '^whsec_[A-Za-z0-9_-]{43}$'}
+    WebhookChange:
+      type: object
+      additionalProperties: false
+      properties:
+        name: {type: string, maxLength: 100}
+        url: {type: string, maxLength: 500}
+        events: {type: array, items: {type: string, enum: [alert.opened, alert.escalated, alert.closed, audit.recorded]}}
+        enabled: {type: boolean}
+        revision: {type: integer, description: 'Required when changing.'}
+    WebhookDelivery:
+      type: object
+      additionalProperties: false
+      required: [id, eventType, eventKey, createdAt, state, attempts, nextAttemptAt, finishedAt, responseStatus, failure]
+      properties:
+        id: {type: string, format: uuid}
+        eventType: {type: string}
+        eventKey: {type: string}
+        createdAt: {type: string, format: date-time}
+        state: {type: string, enum: [queued, sent, failed]}
+        attempts: {type: integer}
+        nextAttemptAt: {type: [string, 'null'], format: date-time}
+        finishedAt: {type: [string, 'null'], format: date-time}
+        responseStatus: {type: [integer, 'null']}
+        failure: {type: [string, 'null']}
+    SiemSettings:
+      type: object
+      additionalProperties: false
+      required: [configured, enabled, host, port, caCertificate, revision, sentTotal, lastSentAt, lastFailureAt, lastFailure]
+      properties:
+        configured: {type: boolean}
+        enabled: {type: boolean}
+        host: {type: [string, 'null']}
+        port: {type: integer}
+        caCertificate: {type: [string, 'null']}
+        revision: {type: integer}
+        sentTotal: {type: integer}
+        lastSentAt: {type: [string, 'null'], format: date-time}
+        lastFailureAt: {type: [string, 'null'], format: date-time}
+        lastFailure: {type: [string, 'null']}
     EmailSettings:
       type: object
       additionalProperties: false

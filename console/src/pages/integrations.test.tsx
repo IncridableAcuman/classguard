@@ -7,6 +7,10 @@ import { error, fakeServer, me } from '../test/server';
 import { daysProblem, tokenNameProblem, tokenState } from './IntegrationsPage';
 
 const OWNER = ['user.manage', 'device.read', 'policy.read', 'audit.read'];
+export const NO_SIEM = {
+  configured: false, enabled: false, host: null, port: 6514, caCertificate: null, revision: 0, sentTotal: 0,
+  lastSentAt: null, lastFailureAt: null, lastFailure: null,
+};
 const VALUE = 'cg_q2H1y9bW0cXnU4mJ7sPzA6kLrT3vE8dFgYhNiOoQwKs';
 
 function token(overrides: Partial<ApiToken> = {}): ApiToken {
@@ -29,6 +33,8 @@ function server(items: ApiToken[], extra: Parameters<typeof fakeServer>[0] = {})
   return fakeServer({
     'GET /api/v1/me': { status: 200, body: me(OWNER, 'owner') },
     'GET /api/v1/api-tokens': { status: 200, body: { items, permissions: ['device.read', 'policy.read', 'audit.read', 'data.export'] } },
+    'GET /api/v1/webhooks': { status: 200, body: { items: [], events: [] } },
+    'GET /api/v1/siem-settings': { status: 200, body: NO_SIEM },
     ...extra,
   });
 }

@@ -72,6 +72,10 @@ class At107RightsListTest {
                         "app.user_alert_preference " + ORG,
                         "app.email_setting " + ORG,
                         "app.api_token " + ORG,
+                        "app.webhook_endpoint " + ORG,
+                        "app.webhook_delivery " + ORG,
+                        "app.integration_cursor " + ORG,
+                        "app.siem_setting " + ORG,
                         "app.email_message " + ORG,
                         "app.report_schedule " + ORG,
                         "app.report_run " + ORG,
@@ -170,6 +174,11 @@ class At107RightsListTest {
                         "app.email_setting classguard_app INSERT,SELECT",
                         // Map 19.1 (0051, D-227): API tokens of an organization.
                         "app.api_token classguard_app DELETE,INSERT,SELECT",
+                        // Map 19.4 and 19.7 (0052, D-228, D-229): webhooks and the SIEM export.
+                        "app.webhook_endpoint classguard_app DELETE,INSERT,SELECT",
+                        "app.webhook_delivery classguard_app DELETE,INSERT,SELECT",
+                        "app.integration_cursor classguard_app INSERT,SELECT",
+                        "app.siem_setting classguard_app INSERT,SELECT",
                         "app.email_message classguard_app DELETE,INSERT,SELECT",
                         // Map section 15 (0041): report schedules and their stored runs.
                         "app.report_schedule classguard_app DELETE,INSERT,SELECT",
@@ -309,6 +318,13 @@ class At107RightsListTest {
                                 + "password_key_id,password_sealed,port,revision,security,username",
                         "app.email_message classguard_app UPDATE attempts,failure,finished_at,next_attempt_at,state",
                         "app.api_token classguard_app UPDATE last_used_at,revoked_at,revoked_by_name",
+                        "app.webhook_endpoint classguard_app UPDATE changed_at,enabled,events,failures_in_row,"
+                                + "last_failure,last_failure_at,last_success_at,name,revision,secret_version,url",
+                        "app.webhook_delivery classguard_app UPDATE attempts,failure,finished_at,next_attempt_at,"
+                                + "response_status,state",
+                        "app.integration_cursor classguard_app UPDATE alert_since,audit_position",
+                        "app.siem_setting classguard_app UPDATE alert_since,audit_position,ca_certificate,changed_at,"
+                                + "enabled,host,last_failure,last_failure_at,last_sent_at,port,revision,sent_total",
                         "app.report_schedule classguard_app UPDATE next_run_at",
                         "app.organization_daily_statistic classguard_app UPDATE active,devices,devices_unwanted,"
                                 + "online,open_critical,open_warning,recorded_at,rules_current,rules_total,"

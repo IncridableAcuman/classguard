@@ -43,6 +43,7 @@ class PlatformRoutes implements RouteRules {
                 RouteRule.open("GET", "/subscription"),
                 RouteRule.open("GET", "/subscriptions"),
                 RouteRule.open("GET", "/subscriptions/{id}"),
+                RouteRule.open("GET", "/integrations"),
                 RouteRule.open("GET", "/audit"),
                 RouteRule.open("GET", "/roles"),
                 RouteRule.open("GET", "/users"),

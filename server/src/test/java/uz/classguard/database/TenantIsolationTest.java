@@ -118,6 +118,19 @@ class TenantIsolationTest {
                     + " created_by_name, created_at, expires_at) VALUES (" + id + ", gen_random_uuid(), 'Seed',"
                     + " 'cg_abcdef', md5(random()::text) || md5(random()::text), '{device.read}', gen_random_uuid(),"
                     + " 'Seed', now(), now() + interval '30 days');");
+            // Webhooks and SIEM export (0052, map 19.4, 19.7): one address with one delivery, the cursor, the SIEM.
+            sql("INSERT INTO app.webhook_endpoint (organization_id, id, name, url, events, enabled, secret_version,"
+                    + " created_at, created_by_name, changed_at, revision) VALUES (" + id + ", gen_random_uuid(),"
+                    + " 'Seed', 'https://example.org/h', '{alert.opened}', true, 1, now(), 'Seed', now(), 1);"
+                    + " INSERT INTO app.webhook_delivery (organization_id, id, endpoint_id, event_key, event_type,"
+                    + " payload, created_at, state, next_attempt_at) SELECT " + id + ", gen_random_uuid(), e.id, 'k',"
+                    + " 'test', '{}', now(), 'queued', now() FROM app.webhook_endpoint e WHERE e.organization_id = "
+                    + id + ";"
+                    + " INSERT INTO app.integration_cursor (organization_id, audit_position, alert_since) VALUES ("
+                    + id + ", 0, now());"
+                    + " INSERT INTO app.siem_setting (organization_id, enabled, host, port, changed_at, revision,"
+                    + " audit_position, alert_since) VALUES (" + id + ", false, 'siem.example.org', 6514, now(), 1,"
+                    + " 0, now());");
             // E-mail of alerts (0046, map 12.7): the SMTP server and one queued e-mail.
             sql("INSERT INTO app.email_setting (organization_id, enabled, host, port, security, from_address,"
                     + " changed_at, revision) VALUES (" + id + ", false, 'smtp.example.org', 587, 'starttls',"

@@ -173,6 +173,17 @@ class RouteRulesTest {
             Map.entry("POST /api/v1/api-tokens", "user.manage+V+W"),
             Map.entry("DELETE /api/v1/api-tokens/{id}", "user.manage+V+W"),
             Map.entry("GET /api/v1/api-description", "SESSION"),
+            // Map 19.4 and 19.7 (D-228, D-229): webhooks and the SIEM export.
+            Map.entry("GET /api/v1/webhooks", "user.manage+W"),
+            Map.entry("POST /api/v1/webhooks", "user.manage+V+W"),
+            Map.entry("PATCH /api/v1/webhooks/{id}", "user.manage+V+W"),
+            Map.entry("DELETE /api/v1/webhooks/{id}", "user.manage+V+W"),
+            Map.entry("POST /api/v1/webhooks/{id}/secret", "user.manage+V+W"),
+            Map.entry("POST /api/v1/webhooks/{id}/test", "user.manage+W"),
+            Map.entry("GET /api/v1/webhooks/{id}/deliveries", "user.manage+W"),
+            Map.entry("GET /api/v1/siem-settings", "user.manage+W"),
+            Map.entry("PUT /api/v1/siem-settings", "user.manage+V+W"),
+            Map.entry("POST /api/v1/siem-settings/test", "user.manage+W"),
             // Map section 15: reports; each report's permission is checked by the service.
             Map.entry("GET /api/v1/reports", "SESSION"),
             Map.entry("GET /api/v1/reports/{id}", "SESSION"),

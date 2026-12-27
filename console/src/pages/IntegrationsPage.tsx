@@ -6,6 +6,7 @@ import { useLoad } from '../components/useLoad';
 import { EmptyState, ErrorState, Loading } from '../components/States';
 import { Dialog } from '../components/Dialog';
 import { useToast } from '../components/Toasts';
+import { SiemSection, WebhooksSection } from './IntegrationHooks';
 import { dateTime } from '../format';
 import { L, t } from '../i18n';
 import { Alert, FormError } from '../components/ui/alert';
@@ -77,6 +78,8 @@ export function IntegrationsPage() {
         </div>
       </PageHeader>
       <ApiTokensSection />
+      <WebhooksSection />
+      <SiemSection />
       <ApiReferenceSection />
     </section>
   );

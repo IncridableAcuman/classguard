@@ -94,6 +94,17 @@ class At019CustomerRecordsTest {
                     + " created_by_name, created_at, expires_at) VALUES (?, gen_random_uuid(), 'T', 'cg_abcdef',"
                     + " md5(random()::text) || md5(random()::text), '{device.read}', gen_random_uuid(), 'U', " + NOW
                     + ", " + NOW + " + interval '1 day')",
+            // Webhooks and SIEM export (0052, map 19.4, 19.7).
+            "INSERT INTO app.webhook_endpoint (organization_id, id, name, url, events, enabled, secret_version,"
+                    + " created_at, created_by_name, changed_at, revision) VALUES (?, gen_random_uuid(), 'W',"
+                    + " 'https://example.org/h', '{alert.opened}', true, 1, " + NOW + ", 'U', " + NOW + ", 1)",
+            "INSERT INTO app.webhook_delivery (organization_id, id, endpoint_id, event_key, event_type, payload,"
+                    + " created_at, state, next_attempt_at) VALUES (?, gen_random_uuid(), gen_random_uuid(), 'k',"
+                    + " 'test', '{}', " + NOW + ", 'queued', " + NOW + ")",
+            "INSERT INTO app.integration_cursor (organization_id, audit_position, alert_since) VALUES (?, 0, " + NOW
+                    + ")",
+            "INSERT INTO app.siem_setting (organization_id, enabled, host, port, changed_at, revision, audit_position,"
+                    + " alert_since) VALUES (?, true, 'siem.example.org', 6514, " + NOW + ", 1, 0, " + NOW + ")",
             // E-mail of alerts (0046, map 12.7).
             "INSERT INTO app.email_setting (organization_id, enabled, host, port, security, from_address, changed_at,"
                     + " revision) VALUES (?, false, 'smtp.example.org', 587, 'starttls', 'a@example.org', " + NOW
@@ -235,7 +246,11 @@ class At019CustomerRecordsTest {
                 + " + (SELECT count(*) FROM app.user_alert_preference)"
                 + " + (SELECT count(*) FROM app.email_setting) + (SELECT count(*) FROM app.email_message)"
                 + " + (SELECT count(*) FROM app.api_token)"
+                + " + (SELECT count(*) FROM app.webhook_endpoint) + (SELECT count(*) FROM app.webhook_delivery)"
+                + " + (SELECT count(*) FROM app.integration_cursor) + (SELECT count(*) FROM app.siem_setting)"
                 + " + (SELECT count(*) FROM app.report_schedule) + (SELECT count(*) FROM app.report_run)"
+                + " + (SELECT count(*) FROM app.subscription) + (SELECT count(*) FROM app.activation_code)"
+                + " + (SELECT count(*) FROM app.invoice) + (SELECT count(*) FROM app.subscription_event)"
                 + " + (SELECT count(*) FROM app.organization_daily_statistic) + (SELECT count(*) FROM app.user_dashboard)"
                 + " + (SELECT count(*) FROM app.device_metric) + (SELECT count(*) FROM app.device_metric_hour)"
                 + " + (SELECT count(*) FROM app.policy_version) + (SELECT count(*) FROM app.policy_assignment)"
