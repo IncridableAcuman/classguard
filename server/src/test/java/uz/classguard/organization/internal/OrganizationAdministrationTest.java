@@ -154,10 +154,16 @@ class OrganizationAdministrationTest {
                     "org-" + i, "state", "active")));
         }
         when(session.query(anyString(), any(), any())).thenReturn(rows);
+        when(session.queryOne(anyString())).thenReturn(Optional.of(row(Map.of("devices", 7L))));
 
         OrganizationAdministration.Page page = administration.list(null, 2);
 
         assertThat(page.items()).hasSize(2);
+        // Each organization's devices are counted in its own context (row rules), retired ones left out.
+        assertThat(page.items()).extracting(OrganizationAdministration.Listed::deviceCount).containsExactly(7L, 7L);
+        verify(storage).inOrganization(eq(new OrganizationId(ids.get(0))), eq(Access.READ_ONLY), any());
+        verify(session, org.mockito.Mockito.times(2)).queryOne(
+                "SELECT count(*) AS devices FROM app.device WHERE state <> 'retired'");
         assertThat(page.nextCursor()).isEqualTo(ids.get(1));
         verify(storage).inPlatform(eq(Access.READ_ONLY), any());
         verify(session).query("SELECT * FROM lookup.organization_list(?, ?)", null, 3);
@@ -168,6 +174,7 @@ class OrganizationAdministrationTest {
     void theLastPageHasNoCursor() {
         when(session.query(anyString(), any(), any())).thenReturn(List.of(row(Map.of("organization_id",
                 UUID.randomUUID(), "display_name", "A", "sign_in_name", "a-1", "state", "suspended"))));
+        when(session.queryOne(anyString())).thenReturn(Optional.of(row(Map.of("devices", 0L))));
         UUID after = UUID.randomUUID();
         OrganizationAdministration.Page page = administration.list(after, null);
         assertThat(page.items()).hasSize(1);

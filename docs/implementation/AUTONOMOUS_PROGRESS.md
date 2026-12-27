@@ -1016,3 +1016,8 @@ failures are not from this change: At019 and TenantIsolation (older, known), and
 intervals. That needs a new change file after 0054 (organization language, not yet committed). Console: 40 files, 284
 tests pass; tsc clean. The e-mail body and subject are still English; D-236 (organization language) should cover them.
 Not accepted by the Product Owner.
+
+## Map section 20: server gaps, part 1 (D-238)
+
+2026-12-27. Device list export as CSV (`GET /api/v1/device-export`, FR-ADM-003) with the console button, and real device counts in the operator's organizations list. Checks: DeviceExportTest, DeviceExportControllerTest, OrganizationAdministrationTest, OrganizationControllerTest, RouteRulesTest, OpenApiContract, architecture and DeviceRoomsDatabaseTest (native PostgreSQL 18, row rules) pass; console devices test 12/12. Next: inventory on request (FR-INV-001, FR-AGENT-006), basic health (FR-INV-002), missing OS updates (FR-INV-004), policy results (FR-POL-004), which need the agent too. Not accepted (D-238 `PROPOSED`).
+

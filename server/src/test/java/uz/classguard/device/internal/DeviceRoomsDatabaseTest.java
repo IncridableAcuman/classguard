@@ -310,4 +310,29 @@ class DeviceRoomsDatabaseTest {
             pool.shutdownNow();
         }
     }
+
+    /** FR-ADM-003 against the row rules: the filtered devices of the own organization with branch and room, recorded. */
+    @Test
+    void theDeviceExportWritesTheFilteredDevicesOfTheOwnOrganizationWithTheirRoom() {
+        DeviceRooms.Branch branch = branch(a, "Export branch");
+        DeviceRooms.Room room = room(a, branch.id(), "Export room");
+        UUID inRoom = device(a, "=Export-PC-1", "active");
+        device(a, "Export-PC-2", "pending");
+        device(b, "Export-PC-other", "active");
+        rooms.devices(user(a, ADMIN), room.id(), List.of(inRoom), null, "r", "192.0.2.1");
+        long before = records(a, "device.exported");
+
+        DeviceExport export = new DeviceExport(storage, audit, Clock.systemUTC());
+        List<List<String>> rows = export.export(user(a, Set.of("device.read", "data.export")),
+                new DeviceDirectory.Filter("export-pc", null, null, null, null, null, null, null, null), "r",
+                "192.0.2.1").orElseThrow().rows();
+
+        assertThat(rows).extracting(r -> r.get(1)).containsExactly("=Export-PC-1", "Export-PC-2");
+        assertThat(rows.get(0).subList(9, 11)).containsExactly("Export branch", "Export room");
+        assertThat(rows.get(1).subList(9, 11)).containsExactly(null, null);
+        assertThat(records(a, "device.exported")).isEqualTo(before + 1);
+        assertThat(export.export(user(a, Set.of("device.read", "data.export")),
+                new DeviceDirectory.Filter("export-pc", "revoked", null, null, null, null, null, null, null), "r",
+                null).orElseThrow().rows()).isEmpty();
+    }
 }

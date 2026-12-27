@@ -679,6 +679,14 @@ own e-mail (D-225), should a schedule also send the finished report? The Product
 |---|---|---|---|---|
 | D-237 | May a scheduled report be e-mailed (map 15.8)? | **Yes, to chosen users of the organization, as a CSV attachment through the organization's own e-mail (D-225)**: a schedule names up to 20 users; each run is stored as before and then queued once per recipient; the e-mail queue keeps only the run, and the CSV is attached when the message is sent (a removed run removes its messages). This lifts "nothing is e-mailed" of D-182 for scheduled reports | A recipient is an active user of the whole organization with the report's permission and `data.export` (e-mailing a CSV takes data out like a download), checked when chosen and again at each run (a user who lost it is skipped and shown struck through); only a user with `data.export` chooses recipients; needs the e-mail set up and on and the operator's `email_alerts` switch (D-224) on; the picker shows names only, never addresses; changes are audited (`report.schedule_created` with the count, `report.schedule_changed`) and each e-mailed run is audited (`report.emailed`, system, with recipients and skipped counts); no Excel file | `APPROVED` |
 
+### 1.51 Map 20: server gaps of the device list and the organizations list
+
+Built on 2026-12-27. Not yet accepted by the Product Owner.
+
+| ID | Question | Decision | Conditions | Status |
+|---|---|---|---|---|
+| D-238 | How are the device export (FR-ADM-003) and the device counts of the organizations list built? | **`GET /api/v1/device-export`** (`data.export`, and `device.read` in the handler) writes every device the list filters find, within the reader's reach (D-186), in the list's order, as CSV (UTF-8 with byte order mark; id, name, system, system version, state, connection, last seen, agent version, ownership, branch, room); formula-like values get an apostrophe (AC-14.3); no devices give the heading line; recorded as `device.exported` with the filters and the row count in the same transaction. The Devices page has "Export CSV" with the current filters. The operator's organizations list shows the devices that are not retired, counted in each organization's own context like the operations view (D-222) | At most 50,000 devices per file, more is 422 `export_too_large` (as the audit export); one transaction per listed organization for the counts (a page is at most 50) | `PROPOSED` |
+
 ## 2. Not decided
 
 | ID | Question | Recommendation or answer | Latest point | Status |

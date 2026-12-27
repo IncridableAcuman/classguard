@@ -172,6 +172,7 @@ class RouteRulesTest {
             Map.entry("GET /api/v1/me/sign-ins", "SESSION"),
             Map.entry("DELETE /api/v1/users/{id}/sessions", "user.manage"),
             Map.entry("GET /api/v1/devices", "device.read"),
+            Map.entry("GET /api/v1/device-export", "data.export"),
             Map.entry("GET /api/v1/devices/{id}", "device.read"),
             Map.entry("GET /api/v1/devices/{id}/events", "device.read"),
             Map.entry("GET /api/v1/devices/{id}/inventory", "device.read"),
