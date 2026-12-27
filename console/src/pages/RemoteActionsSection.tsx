@@ -6,6 +6,7 @@ import {
   OTHER_KIND_LABEL,
   tasksApi,
   type DeviceTask,
+  type LockInput,
   type RoomTaskKind,
   type TaskKind,
   type TaskState,
@@ -21,6 +22,8 @@ import { Alert, FormError } from '../components/ui/alert';
 import { Badge } from '../components/ui/badge';
 import { Button } from '../components/ui/button';
 import { Card, CardHeader } from '../components/ui/card';
+import { Input } from '../components/ui/input';
+import { Textarea } from '../components/ui/textarea';
 import { NativeSelect } from '../components/ui/native-select';
 import { Table, TableBody, TableCell, TableHead, TableHeader, TableRow } from '../components/ui/table';
 
@@ -34,7 +37,25 @@ const STATE_BADGE: Record<TaskState, { label: string; variant: 'neutral' | 'info
 };
 
 export const POWER: RoomTaskKind[] = ['lock', 'sign_out', 'restart', 'shutdown'];
+/** D-280: turn on with Wake-on-LAN, cover the screen with a notice, and take the notice away. */
+export const ATTENTION: RoomTaskKind[] = ['wake', 'screen_lock', 'screen_unlock'];
+const ROOM_LABEL: Partial<Record<RoomTaskKind, string>> = {
+  wake: L('Turn on all computers…'),
+  screen_lock: L('Lock all screens…'),
+  screen_unlock: L('Unlock all screens…'),
+};
 const DESTRUCTIVE = new Set<TaskKind>(['sign_out', 'restart', 'shutdown']);
+
+/** The name of a task in the list of one computer; a wake task names who sends and who is woken (D-280). */
+function taskName(task: DeviceTask, deviceId: string) {
+  if (task.kind === 'wake') {
+    return task.wakeDeviceId === deviceId ? t('Turn on (signal sent by another computer)') : t('Turn on another computer');
+  }
+  if (task.kind === 'screen_lock' && task.lockMinutes) {
+    return t('Lock the screen for {count} minutes', { count: task.lockMinutes });
+  }
+  return actionName(task.kind, task.command);
+}
 
 function actionName(kind: TaskKind, command: string | null) {
   // The labels live in api/deviceTasks.ts; their translations are in i18n/dict/devices.ts.
@@ -108,6 +129,13 @@ export function RemoteActionsSection({ deviceId, deviceName, active, manage }: {
                 {t('Diagnose…')}
               </Button>
             </div>
+            <div className="flex flex-wrap gap-2" data-testid="remote-attention">
+              {ATTENTION.map((k) => (
+                <Button key={k} variant="secondary" onClick={() => setConfirm({ kind: k })}>
+                  {t(KIND_LABEL[k])}…
+                </Button>
+              ))}
+            </div>
             <div className="flex flex-wrap items-end gap-2">
               <label className="flex flex-col gap-1.5 text-sm font-medium">
                 {t('Read-only command')}
@@ -154,7 +182,7 @@ export function RemoteActionsSection({ deviceId, deviceName, active, manage }: {
           </TableHeader>
           <TableBody>
             {items.map((task) => (
-              <TaskRow key={task.id} task={task} manage={manage} open={open === task.id}
+              <TaskRow key={task.id} task={task} deviceId={deviceId} manage={manage} open={open === task.id}
                 onToggle={() => setOpen(open === task.id ? null : task.id)} onCancel={() => cancel(task)} />
             ))}
           </TableBody>
@@ -166,8 +194,8 @@ export function RemoteActionsSection({ deviceId, deviceName, active, manage }: {
           command={confirm.command ?? null}
           target={deviceName}
           onClose={() => setConfirm(null)}
-          send={async () => {
-            await tasksApi.create(deviceId, confirm.kind, confirm.command);
+          send={async (lock) => {
+            await tasksApi.create(deviceId, confirm.kind, confirm.command, lock);
             load.reload();
             return t('{action} sent to {device}.', { action: actionName(confirm.kind, confirm.command ?? null), device: deviceName });
           }}
@@ -177,8 +205,9 @@ export function RemoteActionsSection({ deviceId, deviceName, active, manage }: {
   );
 }
 
-function TaskRow({ task, manage, open, onToggle, onCancel }: {
+function TaskRow({ task, deviceId, manage, open, onToggle, onCancel }: {
   task: DeviceTask;
+  deviceId: string;
   manage: boolean;
   open: boolean;
   onToggle: () => void;
@@ -188,7 +217,7 @@ function TaskRow({ task, manage, open, onToggle, onCancel }: {
   return (
     <>
       <TableRow data-testid={`task-${task.id}`}>
-        <TableCell>{actionName(task.kind, task.command)}</TableCell>
+        <TableCell>{taskName(task, deviceId)}</TableCell>
         <TableCell>
           <Badge variant={badge.variant}>{t(badge.label)}</Badge>
         </TableCell>
@@ -224,28 +253,40 @@ function TaskRow({ task, manage, open, onToggle, onCancel }: {
   );
 }
 
+/** An error whose text is already for the person (several computers at once); shown as it is. */
+export class ShownError extends Error {}
+
 /** Confirms one action; the server may ask for a second-factor verification first (handled by the console). */
 export function ConfirmTaskDialog({ kind, command, target, send, onClose }: {
   kind: TaskKind;
   command: string | null;
   target: string;
-  send: () => Promise<string>;
+  send: (lock?: LockInput) => Promise<string>;
   onClose: () => void;
 }) {
   const toast = useToast();
   const [busy, setBusy] = useState(false);
   const [error, setError] = useState<string | null>(null);
+  const [minutes, setMinutes] = useState('45');
+  const [message, setMessage] = useState('');
   const name = actionName(kind, command);
+  const locking = kind === 'screen_lock';
+  const minutesValue = Number(minutes);
+  const minutesValid = Number.isInteger(minutesValue) && minutesValue >= 1 && minutesValue <= 240;
 
   async function submit() {
+    if (locking && !minutesValid) {
+      setError(t('Choose 1 to 240 minutes.'));
+      return;
+    }
     setBusy(true);
     setError(null);
     try {
-      const text = await send();
+      const text = await send(locking ? { minutes: minutesValue, message } : undefined);
       toast('success', text);
       onClose();
     } catch (e) {
-      setError(describeError(e));
+      setError(e instanceof ShownError ? e.message : describeError(e));
     } finally {
       setBusy(false);
     }
@@ -254,6 +295,20 @@ export function ConfirmTaskDialog({ kind, command, target, send, onClose }: {
   return (
     <Dialog title={`${name}: ${target}`} onClose={onClose} busy={busy}>
       <p className="text-sm">{t(KIND_CONSEQUENCE[kind])}</p>
+      {locking && (
+        <div className="mt-4 flex flex-col gap-3" data-testid="lock-options">
+          <label className="flex flex-col gap-1.5 text-sm font-medium">
+            {t('For how many minutes (1 to 240)')}
+            <Input type="number" min={1} max={240} value={minutes} onChange={(e) => setMinutes(e.target.value)}
+              className="w-32" aria-invalid={!minutesValid} />
+          </label>
+          <label className="flex flex-col gap-1.5 text-sm font-medium">
+            {t('Notice on the screen (optional)')}
+            <Textarea value={message} maxLength={200} rows={2} onChange={(e) => setMessage(e.target.value)}
+              placeholder={t('Without a notice the standard one is shown: "The computer was locked by the teacher. Please look at the teacher."')} />
+          </label>
+        </div>
+      )}
       {DESTRUCTIVE.has(kind) && (
         <Alert variant="warning" className="mt-3">
           {t('Make sure no lesson or exam is running on {target}.', { target })}
@@ -292,6 +347,11 @@ export function RoomActionsSection({ roomId, roomName }: { roomId: string; roomN
             {t('{action} all…', { action: t(KIND_LABEL[k]) })}
           </Button>
         ))}
+        {ATTENTION.map((k) => (
+          <Button key={k} variant="secondary" onClick={() => setConfirm(k)}>
+            {t(ROOM_LABEL[k] ?? KIND_LABEL[k])}
+          </Button>
+        ))}
       </div>
       {confirm && (
         <ConfirmTaskDialog
@@ -299,8 +359,8 @@ export function RoomActionsSection({ roomId, roomName }: { roomId: string; roomN
           command={null}
           target={t('all computers of {room}', { room: roomName })}
           onClose={() => setConfirm(null)}
-          send={async () => {
-            const result = await tasksApi.createForRoom(roomId, confirm);
+          send={async (lock) => {
+            const result = await tasksApi.createForRoom(roomId, confirm, lock);
             const action = t(KIND_LABEL[confirm]);
             return result.skipped
               ? t('{action} sent to {count} computers, {skipped} skipped.', { action, count: result.items.length, skipped: result.skipped })

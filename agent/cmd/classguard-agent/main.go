@@ -48,11 +48,13 @@ import (
 	"uz.classguard/agent/internal/renew"
 	"uz.classguard/agent/internal/rules"
 	"uz.classguard/agent/internal/screen"
+	"uz.classguard/agent/internal/screenlock"
 	"uz.classguard/agent/internal/settings"
 	"uz.classguard/agent/internal/state"
 	"uz.classguard/agent/internal/sysinfo"
 	"uz.classguard/agent/internal/tasks"
 	"uz.classguard/agent/internal/update"
+	"uz.classguard/agent/internal/wake"
 	"uz.classguard/agent/internal/winsvc"
 )
 
@@ -83,6 +85,9 @@ func main() {
 	case "screen-helper":
 		// D-270: started by the service in the signed-in user's session for a screen session with consent.
 		err = screen.RunHelper()
+	case "lock-helper":
+		// D-280: started by the service in the signed-in user's session to cover the screen while it is locked.
+		err = screenlock.RunHelper()
 	case "bell-helper":
 		// D-275: started by the service in the signed-in user's session to play the Smart Bell.
 		err = bell.RunHelper(os.Args[2:])
@@ -382,6 +387,7 @@ type agent struct {
 	dns       *dnsfilter.Loop
 	apps      *apps.Loop
 	bell      *bell.Loop
+	lock      *screenlock.Manager
 	update    *update.Installer
 	restart   atomic.Bool
 	ctx       atomic.Value // context.Context of Run, for work started by the heartbeat answer
@@ -416,6 +422,9 @@ func (a *agent) Run(ctx context.Context) {
 	}
 	if a.bell != nil {
 		wg.Go(func() { a.bell.Run(ctx) })
+	}
+	if a.lock != nil {
+		wg.Go(func() { a.lock.Run(ctx) })
 	}
 	a.beat.Run(ctx)
 	wg.Wait()
@@ -500,6 +509,8 @@ func prepare(dir string, log *slog.Logger) (*agent, error) {
 		a.bell = &bell.Loop{Current: func() *rules.Document { d, _ := current(); return d }, Play: bell.Play,
 			Log: log.With("part", "bell")}
 	}
+	// D-280: the screen lock of the console, kept in the state directory until its time ends.
+	a.lock = &screenlock.Manager{Dir: dir, Show: screenlock.Show, Log: log.With("part", "screenlock")}
 	// Remote actions of map section 11 (D-200, D-201): typed tasks only, never a free command.
 	a.tasks = &tasks.Loop{Source: c, Runner: &tasks.System{Server: s.Server, Address: s.Address, Version: Version,
 		Inventory: a.inventory.Report, LogDir: dir},
@@ -509,6 +520,8 @@ func prepare(dir string, log *slog.Logger) (*agent, error) {
 			Remove: tasks.RemoveProgram, After: a.inventory.Report, Files: tasks.FilesDir()},
 		// D-270: screen viewing only after the person at the computer accepts.
 		Screen: &screen.Runner{Server: c, Launch: screen.Launch, Log: log.With("part", "screen")},
+		// D-280: Wake-on-LAN for a computer of the same network, and the screen lock.
+		Wake: wake.Wake, Locker: a.lock,
 		// D-256: tasks run only when signed with the rules key of this installation for this device.
 		Keys: func() (rules.Keys, error) { return rules.LoadKeys(dir) }}
 	a.beat = &beat.Loop{Sender: c, Log: log, Refused: a.renew.Refused, Answered: func(answer client.BeatAnswer) {

@@ -42,9 +42,16 @@ const (
 // inventory (D-239) sends the inventory report at once (FR-INV-001 "on request").
 // install and uninstall (D-258) install a signed package or remove a program by name.
 // file (D-269) writes a signed file into the ClassGuard folder; screen (D-270) asks the person at the computer to
-// let one viewer see the screen.
+// let one viewer see the screen. wake (D-280) sends the Wake-on-LAN packet for another computer of the same network;
+// screen_lock and screen_unlock (D-280) cover the screen with a notice for the signed minutes, or end it.
 var Kinds = []string{"lock", "restart", "shutdown", "sign_out", "diagnose", "command", "inventory", "install",
-	"uninstall", "file", "screen"}
+	"uninstall", "file", "screen", "wake", "screen_lock", "screen_unlock"}
+
+// Locker covers and uncovers the screen (D-280, screenlock.Manager).
+type Locker interface {
+	Lock(minutes int, message string) (string, error)
+	Unlock() (string, error)
+}
 
 // Screen runs a screen session after the person at the computer accepts it (D-270).
 type Screen interface {
@@ -84,6 +91,10 @@ type Loop struct {
 	Software Software
 	// Screen asks for and runs screen sessions (D-270); nil fails such tasks.
 	Screen Screen
+	// Wake sends the magic packets for the signed hardware and last addresses (D-280); nil fails wake tasks.
+	Wake func(macs, addresses []string) (string, error)
+	// Locker covers the screen (D-280); nil fails screen_lock and screen_unlock tasks.
+	Locker Locker
 	// Now and Wait are replaced in tests.
 	Now  func() time.Time
 	Wait func(ctx context.Context, d time.Duration) bool
@@ -166,6 +177,9 @@ func (l *Loop) run(ctx context.Context, t client.Task) client.TaskResult {
 	if t.Kind == "install" || t.Kind == "uninstall" || t.Kind == "file" {
 		return l.software(ctx, t, doc)
 	}
+	if t.Kind == "wake" || t.Kind == "screen_lock" || t.Kind == "screen_unlock" {
+		return l.attention(t, doc)
+	}
 	if !slices.Contains(Kinds, t.Kind) {
 		return client.TaskResult{Result: "failed", Message: "refused: unknown task kind"}
 	}
@@ -200,6 +214,39 @@ func (l *Loop) screen(ctx context.Context, t client.Task, doc *signedTask) clien
 		return client.TaskResult{Result: "failed", Message: "screen viewing is not supported on this system"}
 	}
 	text, err := l.Screen.Run(ctx, doc.ScreenSessionID, doc.Viewer, doc.Control)
+	if err != nil {
+		return client.TaskResult{Result: "failed", Message: cut(err.Error(), 500)}
+	}
+	return client.TaskResult{Result: "succeeded", Message: cut(text, 500)}
+}
+
+// attention runs the wake and screen lock tasks of D-280 with the signed values.
+func (l *Loop) attention(t client.Task, doc *signedTask) client.TaskResult {
+	if t.ExpiresInSeconds <= 0 {
+		return client.TaskResult{Result: "failed", Message: "refused: expired"}
+	}
+	var text string
+	var err error
+	switch t.Kind {
+	case "wake":
+		if doc.Wake == nil || len(doc.Wake.MACs) == 0 {
+			return client.TaskResult{Result: "failed", Message: "refused: the signed task names no computer to wake"}
+		}
+		if l.Wake == nil {
+			return client.TaskResult{Result: "failed", Message: "waking computers is not supported on this system"}
+		}
+		text, err = l.Wake(doc.Wake.MACs, doc.Wake.Addresses)
+	case "screen_lock":
+		if l.Locker == nil {
+			return client.TaskResult{Result: "failed", Message: "screen lock is not supported on this system"}
+		}
+		text, err = l.Locker.Lock(doc.LockMinutes, doc.LockMessage)
+	default:
+		if l.Locker == nil {
+			return client.TaskResult{Result: "failed", Message: "screen lock is not supported on this system"}
+		}
+		text, err = l.Locker.Unlock()
+	}
 	if err != nil {
 		return client.TaskResult{Result: "failed", Message: cut(err.Error(), 500)}
 	}

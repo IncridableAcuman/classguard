@@ -61,31 +61,49 @@ class DeviceTaskControllerTest {
     void createsForADeviceAndARoom() throws Exception {
         UUID device = UUID.randomUUID();
         UUID id = UUID.randomUUID();
-        when(tasks.forDevice(eq(admin), eq(device), eq("lock"), isNull(), any(), any()))
+        when(tasks.forDevice(eq(admin), eq(device), eq("lock"), isNull(), any(), any(), any()))
                 .thenReturn(new DeviceTasks.Creation.Created(List.of(task(id, device, "lock", "waiting")), 0));
         mvc.perform(post("/api/v1/devices/" + device + "/tasks").contentType(MediaType.APPLICATION_JSON)
                 .content("{\"kind\":\"lock\"}")).andExpect(status().isCreated())
                 .andExpect(jsonPath("$.id").value(id.toString())).andExpect(jsonPath("$.state").value("waiting"))
                 .andExpect(jsonPath("$.expiresAt").value("2026-12-26T10:15:00Z"));
-        when(tasks.forDevice(eq(admin), eq(device), eq("command"), eq("x"), any(), any()))
+        when(tasks.forDevice(eq(admin), eq(device), eq("command"), eq("x"), any(), any(), any()))
                 .thenReturn(new DeviceTasks.Creation.Invalid("command"));
         mvc.perform(post("/api/v1/devices/" + device + "/tasks").contentType(MediaType.APPLICATION_JSON)
                 .content("{\"kind\":\"command\",\"command\":\"x\"}")).andExpect(status().isUnprocessableContent())
                 .andExpect(jsonPath("$.field").value("command"));
-        when(tasks.forDevice(eq(admin), eq(device), eq("restart"), isNull(), any(), any()))
+        when(tasks.forDevice(eq(admin), eq(device), eq("restart"), isNull(), any(), any(), any()))
                 .thenReturn(new DeviceTasks.Creation.NoActiveDevice());
         mvc.perform(post("/api/v1/devices/" + device + "/tasks").contentType(MediaType.APPLICATION_JSON)
                 .content("{\"kind\":\"restart\"}")).andExpect(status().isConflict())
                 .andExpect(jsonPath("$.code").value("device_not_active"));
 
         UUID room = UUID.randomUUID();
-        when(tasks.forRoom(eq(admin), eq(room), eq("shutdown"), any(), any())).thenReturn(
+        when(tasks.forRoom(eq(admin), eq(room), eq("shutdown"), any(), any(), any())).thenReturn(
                 new DeviceTasks.Creation.Created(List.of(task(id, device, "shutdown", "waiting")), 3));
         mvc.perform(post("/api/v1/rooms/" + room + "/tasks").contentType(MediaType.APPLICATION_JSON)
                 .content("{\"kind\":\"shutdown\"}")).andExpect(status().isCreated())
                 .andExpect(jsonPath("$.skipped").value(3)).andExpect(jsonPath("$.items[0].kind").value("shutdown"));
         mvc.perform(post("/api/v1/rooms/x/tasks").contentType(MediaType.APPLICATION_JSON)
                 .content("{\"kind\":\"lock\"}")).andExpect(status().isNotFound());
+    }
+
+    // D-280: the lock options reach the service; a wake that cannot be sent is 409 with its code.
+    @Test
+    void screenLockOptionsAndWakeAnswers() throws Exception {
+        UUID device = UUID.randomUUID();
+        UUID id = UUID.randomUUID();
+        when(tasks.forDevice(eq(admin), eq(device), eq("screen_lock"), isNull(),
+                eq(new DeviceTasks.LockOptions(30, "Diqqat")), any(), any()))
+                .thenReturn(new DeviceTasks.Creation.Created(List.of(task(id, device, "screen_lock", "waiting")), 0));
+        mvc.perform(post("/api/v1/devices/" + device + "/tasks").contentType(MediaType.APPLICATION_JSON)
+                .content("{\"kind\":\"screen_lock\",\"minutes\":30,\"message\":\"Diqqat\"}"))
+                .andExpect(status().isCreated()).andExpect(jsonPath("$.kind").value("screen_lock"));
+        when(tasks.forDevice(eq(admin), eq(device), eq("wake"), isNull(), any(), any(), any()))
+                .thenReturn(new DeviceTasks.Creation.Unavailable("no_relay"));
+        mvc.perform(post("/api/v1/devices/" + device + "/tasks").contentType(MediaType.APPLICATION_JSON)
+                .content("{\"kind\":\"wake\"}")).andExpect(status().isConflict())
+                .andExpect(jsonPath("$.code").value("no_relay"));
     }
 
     @Test

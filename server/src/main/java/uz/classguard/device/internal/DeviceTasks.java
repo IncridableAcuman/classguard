@@ -47,6 +47,12 @@ import uz.classguard.platform.api.StorageSession;
  * ({@link RulesSigningKey}, Ed25519; key change of D-249 included): {@code purpose = "device-task"}, format, task id,
  * device id, kind, command, issue and expiry time. The agent runs only the signed values, and only for its own device
  * and the task id it was given; without a key the server delivers tasks unsigned and current agents refuse them.</li>
+ * <li><b>Wake and screen lock</b> (map 11, D-280): {@code wake} turns on a computer that is off with a Wake-on-LAN
+ * packet. The packet cannot cross the internet, so the task goes to another usable computer that is online on the
+ * same network (an IPv4 address of the same /24 in its last inventory) or in the same room, and its signed document
+ * names the hardware and last IPv4 addresses of the one to wake; the audit record names the computer woken.
+ * {@code screen_lock} covers the screen with a notice for 1 to 240 minutes (45 by default) and an optional text,
+ * {@code screen_unlock} ends it. All three also work for a room.</li>
  * </ul>
  */
 public class DeviceTasks {
@@ -60,8 +66,20 @@ public class DeviceTasks {
     static final int MAX_DEPLOY_DEVICES = 2000;
     /** {@code inventory} (D-239): report the inventory at once (FR-INV-001 "on request"). */
     public static final Set<String> KINDS = Set.of("lock", "restart", "shutdown", "sign_out", "diagnose", "command",
-            "inventory");
-    public static final Set<String> ROOM_KINDS = Set.of("lock", "restart", "shutdown", "sign_out");
+            "inventory", "wake", "screen_lock", "screen_unlock");
+    public static final Set<String> ROOM_KINDS = Set.of("lock", "restart", "shutdown", "sign_out", "wake",
+            "screen_lock", "screen_unlock");
+    /** D-280: the length of a screen lock in minutes, by default and at most, and the longest notice. */
+    public static final int LOCK_DEFAULT_MINUTES = 45;
+    public static final int LOCK_MAX_MINUTES = 240;
+    static final int LOCK_MAX_MESSAGE = 200;
+    static final int MAX_WAKE_MACS = 8;
+    static final int MAX_RELAY_CANDIDATES = 200;
+
+    /** D-280: what a {@code screen_lock} task asks for; {@code null} values take the defaults. */
+    public record LockOptions(Integer minutes, String message) {
+        public static final LockOptions NONE = new LockOptions(null, null);
+    }
     /**
      * D-201: the named, read-only commands the agent knows; never free text. {@code agent_log} (map 6.14, D-251): the
      * last lines of the agent's own log.
@@ -73,10 +91,22 @@ public class DeviceTasks {
     static final int MAX_ROOM_DEVICES = 200;
     static final int LIST_SIZE = 50;
 
-    /** One task as the console shows it; {@code state} may be {@code expired} (derived). */
+    /**
+     * One task as the console shows it; {@code state} may be {@code expired} (derived). {@code wakeDevice} is the
+     * computer a {@code wake} task wakes ({@code device} sends the packet), {@code lockMinutes} the length of a
+     * {@code screen_lock} (D-280).
+     */
     public record Task(UUID id, UUID device, UUID batch, String kind, String command, String state,
             Instant createdAt, String createdBy, Instant expiresAt, Instant deliveredAt, Instant finishedAt,
-            String message, String output, UUID packageId, String programName) {
+            String message, String output, UUID packageId, String programName, UUID wakeDevice,
+            Integer lockMinutes) {
+
+        public Task(UUID id, UUID device, UUID batch, String kind, String command, String state, Instant createdAt,
+                String createdBy, Instant expiresAt, Instant deliveredAt, Instant finishedAt, String message,
+                String output, UUID packageId, String programName) {
+            this(id, device, batch, kind, command, state, createdAt, createdBy, expiresAt, deliveredAt, finishedAt,
+                    message, output, packageId, programName, null, null);
+        }
 
         public Task(UUID id, UUID device, UUID batch, String kind, String command, String state, Instant createdAt,
                 String createdBy, Instant expiresAt, Instant deliveredAt, Instant finishedAt, String message,
@@ -124,6 +154,14 @@ public class DeviceTasks {
         /** 422 with the field. */
         record Invalid(String field) implements Creation {
         }
+
+        /**
+         * D-280, 409 with the code: {@code already_online}, {@code no_hardware_address} (the agent has not reported
+         * a network adapter), {@code no_relay} (no usable computer online on its network or in its room) or
+         * {@code nothing_to_wake} (every computer of the room is online or unknown).
+         */
+        record Unavailable(String code) implements Creation {
+        }
     }
 
     public sealed interface Cancellation {
@@ -165,7 +203,7 @@ public class DeviceTasks {
 
     private static final String COLUMNS = "t.id, t.device_id, t.batch_id, t.kind, t.command, t.state, t.created_at,"
             + " t.created_by_name, t.expires_at, t.delivered_at, t.finished_at, t.result_message, t.output,"
-            + " t.package_id, t.program_name";
+            + " t.package_id, t.program_name, t.wake_device_id, t.lock_minutes";
 
     private final Storage storage;
     private final AuditLog audit;
@@ -194,10 +232,20 @@ public class DeviceTasks {
     /** A task for one device. */
     public Creation forDevice(ConsolePrincipal actor, UUID device, String kind, String command, String requestId,
             String address) {
+        return forDevice(actor, device, kind, command, LockOptions.NONE, requestId, address);
+    }
+
+    /** A task for one device, with the options of a screen lock (D-280). */
+    public Creation forDevice(ConsolePrincipal actor, UUID device, String kind, String command, LockOptions lock,
+            String requestId, String address) {
         Optional<String> wrong = checkKind(kind, command, false);
+        if (wrong.isEmpty()) {
+            wrong = checkLock(kind, lock);
+        }
         if (wrong.isPresent()) {
             return new Creation.Invalid(wrong.get());
         }
+        LockOptions options = lockOptions(kind, lock);
         OrganizationId organization = manager(actor);
         storageState.refuseOrdinaryChange();
         return storage.inOrganization(organization, Access.READ_WRITE, s -> {
@@ -212,18 +260,37 @@ public class DeviceTasks {
             if (!usable(row.get())) {
                 return new Creation.NoActiveDevice();
             }
+            if ("wake".equals(kind)) {
+                Object woken = wake(s, actor, organization, device, row.get().getString("name"), null, requestId,
+                        address);
+                return woken instanceof Task t ? new Creation.Created(List.of(t), 0)
+                        : new Creation.Unavailable((String) woken);
+            }
             Task task = insert(s, actor, organization, device, row.get().getString("name"), null, kind, command,
-                    null, null, requestId, address);
+                    null, null, options, requestId, address);
             return new Creation.Created(List.of(task), 0);
         });
     }
 
     /** One task of the same kind for every active device of a room (D-200); devices not active are skipped. */
     public Creation forRoom(ConsolePrincipal actor, UUID room, String kind, String requestId, String address) {
+        return forRoom(actor, room, kind, LockOptions.NONE, requestId, address);
+    }
+
+    /**
+     * {@link #forRoom(ConsolePrincipal, UUID, String, String, String)} with the options of a screen lock; for
+     * {@code wake} only the computers that are off and have a hardware address get a task (D-280).
+     */
+    public Creation forRoom(ConsolePrincipal actor, UUID room, String kind, LockOptions lock, String requestId,
+            String address) {
         Optional<String> wrong = checkKind(kind, null, true);
+        if (wrong.isEmpty()) {
+            wrong = checkLock(kind, lock);
+        }
         if (wrong.isPresent()) {
             return new Creation.Invalid(wrong.get());
         }
+        LockOptions options = lockOptions(kind, lock);
         OrganizationId organization = manager(actor);
         storageState.refuseOrdinaryChange();
         return storage.inOrganization(organization, Access.READ_WRITE, s -> {
@@ -239,19 +306,140 @@ public class DeviceTasks {
             UUID batch = UUID.randomUUID();
             List<Task> tasks = new ArrayList<>();
             int skipped = 0;
+            boolean noRelay = false;
+            boolean offline = false;
             for (Row d : devices) {
                 if (!usable(d)) {
                     skipped++;
                     continue;
                 }
+                if ("wake".equals(kind)) {
+                    Object woken = wake(s, actor, organization, d.getUuid("id"), d.getString("name"), batch,
+                            requestId, address);
+                    if (woken instanceof Task t) {
+                        tasks.add(t);
+                    } else {
+                        skipped++;
+                        noRelay |= "no_relay".equals(woken);
+                        offline |= !"already_online".equals(woken);
+                    }
+                    continue;
+                }
                 tasks.add(insert(s, actor, organization, d.getUuid("id"), d.getString("name"), batch, kind, null,
-                        null, null, requestId, address));
+                        null, null, options, requestId, address));
             }
             if (tasks.isEmpty()) {
+                if ("wake".equals(kind) && skipped > 0) {
+                    return new Creation.Unavailable(noRelay ? "no_relay"
+                            : offline ? "no_hardware_address" : "nothing_to_wake");
+                }
                 return new Creation.NoActiveDevice();
             }
             return new Creation.Created(List.copyOf(tasks), skipped);
         });
+    }
+
+    /**
+     * D-280: a wake task for one usable computer: an online relay of its network or room sends the packet. The answer
+     * is the task, or the code of {@link Creation.Unavailable}.
+     */
+    private Object wake(StorageSession s, ConsolePrincipal actor, OrganizationId organization, UUID target,
+            String targetName, UUID batch, String requestId, String address) {
+        Instant now = now();
+        Row t = s.queryOne("SELECT d.last_seen_at, i.networks::text AS networks,"
+                + " array_to_string(i.addresses, ' ') AS address_list,"
+                + " (SELECT rd.room_id FROM app.room_device rd WHERE rd.organization_id = d.organization_id"
+                + " AND rd.device_id = d.id) AS room_id FROM app.device d LEFT JOIN app.device_inventory i"
+                + " ON i.organization_id = d.organization_id AND i.device_id = d.id WHERE d.id = ?", target)
+                .orElseThrow();
+        Instant seen = t.getInstant("last_seen_at");
+        if (seen != null && !seen.isBefore(now.minus(Connection.ONLINE_LIMIT))) {
+            return "already_online";
+        }
+        if (macs(t.getString("networks")).isEmpty()) {
+            return "no_hardware_address";
+        }
+        Optional<Row> relay = relay(s, actor, target, t.getUuid("room_id"), words(t.getString("address_list")), now);
+        if (relay.isEmpty()) {
+            return "no_relay";
+        }
+        return insert(s, actor, organization, relay.get().getUuid("id"), relay.get().getString("name"), target,
+                targetName, batch, "wake", null, null, null, LockOptions.NONE, requestId, address);
+    }
+
+    /**
+     * D-280: the computer that sends the packet: usable, online, reached by the actor, preferably on the same /24
+     * network as one of the target's last addresses, else in its room.
+     */
+    static Optional<Row> relay(StorageSession s, ConsolePrincipal actor, UUID target, UUID room,
+            List<String> addresses, Instant now) {
+        List<String> prefixes = addresses.stream().map(DeviceTasks::network).filter(p -> p != null).distinct()
+                .toList();
+        List<String> near = new ArrayList<>();
+        List<Object> args = new ArrayList<>(List.of(now.minus(Connection.ONLINE_LIMIT), target));
+        if (room != null) {
+            near.add("EXISTS (SELECT 1 FROM app.room_device rr WHERE rr.organization_id = d.organization_id"
+                    + " AND rr.device_id = d.id AND rr.room_id = ?)");
+            args.add(room);
+        }
+        if (!prefixes.isEmpty()) {
+            near.add("EXISTS (SELECT 1 FROM app.device_inventory ri, unnest(ri.addresses) AS a"
+                    + " WHERE ri.organization_id = d.organization_id AND ri.device_id = d.id AND ("
+                    + String.join(" OR ", prefixes.stream().map(p -> "strpos(a, ?) = 1").toList()) + "))");
+            args.addAll(prefixes);
+        }
+        if (near.isEmpty()) {
+            return Optional.empty();
+        }
+        args.add(MAX_RELAY_CANDIDATES);
+        List<Row> candidates = s.query("SELECT d.id, d.name, (SELECT array_to_string(ci.addresses, ' ')"
+                + " FROM app.device_inventory ci WHERE ci.organization_id = d.organization_id AND ci.device_id = d.id)"
+                + " AS address_list FROM app.device d WHERE d.state = 'active' AND d.suspected_copy IS NOT TRUE"
+                + " AND d.last_seen_at >= ? AND d.id <> ? AND (" + String.join(" OR ", near) + ")"
+                + " ORDER BY lower(d.name), d.id LIMIT ?", args.toArray());
+        Row best = null;
+        for (Row c : candidates) {
+            if (DeviceScope.limited(actor) && !DeviceScope.reaches(s, actor, c.getUuid("id"))) {
+                continue;
+            }
+            boolean sameNetwork = words(c.getString("address_list")).stream().map(DeviceTasks::network)
+                    .anyMatch(prefixes::contains);
+            if (sameNetwork) {
+                return Optional.of(c);
+            }
+            if (best == null) {
+                best = c;
+            }
+        }
+        return Optional.ofNullable(best);
+    }
+
+    /** The /24 network of an IPv4 address as its text prefix ("10.1.2."), or {@code null}. */
+    static String network(String address) {
+        if (address == null || !address.matches("\\d{1,3}(\\.\\d{1,3}){3}")) {
+            return null;
+        }
+        return address.substring(0, address.lastIndexOf('.') + 1);
+    }
+
+    private static List<String> words(String text) {
+        return text == null || text.isBlank() ? List.of() : List.of(text.trim().split(" +"));
+    }
+
+    /** The hardware addresses of a stored network list (D-273), each once, at most {@link #MAX_WAKE_MACS}. */
+    static List<String> macs(String networks) {
+        if (networks == null) {
+            return List.of();
+        }
+        List<String> out = new ArrayList<>();
+        for (tools.jackson.databind.JsonNode n : JSON.readTree(networks)) {
+            String mac = n.path("mac").asString("");
+            if (mac.matches("([0-9a-f]{2}:){5}[0-9a-f]{2}") && !mac.equals("00:00:00:00:00:00") && !out.contains(mac)
+                    && out.size() < MAX_WAKE_MACS) {
+                out.add(mac);
+            }
+        }
+        return out;
     }
 
     /**
@@ -357,7 +545,7 @@ public class DeviceTasks {
                     continue;
                 }
                 tasks.add(insert(s, actor, organization, d.getUuid("id"), d.getString("name"), batch, kind, null, pkg,
-                        remove, requestId, address));
+                        remove, LockOptions.NONE, requestId, address));
             }
             if (tasks.isEmpty()) {
                 return new Creation.NoActiveDevice();
@@ -451,8 +639,10 @@ public class DeviceTasks {
                 return Optional.<List<Task>>empty();
             }
             Instant now = now();
-            List<Task> tasks = s.query("SELECT " + COLUMNS + " FROM app.device_task t WHERE t.device_id = ?"
-                    + " ORDER BY t.created_at DESC, t.id DESC LIMIT ?", device, LIST_SIZE).stream()
+            // D-280: a wake task sent by another computer is listed with the computer it wakes.
+            List<Task> tasks = s.query("SELECT " + COLUMNS + " FROM app.device_task t WHERE (t.device_id = ?"
+                    + " OR t.wake_device_id = ?) ORDER BY t.created_at DESC, t.id DESC LIMIT ?", device, device,
+                    LIST_SIZE).stream()
                     .map(r -> task(r, now)).toList();
             return Optional.of(tasks);
         });
@@ -483,7 +673,8 @@ public class DeviceTasks {
                     shortName(row.get().getString("device_name")), details));
             return new Cancellation.Cancelled(new Task(current.id(), current.device(), current.batch(),
                     current.kind(), current.command(), "cancelled", current.createdAt(), current.createdBy(),
-                    current.expiresAt(), null, now, null, null));
+                    current.expiresAt(), null, now, null, null, current.packageId(), current.programName(),
+                    current.wakeDevice(), current.lockMinutes()));
         });
     }
 
@@ -511,7 +702,11 @@ public class DeviceTasks {
                     List<Row> open = s.query("SELECT t.id, t.kind, t.command, t.state, t.created_at, t.expires_at,"
                             + " t.program_name, p.id AS package_id, p.name AS package_name, p.version AS package_version,"
                             + " p.file_type, p.silent, p.size AS package_size, p.sha256, t.screen_session_id,"
-                            + " ss.requested_by_name AS viewer, ss.control AS screen_control FROM app.device_task t"
+                            + " ss.requested_by_name AS viewer, ss.control AS screen_control,"
+                            + " t.wake_device_id, t.lock_minutes, t.lock_message, wi.networks::text AS wake_networks,"
+                            + " array_to_string(wi.addresses, ' ') AS wake_addresses FROM app.device_task t"
+                            + " LEFT JOIN app.device_inventory wi ON wi.organization_id = t.organization_id"
+                            + " AND wi.device_id = t.wake_device_id"
                             + " LEFT JOIN app.software_package p ON p.organization_id = t.organization_id"
                             + " AND p.id = t.package_id"
                             + " LEFT JOIN app.screen_session ss ON ss.organization_id = t.organization_id"
@@ -596,17 +791,61 @@ public class DeviceTasks {
         return Optional.empty();
     }
 
+    /** D-280: lock options only for a screen lock, 1 to 240 minutes and a notice of at most 200 characters. */
+    static Optional<String> checkLock(String kind, LockOptions lock) {
+        if (lock == null || (lock.minutes() == null && lock.message() == null)) {
+            return Optional.empty();
+        }
+        if (!"screen_lock".equals(kind)) {
+            return Optional.of(lock.minutes() != null ? "minutes" : "message");
+        }
+        if (lock.minutes() != null && (lock.minutes() < 1 || lock.minutes() > LOCK_MAX_MINUTES)) {
+            return Optional.of("minutes");
+        }
+        if (lock.message() != null) {
+            String m = lock.message().strip();
+            if (m.length() > LOCK_MAX_MESSAGE || (!m.isEmpty() && !m.equals(clean(m, LOCK_MAX_MESSAGE, false)))) {
+                return Optional.of("message");
+            }
+        }
+        return Optional.empty();
+    }
+
+    private static LockOptions lockOptions(String kind, LockOptions lock) {
+        if (!"screen_lock".equals(kind)) {
+            return LockOptions.NONE;
+        }
+        Integer minutes = lock == null || lock.minutes() == null ? LOCK_DEFAULT_MINUTES : lock.minutes();
+        String message = lock == null || lock.message() == null || lock.message().isBlank() ? null
+                : lock.message().strip();
+        return new LockOptions(minutes, message);
+    }
+
     private Task insert(StorageSession s, ConsolePrincipal actor, OrganizationId organization, UUID device,
             String deviceName, UUID batch, String kind, String command, UUID packageId, String programName,
-            String requestId, String address) {
+            LockOptions lock, String requestId, String address) {
+        return insert(s, actor, organization, device, deviceName, null, null, batch, kind, command, packageId,
+                programName, lock, requestId, address);
+    }
+
+    /**
+     * Stores one task and its audit record; for a wake task (D-280) {@code device} is the relay and the record is about
+     * {@code wakeDevice}, the computer woken.
+     */
+    private Task insert(StorageSession s, ConsolePrincipal actor, OrganizationId organization, UUID device,
+            String deviceName, UUID wakeDevice, String wakeName, UUID batch, String kind, String command,
+            UUID packageId, String programName, LockOptions lock, String requestId, String address) {
         Instant now = now();
         UUID id = UUID.randomUUID();
         String by = actor.actorName() == null || actor.actorName().isBlank() ? "?" : shortName(actor.actorName());
         Instant expires = now.plus(SOFTWARE_KINDS.contains(kind) ? SOFTWARE_LIFETIME : LIFETIME);
+        Integer lockMinutes = lock == null ? null : lock.minutes();
+        String lockMessage = lock == null ? null : lock.message();
         s.update("INSERT INTO app.device_task (organization_id, id, device_id, batch_id, kind, command, state,"
-                + " created_at, created_by, created_by_name, expires_at, package_id, program_name) VALUES (?, ?, ?, ?,"
-                + " ?, ?, 'waiting', ?, ?, ?, ?, ?, ?)", organization, id, device, batch, kind, command, now,
-                actor.actor(), by, expires, packageId, programName);
+                + " created_at, created_by, created_by_name, expires_at, package_id, program_name, wake_device_id,"
+                + " lock_minutes, lock_message) VALUES (?, ?, ?, ?, ?, ?, 'waiting', ?, ?, ?, ?, ?, ?, ?, ?, ?)",
+                organization, id, device, batch, kind, command, now, actor.actor(), by, expires, packageId,
+                programName, wakeDevice, lockMinutes, lockMessage);
         TreeMap<String, String> details = new TreeMap<>();
         details.put("task", id.toString());
         details.put("kind", kind);
@@ -622,11 +861,22 @@ public class DeviceTasks {
         if (batch != null) {
             details.put("batch", batch.toString());
         }
+        if (lockMinutes != null) {
+            details.put("minutes", lockMinutes.toString());
+        }
+        UUID subject = device;
+        String subjectName = deviceName;
+        if (wakeDevice != null) {
+            details.put("relay", device.toString());
+            details.put("relay_name", shortName(deviceName));
+            subject = wakeDevice;
+            subjectName = wakeName;
+        }
         audit.recordInOrganization(s, new AuditRecord(requestId, ActorKind.USER, actor.actor(), actor.actorName(),
-                address, "device.task_created", AuditResult.SUCCESS, "device", device, shortName(deviceName),
+                address, "device.task_created", AuditResult.SUCCESS, "device", subject, shortName(subjectName),
                 details));
         return new Task(id, device, batch, kind, command, "waiting", now, by, expires, null, null, null, null,
-                packageId, programName);
+                packageId, programName, wakeDevice, lockMinutes);
     }
 
     private static boolean usable(Row device) {
@@ -647,7 +897,7 @@ public class DeviceTasks {
                 r.getString("command"), state, r.getInstant("created_at"), r.getString("created_by_name"),
                 r.getInstant("expires_at"), r.getInstant("delivered_at"), r.getInstant("finished_at"),
                 r.getString("result_message"), r.getString("output"), r.getUuid("package_id"),
-                r.getString("program_name"));
+                r.getString("program_name"), r.getUuid("wake_device_id"), r.getInteger("lock_minutes"));
     }
 
     /**
@@ -715,6 +965,18 @@ public class DeviceTasks {
             document.put("viewer", r.getString("viewer"));
             // D-272: control of mouse and keyboard is asked only when the signed task says so.
             document.put("control", Boolean.TRUE.equals(r.getBoolean("screen_control")));
+        }
+        // D-280: the computer to wake, with its hardware and last addresses read now; the length and notice of a lock.
+        if (r.getUuid("wake_device_id") != null) {
+            Map<String, Object> wake = new LinkedHashMap<>();
+            wake.put("deviceId", r.getUuid("wake_device_id").toString());
+            wake.put("macs", macs(r.getString("wake_networks")));
+            wake.put("addresses", words(r.getString("wake_addresses")));
+            document.put("wake", wake);
+        }
+        if (r.getInteger("lock_minutes") != null) {
+            document.put("lockMinutes", r.getInteger("lock_minutes"));
+            document.put("lockMessage", r.getString("lock_message"));
         }
         byte[] bytes = JSON.writeValueAsBytes(document);
         return new Delivery(id, kind, command, left, bytes, key.sign(bytes), key.keyId());

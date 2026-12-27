@@ -185,6 +185,7 @@ class SoftwareController {
             case DeviceTasks.Creation.NoActiveDevice n -> ResponseEntity.status(HttpStatus.CONFLICT)
                     .body(ApiError.of("device_not_active", "No active computer to deploy to."));
             case DeviceTasks.Creation.Invalid i -> DeviceAnswers.invalid(i.field());
+            case DeviceTasks.Creation.Unavailable u -> DeviceAnswers.conflict(u.code(), "Not available.", null);
         };
     }
 

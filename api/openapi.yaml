@@ -507,7 +507,7 @@ paths:
                       required: [id, kind, command, expiresInSeconds]
                       properties:
                         id: {type: string, format: uuid}
-                        kind: {type: string, enum: [lock, restart, shutdown, sign_out, diagnose, command, inventory]}
+                        kind: {type: string, enum: [lock, restart, shutdown, sign_out, diagnose, command, inventory, install, uninstall, file, screen, wake, screen_lock, screen_unlock]}
                         command: {type: [string, 'null'], enum: [network_config, route_table, server_connection, disk_space, running_services, flush_dns, agent_log, null]}
                         expiresInSeconds: {type: integer, minimum: 1}
                         signed:
@@ -5099,7 +5099,10 @@ paths:
       summary: A remote action for one device (map 11.1 to 11.4, 11.6, 11.11; D-200, D-201)
       description: >-
         device.manage and "V". kind lock, restart, shutdown, sign_out, diagnose, or command with one name of the
-        catalog. Only an active device that is not a suspected copy: else 409 device_not_active. The task expires 15
+        catalog; wake, screen_lock (with minutes 1 to 240, 45 by default, and an optional message of at most 200
+        characters) or screen_unlock (map 11, D-280). A wake task goes to another usable computer online on the same
+        /24 network as the target's last addresses, else in its room, which sends the Wake-on-LAN packet (deviceId is that
+        computer, wakeDeviceId the one woken); 409 already_online, no_hardware_address or no_relay when it cannot be sent. Only an active device that is not a suspected copy: else 409 device_not_active. The task expires 15
         minutes after its creation. A restart or shutdown warns the person at the computer 60 seconds before. One
         audit record device.task_created. 404 for a foreign or unreached device, 422 invalid_value for kind or command.
       security:
@@ -5143,8 +5146,10 @@ paths:
       operationId: createRoomTasks
       summary: One remote action for every computer of a room (D-200)
       description: >-
-        device.manage and "V"; kind lock, restart, shutdown or sign_out only. One task per active device of the room
-        (at most 200) that is not a suspected copy; the others are counted in skipped. 409 device_not_active when no
+        device.manage and "V"; kind lock, restart, shutdown, sign_out, wake, screen_lock or screen_unlock (D-280). One
+        task per active device of the room (at most 200) that is not a suspected copy; the others are counted in skipped.
+        wake makes a task only for the computers that are off and have a hardware address (409 no_relay,
+        no_hardware_address or nothing_to_wake when none). 409 device_not_active when no
         device of the room can take it; 404 for an unknown or unreached room.
       security:
         - userSession: []
@@ -5163,8 +5168,10 @@ paths:
               additionalProperties: false
               required: [kind]
               properties:
-                kind: {type: string, enum: [lock, restart, shutdown, sign_out]}
+                kind: {type: string, enum: [lock, restart, shutdown, sign_out, wake, screen_lock, screen_unlock]}
                 command: {type: 'null'}
+                minutes: {type: [integer, 'null'], minimum: 1, maximum: 240, description: 'Only for screen_lock (D-280); 45 by default.'}
+                message: {type: [string, 'null'], maxLength: 200, description: 'Only for screen_lock (D-280): the notice on the screen.'}
       responses:
         '201':
           description: The tasks.
@@ -10972,17 +10979,21 @@ components:
       additionalProperties: false
       required: [kind]
       properties:
-        kind: {type: string, enum: [lock, restart, shutdown, sign_out, diagnose, command, inventory]}
+        kind: {type: string, enum: [lock, restart, shutdown, sign_out, diagnose, command, inventory, wake, screen_lock, screen_unlock]}
         command: {type: [string, 'null'], enum: [network_config, route_table, server_connection, disk_space, running_services, flush_dns, agent_log, null]}
+        minutes: {type: [integer, 'null'], minimum: 1, maximum: 240, description: 'Only for screen_lock (D-280); 45 by default.'}
+        message: {type: [string, 'null'], maxLength: 200, description: 'Only for screen_lock (D-280): the notice on the screen.'}
     DeviceTask:
       type: object
       additionalProperties: false
-      required: [id, deviceId, batchId, kind, command, state, createdAt, createdBy, expiresAt, deliveredAt, finishedAt, message, output, packageId, programName]
+      required: [id, deviceId, batchId, kind, command, state, createdAt, createdBy, expiresAt, deliveredAt, finishedAt, message, output, packageId, programName, wakeDeviceId, lockMinutes]
       properties:
         id: {type: string, format: uuid}
         deviceId: {type: string, format: uuid}
         batchId: {type: [string, 'null'], format: uuid}
-        kind: {type: string, enum: [lock, restart, shutdown, sign_out, diagnose, command, inventory, install, uninstall, file, screen]}
+        kind: {type: string, enum: [lock, restart, shutdown, sign_out, diagnose, command, inventory, install, uninstall, file, screen, wake, screen_lock, screen_unlock]}
+        wakeDeviceId: {type: [string, 'null'], format: uuid, description: 'D-280: the computer a wake task wakes; deviceId sends the packet.'}
+        lockMinutes: {type: [integer, 'null'], description: 'D-280: the length of a screen lock.'}
         packageId: {type: [string, 'null'], format: uuid, description: 'D-258, D-269: the package of an install or file task.'}
         programName: {type: [string, 'null'], description: 'D-258: the program an uninstall task removes.'}
         command: {type: [string, 'null']}

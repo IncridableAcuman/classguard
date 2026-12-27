@@ -48,7 +48,8 @@ import uz.classguard.platform.api.RequestNumber;
 @RestController
 class DeviceTaskController {
 
-    record CreateBody(String kind, String command) {
+    /** {@code minutes} and {@code message}: only for {@code screen_lock} (D-280). */
+    record CreateBody(String kind, String command, Integer minutes, String message) {
     }
 
     record ResultBody(String result, String message, String output) {
@@ -71,7 +72,8 @@ class DeviceTaskController {
         if (body == null) {
             return DeviceAnswers.malformed();
         }
-        return created(tasks.forDevice(principal, device, body.kind(), body.command(), RequestNumber.current(),
+        return created(tasks.forDevice(principal, device, body.kind(), body.command(),
+                new DeviceTasks.LockOptions(body.minutes(), body.message()), RequestNumber.current(),
                 request.getRemoteAddr()), false);
     }
 
@@ -104,8 +106,9 @@ class DeviceTaskController {
         if (body.command() != null) {
             return DeviceAnswers.invalid("command");
         }
-        return created(tasks.forRoom(principal, room, body.kind(), RequestNumber.current(), request.getRemoteAddr()),
-                true);
+        return created(tasks.forRoom(principal, room, body.kind(),
+                new DeviceTasks.LockOptions(body.minutes(), body.message()), RequestNumber.current(),
+                request.getRemoteAddr()), true);
     }
 
     @GetMapping(path = "/api/v1/devices/{id}/tasks", produces = MediaType.APPLICATION_JSON_VALUE)
@@ -176,6 +179,17 @@ class DeviceTaskController {
             case DeviceTasks.Creation.NoActiveDevice n -> DeviceAnswers.conflict("device_not_active",
                     room ? "No active computer in this room." : "The device is not active.", null);
             case DeviceTasks.Creation.Invalid i -> DeviceAnswers.invalid(i.field());
+            case DeviceTasks.Creation.Unavailable u -> DeviceAnswers.conflict(u.code(), unavailable(u.code()), null);
+        };
+    }
+
+    /** D-280: the English text of a wake that cannot be sent. */
+    static String unavailable(String code) {
+        return switch (code) {
+            case "already_online" -> "The computer is already on.";
+            case "no_hardware_address" -> "The computer has not reported a network adapter yet.";
+            case "no_relay" -> "No computer is online on its network or in its room to send the wake signal.";
+            default -> "No computer of the room needs waking.";
         };
     }
 
@@ -236,6 +250,8 @@ class DeviceTaskController {
         m.put("output", t.output());
         m.put("packageId", t.packageId() == null ? null : t.packageId().toString());
         m.put("programName", t.programName());
+        m.put("wakeDeviceId", t.wakeDevice() == null ? null : t.wakeDevice().toString());
+        m.put("lockMinutes", t.lockMinutes());
         return m;
     }
 

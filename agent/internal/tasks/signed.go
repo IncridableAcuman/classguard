@@ -39,6 +39,18 @@ type signedTask struct {
 	Viewer          string `json:"viewer"`
 	// Control asks for mouse and keyboard too (D-272); the helper never plays inputs without it.
 	Control bool `json:"control"`
+	// Wake names the computer a wake task wakes: its hardware addresses and last IPv4 addresses (D-280).
+	Wake *WakeTarget `json:"wake"`
+	// LockMinutes and LockMessage are the length and the notice of a screen_lock task (D-280).
+	LockMinutes int    `json:"lockMinutes"`
+	LockMessage string `json:"lockMessage"`
+}
+
+// WakeTarget is the computer a wake task wakes (D-280).
+type WakeTarget struct {
+	DeviceID  string   `json:"deviceId"`
+	MACs      []string `json:"macs"`
+	Addresses []string `json:"addresses"`
 }
 
 // errRefused is a reason to refuse a task; its text goes to the console as the task's message.

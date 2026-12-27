@@ -5,8 +5,8 @@ import { ApiError, describeError, download } from '../api/client';
 import { useAuth } from '../auth/AuthContext';
 import { tasksApi, KIND_LABEL } from '../api/deviceTasks';
 import { useFeature } from '../components/ServiceState';
-import { ConfirmTaskDialog, POWER } from './RemoteActionsSection';
-import type { RoomTaskKind } from '../api/deviceTasks';
+import { ATTENTION, ConfirmTaskDialog, POWER, ShownError } from './RemoteActionsSection';
+import type { LockInput, RoomTaskKind } from '../api/deviceTasks';
 import type { Connection, DeviceFilter, DeviceState, Os } from '../api/types';
 import { useLoad } from '../components/useLoad';
 import { useEvery } from '../components/useEvery';
@@ -88,21 +88,21 @@ export function DevicesPage() {
     });
   }
 
-  async function sendToSelected(kind: RoomTaskKind): Promise<string> {
+  async function sendToSelected(kind: RoomTaskKind, lock?: LockInput): Promise<string> {
     const targets = items.filter((d) => selected.has(d.id));
     let sent = 0;
     const failed: string[] = [];
     for (const d of targets) {
       try {
-        await tasksApi.create(d.id, kind);
+        await tasksApi.create(d.id, kind, undefined, lock);
         sent++;
       } catch (e) {
         // A refused or cancelled verification stops the whole action: nothing more is sent.
         if (e instanceof ApiError && e.code === 'verification_required') throw e;
-        failed.push(d.name);
+        failed.push(`${d.name} (${describeError(e)})`);
       }
     }
-    if (sent === 0) throw new Error(t('Nothing was sent: {names}.', { names: failed.join(', ') }));
+    if (sent === 0) throw new ShownError(t('Nothing was sent: {names}.', { names: failed.join(', ') }));
     setSelected(new Set());
     const action = t(KIND_LABEL[kind]);
     return failed.length
@@ -263,7 +263,7 @@ export function DevicesPage() {
             <div className="mb-3 flex flex-wrap items-center gap-2" role="toolbar" aria-label={t('Actions for the selected computers')}
               data-testid="bulk-actions">
               <span className="text-sm">{t('{count} selected', { count: selected.size })}</span>
-              {POWER.map((k) => (
+              {[...POWER, ...ATTENTION].map((k) => (
                 <Button key={k} size="sm" variant="outline" disabled={selected.size === 0} onClick={() => setBulk(k)}>
                   {t(KIND_LABEL[k])}
                 </Button>
@@ -276,7 +276,7 @@ export function DevicesPage() {
               command={null}
               target={t('{count} selected computers', { count: selected.size })}
               onClose={() => setBulk(null)}
-              send={() => sendToSelected(bulk)}
+              send={(lock) => sendToSelected(bulk, lock)}
             />
           )}
           <Table aria-busy={page.loading}>

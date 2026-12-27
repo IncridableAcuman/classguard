@@ -82,7 +82,7 @@ describe('device list compared with Guardo (map 5.17, D-273)', () => {
     await user.click(within(screen.getByTestId('bulk-actions')).getByRole('button', { name: 'Restart' }));
     const dialog = await screen.findByRole('dialog');
     await user.click(within(dialog).getByRole('button', { name: 'Restart' }));
-    expect(await screen.findByText('Restart sent to 1 computers; not sent to Lab-PC-02.')).toBeInTheDocument();
+    expect(await screen.findByText('Restart sent to 1 computers; not sent to Lab-PC-02 (The current state does not permit this action.).')).toBeInTheDocument();
   });
 
   it('offers no selection to a reader without device.manage', async () => {

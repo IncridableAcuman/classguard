@@ -6,8 +6,15 @@ import { request } from './client';
  * from endpoints.ts so this screen changes alone.
  */
 
-export type TaskKind = 'lock' | 'restart' | 'shutdown' | 'sign_out' | 'diagnose' | 'command';
-export type RoomTaskKind = 'lock' | 'restart' | 'shutdown' | 'sign_out';
+export type TaskKind = 'lock' | 'restart' | 'shutdown' | 'sign_out' | 'diagnose' | 'command' | 'wake' | 'screen_lock'
+  | 'screen_unlock';
+export type RoomTaskKind = 'lock' | 'restart' | 'shutdown' | 'sign_out' | 'wake' | 'screen_lock' | 'screen_unlock';
+
+/** D-280: the length (1 to 240 minutes) and notice of a screen lock. */
+export interface LockInput {
+  minutes: number;
+  message?: string;
+}
 export type TaskState = 'waiting' | 'delivered' | 'succeeded' | 'failed' | 'cancelled' | 'expired';
 
 export interface DeviceTask {
@@ -24,6 +31,19 @@ export interface DeviceTask {
   finishedAt: string | null;
   message: string | null;
   output: string | null;
+  /** D-280: the computer a wake task turns on; deviceId is the computer that sends the packet. */
+  wakeDeviceId?: string | null;
+  lockMinutes?: number | null;
+}
+
+function body(kind: string, command?: string, lock?: LockInput) {
+  const b: Record<string, unknown> = { kind };
+  if (command) b.command = command;
+  if (kind === 'screen_lock' && lock) {
+    b.minutes = lock.minutes;
+    if (lock.message?.trim()) b.message = lock.message.trim();
+  }
+  return b;
 }
 
 export const tasksApi = {
@@ -31,15 +51,15 @@ export const tasksApi = {
     request<{ items: DeviceTask[]; catalog: string[]; signingKeyId?: string | null }>(`/api/v1/devices/${encodeURIComponent(deviceId)}/tasks`, {
       signal,
     }),
-  create: (deviceId: string, kind: TaskKind, command?: string) =>
+  create: (deviceId: string, kind: TaskKind, command?: string, lock?: LockInput) =>
     request<DeviceTask>(`/api/v1/devices/${encodeURIComponent(deviceId)}/tasks`, {
       method: 'POST',
-      body: command ? { kind, command } : { kind },
+      body: body(kind, command, lock),
     }),
-  createForRoom: (roomId: string, kind: RoomTaskKind) =>
+  createForRoom: (roomId: string, kind: RoomTaskKind, lock?: LockInput) =>
     request<{ items: DeviceTask[]; skipped: number }>(`/api/v1/rooms/${encodeURIComponent(roomId)}/tasks`, {
       method: 'POST',
-      body: { kind },
+      body: body(kind, undefined, lock),
     }),
   cancel: (taskId: string) =>
     request<DeviceTask>(`/api/v1/device-tasks/${encodeURIComponent(taskId)}/cancel`, { method: 'POST' }),
@@ -53,6 +73,9 @@ export const KIND_LABEL: Record<TaskKind, string> = {
   sign_out: L('Sign out'),
   diagnose: L('Diagnose'),
   command: L('Command'),
+  wake: L('Turn on'),
+  screen_lock: L('Lock the screen'),
+  screen_unlock: L('Unlock the screen'),
 };
 
 /** Kinds the server creates elsewhere (inventory request, software, files, screen); shown in the task list. */
@@ -82,4 +105,7 @@ export const KIND_CONSEQUENCE: Record<TaskKind, string> = {
   sign_out: L('The signed-in user is signed out at once. Unsaved work is lost.'),
   diagnose: L('Read-only checks: network addresses, the connection to the server and the disks. Nothing changes.'),
   command: L('A fixed read-only command of the catalog. No free command or script can be run.'),
+  wake: L('A computer that is on in the same network or room sends the Wake-on-LAN signal. The computer turns on only if Wake-on-LAN is switched on in its settings and it is connected by cable.'),
+  screen_lock: L('A full-screen notice covers the screen and the keyboard is blocked until you unlock it or the time is over. Programs keep running; nothing is lost.'),
+  screen_unlock: L('The screen lock notice is removed and the computer can be used again.'),
 };

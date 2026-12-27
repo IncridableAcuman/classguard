@@ -191,6 +191,14 @@ export function describeError(error: unknown): string {
       return t('This part of ClassGuard is turned off for your organization.');
     case 'overloaded':
       return t('The server is busy or storage is full. Nothing was changed. Try again later.');
+    case 'already_online':
+      return t('The computer is already on.');
+    case 'no_hardware_address':
+      return t('The computer has not reported its network card yet, so it cannot be turned on remotely. It needs a recent agent and one connection.');
+    case 'no_relay':
+      return t('No computer is on in the same network or room to send the signal. Turn on one computer there first.');
+    case 'nothing_to_wake':
+      return t('Every computer of the room is already on.');
     case 'origin_refused':
       return t('The request was refused because it did not come from the console address.');
     default:

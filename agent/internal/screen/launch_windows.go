@@ -14,7 +14,12 @@ import (
 
 // Launch starts the helper in the session of the user at the console, on that user's desktop, with pipes for its
 // input and output and no console window. The agent service runs as LocalSystem, which may do this.
-func Launch(_ context.Context) (*Helper, error) {
+func Launch(ctx context.Context) (*Helper, error) {
+	return LaunchCommand(ctx, "screen-helper")
+}
+
+// LaunchCommand is Launch for another helper command of the agent (the screen lock of D-280: "lock-helper").
+func LaunchCommand(_ context.Context, command string) (*Helper, error) {
 	session := windows.WTSGetActiveConsoleSessionId()
 	if session == 0xFFFFFFFF {
 		return nil, ErrNobody
@@ -66,7 +71,7 @@ func Launch(_ context.Context) (*Helper, error) {
 		StdErr:    nul,
 	}
 	si.Cb = uint32(unsafe.Sizeof(si))
-	cmd, _ := windows.UTF16PtrFromString(windows.EscapeArg(exe) + " screen-helper")
+	cmd, _ := windows.UTF16PtrFromString(windows.EscapeArg(exe) + " " + windows.EscapeArg(command))
 	var pi windows.ProcessInformation
 	flags := uint32(windows.CREATE_NO_WINDOW | windows.CREATE_UNICODE_ENVIRONMENT)
 	err = windows.CreateProcessAsUser(token, nil, cmd, nil, nil, true, flags, env, nil, &si, &pi)
