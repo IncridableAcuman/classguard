@@ -39,7 +39,7 @@ import uz.classguard.platform.api.RouteRules;
  * base64.</li>
  * <li>{@code POST /api/v1/agent-releases} {@code {keyId, description, signature, notes?}}: 201; 409
  * {@code key_missing}, {@code version_exists}; 422 for a description that is not acceptable or a signature that does
- * not verify. {@code PUT .../parts/{part}} {@code {data}} (base64, 1 MiB parts), {@code POST .../completion} (409
+ * not verify. {@code PUT .../parts/{part}} {@code {data}} (base64, 512 KiB parts), {@code POST .../completion} (409
  * {@code parts_missing} with the count, {@code package_mismatch}), {@code DELETE} before any stage.</li>
  * <li>{@code POST .../stage} {@code {stage, confirmedNoAnswer?, revision}} (verified): 409 {@code too_early},
  * {@code no_answer_unconfirmed} with the count, {@code state_conflict}, {@code revision_conflict};

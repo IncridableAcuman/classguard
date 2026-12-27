@@ -2,7 +2,7 @@ import { screen, waitFor, within } from '@testing-library/react';
 import userEvent from '@testing-library/user-event';
 import { describe, expect, it } from 'vitest';
 import {
-  nextStage, parseSignedRelease, partBase64, type AgentRelease, type ReleaseCounts, type ReleaseOverview,
+  installerVersionOk, msiCommand, nextStage, parseSignedRelease, type AgentInstaller, partBase64, type AgentRelease, type ReleaseCounts, type ReleaseOverview,
 } from '../api/agentReleases';
 import { renderAt } from '../test/render';
 import { error, fakeServer, me } from '../test/server';
@@ -42,6 +42,11 @@ describe('agent release rules', () => {
     const file = new Blob([new Uint8Array([1, 2, 3, 4, 5])]);
     expect(await partBase64(file, 0, 2)).toBe('AQI=');
     expect(await partBase64(file, 2, 2)).toBe('BQ==');
+    expect(installerVersionOk('0.2.0')).toBe(true);
+    expect(installerVersionOk('255.255.65535')).toBe(true);
+    expect(installerVersionOk('256.0.0')).toBe(false);
+    expect(installerVersionOk('1.2')).toBe(false);
+    expect(msiCommand('A.msi', 'X')).toBe('msiexec /i A.msi /qn ROOMCODE=X');
   });
 });
 
@@ -136,4 +141,41 @@ describe('agent releases page (map 6.10, 6.11)', () => {
     expect(s.callsTo('PUT /api/v1/agent-releases/r-1/parts/0')[0]?.body).toEqual({ data: 'AQI=' });
     expect(s.callsTo('PUT /api/v1/agent-releases/r-1/parts/2')[0]?.body).toEqual({ data: 'BQ==' });
   });
+
+  it('uploads the Windows installer in parts and shows it as ready (map 6.4)', async () => {
+    let items: unknown[] = [];
+    const s = fakeServer({
+      'GET /api/v1/me': { status: 200, body: OPERATOR },
+      'GET /api/v1/agent-releases': { status: 200, body: overview([]) },
+      'GET /api/v1/agent-installers': () => ({ status: 200, body: { items, partSize: 2 } }),
+      'POST /api/v1/agent-installers': { status: 201, body: installer({ state: 'uploading', partsExpected: 2 }) },
+      'PUT /api/v1/agent-installers/i-1/parts/0': { status: 204 },
+      'PUT /api/v1/agent-installers/i-1/parts/1': { status: 204 },
+      'POST /api/v1/agent-installers/i-1/completion': () => {
+        items = [installer()];
+        return { status: 200, body: installer() };
+      },
+    });
+    renderAt('/agent-releases');
+    const user = userEvent.setup();
+    const card = await screen.findByRole('region', { name: 'Windows installer' });
+    await user.click(await within(card).findByRole('button', { name: 'Upload installer' }));
+    const dialog = screen.getByRole('dialog');
+    await user.upload(within(dialog).getByLabelText('Installer file (.msi)'),
+      new File([new Uint8Array([0xd0, 0xcf, 0x11])], 'ClassGuardAgent-0.3.0.msi'));
+    expect(within(dialog).getByLabelText('Version')).toHaveValue('0.3.0');
+    await user.click(within(dialog).getByRole('button', { name: 'Upload' }));
+    expect(await within(card).findByText('ClassGuardAgent-0.3.0.msi')).toBeInTheDocument();
+    expect(s.callsTo('POST /api/v1/agent-installers')[0]?.body).toEqual({ version: '0.3.0', size: 3, notes: null });
+    expect(s.callsTo('PUT /api/v1/agent-installers/i-1/parts/1')[0]?.body).toEqual({ data: 'EQ==' });
+  });
 });
+
+function installer(overrides: Partial<AgentInstaller> = {}): AgentInstaller {
+  return {
+    id: 'i-1', version: '0.3.0', fileName: 'ClassGuardAgent-0.3.0.msi', size: 3, sha256: 'b'.repeat(64), notes: null,
+    state: 'ready', createdAt: '2026-12-27T08:00:00Z', createdByName: 'Op', readyAt: '2026-12-27T08:05:00Z',
+    partsExpected: 2, partsStored: 2, ...overrides,
+  };
+}
+

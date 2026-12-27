@@ -268,7 +268,7 @@ paths:
                       properties:
                         id: {type: string, format: uuid}
                         kind: {type: string, enum: [lock, restart, shutdown, sign_out, diagnose, command, inventory]}
-                        command: {type: [string, 'null'], enum: [network_config, route_table, server_connection, disk_space, running_services, flush_dns, agent_log, null]}
+                        command: {type: [string, 'null'], enum: [network_config, route_table, server_connection, disk_space, running_services, flush_dns, null]}
                         expiresInSeconds: {type: integer, minimum: 1}
                   serverTime: {type: string, format: date-time}
         '401':
@@ -3126,6 +3126,181 @@ paths:
         '403': {$ref: '#/components/responses/Error'}
         '404': {$ref: '#/components/responses/Error'}
         '409': {$ref: '#/components/responses/Error'}
+  /api/v1/agent-installers:
+    get:
+      tags: [platform]
+      operationId: listAgentInstallers
+      summary: The Windows installer of this server and unfinished uploads (map 6.4)
+      description: >-
+        release.manage (Platform Operator). At most one installer is ready (the one organizations download); uploads
+        not finished are listed after it. partSize is the size of an upload part.
+      security:
+        - operatorSession: []
+      responses:
+        '200':
+          description: Installers.
+          content:
+            application/json:
+              schema:
+                type: object
+                additionalProperties: false
+                required: [items, partSize]
+                properties:
+                  items: {type: array, items: {$ref: '#/components/schemas/AgentInstaller'}}
+                  partSize: {type: integer}
+        '401': {$ref: '#/components/responses/Error'}
+        '403': {$ref: '#/components/responses/Error'}
+    post:
+      tags: [platform]
+      operationId: startAgentInstaller
+      summary: Start the upload of a Windows installer (map 6.4, D-177)
+      description: >-
+        release.manage. The MSI built with agent/packaging/windows/build-msi.sh for this server. version is the
+        package version (major and minor at most 255, build at most 65535), size its bytes (at most 64 MiB). The file
+        follows in parts.
+      security:
+        - operatorSession: []
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              type: object
+              additionalProperties: false
+              required: [version, size]
+              properties:
+                version: {type: string}
+                size: {type: integer}
+                notes: {type: [string, 'null'], maxLength: 500}
+      responses:
+        '201':
+          description: The upload was started.
+          content:
+            application/json:
+              schema: {$ref: '#/components/schemas/AgentInstaller'}
+        '400': {$ref: '#/components/responses/Error'}
+        '401': {$ref: '#/components/responses/Error'}
+        '403': {$ref: '#/components/responses/Error'}
+        '422': {$ref: '#/components/responses/Error'}
+  /api/v1/agent-installers/{id}:
+    parameters:
+      - {name: id, in: path, required: true, schema: {type: string}}
+    delete:
+      tags: [platform]
+      operationId: deleteAgentInstaller
+      summary: Delete an installer
+      description: release.manage. An unfinished upload, or the ready installer (organizations then have none). Audited.
+      security:
+        - operatorSession: []
+      responses:
+        '204': {description: Deleted.}
+        '401': {$ref: '#/components/responses/Error'}
+        '403': {$ref: '#/components/responses/Error'}
+        '404': {$ref: '#/components/responses/Error'}
+  /api/v1/agent-installers/{id}/parts/{part}:
+    parameters:
+      - {name: id, in: path, required: true, schema: {type: string}}
+      - {name: part, in: path, required: true, schema: {type: string}}
+    put:
+      tags: [platform]
+      operationId: storeAgentInstallerPart
+      summary: One part of the installer file
+      description: >-
+        release.manage; while uploading. Parts are numbered from 0; each holds partSize bytes (base64) except the last,
+        which holds the rest. A part may be sent again.
+      security:
+        - operatorSession: []
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              type: object
+              additionalProperties: false
+              required: [data]
+              properties:
+                data: {type: string, contentEncoding: base64}
+      responses:
+        '204': {description: Stored.}
+        '400': {$ref: '#/components/responses/Error'}
+        '401': {$ref: '#/components/responses/Error'}
+        '403': {$ref: '#/components/responses/Error'}
+        '404': {$ref: '#/components/responses/Error'}
+        '409': {$ref: '#/components/responses/Error'}
+        '413': {$ref: '#/components/responses/Error'}
+        '422': {$ref: '#/components/responses/Error'}
+  /api/v1/agent-installers/{id}/completion:
+    parameters:
+      - {name: id, in: path, required: true, schema: {type: string}}
+    post:
+      tags: [platform]
+      operationId: completeAgentInstaller
+      summary: Finish the upload; the installer replaces the earlier one
+      description: >-
+        release.manage. 409 parts_missing while a part is missing; 409 not_msi when the file does not start like a
+        Windows Installer file (its parts are deleted). Audited with size and SHA-256.
+      security:
+        - operatorSession: []
+      responses:
+        '200':
+          description: The installer is ready.
+          content:
+            application/json:
+              schema: {$ref: '#/components/schemas/AgentInstaller'}
+        '401': {$ref: '#/components/responses/Error'}
+        '403': {$ref: '#/components/responses/Error'}
+        '404': {$ref: '#/components/responses/Error'}
+        '409': {$ref: '#/components/responses/Error'}
+  /api/v1/agent-installer:
+    get:
+      tags: [enrollment]
+      operationId: getAgentInstaller
+      summary: The Windows installer to download (map 6.4, D-176, D-177)
+      description: >-
+        device.enroll. The installer the Platform Operator uploaded for this server; it is run with a room code:
+        msiexec /i <fileName> /qn ROOMCODE=<code>. 404 not_found while none is ready.
+      security:
+        - userSession: []
+      responses:
+        '200':
+          description: The ready installer.
+          content:
+            application/json:
+              schema:
+                type: object
+                additionalProperties: false
+                required: [version, fileName, size, sha256, readyAt]
+                properties:
+                  version: {type: string}
+                  fileName: {type: string}
+                  size: {type: integer}
+                  sha256: {type: string}
+                  readyAt: {type: string, format: date-time}
+        '401': {$ref: '#/components/responses/Error'}
+        '403': {$ref: '#/components/responses/Error'}
+        '404': {$ref: '#/components/responses/Error'}
+  /api/v1/agent-installer/file:
+    get:
+      tags: [enrollment]
+      operationId: downloadAgentInstaller
+      summary: Download the Windows installer
+      description: >-
+        device.enroll. The MSI file, saved under its file name. 404 not_found while none is ready; 503 overloaded with
+        Retry-After while too many downloads run.
+      security:
+        - userSession: []
+      responses:
+        '200':
+          description: The MSI file.
+          headers:
+            Content-Disposition: {schema: {type: string}}
+          content:
+            application/x-msi:
+              schema: {type: string, contentEncoding: binary}
+        '401': {$ref: '#/components/responses/Error'}
+        '403': {$ref: '#/components/responses/Error'}
+        '404': {$ref: '#/components/responses/Error'}
+        '503': {$ref: '#/components/responses/Error'}
   /api/v1/agent-releases:
     get:
       tags: [platform]
@@ -7775,6 +7950,23 @@ components:
           schema:
             $ref: '#/components/schemas/Error'
   schemas:
+    AgentInstaller:
+      type: object
+      additionalProperties: false
+      required: [id, version, fileName, size, sha256, notes, state, createdAt, createdByName, readyAt, partsExpected, partsStored]
+      properties:
+        id: {type: string, format: uuid}
+        version: {type: string}
+        fileName: {type: string}
+        size: {type: integer}
+        sha256: {type: [string, 'null'], description: Set when ready.}
+        notes: {type: [string, 'null']}
+        state: {type: string, enum: [uploading, ready]}
+        createdAt: {type: string, format: date-time}
+        createdByName: {type: string}
+        readyAt: {type: [string, 'null'], format: date-time}
+        partsExpected: {type: integer}
+        partsStored: {type: integer}
     AgentReleaseCounts:
       type: object
       additionalProperties: false
@@ -8927,7 +9119,7 @@ components:
       required: [kind]
       properties:
         kind: {type: string, enum: [lock, restart, shutdown, sign_out, diagnose, command, inventory]}
-        command: {type: [string, 'null'], enum: [network_config, route_table, server_connection, disk_space, running_services, flush_dns, agent_log, null]}
+        command: {type: [string, 'null'], enum: [network_config, route_table, server_connection, disk_space, running_services, flush_dns, null]}
     DeviceTask:
       type: object
       additionalProperties: false

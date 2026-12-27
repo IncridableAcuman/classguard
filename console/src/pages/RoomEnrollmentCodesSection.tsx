@@ -1,5 +1,6 @@
 import { useState, type FormEvent } from 'react';
 import { api } from '../api/endpoints';
+import { agentInstallerApi, msiCommand } from '../api/agentReleases';
 import { ApiError, describeError } from '../api/client';
 import type { CreatedRoomEnrollmentCode, RoomEnrollmentCode, RoomEnrollmentCodeState } from '../api/types';
 import { useLoad } from '../components/useLoad';
@@ -194,6 +195,21 @@ function Reveal({ code, onDone }: { code: CreatedRoomEnrollmentCode; onDone: () 
   const toast = useToast();
   const [copied, setCopied] = useState<string | null>(null);
   const command = `classguard-agent.exe enroll -server <agent server name> -ca <certificate authority file> -room-code ${code.code}`;
+  // Map 6.4 (D-177): the Windows installer of this server, when the Platform Operator uploaded one.
+  const installer = useLoad((signal) => agentInstallerApi.ready(signal), []);
+  const msi = installer.data ? msiCommand(installer.data.fileName, code.code) : null;
+  const [downloading, setDownloading] = useState(false);
+
+  async function downloadInstaller() {
+    setDownloading(true);
+    try {
+      await agentInstallerApi.download();
+    } catch (failure) {
+      toast('error', describeError(failure));
+    } finally {
+      setDownloading(false);
+    }
+  }
 
   async function copy(what: string, text: string) {
     try {
@@ -220,7 +236,31 @@ function Reveal({ code, onDone }: { code: CreatedRoomEnrollmentCode; onDone: () 
           {copied === 'code' ? t('Copied') : t('Copy code')}
         </Button>
       </div>
-      <p className="text-muted-foreground text-sm">{t('On each computer, as an administrator:')}</p>
+      {msi && installer.data && (
+        <div data-testid="msi-install">
+          <p className="text-muted-foreground text-sm">
+            {t('Download the Windows installer, copy it to each computer and run there, as an administrator:')}
+          </p>
+          <div className="my-2 flex flex-wrap items-center gap-2.5">
+            <Button size="sm" onClick={() => void downloadInstaller()} disabled={downloading}>
+              {t('Download {name}', { name: installer.data.fileName })}
+            </Button>
+          </div>
+          <div className="my-2 flex flex-wrap items-center gap-2.5">
+            <code className="rounded-md border bg-muted/40 px-3 py-1.5 font-mono text-xs break-all select-all"
+              aria-label={t('Installation command')}>{msi}</code>
+            <Button variant="outline" size="sm" onClick={() => copy('msi', msi)}>
+              {copied === 'msi' ? t('Copied') : t('Copy command')}
+            </Button>
+          </div>
+        </div>
+      )}
+      {installer.data === null && (
+        <p className="text-muted-foreground text-sm">{t('No Windows installer has been uploaded for this server yet; ask the service operator, or enroll with the agent program:')}</p>
+      )}
+      <p className="text-muted-foreground text-sm">
+        {msi ? t('Or, with the agent program alone:') : t('On each computer, as an administrator:')}
+      </p>
       <div className="my-2 flex flex-wrap items-center gap-2.5">
         <code className="rounded-md border bg-muted/40 px-3 py-1.5 font-mono text-xs break-all select-all"
           aria-label={t('Enrollment command')}>{command}</code>

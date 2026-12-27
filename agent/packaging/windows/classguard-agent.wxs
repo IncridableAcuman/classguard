@@ -10,7 +10,7 @@
   The package copies the program, the server's certificate authority (server-ca.pem) and the public key that signs the
   rules (rules-key.pem) to Program Files, then runs "classguard-agent.exe setup" as LocalSystem: it enrolls the computer
   with the room code once (the device lands in that room), installs and starts the service. Installing a newer package
-  over it keeps the device and its key (D-178: no self-update yet). Removing it stops and removes the service and the
+  over it keeps the device and its key (the launcher then prefers it to an older self-updated version, map 6.10). Removing it stops and removes the service and the
   browser policies; the data folder with the device key stays, so a reinstallation is the same device.
   ROOMCODE is hidden from the installer log (MsiHiddenProperties, HideTarget).
 -->

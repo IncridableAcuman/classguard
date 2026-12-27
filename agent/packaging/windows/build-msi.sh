@@ -2,11 +2,16 @@
 # Builds the ClassGuard Agent MSI (C-7b, D-177) for one ClassGuard server.
 #
 #   agent/packaging/windows/build-msi.sh --server agent.school.uz --ca server-ca.pem --rules-key rules-key.pem \
-#       [--version 0.2.0] [--out ClassGuardAgent-0.2.0.msi]
+#       --update-key <base64> [--reserve-key <base64>] [--version 0.2.0] [--out ClassGuardAgent-0.2.0.msi]
 #
 # --server     the agent TLS name of the server (optionally :port), built in as SERVER; msiexec may override it
 # --ca         the certificate authority that signed the server's agent certificate (PEM)
 # --rules-key  the public key that signs the rules (PEM, openssl pkey -pubout of the server's signing key)
+# --update-key the public key that signs agent releases (map 6.10, ADR-019), as printed by
+#              "classguard-release public -key primary.key"; --reserve-key the same of the reserve key. They are built
+#              into the program; without --update-key the agent can never update itself (--no-update to allow that)
+#
+# Then upload the package on the console page Agent releases (map 6.4): schools download it next to their room code.
 #
 # Needs Go and wixl (package msitools/wixl; WIXL may name the program). The package is NOT signed: until the
 # code-signing certificate of D-177 is bought, sign it with a test certificate and use it on test computers only.
@@ -14,12 +19,15 @@ set -euo pipefail
 
 here="$(cd "$(dirname "$0")" && pwd)"
 agent="$(cd "$here/../.." && pwd)"
-server="" ca="" rules_key="" version="" out=""
+server="" ca="" rules_key="" version="" out="" update_key="" reserve_key="" no_update=""
 while [ $# -gt 0 ]; do
     case "$1" in
         --server) server="$2"; shift 2 ;;
         --ca) ca="$2"; shift 2 ;;
         --rules-key) rules_key="$2"; shift 2 ;;
+        --update-key) update_key="$2"; shift 2 ;;
+        --reserve-key) reserve_key="$2"; shift 2 ;;
+        --no-update) no_update=1; shift ;;
         --version) version="$2"; shift 2 ;;
         --out) out="$2"; shift 2 ;;
         *) echo "unknown option $1" >&2; exit 2 ;;
@@ -38,6 +46,23 @@ if ! [[ "$version" =~ ^[0-9]+\.[0-9]+\.[0-9]+$ ]]; then
     echo "--version must be MAJOR.MINOR.PATCH (Windows Installer versions)" >&2
     exit 2
 fi
+key_ok() { [ "$(printf '%s' "$1" | base64 -d 2>/dev/null | wc -c)" = 32 ] && [[ "$1" =~ ^[A-Za-z0-9+/]{43}=$ ]]; }
+if [ -z "$update_key" ] && [ -z "$no_update" ]; then
+    echo "needs --update-key (or --no-update: the agent then never updates itself)" >&2
+    exit 2
+fi
+if [ -n "$update_key" ] && ! key_ok "$update_key"; then
+    echo "--update-key must be a 32-byte public key in base64 (classguard-release public)" >&2
+    exit 2
+fi
+if [ -n "$reserve_key" ] && ! key_ok "$reserve_key"; then
+    echo "--reserve-key must be a 32-byte public key in base64 (classguard-release public)" >&2
+    exit 2
+fi
+if [ -n "$reserve_key" ] && [ "$reserve_key" = "$update_key" ]; then
+    echo "--reserve-key must differ from --update-key" >&2
+    exit 2
+fi
 grep -q "BEGIN CERTIFICATE" "$ca" || { echo "--ca is not a PEM certificate" >&2; exit 2; }
 grep -q "BEGIN PUBLIC KEY" "$rules_key" || { echo "--rules-key is not a PEM public key" >&2; exit 2; }
 out="${out:-$PWD/ClassGuardAgent-$version.msi}"
@@ -47,7 +72,7 @@ command -v "$wixl" >/dev/null || { echo "wixl not found (install msitools/wixl o
 stage="$(mktemp -d)"
 trap 'rm -rf "$stage"' EXIT
 (cd "$agent" && CGO_ENABLED=0 GOOS=windows GOARCH=amd64 go build -trimpath \
-    -ldflags "-s -w -X main.Version=$version" -o "$stage/classguard-agent.exe" ./cmd/classguard-agent)
+    -ldflags "-s -w -X main.Version=$version -X uz.classguard/agent/internal/update.PrimaryKey=$update_key -X uz.classguard/agent/internal/update.ReserveKey=$reserve_key" -o "$stage/classguard-agent.exe" ./cmd/classguard-agent)
 cp "$ca" "$stage/server-ca.pem"
 cp "$rules_key" "$stage/rules-key.pem"
 "$wixl" --arch x64 -D Version="$version" -D Server="$server" -D Stage="$stage" -o "$out" "$here/classguard-agent.wxs"
@@ -58,4 +83,4 @@ msiinfo="${MSIINFO:-$(dirname "$(command -v "$wixl")")/msiinfo}"
 "$msibuild" "$out" -q "UPDATE CustomAction SET Type = 11282 WHERE Action = 'SetupAgent' AND Type = 3090"
 "$msiinfo" export "$out" CustomAction | grep -q $'^SetupAgent\t11282\t' \
     || { echo "SetupAgent is not hidden from the installer log" >&2; rm -f "$out"; exit 1; }
-echo "built $out (version $version, server $server; not signed)"
+echo "built $out (version $version, server $server, update keys: ${update_key:+primary}${reserve_key:+ reserve}${no_update:+none}; not signed)"

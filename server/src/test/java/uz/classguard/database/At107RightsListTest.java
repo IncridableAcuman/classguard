@@ -123,6 +123,8 @@ class At107RightsListTest {
                         "app.agent_release " + ORG,
                         "app.agent_release_part " + ORG,
                         "app.agent_release_device " + ORG,
+                        "app.agent_installer " + ORG,
+                        "app.agent_installer_part " + ORG,
                         "app.subscription_event " + ORG,
                         "app.operator_account " + ORG,
                         "app.operator_known_browser " + ORG,
@@ -265,6 +267,9 @@ class At107RightsListTest {
                         "app.agent_release classguard_app DELETE,INSERT,SELECT",
                         "app.agent_release_part classguard_app DELETE,INSERT,SELECT",
                         "app.agent_release_device classguard_app INSERT,SELECT",
+                        // Map 6.4 (change file 0067): the Windows installer; platform tables.
+                        "app.agent_installer classguard_app DELETE,INSERT,SELECT",
+                        "app.agent_installer_part classguard_app DELETE,INSERT,SELECT",
                         "app.subscription_event classguard_app INSERT,SELECT",
                         "app.operator_account classguard_app SELECT",
                         "app.operator_known_browser classguard_app DELETE,INSERT,SELECT",
@@ -412,6 +417,8 @@ class At107RightsListTest {
                                 + "stage,stage_started_at,state,stop_reason,stopped_at",
                         "app.agent_release_part classguard_app UPDATE data",
                         "app.agent_release_device classguard_app UPDATE answered_at,reason,result",
+                        "app.agent_installer classguard_app UPDATE ready_at,sha256,state",
+                        "app.agent_installer_part classguard_app UPDATE data",
                         "app.job classguard_app UPDATE last_finished_at,last_result,last_started_at,locked_by,"
                                 + "locked_until,next_start_at,paused_at,paused_by_name",
                         "app.service_setting classguard_app UPDATE changed_at,changed_by_name,maintenance,"

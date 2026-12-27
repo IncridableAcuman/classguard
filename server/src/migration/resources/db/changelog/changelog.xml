@@ -76,4 +76,5 @@
     <include file="0064-device-tags.sql" relativeToChangelogFile="true"/>
     <include file="0065-agent-release.sql" relativeToChangelogFile="true"/>
     <include file="0066-rules-key-change.sql" relativeToChangelogFile="true"/>
+    <include file="0067-agent-installer.sql" relativeToChangelogFile="true"/>
 </databaseChangeLog>

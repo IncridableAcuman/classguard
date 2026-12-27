@@ -80,6 +80,12 @@ class DeviceConfiguration {
         return new AgentReleases(storage, identity, audit, storageState, Clock.systemUTC(), 8);
     }
 
+    /** The Windows installer of this server (map 6.4, D-177); at most 4 downloads at once. */
+    @Bean
+    AgentInstallers agentInstallers(Storage storage, AuditLog audit, AuditStorageState storageState) {
+        return new AgentInstallers(storage, audit, storageState, Clock.systemUTC(), 4);
+    }
+
     /** Results of the managed device settings (FR-POL-004, FR-POL-005, D-240). */
     @Bean
     DeviceSettingResults deviceSettingResults(Storage storage, uz.classguard.device.api.AgentIdentity identity) {

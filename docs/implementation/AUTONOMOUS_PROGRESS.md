@@ -1175,3 +1175,18 @@ package with -race), AgentReleasesDatabaseTest 4/4, database, migration, archite
 tests, console agentReleases 5/5. Open PO points: AR-17/AT-118 (reserve-key statement ending a stolen key, version-jump
 limit), PA-47 (how the launcher itself is updated: now only with the MSI), PA-06 (sleep during the trial). Versions
 live in the data folder, not Program Files. Not run on real Windows. Not accepted.
+
+### Agent map 6.4: the Windows installer for schools (D-176, D-177, 2026-12-27)
+
+PO asked for "the MSI installer and enrollment" on 2026-12-27. `build-msi.sh` now builds the update keys into the agent
+(`--update-key`, `--reserve-key`, from `classguard-release public`; `--no-update` only on purpose) and the package
+comment names the launcher. Change file 0067: `app.agent_installer` and its parts (platform tables, one ready
+installer, a new upload replaces it). The Platform Operator uploads the MSI on the Agent releases page (version, file
+in 512 KiB parts; the server checks the Windows Installer file start and records size and SHA-256; audit
+`agent.installer_uploaded`/`_deleted`). Users with `device.enroll` get `GET /api/v1/agent-installer` and
+`/file`; the room code reveal shows "Download ClassGuardAgent-x.y.z.msi" and `msiexec /i … /qn ROOMCODE=…`, with the
+manual `classguard-agent.exe enroll` command as the other way. Fixed with it: release parts of 1 MiB were larger than
+the 1 MB console body limit as base64, so agent releases also use 512 KiB parts (0067 lets a release have 128 parts).
+Tests: AgentInstallersDatabaseTest 2/2, AgentReleasesDatabaseTest, database, migration, route, contract and
+architecture tests, console 323/323; build-msi.sh checked with a stand-in wixl (keys built in). Not built with the real
+wixl, not run on Windows, the package is still unsigned (D-177). Not accepted.

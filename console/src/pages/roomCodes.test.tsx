@@ -89,6 +89,22 @@ describe('installation codes of a room', () => {
     expect(await screen.findByText('0 of 25')).toBeInTheDocument();
   });
 
+  it('offers the Windows installer of the server with the msiexec command (map 6.4)', async () => {
+    server([], {
+      'POST /api/v1/rooms/r-1/enrollment-codes': { status: 201, body: { id: 'c-1', roomId: 'r-1', code: CODE, label: null, maxUses: 30, expiresAt: '2027-01-02T08:00:00Z' } },
+      'GET /api/v1/agent-installer': { status: 200, body: { version: '0.3.0', fileName: 'ClassGuardAgent-0.3.0.msi', size: 10, sha256: 'a'.repeat(64), readyAt: '2026-12-27T08:00:00Z' } },
+    });
+    renderAt('/rooms/r-1');
+    const user = userEvent.setup();
+    await user.click(await screen.findByRole('button', { name: 'New code…' }));
+    const form = screen.getByRole('form', { name: 'Create an installation code' });
+    await user.click(within(form).getByRole('button', { name: 'Create code' }));
+    expect(await screen.findByLabelText('Installation command'))
+      .toHaveTextContent(`msiexec /i ClassGuardAgent-0.3.0.msi /qn ROOMCODE=${CODE}`);
+    expect(screen.getByRole('button', { name: 'Download ClassGuardAgent-0.3.0.msi' })).toBeInTheDocument();
+    expect(screen.getByLabelText('Enrollment command')).toHaveTextContent(`-room-code ${CODE}`);
+  });
+
   it('cancels a code and reports the limit of open codes', async () => {
     const fake = server([code()], {
       'DELETE /api/v1/room-enrollment-codes/c-1': { status: 204 },

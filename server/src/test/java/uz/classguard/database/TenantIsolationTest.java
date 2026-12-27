@@ -353,7 +353,12 @@ class TenantIsolationTest {
                 + " INSERT INTO app.agent_release_part (release_id, part, data) VALUES"
                 + " ('00000000-0000-0000-0000-00000000a6e1', 0, 'x'::bytea);"
                 + " INSERT INTO app.agent_release_device (release_id, device_id, stage, repeated, fetched_at) VALUES"
-                + " ('00000000-0000-0000-0000-00000000a6e1', gen_random_uuid(), 5, false, now());");
+                + " ('00000000-0000-0000-0000-00000000a6e1', gen_random_uuid(), 5, false, now());"
+                // 0067 (map 6.4): an installer being uploaded, with one part.
+                + " INSERT INTO app.agent_installer (id, version, size, state, created_at, created_by_name) VALUES"
+                + " ('00000000-0000-0000-0000-00000000a6e2', '0.2.0', 1, 'uploading', now(), 'Op');"
+                + " INSERT INTO app.agent_installer_part (installer_id, part, data) VALUES"
+                + " ('00000000-0000-0000-0000-00000000a6e2', 0, 'x'::bytea);");
         for (String row : sql("""
                 SELECT n.nspname || '.' || c.relname || '|' || coalesce((SELECT a.attname FROM pg_attribute a
                          WHERE a.attrelid = c.oid AND a.attname = 'organization_id' AND NOT a.attisdropped), '')

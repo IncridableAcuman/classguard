@@ -22,6 +22,9 @@ const DEFAULTS: Record<string, Answer> = {
   'GET /api/v1/me/factor': { status: 200, body: { registered: true, confirmedAt: '2026-12-20T09:00:00Z', recoveryCodesLeft: 10 } },
   // D-243: the own address is verified, so no banner asks for a code.
   'GET /api/v1/me/email-verification': { status: 200, body: { verified: true, verifiedAt: '2026-12-20T09:00:00Z', emailAvailable: true, codeSentAt: null, codeExpiresAt: null } },
+  // Map 6.4: no Windows installer uploaded, unless a test names one.
+  'GET /api/v1/agent-installer': { status: 404, body: { code: 'not_found', message: 'not_found', field: null, requestId: 'r-1' } },
+  'GET /api/v1/agent-installers': { status: 200, body: { items: [], partSize: 2 } },
 };
 
 /** Defaults for any id: no setting results yet (FR-POL-004, D-240). */

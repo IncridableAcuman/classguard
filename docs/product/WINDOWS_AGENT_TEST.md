@@ -52,8 +52,13 @@ On Linux: build the package for this server (needs Go and wixl from msitools), t
 (Console → Rooms → the room → Installation codes → New code).
 
 ```bash
-agent/packaging/windows/build-msi.sh --server agent.classguard.lan:8444 --ca ca.crt --rules-key rules-key.pem --version 0.2.0
+go run ./agent/cmd/classguard-release keygen -out primary.key   # once, on the offline signing computer
+agent/packaging/windows/build-msi.sh --server agent.classguard.lan:8444 --ca ca.crt --rules-key rules-key.pem \
+    --update-key "$(go run ./agent/cmd/classguard-release public -key primary.key)" --version 0.2.0
 ```
+
+Then upload `ClassGuardAgent-0.2.0.msi` as the operator on Console → Agent releases → Windows installer (map 6.4). A
+new code on the room page then shows "Download ClassGuardAgent-0.2.0.msi" and the exact `msiexec` command.
 
 On the Windows computer (administrator), silently, as for many computers:
 

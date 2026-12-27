@@ -1,7 +1,7 @@
 import { useRef, useState, type FormEvent } from 'react';
 import { ApiError, describeError } from '../api/client';
 import {
-  agentReleaseApi, nextStage, parseSignedRelease, partBase64, type AgentRelease, type KeyId, type ReleaseCounts,
+  agentInstallerApi, agentReleaseApi, installerVersionOk, nextStage, parseSignedRelease, partBase64, type AgentRelease, type KeyId, type ReleaseCounts,
   type ReleaseOverview, type ReleaseState,
 } from '../api/agentReleases';
 import { Dialog } from '../components/Dialog';
@@ -38,6 +38,7 @@ export function releaseProblem(failure: unknown): string {
       case 'too_early': return t('The next stage starts at least 24 hours after the first.');
       case 'no_answer_unconfirmed': return t('Confirm the number of computers without an answer.');
       case 'repeat_used': return t('The stopped stage was repeated once already.');
+      case 'not_msi': return t('The file is not a Windows Installer package.');
       case 'state_conflict': return t('The release is not in a state that allows this.');
       case 'revision_conflict': return t('Changed by someone else. Refresh and try again.');
       case 'invalid_value':
@@ -79,6 +80,7 @@ export function AgentReleasesPage() {
       ) : o ? (
         <>
           <KeysCard overview={o} onChanged={overview.reload} />
+          <InstallerCard />
           <Card className="mb-5" aria-labelledby="versions-title" role="region">
             <h2 id="versions-title">{t('Versions in use')}</h2>
             {o.versionsInUse.length === 0 ? (
@@ -467,6 +469,157 @@ function ActionDialog({ release: r, action, onClose, onDone }: {
             disabled={busy}>
             {busy ? t('Saving…') : title}
           </Button>
+        </div>
+      </form>
+    </Dialog>
+  );
+}
+
+/**
+ * Map 6.4 (D-177): the Windows installer of this server, built with build-msi.sh. Schools download it next to their
+ * room code; a new upload replaces the earlier one.
+ */
+function InstallerCard() {
+  const list = useLoad((signal) => agentInstallerApi.list(signal), []);
+  const [adding, setAdding] = useState(false);
+  const [removing, setRemoving] = useState<string | null>(null);
+  const [problem, setProblem] = useState<string | null>(null);
+  const toast = useToast();
+  const ready = list.data?.items.find((i) => i.state === 'ready');
+  const unfinished = list.data?.items.filter((i) => i.state === 'uploading') ?? [];
+
+  async function remove(id: string) {
+    setRemoving(id);
+    setProblem(null);
+    try {
+      await agentInstallerApi.remove(id);
+      toast('success', t('Installer deleted.'));
+      list.reload();
+    } catch (failure) {
+      setProblem(releaseProblem(failure));
+    } finally {
+      setRemoving(null);
+    }
+  }
+
+  return (
+    <Card className="mb-5" role="region" aria-labelledby="installer-title">
+      <div className="flex flex-wrap items-start justify-between gap-2">
+        <div>
+          <h2 id="installer-title">{t('Windows installer')}</h2>
+          <p className="text-muted-foreground text-sm">
+            {t('The MSI built with build-msi.sh for this server. Schools download it next to their room code.')}
+          </p>
+        </div>
+        {list.data && (
+          <Button size="sm" onClick={() => setAdding(true)}>{ready ? t('Replace installer') : t('Upload installer')}</Button>
+        )}
+      </div>
+      {list.loading && !list.data ? (
+        <Loading label={t('Loading the installer')} />
+      ) : list.error ? (
+        <ErrorState message={describeError(list.error)} onRetry={list.reload} />
+      ) : (
+        <>
+          {ready ? (
+            <div className="mt-2 text-sm" data-testid="ready-installer">
+              <strong>{ready.fileName}</strong>
+              <span className="text-muted-foreground">
+                {' · '}{t('{size} bytes, uploaded by {name} {time}', {
+                  size: ready.size, name: ready.createdByName, time: dateTime(ready.readyAt),
+                })}
+              </span>
+              <div className="text-muted-foreground break-all">SHA-256: <code>{ready.sha256}</code></div>
+              {ready.notes && <p className="mt-1 whitespace-pre-line">{ready.notes}</p>}
+              <Button className="mt-2" size="sm" variant="outline" disabled={removing === ready.id}
+                onClick={() => void remove(ready.id)}>{t('Delete')}</Button>
+            </div>
+          ) : (
+            <p className="text-muted-foreground mt-2 text-sm">{t('No installer uploaded. Schools see only the manual command.')}</p>
+          )}
+          {unfinished.map((i) => (
+            <div key={i.id} className="mt-2 flex flex-wrap items-center gap-2 text-sm">
+              <Badge variant="neutral">{t('Uploading')}</Badge>
+              <span>{t('{name}: {stored} of {all} parts stored.', { name: i.fileName, stored: i.partsStored, all: i.partsExpected })}</span>
+              <Button size="sm" variant="outline" disabled={removing === i.id} onClick={() => void remove(i.id)}>
+                {t('Delete')}
+              </Button>
+            </div>
+          ))}
+          {problem && <FormError>{problem}</FormError>}
+        </>
+      )}
+      {adding && list.data && (
+        <InstallerDialog partSize={list.data.partSize} onClose={() => setAdding(false)}
+          onDone={() => { setAdding(false); list.reload(); }} />
+      )}
+    </Card>
+  );
+}
+
+function InstallerDialog({ partSize, onClose, onDone }: { partSize: number; onClose: () => void; onDone: () => void }) {
+  const [file, setFile] = useState<File | null>(null);
+  const [version, setVersion] = useState('');
+  const [notes, setNotes] = useState('');
+  const [problem, setProblem] = useState<string | null>(null);
+  const [progress, setProgress] = useState<string | null>(null);
+  const [busy, setBusy] = useState(false);
+  const toast = useToast();
+
+  function choose(f: File | null) {
+    setFile(f);
+    const found = f && /(\d+\.\d+\.\d+)\.msi$/i.exec(f.name);
+    if (found?.[1] && !version) setVersion(found[1]);
+  }
+
+  async function onSubmit(event: FormEvent) {
+    event.preventDefault();
+    if (!file || !/\.msi$/i.test(file.name)) {
+      setProblem(t('Choose the .msi file built with build-msi.sh.'));
+      return;
+    }
+    if (!installerVersionOk(version)) {
+      setProblem(t('Enter the package version, for example 0.2.0 (at most 255.255.65535).'));
+      return;
+    }
+    setBusy(true);
+    setProblem(null);
+    try {
+      const started = await agentInstallerApi.start(version, file.size, notes);
+      for (let i = 0; i < started.partsExpected; i++) {
+        setProgress(t('Sending part {done} of {all}', { done: i + 1, all: started.partsExpected }));
+        await agentInstallerApi.part(started.id, i, await partBase64(file, i, partSize));
+      }
+      const ready = await agentInstallerApi.complete(started.id);
+      toast('success', t('{name} is ready for the schools.', { name: ready.fileName }));
+      onDone();
+    } catch (failure) {
+      setBusy(false);
+      setProgress(null);
+      setProblem(releaseProblem(failure));
+    }
+  }
+
+  return (
+    <Dialog title={t('Upload installer')} onClose={onClose} busy={busy}>
+      <form onSubmit={onSubmit} noValidate>
+        <Field>
+          <span>{t('Installer file (.msi)')}</span>
+          <Input type="file" accept=".msi" onChange={(e) => choose(e.target.files?.[0] ?? null)} />
+        </Field>
+        <Field>
+          <span>{t('Version')}</span>
+          <Input value={version} onChange={(e) => setVersion(e.target.value)} placeholder="0.2.0" />
+        </Field>
+        <Field>
+          <span>{t('Notes (optional)')}</span>
+          <Textarea value={notes} maxLength={500} onChange={(e) => setNotes(e.target.value)} />
+        </Field>
+        {progress && <p role="status" className="text-muted-foreground text-sm">{progress}</p>}
+        {problem && <FormError>{problem}</FormError>}
+        <div className="mt-6 flex flex-wrap justify-end gap-2">
+          <Button variant="outline" onClick={onClose} disabled={busy}>{t('Cancel')}</Button>
+          <Button type="submit" disabled={busy}>{busy ? t('Sending…') : t('Upload')}</Button>
         </div>
       </form>
     </Dialog>

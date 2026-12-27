@@ -1,4 +1,4 @@
-import { request } from './client';
+import { ApiError, download, request } from './client';
 
 /**
  * Map 6.10, 6.11 (FR-AGENT-008, FR-AGENT-009, ADR-016, ADR-019): agent releases of the Platform Operator. A release
@@ -116,4 +116,63 @@ export const agentReleaseApi = {
     request<AgentRelease>(`${BASE}/${id}/stop`, { method: 'POST', body: { reason, revision } }),
   repeat: (id: string, reason: string, revision: number) =>
     request<AgentRelease>(`${BASE}/${id}/repeat`, { method: 'POST', body: { reason, revision } }),
+};
+
+/** Map 6.4 (D-177): the Windows installer of this server. */
+export interface AgentInstaller {
+  id: string;
+  version: string;
+  fileName: string;
+  size: number;
+  sha256: string | null;
+  notes: string | null;
+  state: 'uploading' | 'ready';
+  createdAt: string;
+  createdByName: string;
+  readyAt: string | null;
+  partsExpected: number;
+  partsStored: number;
+}
+
+/** What organization users see of the ready installer. */
+export interface ReadyInstaller {
+  version: string;
+  fileName: string;
+  size: number;
+  sha256: string;
+  readyAt: string;
+}
+
+/** The command that installs the agent with a room code (D-176). */
+export function msiCommand(fileName: string, code: string): string {
+  return `msiexec /i ${fileName} /qn ROOMCODE=${code}`;
+}
+
+/** Windows Installer versions: major and minor at most 255, build at most 65535. */
+export function installerVersionOk(version: string): boolean {
+  const m = /^(0|[1-9]\d{0,2})\.(0|[1-9]\d{0,2})\.(0|[1-9]\d{0,4})$/.exec(version.trim());
+  return !!m && Number(m[1]) <= 255 && Number(m[2]) <= 255 && Number(m[3]) <= 65535;
+}
+
+const INSTALLERS = '/api/v1/agent-installers';
+
+export const agentInstallerApi = {
+  list: (signal?: AbortSignal) =>
+    request<{ items: AgentInstaller[]; partSize: number }>(INSTALLERS, { signal }),
+  start: (version: string, size: number, notes: string) =>
+    request<AgentInstaller>(INSTALLERS, { method: 'POST', body: { version: version.trim(), size, notes: notes.trim() || null } }),
+  part: (id: string, part: number, data: string) =>
+    request<void>(`${INSTALLERS}/${id}/parts/${part}`, { method: 'PUT', body: { data } }),
+  complete: (id: string) => request<AgentInstaller>(`${INSTALLERS}/${id}/completion`, { method: 'POST' }),
+  remove: (id: string) => request<void>(`${INSTALLERS}/${id}`, { method: 'DELETE' }),
+  /** The ready installer, or null when none was uploaded. */
+  ready: async (signal?: AbortSignal): Promise<ReadyInstaller | null> => {
+    try {
+      return await request<ReadyInstaller>('/api/v1/agent-installer', { signal });
+    } catch (failure) {
+      if (failure instanceof ApiError && failure.status === 404) return null;
+      throw failure;
+    }
+  },
+  download: () => download('/api/v1/agent-installer/file'),
 };

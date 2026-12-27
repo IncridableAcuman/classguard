@@ -49,7 +49,7 @@ import uz.classguard.platform.api.StorageSession;
  * <li><b>Registration</b>: the signed description (exact bytes, base64), its signature and the key id; the description
  * is read with the agent's rules ({@code agent/internal/update}): format 1, MAJOR.MINOR.PATCH, system, processor,
  * size up to 64 MiB, SHA-256, an unknown field only when listed under {@code optional}. Then the program file in parts
- * of 1 MiB; at completion the server checks size and SHA-256 over the parts.</li>
+ * of 512 KiB; at completion the server checks size and SHA-256 over the parts.</li>
  * <li><b>Stages</b> (FR-AGENT-009): 5 %, at least 24 hours later 25 %, then 100 %. A device belongs to a stage when its
  * bucket (SHA-256 of release and device, 0 to 99) is below the stage, so every later stage includes the earlier
  * devices; in stage 5 the first device that asks is taken even outside the bucket ("at least one"). A next stage
@@ -73,7 +73,7 @@ public class AgentReleases {
     /** The largest program file (the agent's MaxSize). */
     public static final long MAX_SIZE = 64L << 20;
     /** Size of one part of the program file. */
-    public static final int PART_SIZE = 1 << 20;
+    public static final int PART_SIZE = 1 << 19;
     static final int SMALL_STAGE = 40;
     static final int FAILURE_PERCENT = 5;
     static final Duration FIRST_STAGE_TIME = Duration.ofHours(24);

@@ -355,6 +355,14 @@ class RouteRulesTest {
             Map.entry("POST /api/v1/agent-releases/{id}/stage", "release.manage+V"),
             Map.entry("POST /api/v1/agent-releases/{id}/stop", "release.manage"),
             Map.entry("POST /api/v1/agent-releases/{id}/repeat", "release.manage+V"),
+            // Map 6.4 (D-177): the Windows installer, uploaded by the operator, downloaded by those who enroll.
+            Map.entry("GET /api/v1/agent-installers", "release.manage"),
+            Map.entry("POST /api/v1/agent-installers", "release.manage"),
+            Map.entry("PUT /api/v1/agent-installers/{id}/parts/{part}", "release.manage"),
+            Map.entry("POST /api/v1/agent-installers/{id}/completion", "release.manage"),
+            Map.entry("DELETE /api/v1/agent-installers/{id}", "release.manage"),
+            Map.entry("GET /api/v1/agent-installer", "device.enroll"),
+            Map.entry("GET /api/v1/agent-installer/file", "device.enroll"),
             Map.entry("GET /api/v1/devices/{id}/effective-rules", "policy.read"),
             // C-6: the live status of a room's computers (the console polls it).
             Map.entry("GET /api/v1/rooms/{id}/live", "device.read")));
