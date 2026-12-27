@@ -154,6 +154,8 @@ class UserController {
         item.put("state", u.state());
         item.put("revision", u.revision());
         item.put("manageable", u.manageable());
+        // D-243: whether the user confirmed the e-mail address with a code.
+        item.put("emailVerified", u.emailVerified());
         return item;
     }
 

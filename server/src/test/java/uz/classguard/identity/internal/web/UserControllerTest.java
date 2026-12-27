@@ -61,6 +61,7 @@ class UserControllerTest {
                 .andExpect(jsonPath("$.items[0].id").value(id.toString()))
                 .andExpect(jsonPath("$.items[0].role").value("read_only_operator"))
                 .andExpect(jsonPath("$.items[0].revision").value(3))
+                .andExpect(jsonPath("$.items[0].emailVerified").value(false))
                 .andExpect(jsonPath("$.nextCursor").doesNotExist());
     }
 
@@ -104,12 +105,13 @@ class UserControllerTest {
                 any(), any())).thenReturn(new UserAdministration.Change.Changed(new UserAdministration.UserView(id,
                         "N", "n@x.org", "read_only_operator", null, null, new UserAdministration.ScopeView(false,
                                 List.of(), List.of(new UserAdministration.ScopeEntry(room, "Room 1", room))),
-                        "active", 5, true)));
+                        "active", 5, true, true)));
         mvc.perform(patch("/api/v1/users/" + id).contentType(MediaType.APPLICATION_JSON)
                 .content("{\"scope\":{\"organizationWide\":false,\"rooms\":[\"" + room + "\"]},\"revision\":4}"))
                 .andExpect(status().isOk()).andExpect(jsonPath("$.scope.organizationWide").value(false))
                 .andExpect(jsonPath("$.scope.rooms[0].name").value("Room 1"))
-                .andExpect(jsonPath("$.manageable").value(true));
+                .andExpect(jsonPath("$.manageable").value(true))
+                .andExpect(jsonPath("$.emailVerified").value(true));
     }
 
     @Test

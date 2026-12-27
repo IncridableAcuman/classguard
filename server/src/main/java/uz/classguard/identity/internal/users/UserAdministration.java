@@ -82,11 +82,12 @@ public final class UserAdministration {
      * One user of the list or the answer of a change (SRS §6.2). {@code manageable}: whether the reader may change
      * this user (D-187).
      */
+    /** {@code emailVerified}: the user confirmed the address with an e-mailed code (D-243, map 1.16). */
     public record UserView(UUID id, String name, String email, String role, UUID customRoleId, String customRoleName,
-            ScopeView scope, String state, long revision, boolean manageable) {
+            ScopeView scope, String state, long revision, boolean manageable, boolean emailVerified) {
 
         public UserView(UUID id, String name, String email, String role, String state, long revision) {
-            this(id, name, email, role, null, null, ScopeView.ORGANIZATION, state, revision, true);
+            this(id, name, email, role, null, null, ScopeView.ORGANIZATION, state, revision, true, false);
         }
     }
 
@@ -207,7 +208,8 @@ public final class UserAdministration {
 
     // ---------------------------------------------------------------- list
 
-    private static final String USER_COLUMNS = "u.id, u.name, u.email, u.state, u.revision, " + UserGrants.COLUMNS;
+    private static final String USER_COLUMNS = "u.id, u.name, u.email, u.state, u.revision, u.email_verified_at, "
+            + UserGrants.COLUMNS;
 
     /**
      * One page of the users the reader reaches: every user for an organization-wide reader; for a limited reader only
@@ -305,7 +307,8 @@ public final class UserAdministration {
             storageState.refuseOrdinaryChange();
         }
         return storage.inOrganization(organization(owner), Access.READ_WRITE, s -> {
-            List<Row> locked = s.query("SELECT id, name, email, role, custom_role_id, scope, state, revision"
+            List<Row> locked = s.query("SELECT id, name, email, role, custom_role_id, scope, state, revision,"
+                    + " email_verified_at"
                     + " FROM app.user_account WHERE id = ? OR (role = 'owner' AND state = 'active')"
                     + " ORDER BY id FOR UPDATE", userId);
             Optional<Row> target = locked.stream().filter(r -> userId.equals(r.getUuid("id"))).findFirst();
@@ -406,7 +409,8 @@ public final class UserAdministration {
                     scopeAfter.organizationWide(), scopeAfter.branches(), scopeAfter.rooms());
             return new Change.Changed(new UserView(userId, current.getString("name"), current.getString("email"),
                     Permissions.apiRole(roleAfter), customAfter, customNameAfter, scopeView(s, after), stateAfter,
-                    revision + 1, UserReach.covers(owner, actorRole, after)));
+                    revision + 1, UserReach.covers(owner, actorRole, after),
+                    current.getInstant("email_verified_at") != null));
         });
     }
 
@@ -845,7 +849,8 @@ public final class UserAdministration {
         UserGrants.Grant grant = UserGrants.fromRow(s, id, r);
         return new UserView(id, r.getString("name"), r.getString("email"), Permissions.apiRole(grant.role()),
                 grant.customRoleId(), grant.customRoleName(), scopeView(s, grant), r.getString("state"),
-                r.getLong("revision"), UserReach.covers(reader, readerRole, grant));
+                r.getLong("revision"), UserReach.covers(reader, readerRole, grant),
+                r.getInstant("email_verified_at") != null);
     }
 
     private static UserView view(StorageSession s, ConsolePrincipal reader, String readerRole, UUID id) {

@@ -21,6 +21,7 @@ function orgUser(overrides: Partial<OrgUser> = {}): OrgUser {
     state: 'active',
     revision: 3,
     manageable: true,
+    emailVerified: true,
     ...overrides,
   };
 }

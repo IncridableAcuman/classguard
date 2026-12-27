@@ -8054,7 +8054,8 @@ components:
     User:
       type: object
       additionalProperties: false
-      required: [id, name, email, role, customRoleId, customRoleName, scope, state, revision, manageable]
+      required: [id, name, email, role, customRoleId, customRoleName, scope, state, revision, manageable,
+        emailVerified]
       properties:
         id:
           type: string
@@ -8080,6 +8081,9 @@ components:
         manageable:
           type: boolean
           description: Whether the reader may change this user (D-187).
+        emailVerified:
+          type: boolean
+          description: Whether the user confirmed the e-mail address with an e-mailed code (D-243).
     ScopeRequest:
       description: The whole organization, or up to 12 branches and 12 rooms (D-186).
       type: object

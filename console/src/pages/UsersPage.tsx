@@ -160,7 +160,13 @@ export function UsersPage() {
                           {u.name}
                           {u.id === me?.user.id && <span className="ml-1.5 text-xs font-normal text-muted-foreground">{t('(you)')}</span>}
                         </span>
-                        <span className="block truncate text-xs text-muted-foreground">{u.email}</span>
+                        <span className="flex min-w-0 items-center gap-1.5 text-xs text-muted-foreground">
+                          <span className="truncate">{u.email}</span>
+                          {/* D-243: whether the user confirmed the address with an e-mailed code. */}
+                          {u.emailVerified
+                            ? <Badge variant="success" data-testid="user-email-verified">{t('Confirmed')}</Badge>
+                            : <Badge variant="warning" data-testid="user-email-verified">{t('Not confirmed')}</Badge>}
+                        </span>
                       </span>
                     </span>
                   </TableCell>
@@ -685,7 +691,9 @@ function ManageDialog({
         <Avatar name={user.name} />
         <span className="min-w-0 flex-1">
           <span className="block font-semibold">{user.name}</span>
-          <span className="block truncate text-xs text-muted-foreground">{user.email}</span>
+          <span className="block truncate text-xs text-muted-foreground">
+            {user.email} · {user.emailVerified ? t('e-mail confirmed') : t('e-mail not confirmed')}
+          </span>
         </span>
         <Badge variant={user.state === 'active' ? 'success' : 'neutral'}>{user.state === 'active' ? t('Active') : t('Disabled')}</Badge>
       </div>

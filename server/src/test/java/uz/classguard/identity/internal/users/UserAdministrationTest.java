@@ -84,6 +84,7 @@ class UserAdministrationTest {
         values.put("custom_role_name", null);
         values.put("custom_permissions", null);
         values.put("scope", "organization");
+        values.put("email_verified_at", null);
         return new Row(values);
     }
 

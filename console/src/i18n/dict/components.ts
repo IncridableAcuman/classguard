@@ -109,6 +109,8 @@ const part: Part = {
     Later: 'Keyinroq',
     Confirmed: 'Tasdiqlangan',
     'Not confirmed': 'Tasdiqlanmagan',
+    'e-mail confirmed': 'e-pochta tasdiqlangan',
+    'e-mail not confirmed': 'e-pochta tasdiqlanmagan',
     'E-mail address confirmed': 'E-pochta manzili tasdiqlandi',
     // Notices
     unknown: "noma'lum",
@@ -270,6 +272,8 @@ const part: Part = {
     Later: 'Позже',
     Confirmed: 'Подтверждён',
     'Not confirmed': 'Не подтверждён',
+    'e-mail confirmed': 'почта подтверждена',
+    'e-mail not confirmed': 'почта не подтверждена',
     'E-mail address confirmed': 'Адрес электронной почты подтверждён',
     unknown: 'неизвестно',
     'Unusual sign-in of {email} from a new browser ({browser}) and a new network ({network}).':

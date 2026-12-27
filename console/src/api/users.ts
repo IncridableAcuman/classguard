@@ -36,6 +36,8 @@ export interface OrgUser {
   revision: number;
   /** False when the user is beyond the reader's own permissions or scope: show no change controls. */
   manageable: boolean;
+  /** D-243: the user confirmed the e-mail address with an e-mailed code. */
+  emailVerified: boolean;
 }
 
 /** A custom role (D-185); grantable: the reader holds every permission of it, so may give, change or delete it. */

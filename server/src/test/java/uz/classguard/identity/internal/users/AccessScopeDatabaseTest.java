@@ -217,8 +217,12 @@ class AccessScopeDatabaseTest {
         ConsolePrincipal p = signedIn(school.id(), admin);
         assertThat(p.permissions()).contains("user.manage", "device.manage", "device.read").doesNotContain("audit.read");
 
+        // D-243: the list says whose e-mail address is confirmed.
+        sql("UPDATE app.user_account SET email_verified_at = now() WHERE id = '" + inA + "';");
         List<UserAdministration.UserView> seen = users.list(p, null, null).items();
         assertThat(seen).extracting(UserAdministration.UserView::id).containsExactlyInAnyOrder(admin, inA, itInA);
+        assertThat(seen).filteredOn(UserAdministration.UserView::emailVerified)
+                .extracting(UserAdministration.UserView::id).containsExactly(inA);
         assertThat(seen).filteredOn(u -> u.id().equals(itInA)).singleElement()
                 .extracting(UserAdministration.UserView::manageable).isEqualTo(false);
         assertThat(seen).filteredOn(u -> u.id().equals(inA)).singleElement()
