@@ -2,7 +2,9 @@ import { useState, type FormEvent } from 'react';
 import { L, t, tc } from '../i18n';
 import { Link } from 'react-router';
 import { describeError } from '../api/client';
-import { operationsApi, type JobState, type OperationsJob, type RequestLimitStatus } from '../api/operations';
+import {
+  operationsApi, type JobState, type OperationsJob, type RequestLimitStatus, type TlsCertificateStatus,
+} from '../api/operations';
 import { useAuth } from '../auth/AuthContext';
 import { ErrorState, Loading } from '../components/States';
 import { useToast } from '../components/Toasts';
@@ -110,6 +112,7 @@ export function OperationsPage() {
           <RulesKeyCard />
           <RequestLimitsCard limits={v.requestLimits ?? []} />
           <MonitoringCard prometheus={v.monitoring?.prometheus ?? false} />
+          <TlsCertificatesCard certificates={v.tlsCertificates ?? []} serverTime={v.serverTime} />
           <MaintenanceCard maintenance={v.maintenance} manage={manage} onChanged={load.reload} />
           <Card>
             <h2>{t('Organizations')}</h2>
@@ -226,6 +229,64 @@ function allowance(l: RequestLimitStatus): string {
   const per = l.per === 'user' ? tc('per', 'user') : l.per === 'device' ? tc('per', 'device')
     : l.per === 'network' ? tc('per', 'network') : l.per;
   return t('{max} per {per} per {window}', { max: l.max, per, window });
+}
+
+/** Why changed TLS files were refused (D-255). */
+const TLS_REFUSALS: Record<string, string> = {
+  key_file_unsafe: L('the key file is readable by others or not owned by the server account'),
+  unreadable: L('the files cannot be read'),
+  not_pem: L('the files are not a PEM certificate and key'),
+  key_mismatch: L('the key does not belong to the certificate'),
+  expired: L('the certificate has expired'),
+  not_yet_valid: L('the certificate is not valid yet'),
+  name_mismatch: L('the certificate does not name the agent address'),
+  load_failed: L('the server could not load them'),
+};
+
+/** Map 13.14 (D-255): the server's TLS certificates and whether a changed file was loaded. */
+function TlsCertificatesCard({ certificates, serverTime }: { certificates: TlsCertificateStatus[]; serverTime: string }) {
+  if (certificates.length === 0) return null;
+  const now = Date.parse(serverTime);
+  return (
+    <Card className="mb-5" data-testid="tls-certificates">
+      <h2>{t('TLS certificates')}</h2>
+      <Table>
+        <TableHeader>
+          <TableRow>
+            <TableHead scope="col">{t('Address')}</TableHead>
+            <TableHead scope="col">{t('Valid until')}</TableHead>
+            <TableHead scope="col">{t('Loaded')}</TableHead>
+            <TableHead scope="col">{t('Last change')}</TableHead>
+          </TableRow>
+        </TableHeader>
+        <TableBody>
+          {certificates.map((c) => {
+            const days = c.validUntil ? Math.floor((Date.parse(c.validUntil) - now) / 86_400_000) : null;
+            return (
+              <TableRow key={c.name} data-testid={`tls-${c.name}`}>
+                <TableCell>{c.name === 'agent' ? t('Agent address') : t('Console address')}</TableCell>
+                <TableCell>
+                  {c.validUntil ? dateTime(c.validUntil) : '—'}{' '}
+                  {days !== null && days < 30 && (
+                    <Badge variant={days < 7 ? 'danger' : 'warning'}>{t('{count} days left', { count: Math.max(days, 0) })}</Badge>
+                  )}
+                </TableCell>
+                <TableCell>{c.loadedAt ? dateTime(c.loadedAt) : '—'}</TableCell>
+                <TableCell>
+                  {c.refused
+                    ? <Badge variant="danger">{t('Refused: {reason}', { reason: t(TLS_REFUSALS[c.refused] ?? c.refused) })}</Badge>
+                    : <Badge variant="success">{t('In use')}</Badge>}
+                </TableCell>
+              </TableRow>
+            );
+          })}
+        </TableBody>
+      </Table>
+      <p className="text-muted-foreground text-sm">
+        {t('Replace the certificate and key files in place: the server checks them every minute and loads a valid pair without a restart. A refused pair is not used; the earlier certificate keeps serving.')}
+      </p>
+    </Card>
+  );
 }
 
 /** Map 19.8 (D-230): how an outside monitoring system reads this server. */

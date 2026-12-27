@@ -131,6 +131,38 @@ describe('operations view (FR-ADM-004, map 18.3 to 18.6)', () => {
     expect(within(limits).getByText('10 per network per 15 minutes')).toBeInTheDocument();
   });
 
+  it('shows the TLS certificates, a near end and a refused change (map 13.14, D-255)', async () => {
+    fakeServer({
+      'GET /api/v1/me': { status: 200, body: OPERATOR },
+      'GET /api/v1/operations': {
+        status: 200,
+        body: view({
+          serverTime: '2027-01-10T10:00:00Z',
+          tlsCertificates: [
+            { name: 'console', validUntil: '2027-06-01T00:00:00Z', loadedAt: '2027-01-10T09:00:00Z', refused: null, refusedAt: null },
+            { name: 'agent', validUntil: '2027-01-15T00:00:00Z', loadedAt: '2027-01-01T09:00:00Z', refused: 'key_mismatch', refusedAt: '2027-01-10T09:30:00Z' },
+          ],
+        }),
+      },
+    });
+    renderAt('/operations');
+    const card = await screen.findByTestId('tls-certificates');
+    expect(within(within(card).getByTestId('tls-console')).getByText('In use')).toBeInTheDocument();
+    const agent = within(card).getByTestId('tls-agent');
+    expect(within(agent).getByText('4 days left')).toBeInTheDocument();
+    expect(within(agent).getByText('Refused: the key does not belong to the certificate')).toBeInTheDocument();
+  });
+
+  it('has no TLS card when the server reports no certificates', async () => {
+    fakeServer({
+      'GET /api/v1/me': { status: 200, body: OPERATOR },
+      'GET /api/v1/operations': { status: 200, body: view() },
+    });
+    renderAt('/operations');
+    await screen.findByTestId('monitoring');
+    expect(screen.queryByTestId('tls-certificates')).toBeNull();
+  });
+
   it('says whether the Prometheus metrics are set up (map 19.8)', async () => {
     const s = fakeServer({
       'GET /api/v1/me': { status: 200, body: OPERATOR },

@@ -47,6 +47,16 @@ export interface OperationsView {
   requestLimits: RequestLimitStatus[];
   /** Map 19.8 (D-230): whether GET /metrics is set up. */
   monitoring?: { prometheus: boolean };
+  /** Map 13.14 (D-255): the server's TLS certificates, loaded again while running when their files change. */
+  tlsCertificates?: TlsCertificateStatus[];
+}
+
+export interface TlsCertificateStatus {
+  name: 'console' | 'agent';
+  validUntil: string | null;
+  loadedAt: string | null;
+  refused: string | null;
+  refusedAt: string | null;
 }
 
 export interface ServiceStateAnswer {

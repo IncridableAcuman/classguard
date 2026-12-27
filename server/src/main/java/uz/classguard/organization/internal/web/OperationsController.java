@@ -27,12 +27,14 @@ import uz.classguard.platform.api.MonitoringToken;
 import uz.classguard.platform.api.RequestLimits;
 import uz.classguard.platform.api.RequestNumber;
 import uz.classguard.platform.api.ServiceState;
+import uz.classguard.platform.api.TlsCertificates;
 
 /**
  * Map section 18.
  * <ul>
  * <li>{@code GET /api/v1/operations} (FR-ADM-004): service, database, jobs, backup, log archive, maintenance, totals per
- * organization, warnings, and the request limits with their refusals (map 18.7, D-233).</li>
+ * organization, warnings, the request limits with their refusals (map 18.7, D-233) and the TLS certificates (map
+ * 13.14, D-255).</li>
  * <li>{@code POST /api/v1/operations/jobs/{name}/run|pause|resume} (D-222): 204; 404 unknown job; 409
  * {@code state_conflict} to start a paused job.</li>
  * <li>{@code PUT /api/v1/operations/maintenance} (D-223): {@code active}, {@code message}; 204.</li>
@@ -54,13 +56,15 @@ class OperationsController {
     private final ServiceState state;
     private final RequestLimits limits;
     private final MonitoringToken monitoring;
+    private final TlsCertificates tls;
 
     OperationsController(Operations operations, ServiceState state, RequestLimits limits,
-            MonitoringToken monitoring) {
+            MonitoringToken monitoring, TlsCertificates tls) {
         this.operations = operations;
         this.state = state;
         this.limits = limits;
         this.monitoring = monitoring;
+        this.tls = tls;
     }
 
     @GetMapping(path = "/api/v1/operations", produces = MediaType.APPLICATION_JSON_VALUE)
@@ -109,6 +113,16 @@ class OperationsController {
         }).toList());
         // Map 19.8 (D-230): whether the Prometheus route is set up.
         answer.put("monitoring", Map.of("prometheus", monitoring.configured()));
+        // Map 13.14 (D-255): the server's TLS certificates, loaded again while running when their files change.
+        answer.put("tlsCertificates", tls.status().stream().map(c -> {
+            Map<String, Object> m = new LinkedHashMap<>();
+            m.put("name", c.name());
+            m.put("validUntil", time(c.validUntil()));
+            m.put("loadedAt", time(c.loadedAt()));
+            m.put("refused", c.refused());
+            m.put("refusedAt", time(c.refusedAt()));
+            return m;
+        }).toList());
         return ResponseEntity.ok().cacheControl(CacheControl.noStore()).body(answer);
     }
 

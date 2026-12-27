@@ -7698,6 +7698,25 @@ paths:
                     required: [prometheus]
                     properties:
                       prometheus: {type: boolean}
+                  tlsCertificates:
+                    description: >-
+                      Map 13.14, D-255. The server's TLS certificates (console name and, when configured, agent
+                      name). The server checks their files every minute and loads a changed, valid pair while
+                      running; refused is the reason code of the newest refused change, or null.
+                    type: array
+                    items:
+                      type: object
+                      additionalProperties: false
+                      required: [name, validUntil, loadedAt, refused, refusedAt]
+                      properties:
+                        name: {type: string, enum: [console, agent]}
+                        validUntil: {type: [string, 'null'], format: date-time}
+                        loadedAt: {type: [string, 'null'], format: date-time}
+                        refused:
+                          type: [string, 'null']
+                          enum: [key_file_unsafe, unreadable, not_pem, key_mismatch, expired, not_yet_valid,
+                            name_mismatch, load_failed, null]
+                        refusedAt: {type: [string, 'null'], format: date-time}
         '401': {$ref: '#/components/responses/Error'}
         '403': {$ref: '#/components/responses/Error'}
         '503': {$ref: '#/components/responses/Error'}

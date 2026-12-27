@@ -60,7 +60,7 @@ public record ClassGuardConfiguration(
     }
 
     /** Name of the SSL bundle of the server. */
-    static final String SSL_BUNDLE = "classguard";
+    public static final String SSL_BUNDLE = "classguard";
 
     /**
      * Spring properties derived from the checked values. They are put before every other source, so that
@@ -78,6 +78,8 @@ public record ClassGuardConfiguration(
                 "file:" + tlsCertificateFile);
         properties.put("spring.ssl.bundle.pem." + SSL_BUNDLE + ".keystore.private-key",
                 "file:" + tlsPrivateKeyFile);
+        // With a named bundle Spring Boot takes the protocols from the bundle, not from server.ssl (D-255).
+        properties.put("spring.ssl.bundle.pem." + SSL_BUNDLE + ".options.enabled-protocols", "TLSv1.3,TLSv1.2");
         // No SQL script of Spring Boot runs against the database (part 3; structure comes with part 4).
         properties.put("spring.sql.init.mode", "never");
         return properties;

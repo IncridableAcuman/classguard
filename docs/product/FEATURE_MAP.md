@@ -322,7 +322,7 @@ Built by 2026-12-26, not accepted.
 | 13.11 | Encryption at rest | 🟢 | Second-factor secrets and mail passwords encrypted; tokens and sessions stored only as hashes; backups encrypted (D-214). The database disk is encrypted by the host (SECURITY_ARCHITECTURE §10) |
 | 13.12 | Secure transport | 🟢 | TLS 1.3 and 1.2 only, HSTS; computers use mutual TLS with their device key |
 | 13.13 | Secret management | 🟢 | Secrets only in files with a checked owner and mode, never in settings or logs |
-| 13.14 | Certificate rotation | 🟡 | Device credentials are renewed after 30 days, the earlier key kept 7 days (FR-AGENT-004). Missing: the server's own TLS certificate is not reloaded while running; the rules signing key has no rotation (7.17) |
+| 13.14 | Certificate rotation | 🟢 | Device credentials are renewed after 30 days, the earlier key kept 7 days (FR-AGENT-004); the server's own TLS certificates (console and agent name) are checked every minute and a new valid pair is loaded without a restart, shown on the Operations page (D-255, not accepted); rules signing key change as in 7.17 (D-249) |
 | 13.15 | Security incident management | 🟢 | Security incidents page: title, severity, state, notes; opened from a security event; every change recorded (minimal version chosen by the Product Owner) |
 
 ## 14. Dashboard & Analytics
