@@ -157,12 +157,15 @@ class DeviceAlertsDatabaseTest {
         assertThat(smtp.received()).singleElement().satisfies(r -> {
             assertThat(r.auth()).isEqualTo("\0mailer\0Pa55-word");
             assertThat(r.to()).isEqualTo("<u-" + boss + "@example.org>");
-            assertThat(r.data()).contains("Subject: ClassGuard alert: Mail-PC-01: the system disk is almost full"
-                    + " (critical)");
+            // D-236: a new organization writes in Uzbek.
+            assertThat(r.data()).contains("Subject: ClassGuard ogohlantirishi: Mail-PC-01: tizim diski deyarli"
+                    + " to'lgan (jiddiy)");
         });
         assertThat(org(m, "SELECT state || attempts FROM app.email_message;")).isEqualTo("sent1");
 
-        // Nobody acknowledges for more than 30 minutes: escalated once, a notice and an e-mail for the owner.
+        // Nobody acknowledges for more than 30 minutes: escalated once, a notice and an e-mail for the owner, written
+        // in the language the organization chose (D-236).
+        sql("UPDATE app.organization SET language = 'ru' WHERE id = '" + m.value() + "';");
         sql("UPDATE app.device_alert SET opened_at = now() - interval '31 minutes' WHERE device_id = '" + full + "';");
         assertThat(mailing.check(m)).isEqualTo(new DeviceAlerts.Checked(0, 0, 1));
         assertThat(mailing.check(m)).isEqualTo(new DeviceAlerts.Checked(0, 0, 0));
@@ -170,6 +173,9 @@ class DeviceAlertsDatabaseTest {
                 + " app.user_notice WHERE kind = 'alert_escalated';")).isEqualTo(boss + " alert_escalated 1");
         assertThat(org(m, "SELECT count(*) FROM app.email_message WHERE reason = 'alert_escalated' AND recipient = 'u-"
                 + boss + "@example.org';")).isEqualTo("1");
+        assertThat(org(m, "SELECT subject || ' / ' || split_part(body, E'\\n', 3) FROM app.email_message"
+                + " WHERE reason = 'alert_escalated';")).startsWith("ClassGuard: оповещение не обработано")
+                .contains("/ - Mail-PC-01: системный диск почти заполнен (критично)");
         assertThat(mailing.list(admin, "open").items()).singleElement()
                 .satisfies(x -> assertThat(x.escalatedAt()).isNotNull());
         assertThat(mail.deliver(m)).isEqualTo(1);

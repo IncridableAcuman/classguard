@@ -6,6 +6,7 @@ import java.time.Instant;
 import java.time.temporal.ChronoUnit;
 import java.util.Comparator;
 import java.util.List;
+import java.util.Map;
 import java.util.Optional;
 import java.util.Set;
 import java.util.TreeMap;
@@ -28,6 +29,7 @@ import uz.classguard.platform.api.OrganizationId;
 import uz.classguard.platform.api.OrganizationMail;
 import uz.classguard.platform.api.ReportSource;
 import uz.classguard.platform.api.Row;
+import uz.classguard.platform.api.ServerText;
 import uz.classguard.platform.api.ServiceState;
 import uz.classguard.platform.api.Storage;
 import uz.classguard.platform.api.StorageSession;
@@ -639,19 +641,22 @@ public class Reports implements AutoCloseable {
         if (receiving.isEmpty()) {
             return;
         }
+        String language = ServerText.language(s, organization);
         String day = b.generatedAt().toString().substring(0, 10);
-        String subject = "ClassGuard report: " + b.source().title() + " (" + day + ")";
+        String title = ServerText.of(language, b.source().title());
+        String subject = ServerText.of(language, "ClassGuard report: {title} ({day})",
+                Map.of("title", title, "day", day));
         StringBuilder body = new StringBuilder();
-        body.append(b.source().title()).append("\n\n");
+        body.append(title).append("\n\n");
         if (b.from() != null) {
-            body.append("Period: ").append(b.from().toString(), 0, 10).append(" to ").append(b.to().toString(), 0, 10)
-                    .append(" (UTC)\n");
+            body.append(ServerText.of(language, "Period: {from} to {to} (UTC)", Map.of("from",
+                    b.from().toString().substring(0, 10), "to", b.to().toString().substring(0, 10)))).append('\n');
         }
-        body.append("Built: ").append(b.generatedAt()).append("\n");
-        body.append("Rows: ").append(b.rows()).append("\n\n");
-        body.append("The report is attached as a CSV file. You receive it because ").append(createdBy)
-                .append(" scheduled it in ClassGuard; a user with the export permission can change the recipients on")
-                .append(" the Reports page.\n");
+        body.append(ServerText.of(language, "Built: {time}", Map.of("time", b.generatedAt()))).append('\n');
+        body.append(ServerText.of(language, "Rows: {count}", Map.of("count", b.rows()))).append("\n\n");
+        body.append(ServerText.of(language, "The report is attached as a CSV file. You receive it because {name}"
+                + " scheduled it in ClassGuard; a user with the export permission can change the recipients on the"
+                + " Reports page.", Map.of("name", createdBy))).append('\n');
         Instant now = clock.instant().truncatedTo(ChronoUnit.MICROS);
         for (Row u : receiving) {
             mail.queueReport(s, organization, u.getString("email"), subject, body.toString(), run, now);

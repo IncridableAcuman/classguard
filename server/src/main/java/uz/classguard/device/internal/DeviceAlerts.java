@@ -28,6 +28,7 @@ import uz.classguard.platform.api.AuditStorageState;
 import uz.classguard.platform.api.ConsoleAuthentication.ConsolePrincipal;
 import uz.classguard.platform.api.OrganizationId;
 import uz.classguard.platform.api.Row;
+import uz.classguard.platform.api.ServerText;
 import uz.classguard.platform.api.Storage;
 import uz.classguard.platform.api.ServiceState;
 import uz.classguard.platform.api.StorageSession;
@@ -295,6 +296,7 @@ public class DeviceAlerts implements AutoCloseable {
     /** One e-mail per user with e-mail on, listing the opened alerts the user reaches and did not mute (D-225). */
     private static void mailOpened(StorageSession s, OrganizationId organization, List<Opened> fresh, Instant now) {
         Map<UUID, String> names = names(s, fresh.stream().map(Opened::device).distinct().toList());
+        String language = ServerText.language(s, organization);
         for (Row u : s.query("SELECT u.id, u.email, u.scope, array_to_string(p.muted_kinds, ',') AS muted"
                 + " FROM app.user_account u JOIN app.user_alert_preference p ON p.organization_id = u.organization_id"
                 + " AND p.user_id = u.id LEFT JOIN app.custom_role c ON c.organization_id = u.organization_id"
@@ -314,18 +316,19 @@ public class DeviceAlerts implements AutoCloseable {
             List<String> lines = new ArrayList<>();
             for (Opened o : fresh) {
                 if (!muted.contains(o.kind()) && (reach == null || reach.contains(o.device()))) {
-                    lines.add(line(names.get(o.device()), o.kind(), o.level()));
+                    lines.add(line(names.get(o.device()), o.kind(), o.level(), language));
                 }
             }
             if (lines.isEmpty()) {
                 continue;
             }
-            String subject = lines.size() == 1 ? "ClassGuard alert: " + lines.get(0)
-                    : "ClassGuard: " + lines.size() + " new alerts";
+            String subject = lines.size() == 1 ? ServerText.of(language, "ClassGuard alert: {line}",
+                    Map.of("line", lines.get(0)))
+                    : ServerText.of(language, "ClassGuard: {count} new alerts", Map.of("count", lines.size()));
             AlertMail.queue(s, organization, "alert_opened", u.getString("email"), subject,
-                    body("New alerts on computers you look after:", lines,
-                            "You get this e-mail because you turned on alert e-mails in the ClassGuard console"
-                                    + " (Alerts page, My notifications)."), now);
+                    body(ServerText.of(language, "New alerts on computers you look after:"), lines,
+                            ServerText.of(language, "You get this e-mail because you turned on alert e-mails in the"
+                                    + " ClassGuard console (Alerts page, My notifications)."), language), now);
         }
     }
 
@@ -338,10 +341,11 @@ public class DeviceAlerts implements AutoCloseable {
             return 0;
         }
         Map<UUID, String> names = names(s, due.stream().map(r -> r.getUuid("device_id")).distinct().toList());
+        String language = ServerText.language(s, organization);
         List<String> lines = new ArrayList<>();
         for (Row r : due) {
             s.update("UPDATE app.device_alert SET escalated_at = ? WHERE id = ?", now, r.getUuid("id"));
-            lines.add(line(names.get(r.getUuid("device_id")), r.getString("kind"), r.getString("level")));
+            lines.add(line(names.get(r.getUuid("device_id")), r.getString("kind"), r.getString("level"), language));
         }
         List<Row> owners = s.query("SELECT id, email FROM app.user_account WHERE role = 'owner' AND state = 'active'"
                 + " ORDER BY id");
@@ -353,11 +357,13 @@ public class DeviceAlerts implements AutoCloseable {
         notices.add(s, organization, owners.stream().map(r -> r.getUuid("id")).toList(), "alert_escalated", details,
                 now);
         if (email) {
-            String subject = due.size() == 1 ? "ClassGuard: alert not handled for " + minutes + " minutes"
-                    : "ClassGuard: " + due.size() + " alerts not handled for " + minutes + " minutes";
-            String body = body("Nobody acknowledged these alerts for " + minutes + " minutes:", lines,
-                    "You get this e-mail as an owner of the organization. Acknowledge the alerts on the Alerts page"
-                            + " of the ClassGuard console.");
+            Map<String, Object> values = Map.of("count", due.size(), "minutes", minutes);
+            String subject = due.size() == 1
+                    ? ServerText.of(language, "ClassGuard: alert not handled for {minutes} minutes", values)
+                    : ServerText.of(language, "ClassGuard: {count} alerts not handled for {minutes} minutes", values);
+            String body = body(ServerText.of(language, "Nobody acknowledged these alerts for {minutes} minutes:",
+                    values), lines, ServerText.of(language, "You get this e-mail as an owner of the organization."
+                            + " Acknowledge the alerts on the Alerts page of the ClassGuard console."), language);
             for (Row o : owners) {
                 AlertMail.queue(s, organization, "alert_escalated", o.getString("email"), subject, body, now);
             }
@@ -373,18 +379,21 @@ public class DeviceAlerts implements AutoCloseable {
         return names;
     }
 
-    private static String line(String device, String kind, String level) {
-        return cut(device == null ? "unknown computer" : device, 100) + ": " + label(kind)
-                + ("critical".equals(level) ? " (critical)" : "");
+    private static String line(String device, String kind, String level, String language) {
+        Map<String, String> values = Map.of("device", cut(device == null ? ServerText.of(language, "unknown computer")
+                : device, 100), "problem", label(kind, language));
+        return "critical".equals(level) ? ServerText.of(language, "{device}: {problem} (critical)", values)
+                : ServerText.of(language, "{device}: {problem}", values);
     }
 
-    private static String body(String head, List<String> lines, String foot) {
+    private static String body(String head, List<String> lines, String foot, String language) {
         StringBuilder out = new StringBuilder(head).append("\n\n");
         for (int i = 0; i < lines.size() && i < MAX_LISTED_IN_MAIL; i++) {
             out.append("- ").append(lines.get(i)).append('\n');
         }
         if (lines.size() > MAX_LISTED_IN_MAIL) {
-            out.append("- and ").append(lines.size() - MAX_LISTED_IN_MAIL).append(" more\n");
+            out.append("- ").append(ServerText.of(language, "and {count} more",
+                    Map.of("count", lines.size() - MAX_LISTED_IN_MAIL))).append('\n');
         }
         return out.append('\n').append(foot).append('\n').toString();
     }
@@ -394,17 +403,22 @@ public class DeviceAlerts implements AutoCloseable {
         return flat.length() > max ? flat.substring(0, max) : flat;
     }
 
-    /** Text of a kind in the device history. */
+    /** Text of a kind in the device history (English, as the history and audit keep it). */
     static String label(String kind) {
+        return label(kind, "en");
+    }
+
+    /** Text of a kind in the organization's language (D-236): e-mails and reports. */
+    static String label(String kind, String language) {
         return switch (kind) {
-            case "offline_long" -> "offline for more than 24 hours";
-            case "metrics_missing" -> "online but sends no metrics";
-            case "agent_restarts" -> "the agent started three times or more in 24 hours";
-            case "rules_failing" -> "the website rules cannot be applied";
-            case "disk_low" -> "the system disk is almost full";
-            case "cpu_high" -> "the processor is above 90 % for 15 minutes";
-            case "memory_high" -> "memory is above 90 % for 15 minutes";
-            case "suspected_copy" -> "the device looks like a copy of another one";
+            case "offline_long" -> ServerText.of(language, "offline for more than 24 hours");
+            case "metrics_missing" -> ServerText.of(language, "online but sends no metrics");
+            case "agent_restarts" -> ServerText.of(language, "the agent started three times or more in 24 hours");
+            case "rules_failing" -> ServerText.of(language, "the website rules cannot be applied");
+            case "disk_low" -> ServerText.of(language, "the system disk is almost full");
+            case "cpu_high" -> ServerText.of(language, "the processor is above 90 % for 15 minutes");
+            case "memory_high" -> ServerText.of(language, "memory is above 90 % for 15 minutes");
+            case "suspected_copy" -> ServerText.of(language, "the device looks like a copy of another one");
             default -> kind;
         };
     }
