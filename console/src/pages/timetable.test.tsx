@@ -66,6 +66,8 @@ describe('lesson timetable of a room', () => {
     expect(body.revision).toBe(1);
     expect(body.lessons).toHaveLength(10);
     expect(body.lessons.filter((l) => l.weekday === 5).map((l) => l.start)).toEqual(['08:30', '09:20']);
+    // The rows' local keys stay in the browser: each lesson carries only the contract's fields.
+    expect(body.lessons.every((l) => Object.keys(l).sort().join() === 'end,ruleSetId,start,weekday')).toBe(true);
     expect(await screen.findByText('No lessons. Add lessons to apply other website rules during them.')).toBeInTheDocument();
   });
 

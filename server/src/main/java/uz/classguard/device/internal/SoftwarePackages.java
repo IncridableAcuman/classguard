@@ -255,50 +255,40 @@ public class SoftwarePackages {
     public Change complete(ConsolePrincipal actor, UUID id, String requestId, String address) {
         OrganizationId org = organization(actor, "device.manage");
         storageState.refuseOrdinaryChange();
-        Optional<Row> row = storage.inOrganization(org, Access.READ_ONLY, s -> s.queryOne(
-                "SELECT * FROM app.software_package WHERE id = ?", id));
-        if (row.isEmpty()) {
-            return new Change.NotFound();
-        }
-        if (!"uploading".equals(row.get().getString("state"))) {
-            return new Change.Conflict("state_conflict");
-        }
-        long size = row.get().getLong("size");
-        String fileType = row.get().getString("file_type");
-        // A plain file (D-269) may hold anything; the agent only writes it, never runs it.
-        byte[] start = "msi".equals(fileType) ? MSI_START : "exe".equals(fileType) ? EXE_START : new byte[0];
-        MessageDigest digest = sha256();
-        boolean recognized = false;
-        for (int part = 0; part < parts(size); part++) {
-            int p = part;
-            Optional<byte[]> data = storage.inOrganization(org, Access.READ_ONLY, s -> s.queryOne(
-                    "SELECT encode(data, 'base64') AS data FROM app.software_package_part WHERE package_id = ?"
-                    + " AND part = ?", id, p).map(r -> Base64.getMimeDecoder().decode(r.getString("data"))));
-            if (data.isEmpty()) {
-                return new Change.Conflict("parts_missing");
-            }
-            if (part == 0) {
-                recognized = data.get().length >= start.length
-                        && Arrays.equals(Arrays.copyOf(data.get(), start.length), start);
-            }
-            digest.update(data.get());
-        }
-        if (!recognized) {
-            storage.inOrganization(org, Access.READ_WRITE, s -> s.update(
-                    "DELETE FROM app.software_package_part WHERE package_id = ?", id));
-            return new Change.Conflict("msi".equals(row.get().getString("file_type")) ? "not_msi" : "not_exe");
-        }
-        String sha = HexFormat.of().formatHex(digest.digest());
         Instant now = clock.instant();
+        // The package stays locked while its parts are read, so storePart cannot change a part after the checksum.
         return storage.inOrganization(org, Access.READ_WRITE, s -> {
-            Optional<Row> locked = s.queryOne("SELECT state, name FROM app.software_package WHERE id = ? FOR UPDATE",
-                    id);
+            Optional<Row> locked = s.queryOne("SELECT * FROM app.software_package WHERE id = ? FOR UPDATE", id);
             if (locked.isEmpty()) {
                 return (Change) new Change.NotFound();
             }
             if (!"uploading".equals(locked.get().getString("state"))) {
                 return new Change.Conflict("state_conflict");
             }
+            long size = locked.get().getLong("size");
+            String fileType = locked.get().getString("file_type");
+            // A plain file (D-269) may hold anything; the agent only writes it, never runs it.
+            byte[] start = "msi".equals(fileType) ? MSI_START : "exe".equals(fileType) ? EXE_START : new byte[0];
+            MessageDigest digest = sha256();
+            boolean recognized = false;
+            for (int part = 0; part < parts(size); part++) {
+                Optional<byte[]> data = s.queryOne(
+                        "SELECT encode(data, 'base64') AS data FROM app.software_package_part WHERE package_id = ?"
+                        + " AND part = ?", id, part).map(r -> Base64.getMimeDecoder().decode(r.getString("data")));
+                if (data.isEmpty()) {
+                    return new Change.Conflict("parts_missing");
+                }
+                if (part == 0) {
+                    recognized = data.get().length >= start.length
+                            && Arrays.equals(Arrays.copyOf(data.get(), start.length), start);
+                }
+                digest.update(data.get());
+            }
+            if (!recognized) {
+                s.update("DELETE FROM app.software_package_part WHERE package_id = ?", id);
+                return new Change.Conflict("msi".equals(fileType) ? "not_msi" : "not_exe");
+            }
+            String sha = HexFormat.of().formatHex(digest.digest());
             s.update("UPDATE app.software_package SET state = 'ready', sha256 = ?, ready_at = ? WHERE id = ?", sha,
                     now, id);
             TreeMap<String, String> details = new TreeMap<>();
@@ -455,9 +445,6 @@ public class SoftwarePackages {
     }
 
     private static OrganizationId organization(ConsolePrincipal p, String permission) {
-        if (p == null || p.organization() == null || !p.permissions().contains(permission)) {
-            throw new IllegalStateException("software packages: not a user with " + permission);
-        }
-        return p.organization();
+        return ConsolePrincipal.organizationWith(p, permission);
     }
 }

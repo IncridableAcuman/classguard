@@ -7,7 +7,6 @@ const part: Part = {
     '{action} sent to {count} computers; not sent to {names}.':
       '{action} {count} ta kompyuterga yuborildi; {names} ga yuborilmadi.',
     'Select all active computers on this page': "Shu sahifadagi barcha faol kompyuterlarni belgilash",
-    'Select {name}': '{name} ni belgilash',
     '{total} computers, {online} online now': '{total} ta kompyuter, hozir {online} tasi onlayn',
     'in the chosen branch or room': 'tanlangan filial yoki xonada',
     'Name, signed-in account or IP address': 'Nomi, kirgan foydalanuvchi yoki IP manzil',
@@ -25,7 +24,6 @@ const part: Part = {
       '{action}: отправлено на {count} компьютеров; не отправлено: {names}.',
     ],
     'Select all active computers on this page': 'Выбрать все активные компьютеры на этой странице',
-    'Select {name}': 'Выбрать {name}',
     '{total} computers, {online} online now': 'Компьютеров: {total}, сейчас в сети: {online}',
     'in the chosen branch or room': 'в выбранном филиале или кабинете',
     'Name, signed-in account or IP address': 'Имя, вошедший пользователь или IP-адрес',

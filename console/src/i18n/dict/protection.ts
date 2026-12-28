@@ -17,7 +17,6 @@ const part: Part = {
     'version {version}': 'versiya {version}',
     'Version {version} published': 'Versiya {version} e\'lon qilingan',
     Time: 'Vaqt',
-    Settings: 'Sozlamalar',
     Published: "E'lon qilingan",
     Created: 'Yaratilgan',
     Assigned: 'Biriktirilgan',
@@ -278,7 +277,6 @@ const part: Part = {
     Place: 'Joylashuv',
     'Rules come from': 'Qoidalar manbai',
     'Rules on the computer': 'Kompyuterdagi qoidalar',
-    'No room': "Xonasiz",
     'No rules': "Qoidalar yo'q",
 
     // Unwanted software
@@ -292,7 +290,6 @@ const part: Part = {
       "Dastur nomining bir qismini qo'shing, masalan \"Roblox\" yoki \"Steam\".",
     'Name contains': 'Nomida bor',
     "Added by": "Kim qo'shgan",
-    'Remove {name}': '{name}ni olib tashlash',
     'Found on computers': 'Kompyuterlarda topilgan',
     'Loading findings': 'Topilmalar yuklanmoqda',
     "No listed program was found on the computers you can see. Lists come from the agent's daily inventory.":
@@ -323,7 +320,6 @@ const part: Part = {
     'version {version}': 'версия {version}',
     'Version {version} published': 'Опубликована версия {version}',
     Time: 'Время',
-    Settings: 'Настройки',
     Published: 'Опубликовано',
     "Created": "Создано",
     Assigned: 'Назначено',
@@ -601,7 +597,6 @@ const part: Part = {
     Place: 'Расположение',
     'Rules come from': 'Источник правил',
     'Rules on the computer': 'Правила на компьютере',
-    'No room': 'Без кабинета',
     'No rules': 'Нет правил',
 
     '"{pattern}" removed from the list.': '«{pattern}» удалено из списка.',
@@ -614,7 +609,6 @@ const part: Part = {
       'Добавьте часть названия программы, например «Roblox» или «Steam».',
     'Name contains': 'Название содержит',
     "Added by": "Кто добавил",
-    'Remove {name}': 'Удалить {name}',
     'Found on computers': 'Найдено на компьютерах',
     'Loading findings': 'Загрузка находок',
     "No listed program was found on the computers you can see. Lists come from the agent's daily inventory.":

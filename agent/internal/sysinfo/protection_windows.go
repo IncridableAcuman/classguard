@@ -10,11 +10,9 @@ import (
 	"strings"
 
 	"golang.org/x/sys/windows/registry"
+
+	"uz.classguard/agent/internal/winsys"
 )
-
-const powershell = "powershell.exe"
-
-var psArgs = []string{"-NoProfile", "-NonInteractive", "-ExecutionPolicy", "Bypass", "-Command"}
 
 // readProtection reads values that are numbers or booleans, never translated texts:
 //   - disk encryption: Win32_EncryptableVolume.ProtectionStatus of the system drive (1 on, 0 off, 2 or none unknown);
@@ -27,7 +25,7 @@ func readProtection(ctx context.Context, r run) Protection {
 	if drive == "" {
 		drive = "C:"
 	}
-	out, err := r(ctx, powershell, append(psArgs, "(Get-CimInstance -Namespace root/cimv2/security/microsoftvolumeencryption"+
+	out, err := r(ctx, winsys.PowerShell(), append(winsys.PowerShellArgs, "(Get-CimInstance -Namespace root/cimv2/security/microsoftvolumeencryption"+
 		" -ClassName Win32_EncryptableVolume -Filter \"DriveLetter='"+drive+"'\" -ErrorAction Stop).ProtectionStatus")...)
 	switch strings.TrimSpace(out) {
 	case "1":
@@ -41,7 +39,7 @@ func readProtection(ctx context.Context, r run) Protection {
 			p.unknown("diskEncryption", "BitLocker reports an unknown protection state")
 		}
 	}
-	out, err = r(ctx, powershell, append(psArgs, "Get-NetFirewallProfile -ErrorAction Stop | ForEach-Object { $_.Enabled }")...)
+	out, err = r(ctx, winsys.PowerShell(), append(winsys.PowerShellArgs, "Get-NetFirewallProfile -ErrorAction Stop | ForEach-Object { $_.Enabled }")...)
 	if p.Firewall = allTrue(out); p.Firewall == "" {
 		if err != nil {
 			p.unknown("firewall", "firewall profiles not readable")
@@ -73,7 +71,7 @@ func screenLock() string {
 // countUpdates searches with the Windows Update Agent (search only: nothing is downloaded or installed, no setting
 // changes; FR-INV-004/2).
 func countUpdates(ctx context.Context, r run) (*int, string) {
-	out, err := r(ctx, powershell, append(psArgs, "$s = (New-Object -ComObject Microsoft.Update.Session).CreateUpdateSearcher();"+
+	out, err := r(ctx, winsys.PowerShell(), append(winsys.PowerShellArgs, "$s = (New-Object -ComObject Microsoft.Update.Session).CreateUpdateSearcher();"+
 		" $s.Online = $true; $s.Search(\"IsInstalled=0 and IsHidden=0 and Type='Software'\").Updates.Count")...)
 	if n, ok := count(out); ok && err == nil {
 		return &n, ""

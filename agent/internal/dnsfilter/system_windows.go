@@ -1,6 +1,7 @@
 package dnsfilter
 
 import (
+	"context"
 	"errors"
 	"fmt"
 	"net"
@@ -12,6 +13,8 @@ import (
 
 	"golang.org/x/sys/windows"
 	"golang.org/x/sys/windows/registry"
+
+	"uz.classguard/agent/internal/winsys"
 )
 
 // Windows sets the DNS servers of every connected network adapter with netsh: the filter first (127.0.0.1, and ::1
@@ -93,7 +96,7 @@ func (w Windows) Take(own []string) ([]string, error) {
 		}
 		errs = append(errs, setStatic(a.index, "ipv4", v4), setStatic(a.index, "ipv6", v6))
 	}
-	exec.Command("ipconfig", "/flushdns").Run()
+	flushDNS()
 	return upstreams(all, own), errors.Join(errs...)
 }
 
@@ -131,7 +134,7 @@ func (w Windows) Restore() error {
 			}
 		}
 	}
-	exec.Command("ipconfig", "/flushdns").Run()
+	flushDNS()
 	if err := errors.Join(errs...); err != nil {
 		return err
 	}
@@ -161,8 +164,17 @@ func setStatic(index uint32, family string, servers []string) error {
 	return nil
 }
 
+// flushDNS empties the system's DNS cache so the new servers apply at once; a failure only delays that.
+func flushDNS() {
+	ctx, cancel := context.WithTimeout(context.Background(), winsys.CommandTime)
+	defer cancel()
+	_ = exec.CommandContext(ctx, winsys.System32("ipconfig.exe"), "/flushdns").Run()
+}
+
 func netsh(args ...string) error {
-	out, err := exec.Command("netsh", args...).CombinedOutput()
+	ctx, cancel := context.WithTimeout(context.Background(), winsys.CommandTime)
+	defer cancel()
+	out, err := exec.CommandContext(ctx, winsys.System32("netsh.exe"), args...).CombinedOutput()
 	if err != nil {
 		return fmt.Errorf("netsh %s: %w: %s", strings.Join(args, " "), err, strings.TrimSpace(string(out)))
 	}

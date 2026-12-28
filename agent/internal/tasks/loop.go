@@ -22,6 +22,7 @@ import (
 	"time"
 
 	"uz.classguard/agent/internal/client"
+	"uz.classguard/agent/internal/fsutil"
 	"uz.classguard/agent/internal/rules"
 )
 
@@ -327,11 +328,7 @@ func (l *Loop) save(j map[string]*entry) error {
 	if err != nil {
 		return err
 	}
-	path := filepath.Join(l.Dir, journal)
-	if err := os.WriteFile(path+".new", data, 0o600); err != nil {
-		return err
-	}
-	return os.Rename(path+".new", path)
+	return fsutil.WriteAtomic(filepath.Join(l.Dir, journal), data, 0o600)
 }
 
 // cut keeps at most n bytes without splitting a character.

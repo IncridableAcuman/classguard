@@ -12,10 +12,8 @@ import org.springframework.http.CacheControl;
 import org.springframework.http.HttpStatus;
 import org.springframework.http.MediaType;
 import org.springframework.http.ResponseEntity;
-import org.springframework.http.converter.HttpMessageNotReadableException;
 import org.springframework.security.core.annotation.AuthenticationPrincipal;
 import org.springframework.stereotype.Component;
-import org.springframework.web.bind.annotation.ExceptionHandler;
 import org.springframework.web.bind.annotation.GetMapping;
 import org.springframework.web.bind.annotation.PutMapping;
 import org.springframework.web.bind.annotation.RequestBody;
@@ -165,11 +163,6 @@ class ServiceSettingsController {
     private static ResponseEntity<ApiError> invalid(String field) {
         return ResponseEntity.unprocessableContent().body(new ApiError("invalid_value", "Invalid value.", field,
                 RequestNumber.current()));
-    }
-
-    @ExceptionHandler(HttpMessageNotReadableException.class)
-    ResponseEntity<ApiError> unreadable() {
-        return ResponseEntity.badRequest().body(ApiError.of("malformed", "Malformed request."));
     }
 
     @Component

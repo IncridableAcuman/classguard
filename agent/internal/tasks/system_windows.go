@@ -11,6 +11,8 @@ import (
 	"strings"
 
 	"golang.org/x/sys/windows"
+
+	"uz.classguard/agent/internal/winsys"
 )
 
 var (
@@ -19,22 +21,9 @@ var (
 	procLogoffSession     = wtsapi32.NewProc("WTSLogoffSession")
 )
 
-// system32 is the path of a program in the system folder, never one from PATH.
-func system32(name string) string {
-	root := os.Getenv("SystemRoot")
-	if root == "" {
-		root = `C:\Windows`
-	}
-	return filepath.Join(root, "System32", name)
-}
-
 // tempDirs are the system's temporary folders cleaned by clean_temp (D-284): the Windows one and each profile's.
 func tempDirs() []string {
-	root := os.Getenv("SystemRoot")
-	if root == "" {
-		root = `C:\Windows`
-	}
-	dirs := []string{filepath.Join(root, "Temp")}
+	dirs := []string{filepath.Join(winsys.Root(), "Temp")}
 	drive := os.Getenv("SystemDrive")
 	if drive == "" {
 		drive = "C:"
@@ -50,7 +39,7 @@ func tempDirs() []string {
 
 // restartSpooler stops and starts the print spooler; net.exe waits for each step (D-284).
 func (s *System) restartSpooler(ctx context.Context) (string, error) {
-	net := system32("net.exe")
+	net := winsys.System32("net.exe")
 	stopped, _ := s.exec(ctx, net, "stop", "Spooler") // not running is fine
 	started, err := s.exec(ctx, net, "start", "Spooler")
 	return strings.TrimSpace(stopped + "\n" + started), err
@@ -59,13 +48,13 @@ func (s *System) restartSpooler(ctx context.Context) (string, error) {
 func catalogCommand(name string) (string, []string, bool) {
 	switch name {
 	case "network_config":
-		return system32("ipconfig.exe"), []string{"/all"}, true
+		return winsys.System32("ipconfig.exe"), []string{"/all"}, true
 	case "route_table":
-		return system32("route.exe"), []string{"print"}, true
+		return winsys.System32("route.exe"), []string{"print"}, true
 	case "running_services":
-		return system32("sc.exe"), []string{"query", "type=", "service", "state=", "active"}, true
+		return winsys.System32("sc.exe"), []string{"query", "type=", "service", "state=", "active"}, true
 	case "flush_dns":
-		return system32("ipconfig.exe"), []string{"/flushdns"}, true
+		return winsys.System32("ipconfig.exe"), []string{"/flushdns"}, true
 	}
 	return "", nil, false
 }
@@ -133,6 +122,6 @@ func (s *System) power(ctx context.Context, restart bool) error {
 		mode = "/r"
 	}
 	// shutdown.exe warns the signed-in person and waits 60 seconds; the result goes to the server meanwhile.
-	_, err := s.exec(ctx, system32("shutdown.exe"), mode, "/t", "60", "/c", Warning, "/d", "p:4:1")
+	_, err := s.exec(ctx, winsys.System32("shutdown.exe"), mode, "/t", "60", "/c", Warning, "/d", "p:4:1")
 	return err
 }

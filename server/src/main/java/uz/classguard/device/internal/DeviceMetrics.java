@@ -481,7 +481,7 @@ public class DeviceMetrics {
         return storage.inOrganization(organization, Access.READ_ONLY, s -> {
             Optional<Row> found = s.queryOne("SELECT d.id, m.room_id FROM app.device d LEFT JOIN app.room_device m"
                     + " ON m.organization_id = d.organization_id AND m.device_id = d.id WHERE d.id = ?", device);
-            if (found.isEmpty() || !reaches(reader, found.get().getUuid("room_id"))) {
+            if (found.isEmpty() || !reader.scope().reachesRoom(found.get().getUuid("room_id"))) {
                 return Optional.<List<DiskHistory>>empty();
             }
             Map<String, List<DiskDay>> byName = new LinkedHashMap<>();
@@ -542,7 +542,7 @@ public class DeviceMetrics {
             Optional<Row> found = s.queryOne("SELECT d.id, d.state, d.last_seen_at, m.room_id FROM app.device d"
                     + " LEFT JOIN app.room_device m ON m.organization_id = d.organization_id AND m.device_id = d.id"
                     + " WHERE d.id = ?", device);
-            if (found.isEmpty() || !reaches(reader, found.get().getUuid("room_id"))) {
+            if (found.isEmpty() || !reader.scope().reachesRoom(found.get().getUuid("room_id"))) {
                 return Optional.<Series>empty();
             }
             Instant now = now(s);
@@ -589,7 +589,7 @@ public class DeviceMetrics {
                     + " LEFT JOIN app.room r ON r.organization_id = m.organization_id AND r.id = m.room_id"
                     + " LEFT JOIN app.branch b ON b.organization_id = r.organization_id AND b.id = r.branch_id"
                     + " WHERE d.state IN ('pending', 'active') ORDER BY lower(d.name), d.id");
-            List<Row> shown = rows.stream().filter(r -> reaches(reader, r.getUuid("room_id"))
+            List<Row> shown = rows.stream().filter(r -> reader.scope().reachesRoom(r.getUuid("room_id"))
                     && (branch == null || branch.equals(r.getUuid("branch_id")))
                     && (room == null || room.equals(r.getUuid("room_id")))).toList();
             Map<UUID, Recent> recent = recent(s, shown.stream().map(r -> r.getUuid("id")).toList(), now);
@@ -774,14 +774,7 @@ public class DeviceMetrics {
                 .orElseThrow(() -> new IllegalStateException("metrics: no database time"));
     }
 
-    private static boolean reaches(ConsolePrincipal reader, UUID room) {
-        return reader.scope().organizationWide() || (room != null && reader.scope().reachesRoom(room));
-    }
-
     private static OrganizationId organization(ConsolePrincipal p) {
-        if (p == null || p.organization() == null || !p.permissions().contains("device.read")) {
-            throw new IllegalStateException("metrics: not a user with device.read");
-        }
-        return p.organization();
+        return ConsolePrincipal.organizationWith(p, "device.read");
     }
 }

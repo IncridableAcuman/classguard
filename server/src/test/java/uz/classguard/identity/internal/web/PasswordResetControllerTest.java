@@ -26,6 +26,7 @@ import uz.classguard.identity.internal.session.Permissions;
 import uz.classguard.organization.api.InvalidInput;
 import uz.classguard.platform.api.ConsoleAuthentication.ConsolePrincipal;
 import uz.classguard.platform.api.OrganizationId;
+import uz.classguard.platform.internal.web.StorageExceptionHandler;
 
 /** Answers of the FR-IAM-009 routes (SRS §6.2) with the service replaced. */
 class PasswordResetControllerTest {
@@ -39,6 +40,7 @@ class PasswordResetControllerTest {
     @BeforeEach
     void setUp() {
         mvc = MockMvcBuilders.standaloneSetup(new PasswordResetController(resets, change))
+                .setControllerAdvice(new StorageExceptionHandler())
                 .setCustomArgumentResolvers(new AuthenticationPrincipalArgumentResolver()).build();
         owner = new ConsolePrincipal(new OrganizationId(UUID.randomUUID()), UUID.randomUUID(), "Owner",
                 UUID.randomUUID(), Permissions.of("owner"), Instant.parse("2026-12-25T10:30:00Z"), null);

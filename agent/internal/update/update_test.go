@@ -468,3 +468,14 @@ func TestWorkerLock(t *testing.T) {
 		t.Errorf("second lock: ok=%v err=%v", ok, err)
 	}
 }
+
+func TestHalfWrittenFilesAreNotBackedUp(t *testing.T) {
+	for name, want := range map[string]bool{
+		"state.json": true, "rules.json": true,
+		"state.json.new": false, "settings.json.tmp": false, "tasks.json": false, planFile: false,
+	} {
+		if got := kept(name); got != want {
+			t.Errorf("kept(%q) = %v, want %v", name, got, want)
+		}
+	}
+}

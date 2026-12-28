@@ -838,10 +838,7 @@ public final class UserAdministration {
 
     /** The owner's organization; only users with {@code user.manage} reach here (route rules). */
     private static OrganizationId organization(ConsolePrincipal owner) {
-        if (owner == null || owner.organization() == null || !owner.permissions().contains("user.manage")) {
-            throw new IllegalStateException("user administration: not an owner of an organization");
-        }
-        return owner.organization();
+        return ConsolePrincipal.organizationWith(owner, "user.manage");
     }
 
     private static UserView view(StorageSession s, ConsolePrincipal reader, String readerRole, Row r) {

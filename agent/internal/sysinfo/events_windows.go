@@ -7,6 +7,8 @@ import (
 	"os/exec"
 	"strings"
 	"time"
+
+	"uz.classguard/agent/internal/winsys"
 )
 
 // windowsEventsScript lists the updates of the last 30 days and groups the errors and critical events of the System
@@ -21,7 +23,7 @@ const windowsEventsScript = `$ErrorActionPreference = 'SilentlyContinue';` +
 
 func readEvents(ctx context.Context, since, _ time.Time) *Events {
 	script := strings.Replace(windowsEventsScript, "SINCE", since.UTC().Format(time.RFC3339), 1)
-	out, err := exec.CommandContext(ctx, powershell, append(psArgs, script)...).Output()
+	out, err := exec.CommandContext(ctx, winsys.PowerShell(), append(winsys.PowerShellArgs, script)...).Output()
 	if err != nil && len(out) == 0 {
 		return nil
 	}

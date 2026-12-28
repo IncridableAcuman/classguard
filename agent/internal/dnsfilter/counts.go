@@ -7,6 +7,8 @@ import (
 	"sort"
 	"sync"
 	"time"
+
+	"uz.classguard/agent/internal/fsutil"
 )
 
 // Count is the number of blocked lookups of one rule set on one day of the computer's clock (D-262). It is the only
@@ -138,12 +140,8 @@ func (c *Counts) Save(now time.Time) error {
 	if err != nil {
 		return err
 	}
-	tmp := c.File + ".tmp"
 	if err := os.MkdirAll(filepath.Dir(c.File), 0o700); err != nil {
 		return err
 	}
-	if err := os.WriteFile(tmp, data, 0o600); err != nil {
-		return err
-	}
-	return os.Rename(tmp, c.File)
+	return fsutil.WriteAtomic(c.File, data, 0o600)
 }

@@ -225,9 +225,6 @@ public final class ApiTokens implements TokenAuthentication {
     }
 
     private static OrganizationId organization(ConsolePrincipal p) {
-        if (p == null || p.organization() == null || !p.permissions().contains("user.manage")) {
-            throw new IllegalStateException("api tokens: not a user with user.manage");
-        }
-        return p.organization();
+        return ConsolePrincipal.organizationWith(p, "user.manage");
     }
 }

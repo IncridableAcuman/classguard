@@ -16,7 +16,7 @@ import { Card } from '../components/ui/card';
 import { Input } from '../components/ui/input';
 import { PageHeader } from '../components/ui/page-header';
 import { dateTime } from '../format';
-import { L, locale, t } from '../i18n';
+import { L, locale, t, tc } from '../i18n';
 
 export const WARNING_TEXT: Record<RoomWarningKind, string> = {
   safety_event: L('Safety event in the last 24 hours'),
@@ -112,7 +112,7 @@ function RoomAlertsSection() {
               <Badge variant={a.level === 'critical' ? 'danger' : 'warning'}>{a.level === 'critical' ? t('Critical') : t('Warning')}</Badge>{' '}
               <strong>{a.roomName}</strong> ({a.branchName}): {t(WARNING_TEXT[a.kind])}
               {' · '}{t('since {time}', { time: dateTime(a.openedAt) })}
-              {a.closedAt && <>{' · '}{t('closed {time}', { time: dateTime(a.closedAt) })}</>}
+              {a.closedAt && <>{' · '}{tc('roomAlert', 'closed {time}', { time: dateTime(a.closedAt) })}</>}
             </li>
           ))}
         </ul>

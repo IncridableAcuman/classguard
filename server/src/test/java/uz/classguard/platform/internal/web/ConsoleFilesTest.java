@@ -27,7 +27,8 @@ class ConsoleFilesTest {
         Files.writeString(build.resolve("assets/index-a1.css"), "body{}");
         Files.writeString(build.resolve("assets/notes.txt"), "x");
         Files.writeString(build.resolve("secret.js"), "outside");
-        return MockMvcBuilders.standaloneSetup(new ConsoleFiles(build.toString())).build();
+        return MockMvcBuilders.standaloneSetup(new ConsoleFiles(build.toString()))
+                .setControllerAdvice(new StorageExceptionHandler()).build();
     }
 
     @Test
@@ -56,7 +57,8 @@ class ConsoleFilesTest {
 
     @Test
     void withoutTheSettingEveryConsoleRouteIs404AndABadSettingStopsTheStart() throws Exception {
-        MockMvc mvc = MockMvcBuilders.standaloneSetup(new ConsoleFiles("")).build();
+        MockMvc mvc = MockMvcBuilders.standaloneSetup(new ConsoleFiles(""))
+                .setControllerAdvice(new StorageExceptionHandler()).build();
         mvc.perform(get("/devices")).andExpect(status().isNotFound());
         mvc.perform(get("/assets/index-a1.js")).andExpect(status().isNotFound());
         assertThat(ConsoleFiles.check(null)).isNull();

@@ -386,18 +386,18 @@ public class DeviceRooms {
         Set<UUID> all = new LinkedHashSet<>(adding);
         all.addAll(removing);
         Map<UUID, String> states = new HashMap<>();
-        for (Row r : s.query("SELECT id, state FROM app.device WHERE id IN (" + placeholders(all.size())
+        for (Row r : s.query("SELECT id, state FROM app.device WHERE id IN (" + DeviceSql.placeholders(all.size())
                 + ") ORDER BY id FOR UPDATE", all.toArray())) {
             states.put(r.getUuid("id"), r.getString("state"));
         }
         Set<UUID> involved = new LinkedHashSet<>();
         involved.add(id);
-        for (Row r : s.query("SELECT room_id FROM app.room_device WHERE device_id IN (" + placeholders(all.size())
+        for (Row r : s.query("SELECT room_id FROM app.room_device WHERE device_id IN (" + DeviceSql.placeholders(all.size())
                 + ")", all.toArray())) {
             involved.add(r.getUuid("room_id"));
         }
         Map<UUID, String> locked = new LinkedHashMap<>();
-        for (Row r : s.query("SELECT id, name FROM app.room WHERE id IN (" + placeholders(involved.size())
+        for (Row r : s.query("SELECT id, name FROM app.room WHERE id IN (" + DeviceSql.placeholders(involved.size())
                 + ") ORDER BY id FOR UPDATE", involved.toArray())) {
             locked.put(r.getUuid("id"), r.getString("name"));
         }
@@ -417,7 +417,7 @@ public class DeviceRooms {
         }
         Map<UUID, UUID> current = new LinkedHashMap<>();
         for (Row r : s.query("SELECT device_id, room_id FROM app.room_device WHERE device_id IN ("
-                + placeholders(all.size()) + ") FOR UPDATE", all.toArray())) {
+                + DeviceSql.placeholders(all.size()) + ") FOR UPDATE", all.toArray())) {
             UUID room = r.getUuid("room_id");
             if (!locked.containsKey(room)) {
                 // Only a change holding these device locks can put a device into another room.
@@ -561,10 +561,6 @@ public class DeviceRooms {
         return new LinkedHashSet<>(values);
     }
 
-    private static String placeholders(int n) {
-        return String.join(", ", Collections.nCopies(n, "?"));
-    }
-
     private void record(StorageSession s, ConsolePrincipal admin, String requestId, String address, String action,
             String type, UUID id, String name, TreeMap<String, String> details) {
         audit.recordInOrganization(s, new AuditRecord(requestId, ActorKind.USER, admin.actor(), admin.actorName(),
@@ -572,10 +568,7 @@ public class DeviceRooms {
     }
 
     private static OrganizationId organization(ConsolePrincipal p, String permission) {
-        if (p == null || p.organization() == null || !p.permissions().contains(permission)) {
-            throw new IllegalStateException("rooms: not a user with " + permission);
-        }
-        return p.organization();
+        return ConsolePrincipal.organizationWith(p, permission);
     }
 
     private Instant now() {

@@ -290,10 +290,7 @@ public class EnrollmentTokens {
     }
 
     private static OrganizationId organization(ConsolePrincipal p) {
-        if (p == null || p.organization() == null || !p.permissions().contains(PERMISSION)) {
-            throw new IllegalStateException("enrollment tokens: not a user with " + PERMISSION);
-        }
-        return p.organization();
+        return ConsolePrincipal.organizationWith(p, PERMISSION);
     }
 
     private Instant now() {

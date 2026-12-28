@@ -530,9 +530,6 @@ public class Webhooks {
     }
 
     private static OrganizationId organization(ConsolePrincipal p) {
-        if (p == null || p.organization() == null || !p.permissions().contains("user.manage")) {
-            throw new IllegalStateException("webhooks: not a user with user.manage");
-        }
-        return p.organization();
+        return ConsolePrincipal.organizationWith(p, "user.manage");
     }
 }

@@ -373,10 +373,7 @@ public class DeviceBuildings {
     }
 
     private static OrganizationId organization(ConsolePrincipal p) {
-        if (p == null || p.organization() == null || !p.permissions().contains("group.manage")) {
-            throw new IllegalStateException("buildings: not a user with group.manage");
-        }
-        return p.organization();
+        return ConsolePrincipal.organizationWith(p, "group.manage");
     }
 
     private Instant now() {

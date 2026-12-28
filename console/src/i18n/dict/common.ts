@@ -35,7 +35,6 @@ const part: Part = {
     '{count} devices': '{count} ta qurilma',
 
     // Navigation (Layout)
-    Language: 'Til',
     Fleet: 'Qurilmalar parki',
     Dashboard: 'Boshqaruv paneli',
     Devices: 'Qurilmalar',
@@ -105,7 +104,6 @@ const part: Part = {
     '{count} new': ['{count} новое', '{count} новых', '{count} новых'],
     '{count} devices': ['{count} устройство', '{count} устройства', '{count} устройств'],
 
-    Language: 'Язык',
     Fleet: 'Парк устройств',
     Dashboard: 'Панель',
     Devices: 'Устройства',

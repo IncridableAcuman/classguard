@@ -1,4 +1,4 @@
-import { useState } from 'react';
+import { useRef, useState } from 'react';
 import { Link } from 'react-router';
 import { api } from '../api/endpoints';
 import { ApiError, describeError } from '../api/client';
@@ -19,6 +19,13 @@ import { L, t, tc } from '../i18n';
 export const WEEKDAYS = ['', L('Monday'), L('Tuesday'), L('Wednesday'), L('Thursday'), L('Friday'), L('Saturday'), L('Sunday')];
 
 /** Adds minutes to HH:MM, at most 23:59. */
+/** A lesson being edited, with a key that stays with its row. */
+type Row = NewLesson & { key: number };
+
+function lesson({ weekday, start, end, ruleSetId }: Row): NewLesson {
+  return { weekday, start, end, ruleSetId };
+}
+
 function later(time: string, minutes: number): string {
   const [h = 0, m = 0] = time.split(':').map(Number);
   const total = Math.min(h * 60 + m + minutes, 23 * 60 + 59);
@@ -125,7 +132,10 @@ function TimetableDialog({ timetable, onClose, onDone }: {
   const toast = useToast();
   const sets = useLoad((signal) => api.siteRules(signal), []);
   const published = (sets.data?.items ?? []).filter((s) => s.currentVersion !== null);
-  const [rows, setRows] = useState<NewLesson[]>(timetable.lessons.map((l) => ({
+  // Each row has a local key, so removing a row keeps focus and half-typed times on the rows they belong to.
+  const nextKey = useRef(0);
+  const keyed = (lesson: NewLesson): Row => ({ ...lesson, key: nextKey.current++ });
+  const [rows, setRows] = useState<Row[]>(() => timetable.lessons.map((l) => keyed({
     weekday: l.weekday, start: l.start, end: l.end, ruleSetId: l.ruleSet.id,
   })));
   const [busy, setBusy] = useState(false);
@@ -138,15 +148,16 @@ function TimetableDialog({ timetable, onClose, onDone }: {
   function add() {
     const last = rows[rows.length - 1];
     const start = last ? later(last.end, 5) : '08:30';
-    setRows([...rows, {
+    setRows([...rows, keyed({
       weekday: last?.weekday ?? 1, start, end: later(start, 45), ruleSetId: last?.ruleSetId ?? published[0]?.id ?? '',
-    }]);
+    })]);
   }
 
   function copyMonday() {
     const monday = rows.filter((r) => r.weekday === 1);
     const others = rows.filter((r) => r.weekday === 6 || r.weekday === 7);
-    setRows([...monday, ...[2, 3, 4, 5].flatMap((d) => monday.map((r) => ({ ...r, weekday: d }))), ...others]);
+    setRows([...monday, ...[2, 3, 4, 5].flatMap((d) => monday.map((r) => keyed({ ...lesson(r), weekday: d }))),
+      ...others]);
   }
 
   async function onSave() {
@@ -158,7 +169,7 @@ function TimetableDialog({ timetable, onClose, onDone }: {
     }
     setBusy(true);
     try {
-      const saved = await api.replaceTimetable(timetable.roomId, rows, timetable.revision);
+      const saved = await api.replaceTimetable(timetable.roomId, rows.map(lesson), timetable.revision);
       toast('success', t('Timetable saved.'));
       onDone(saved);
       onClose();
@@ -192,7 +203,7 @@ function TimetableDialog({ timetable, onClose, onDone }: {
           </TableHeader>
           <TableBody>
             {rows.map((r, i) => (
-              <TableRow key={i}>
+              <TableRow key={r.key}>
                 <TableCell>
                   <NativeSelect aria-label={t('Day of lesson {n}', { n: i + 1 })} value={r.weekday}
                     onChange={(e) => change(i, { weekday: Number(e.target.value) })}>

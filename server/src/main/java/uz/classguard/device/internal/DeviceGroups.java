@@ -237,7 +237,7 @@ public class DeviceGroups {
             Set<UUID> all = new LinkedHashSet<>(adding);
             all.addAll(removing);
             Map<UUID, String> states = new HashMap<>();
-            for (Row r : s.query("SELECT id, state FROM app.device WHERE id IN (" + placeholders(all.size()) + ")"
+            for (Row r : s.query("SELECT id, state FROM app.device WHERE id IN (" + DeviceSql.placeholders(all.size()) + ")"
                     + (previewOnly ? "" : " FOR SHARE"), all.toArray())) {
                 states.put(r.getUuid("id"), r.getString("state"));
             }
@@ -254,7 +254,7 @@ public class DeviceGroups {
             }
             Set<UUID> members = new java.util.HashSet<>();
             for (Row r : s.query("SELECT device_id FROM app.device_group_member WHERE group_id = ? AND device_id IN ("
-                    + placeholders(all.size()) + ")", prepend(id, all))) {
+                    + DeviceSql.placeholders(all.size()) + ")", prepend(id, all))) {
                 members.add(r.getUuid("device_id"));
             }
             List<UUID> toAdd = adding.stream().filter(d -> !members.contains(d)).toList();
@@ -270,7 +270,7 @@ public class DeviceGroups {
             }
             if (!toRemove.isEmpty()) {
                 s.update("DELETE FROM app.device_group_member WHERE group_id = ? AND device_id IN ("
-                        + placeholders(toRemove.size()) + ")", prepend(id, toRemove));
+                        + DeviceSql.placeholders(toRemove.size()) + ")", prepend(id, toRemove));
             }
             s.update("UPDATE app.device_group SET revision = revision + 1 WHERE id = ?", id);
             TreeMap<String, String> details = new TreeMap<>();
@@ -306,10 +306,6 @@ public class DeviceGroups {
         return new LinkedHashSet<>(values);
     }
 
-    private static String placeholders(int n) {
-        return String.join(", ", Collections.nCopies(n, "?"));
-    }
-
     private static Object[] prepend(Object first, java.util.Collection<UUID> rest) {
         List<Object> values = new ArrayList<>();
         values.add(first);
@@ -342,10 +338,7 @@ public class DeviceGroups {
     }
 
     private static OrganizationId organization(ConsolePrincipal p, String permission) {
-        if (p == null || p.organization() == null || !p.permissions().contains(permission)) {
-            throw new IllegalStateException("device groups: not a user with " + permission);
-        }
-        return p.organization();
+        return ConsolePrincipal.organizationWith(p, permission);
     }
 
     private Instant now() {

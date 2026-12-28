@@ -32,6 +32,7 @@ import uz.classguard.device.internal.DeviceLifecycle;
 import uz.classguard.organization.api.InvalidInput;
 import uz.classguard.platform.api.ConsoleAuthentication.ConsolePrincipal;
 import uz.classguard.platform.api.OrganizationId;
+import uz.classguard.platform.internal.web.StorageExceptionHandler;
 
 /** Answers of the device and group routes (SRS §6.3) with the services replaced. */
 class DeviceControllerTest {
@@ -46,6 +47,7 @@ class DeviceControllerTest {
     @BeforeEach
     void setUp() {
         mvc = MockMvcBuilders.standaloneSetup(new DeviceController(directory, lifecycle), new GroupController(groups))
+                .setControllerAdvice(new StorageExceptionHandler())
                 .setCustomArgumentResolvers(new AuthenticationPrincipalArgumentResolver()).build();
         admin = new ConsolePrincipal(new OrganizationId(UUID.randomUUID()), UUID.randomUUID(), "Admin",
                 UUID.randomUUID(), Set.of("device.read", "device.manage", "group.manage"), NOW.plusSeconds(600), NOW);

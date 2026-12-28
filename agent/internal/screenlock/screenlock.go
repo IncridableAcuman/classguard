@@ -16,6 +16,8 @@ import (
 	"sync"
 	"time"
 	"unicode/utf8"
+
+	"uz.classguard/agent/internal/fsutil"
 )
 
 const (
@@ -100,10 +102,7 @@ func (m *Manager) save() error {
 	if err != nil {
 		return err
 	}
-	if err := os.WriteFile(path+".new", data, 0o600); err != nil {
-		return err
-	}
-	return os.Rename(path+".new", path)
+	return fsutil.WriteAtomic(path, data, 0o600)
 }
 
 // Lock covers the screen for the given minutes with the notice (empty: the standard one). The text is the result.

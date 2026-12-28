@@ -8,6 +8,8 @@ import (
 	"os"
 	"path/filepath"
 	"slices"
+
+	"uz.classguard/agent/internal/fsutil"
 )
 
 // System points the computer's DNS at the filter and back (D-261). The computer's list becomes the filter first and
@@ -37,11 +39,7 @@ func saveOriginal(dir string, v any) error {
 	if err := os.MkdirAll(dir, 0o700); err != nil {
 		return err
 	}
-	tmp := filepath.Join(dir, originalFile+".tmp")
-	if err := os.WriteFile(tmp, data, 0o600); err != nil {
-		return err
-	}
-	return os.Rename(tmp, filepath.Join(dir, originalFile))
+	return fsutil.WriteAtomic(filepath.Join(dir, originalFile), data, 0o600)
 }
 
 // loadOriginal gives false when nothing is kept.

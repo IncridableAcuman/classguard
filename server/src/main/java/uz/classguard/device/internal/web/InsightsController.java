@@ -7,10 +7,8 @@ import java.util.UUID;
 import org.springframework.http.CacheControl;
 import org.springframework.http.MediaType;
 import org.springframework.http.ResponseEntity;
-import org.springframework.http.converter.HttpMessageNotReadableException;
 import org.springframework.security.core.annotation.AuthenticationPrincipal;
 import org.springframework.stereotype.Component;
-import org.springframework.web.bind.annotation.ExceptionHandler;
 import org.springframework.web.bind.annotation.GetMapping;
 import org.springframework.web.bind.annotation.PathVariable;
 import org.springframework.web.bind.annotation.PostMapping;
@@ -124,11 +122,6 @@ class InsightsController {
                     "skipped", d.skipped()));
             case DeviceInsights.Fix.Invalid i -> DeviceAnswers.invalid(i.field());
         };
-    }
-
-    @ExceptionHandler(HttpMessageNotReadableException.class)
-    ResponseEntity<ApiError> unreadable() {
-        return DeviceAnswers.malformed();
     }
 
     /** Route rules (D-278): reading with device.read; a fix needs device.manage and a fresh verification. */

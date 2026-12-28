@@ -33,6 +33,7 @@ import uz.classguard.enrollment.internal.EnrollmentInvalid;
 import uz.classguard.enrollment.internal.EnrollmentTokens;
 import uz.classguard.platform.api.ConsoleAuthentication.ConsolePrincipal;
 import uz.classguard.platform.api.OrganizationId;
+import uz.classguard.platform.internal.web.StorageExceptionHandler;
 
 /** Answers of the enrollment-token routes (SRS §6.3, FR-DEV-001) with the service replaced. */
 class EnrollmentTokenControllerTest {
@@ -48,6 +49,7 @@ class EnrollmentTokenControllerTest {
     void setUp() {
         // Same reading rule as the server (application.properties: fail-on-unknown-properties, AT-084).
         mvc = MockMvcBuilders.standaloneSetup(new EnrollmentTokenController(tokens))
+                .setControllerAdvice(new StorageExceptionHandler())
                 .setMessageConverters(new JacksonJsonHttpMessageConverter(JsonMapper.builder()
                         .enable(DeserializationFeature.FAIL_ON_UNKNOWN_PROPERTIES).build()))
                 .setCustomArgumentResolvers(new AuthenticationPrincipalArgumentResolver()).build();

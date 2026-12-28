@@ -289,9 +289,6 @@ public class SecurityIncidents {
     }
 
     private static OrganizationId organization(ConsolePrincipal p) {
-        if (p == null || p.organization() == null || !p.permissions().contains(PERMISSION)) {
-            throw new IllegalStateException("security incidents: not a user with " + PERMISSION);
-        }
-        return p.organization();
+        return ConsolePrincipal.organizationWith(p, PERMISSION);
     }
 }

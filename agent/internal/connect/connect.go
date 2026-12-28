@@ -25,6 +25,7 @@ import (
 	"time"
 
 	"uz.classguard/agent/internal/client"
+	"uz.classguard/agent/internal/fsutil"
 	"uz.classguard/agent/internal/screen"
 )
 
@@ -41,11 +42,7 @@ func SavePending(dir string, p Pending) error {
 	if err != nil {
 		return err
 	}
-	path := filepath.Join(dir, pendingFile)
-	if err := os.WriteFile(path+".new", data, 0o600); err != nil {
-		return err
-	}
-	return os.Rename(path+".new", path)
+	return fsutil.WriteAtomic(filepath.Join(dir, pendingFile), data, 0o600)
 }
 
 // LoadPending reads pending.json; os.ErrNotExist when the installation left nothing.

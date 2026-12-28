@@ -23,7 +23,6 @@ const part: Part = {
     'On Linux:': "Linux'da:",
     'Linux removal command': "Linux uchun o'chirish buyrug'i",
     'A removal code is open until {time} (created by {name}).': "O'chirish kodi {time} gacha amal qiladi (yaratdi: {name}).",
-    'Cancel code': 'Kodni bekor qilish',
     'No removal code is open.': "Amaldagi o'chirish kodi yo'q.",
   },
   ru: {
@@ -47,7 +46,6 @@ const part: Part = {
     'On Linux:': 'В Linux:',
     'Linux removal command': 'Команда удаления для Linux',
     'A removal code is open until {time} (created by {name}).': 'Код удаления действует до {time} (создал: {name}).',
-    'Cancel code': 'Отменить код',
     'No removal code is open.': 'Действующего кода удаления нет.',
   },
 };

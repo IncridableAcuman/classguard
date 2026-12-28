@@ -28,6 +28,7 @@ import uz.classguard.identity.internal.users.UserAdministration.ScopeView;
 import uz.classguard.organization.api.InvalidInput;
 import uz.classguard.platform.api.ConsoleAuthentication.ConsolePrincipal;
 import uz.classguard.platform.api.OrganizationId;
+import uz.classguard.platform.internal.web.StorageExceptionHandler;
 
 /** Answers of {@code GET /api/v1/directory} (map 4.12) with the service replaced; no database. */
 class DirectoryControllerTest {
@@ -39,6 +40,7 @@ class DirectoryControllerTest {
     @BeforeEach
     void setUp() {
         mvc = MockMvcBuilders.standaloneSetup(new DirectoryController(directory))
+                .setControllerAdvice(new StorageExceptionHandler())
                 .setCustomArgumentResolvers(new AuthenticationPrincipalArgumentResolver()).build();
         reader = new ConsolePrincipal(new OrganizationId(UUID.randomUUID()), UUID.randomUUID(), "Reader",
                 UUID.randomUUID(), Permissions.of("read_only"), Instant.parse("2026-12-26T10:30:00Z"), null);

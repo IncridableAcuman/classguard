@@ -217,10 +217,7 @@ public class RoomEnrollmentCodes {
     }
 
     private static OrganizationId organization(ConsolePrincipal p) {
-        if (p == null || p.organization() == null || !p.permissions().contains(PERMISSION)) {
-            throw new IllegalStateException("room enrollment codes: not a user with " + PERMISSION);
-        }
-        return p.organization();
+        return ConsolePrincipal.organizationWith(p, PERMISSION);
     }
 
     private Instant now() {

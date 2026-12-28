@@ -8,9 +8,7 @@ import org.springframework.http.CacheControl;
 import org.springframework.http.HttpStatus;
 import org.springframework.http.MediaType;
 import org.springframework.http.ResponseEntity;
-import org.springframework.http.converter.HttpMessageNotReadableException;
 import org.springframework.stereotype.Component;
-import org.springframework.web.bind.annotation.ExceptionHandler;
 import org.springframework.web.bind.annotation.PostMapping;
 import org.springframework.web.bind.annotation.RequestBody;
 import org.springframework.web.bind.annotation.RestController;
@@ -92,11 +90,6 @@ class AgentCredentialController {
             case DeviceCredentialRenewal.Outcome.Invalid i -> ResponseEntity.unprocessableContent()
                     .body(new ApiError("invalid_value", "Invalid value.", i.field(), RequestNumber.current()));
         };
-    }
-
-    @ExceptionHandler(HttpMessageNotReadableException.class)
-    ResponseEntity<ApiError> unreadable() {
-        return ResponseEntity.badRequest().body(ApiError.of("malformed", "Malformed request."));
     }
 
     /** The two routes, with the same device key checks as the heartbeat. */

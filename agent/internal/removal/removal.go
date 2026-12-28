@@ -21,6 +21,7 @@ import (
 	"strings"
 	"time"
 
+	"uz.classguard/agent/internal/fsutil"
 	"uz.classguard/agent/internal/rules"
 )
 
@@ -118,11 +119,7 @@ func Keep(dir string, s *Signed, keys rules.Keys, deviceID string) error {
 	if current, err := os.ReadFile(path); err == nil && bytes.Equal(current, data) {
 		return nil
 	}
-	tmp := path + ".tmp"
-	if err := os.WriteFile(tmp, data, 0o600); err != nil {
-		return err
-	}
-	return os.Rename(tmp, path)
+	return fsutil.WriteAtomic(path, data, 0o600)
 }
 
 // Check allows the removal when code matches the kept permit of this device and the permit has not expired.

@@ -14,16 +14,15 @@ import (
 	"time"
 
 	"golang.org/x/sys/windows/registry"
+
+	"uz.classguard/agent/internal/winsys"
 )
 
 const (
-	powershell = "powershell.exe"
-	policyKey  = `SOFTWARE\Microsoft\Windows\CurrentVersion\Policies\System`
-	lockValue  = "InactivityTimeoutSecs"
-	absent     = "absent"
+	policyKey = `SOFTWARE\Microsoft\Windows\CurrentVersion\Policies\System`
+	lockValue = "InactivityTimeoutSecs"
+	absent    = "absent"
 )
-
-var psArgs = []string{"-NoProfile", "-NonInteractive", "-ExecutionPolicy", "Bypass", "-Command"}
 
 // remoteServices are the system services through which this computer is reached remotely.
 var remoteServices = []string{"TermService", "WinRM", "sshd", "tvnserver", "uvnc_service", "vncserver",
@@ -58,7 +57,7 @@ func (windows) Desired(setting string, value json.RawMessage) (string, error) {
 func ps(ctx context.Context, command string) (string, error) {
 	ctx, cancel := context.WithTimeout(ctx, 30*time.Second)
 	defer cancel()
-	out, err := exec.CommandContext(ctx, powershell, append(psArgs, command)...).CombinedOutput()
+	out, err := exec.CommandContext(ctx, winsys.PowerShell(), append(winsys.PowerShellArgs, command)...).CombinedOutput()
 	if err != nil {
 		return "", fmt.Errorf("%w: %s", err, strings.TrimSpace(string(out)))
 	}

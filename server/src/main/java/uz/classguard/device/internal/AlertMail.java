@@ -400,9 +400,6 @@ public class AlertMail implements uz.classguard.platform.api.OrganizationMail {
     }
 
     private static OrganizationId organization(ConsolePrincipal p) {
-        if (p == null || p.organization() == null || !p.permissions().contains("policy.manage")) {
-            throw new IllegalStateException("e-mail: not a user with policy.manage");
-        }
-        return p.organization();
+        return ConsolePrincipal.organizationWith(p, "policy.manage");
     }
 }

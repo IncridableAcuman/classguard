@@ -6,6 +6,8 @@ import (
 	"errors"
 	"os"
 	"path/filepath"
+
+	"uz.classguard/agent/internal/fsutil"
 )
 
 const (
@@ -68,9 +70,5 @@ func Load(dir string, keys Keys, device string) (Signed, *Document, error) {
 
 // write replaces a file as a whole (a crash leaves the old or the new content).
 func write(path string, data []byte) error {
-	tmp := path + ".new"
-	if err := os.WriteFile(tmp, data, 0o600); err != nil {
-		return err
-	}
-	return os.Rename(tmp, path)
+	return fsutil.WriteAtomic(path, data, 0o600)
 }

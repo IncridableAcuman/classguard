@@ -618,10 +618,6 @@ public class RoomSensors {
 
     // ---------------------------------------------------------------- helpers
 
-    private static boolean fresh(Instant at, Instant now) {
-        return at != null && !at.isBefore(now.minus(FRESH));
-    }
-
     private static Instant latest(Instant... values) {
         Instant best = null;
         for (Instant v : values) {
@@ -666,9 +662,6 @@ public class RoomSensors {
     }
 
     private static OrganizationId organization(ConsolePrincipal p, String permission) {
-        if (p == null || p.organization() == null || !p.permissions().contains(permission)) {
-            throw new IllegalStateException("room sensors: not a user with " + permission);
-        }
-        return p.organization();
+        return ConsolePrincipal.organizationWith(p, permission);
     }
 }

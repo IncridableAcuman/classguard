@@ -30,7 +30,8 @@ class LandingFilesTest {
         Files.write(site.resolve("assets/founder-1.webp"), new byte[] {1, 2});
         Files.write(site.resolve("assets/founder-1.jpg"), new byte[] {3});
         Files.writeString(root.resolve("secret.js"), "outside");
-        return MockMvcBuilders.standaloneSetup(new LandingFiles(site.toString())).build();
+        return MockMvcBuilders.standaloneSetup(new LandingFiles(site.toString()))
+                .setControllerAdvice(new StorageExceptionHandler()).build();
     }
 
     @Test
@@ -62,7 +63,8 @@ class LandingFilesTest {
 
     @Test
     void withoutTheSettingEveryRouteIs404AndABadSettingStopsTheStart() throws Exception {
-        MockMvc mvc = MockMvcBuilders.standaloneSetup(new LandingFiles("")).build();
+        MockMvc mvc = MockMvcBuilders.standaloneSetup(new LandingFiles(""))
+                .setControllerAdvice(new StorageExceptionHandler()).build();
         mvc.perform(get("/welcome")).andExpect(status().isNotFound());
         mvc.perform(get("/welcome/")).andExpect(status().isNotFound());
         mvc.perform(get("/welcome/main.js")).andExpect(status().isNotFound());

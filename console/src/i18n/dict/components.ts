@@ -23,9 +23,6 @@ const part: Part = {
     'This action needs a recent second-factor check. Enter the current code from your authenticator app.':
       "Bu amal uchun ikkinchi bosqich yaqinda tekshirilgan bo'lishi kerak. Autentifikator ilovasidagi joriy kodni kiriting.",
     'Authenticator code': 'Autentifikator kodi',
-    Cancel: 'Bekor qilish',
-    'Checking…': 'Tekshirilmoqda…',
-    Confirm: 'Tasdiqlash',
 
     // Badges
     'No contact for more than 30 days': "30 kundan ortiq aloqa yo'q",
@@ -37,10 +34,7 @@ const part: Part = {
     'No audit records for this {subject}': "Bu {subject} uchun audit yozuvlari yo'q",
     'Audit trail': 'Audit tarixi',
     'Loading audit records': 'Audit yozuvlari yuklanmoqda',
-    Time: 'Vaqt',
-    Action: 'Amal',
     Actor: 'Bajaruvchi',
-    Result: 'Natija',
     'Audit chain value': 'Audit zanjiri qiymati',
     'Loading the audit chain value': 'Audit zanjiri qiymati yuklanmoqda',
     'Every record is linked to the one before. Copy this value now and then and keep it outside ClassGuard: if an older record is ever changed or removed, the value will no longer match.':
@@ -152,8 +146,6 @@ const part: Part = {
     '{count} new alerts': '{count} ta yangi ogohlantirish',
 
     // Line chart, logo
-    Legend: 'Izoh',
-    'Show as table': "Jadval ko'rinishida",
     Day: 'Kun',
     Console: 'Konsol',
 
@@ -188,9 +180,6 @@ const part: Part = {
     'This action needs a recent second-factor check. Enter the current code from your authenticator app.':
       'Для этого действия нужна недавняя проверка второго фактора. Введите текущий код из приложения-аутентификатора.',
     'Authenticator code': 'Код аутентификатора',
-    Cancel: 'Отмена',
-    'Checking…': 'Проверка…',
-    Confirm: 'Подтвердить',
 
     'No contact for more than 30 days': 'Нет связи более 30 дней',
     Stale: 'Устарело',
@@ -200,10 +189,7 @@ const part: Part = {
     'No audit records for this {subject}': 'Нет записей аудита для объекта «{subject}»',
     'Audit trail': 'История аудита',
     'Loading audit records': 'Загрузка записей аудита',
-    Time: 'Время',
-    Action: 'Действие',
     Actor: 'Исполнитель',
-    Result: 'Результат',
     'Audit chain value': 'Значение цепочки аудита',
     'Loading the audit chain value': 'Загрузка значения цепочки аудита',
     'Every record is linked to the one before. Copy this value now and then and keep it outside ClassGuard: if an older record is ever changed or removed, the value will no longer match.':
@@ -326,8 +312,6 @@ const part: Part = {
     '1 new alert': '1 новое оповещение',
     '{count} new alerts': ['{count} новое оповещение', '{count} новых оповещения', '{count} новых оповещений'],
 
-    Legend: 'Легенда',
-    'Show as table': 'Показать в виде таблицы',
     Day: 'День',
     Console: 'Консоль',
 

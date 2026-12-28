@@ -24,6 +24,7 @@ import org.springframework.test.web.servlet.setup.MockMvcBuilders;
 import uz.classguard.audit.internal.AuditReading;
 import uz.classguard.platform.api.ConsoleAuthentication.ConsolePrincipal;
 import uz.classguard.platform.api.OrganizationId;
+import uz.classguard.platform.internal.web.StorageExceptionHandler;
 
 /** Answers of {@code GET /api/v1/audit-events} (SRS §6.3) with the service replaced. */
 class AuditControllerTest {
@@ -35,6 +36,7 @@ class AuditControllerTest {
     @BeforeEach
     void setUp() {
         mvc = MockMvcBuilders.standaloneSetup(new AuditController(reading, org.mockito.Mockito.mock(uz.classguard.audit.internal.AuditChains.class)))
+                .setControllerAdvice(new StorageExceptionHandler())
                 .setCustomArgumentResolvers(new AuthenticationPrincipalArgumentResolver()).build();
         owner = new ConsolePrincipal(new OrganizationId(UUID.randomUUID()), UUID.randomUUID(), "Owner",
                 UUID.randomUUID(), Set.of("audit.read"), Instant.parse("2026-12-25T10:30:00Z"), null);

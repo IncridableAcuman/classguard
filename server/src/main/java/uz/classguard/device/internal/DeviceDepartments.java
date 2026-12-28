@@ -247,7 +247,7 @@ public class DeviceDepartments {
             all.addAll(removing);
             Map<UUID, String> states = new HashMap<>();
             String source = rooms ? "SELECT id, 'active' AS state FROM app.room" : "SELECT id, state FROM app.user_account";
-            for (Row r : s.query(source + " WHERE id IN (" + placeholders(all.size()) + ") ORDER BY id FOR SHARE",
+            for (Row r : s.query(source + " WHERE id IN (" + DeviceSql.placeholders(all.size()) + ") ORDER BY id FOR SHARE",
                     all.toArray())) {
                 states.put(r.getUuid("id"), r.getString("state"));
             }
@@ -265,7 +265,7 @@ public class DeviceDepartments {
             }
             Map<UUID, UUID> current = new HashMap<>();
             for (Row r : s.query("SELECT " + column + " AS member, department_id FROM " + table + " WHERE " + column
-                    + " IN (" + placeholders(all.size()) + ") FOR UPDATE", all.toArray())) {
+                    + " IN (" + DeviceSql.placeholders(all.size()) + ") FOR UPDATE", all.toArray())) {
                 current.put(r.getUuid("member"), r.getUuid("department_id"));
             }
             int added = 0;
@@ -364,10 +364,6 @@ public class DeviceDepartments {
         return new LinkedHashSet<>(copy);
     }
 
-    private static String placeholders(int n) {
-        return String.join(", ", Collections.nCopies(n, "?"));
-    }
-
     private void record(StorageSession s, ConsolePrincipal admin, String requestId, String address, String action,
             UUID id, String name, TreeMap<String, String> details) {
         audit.recordInOrganization(s, new AuditRecord(requestId, ActorKind.USER, admin.actor(), admin.actorName(),
@@ -375,10 +371,7 @@ public class DeviceDepartments {
     }
 
     private static OrganizationId organization(ConsolePrincipal p, String permission) {
-        if (p == null || p.organization() == null || !p.permissions().contains(permission)) {
-            throw new IllegalStateException("departments: not a user with " + permission);
-        }
-        return p.organization();
+        return ConsolePrincipal.organizationWith(p, permission);
     }
 
     private Instant now() {

@@ -39,6 +39,7 @@ import uz.classguard.organization.api.OrganizationCreation;
 import uz.classguard.organization.internal.OrganizationAdministration;
 import uz.classguard.platform.api.ConsoleAuthentication.ConsolePrincipal;
 import uz.classguard.platform.api.OrganizationId;
+import uz.classguard.platform.internal.web.StorageExceptionHandler;
 
 /**
  * The answers of the organization routes (SRS §6.2, FR-ORG-001) for the signed-in Platform Operator; the access rules
@@ -55,6 +56,7 @@ class OrganizationControllerTest {
     @BeforeEach
     void setUp() {
         mvc = MockMvcBuilders.standaloneSetup(new OrganizationController(creation, administration, firstOwners))
+                .setControllerAdvice(new StorageExceptionHandler())
                 .setCustomArgumentResolvers(new AuthenticationPrincipalArgumentResolver()).build();
         ConsolePrincipal principal = new ConsolePrincipal(null, operator, "First Operator", UUID.randomUUID(),
                 java.util.Set.of("org.manage", "service.view", "release.manage"),

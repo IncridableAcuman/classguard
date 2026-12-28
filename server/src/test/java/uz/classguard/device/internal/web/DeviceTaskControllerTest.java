@@ -28,6 +28,7 @@ import org.springframework.test.web.servlet.setup.MockMvcBuilders;
 import uz.classguard.device.internal.DeviceTasks;
 import uz.classguard.platform.api.ConsoleAuthentication.ConsolePrincipal;
 import uz.classguard.platform.api.OrganizationId;
+import uz.classguard.platform.internal.web.StorageExceptionHandler;
 
 /** Answers of the device task routes (map section 11) with the service replaced; no database. */
 class DeviceTaskControllerTest {
@@ -39,6 +40,7 @@ class DeviceTaskControllerTest {
     @BeforeEach
     void setUp() {
         mvc = MockMvcBuilders.standaloneSetup(new DeviceTaskController(tasks))
+                .setControllerAdvice(new StorageExceptionHandler())
                 .setCustomArgumentResolvers(new AuthenticationPrincipalArgumentResolver()).build();
         admin = new ConsolePrincipal(new OrganizationId(UUID.randomUUID()), UUID.randomUUID(), "IT", UUID.randomUUID(),
                 Set.of("device.read", "device.manage"), Instant.parse("2026-12-26T10:30:00Z"), null);
@@ -112,7 +114,7 @@ class DeviceTaskControllerTest {
                 .content("{\"kind\":\"command\",\"command\":\"disk_space\"}"))
                 .andExpect(status().isUnprocessableContent()).andExpect(jsonPath("$.field").value("command"));
         mvc.perform(post("/api/v1/devices/" + UUID.randomUUID() + "/tasks").contentType(MediaType.APPLICATION_JSON)
-                .content("[")).andExpect(status().isBadRequest());
+                .content("[")).andExpect(status().isBadRequest()).andExpect(jsonPath("$.code").value("malformed"));
         verifyNoInteractions(tasks);
     }
 

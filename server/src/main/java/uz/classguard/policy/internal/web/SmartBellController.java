@@ -9,7 +9,6 @@ import org.springframework.http.CacheControl;
 import org.springframework.http.HttpStatus;
 import org.springframework.http.MediaType;
 import org.springframework.http.ResponseEntity;
-import org.springframework.http.converter.HttpMessageNotReadableException;
 import org.springframework.security.core.annotation.AuthenticationPrincipal;
 import org.springframework.stereotype.Component;
 import org.springframework.web.bind.annotation.ExceptionHandler;
@@ -116,11 +115,6 @@ class SmartBellController {
     @ExceptionHandler(PolicyInvalid.class)
     ResponseEntity<ApiError> invalidInput(PolicyInvalid e) {
         return invalid(e.field());
-    }
-
-    @ExceptionHandler(HttpMessageNotReadableException.class)
-    ResponseEntity<ApiError> unreadable() {
-        return ResponseEntity.badRequest().body(ApiError.of("malformed", "Malformed request."));
     }
 
     /** Route rules of this controller. */

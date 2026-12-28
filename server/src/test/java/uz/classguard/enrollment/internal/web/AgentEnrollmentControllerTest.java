@@ -26,6 +26,7 @@ import tools.jackson.databind.DeserializationFeature;
 import tools.jackson.databind.json.JsonMapper;
 import uz.classguard.enrollment.internal.EnrollmentRedemption;
 import uz.classguard.platform.api.DeviceKeys;
+import uz.classguard.platform.internal.web.StorageExceptionHandler;
 
 /** Answers of {@code POST /agent/v1/enroll} (SRS §6.3, FR-DEV-002) with the redemption replaced. */
 class AgentEnrollmentControllerTest {
@@ -42,6 +43,7 @@ class AgentEnrollmentControllerTest {
     @BeforeEach
     void setUp() {
         mvc = MockMvcBuilders.standaloneSetup(new AgentEnrollmentController(redemption))
+                .setControllerAdvice(new StorageExceptionHandler())
                 .setMessageConverters(new JacksonJsonHttpMessageConverter(JsonMapper.builder()
                         .enable(DeserializationFeature.FAIL_ON_UNKNOWN_PROPERTIES).build())).build();
     }

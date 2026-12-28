@@ -270,10 +270,7 @@ public final class CustomRoles {
     }
 
     private static OrganizationId organization(ConsolePrincipal actor) {
-        if (actor == null || actor.organization() == null || !actor.permissions().contains("user.manage")) {
-            throw new IllegalStateException("custom roles: not a user with user.manage");
-        }
-        return actor.organization();
+        return ConsolePrincipal.organizationWith(actor, "user.manage");
     }
 
     private Instant now() {

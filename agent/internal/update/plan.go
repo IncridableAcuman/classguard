@@ -9,6 +9,8 @@ import (
 	"runtime"
 	"strings"
 	"time"
+
+	"uz.classguard/agent/internal/fsutil"
 )
 
 const (
@@ -126,7 +128,8 @@ func kept(name string) bool {
 		"agent.log", "agent.log.1":
 		return false
 	}
-	return !strings.HasSuffix(name, ".tmp")
+	// Half-written files of an atomic write (fsutil.WriteAtomic writes ".new"; ".tmp" is the older suffix).
+	return !strings.HasSuffix(name, ".tmp") && !strings.HasSuffix(name, ".new")
 }
 
 // backup copies the state files before a trial.
@@ -197,23 +200,7 @@ func copyFile(from, to string) error {
 }
 
 func writeAtomic(path string, data []byte) error {
-	tmp := path + ".tmp"
-	f, err := os.OpenFile(tmp, os.O_CREATE|os.O_TRUNC|os.O_WRONLY, 0o600)
-	if err != nil {
-		return err
-	}
-	if _, err := f.Write(data); err != nil {
-		f.Close()
-		return err
-	}
-	if err := f.Sync(); err != nil {
-		f.Close()
-		return err
-	}
-	if err := f.Close(); err != nil {
-		return err
-	}
-	return os.Rename(tmp, path)
+	return fsutil.WriteAtomic(path, data, 0o600)
 }
 
 // cleanup removes version directories other than the current and the previous one (ADR-016: two kept versions).

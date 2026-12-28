@@ -20,6 +20,8 @@ import (
 	"os"
 	"path/filepath"
 	"time"
+
+	"uz.classguard/agent/internal/fsutil"
 )
 
 // Protector seals the private key before it is written and opens it after it is read.
@@ -180,9 +182,5 @@ func (k *Key) Sign(message []byte) ([]byte, error) {
 }
 
 func writePrivate(path string, data []byte) error {
-	tmp := path + ".new"
-	if err := os.WriteFile(tmp, data, 0o600); err != nil {
-		return err
-	}
-	return os.Rename(tmp, path)
+	return fsutil.WriteAtomic(path, data, 0o600)
 }

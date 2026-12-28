@@ -32,6 +32,7 @@ import org.springframework.test.web.servlet.setup.MockMvcBuilders;
 import uz.classguard.organization.api.InvalidInput;
 import uz.classguard.organization.internal.InquiryService;
 import uz.classguard.platform.api.ConsoleAuthentication.ConsolePrincipal;
+import uz.classguard.platform.internal.web.StorageExceptionHandler;
 
 /** Answers of the inquiry routes without a database; the access rules are covered by {@code RouteRulesTest}. */
 class InquiryControllerTest {
@@ -46,6 +47,7 @@ class InquiryControllerTest {
     @BeforeEach
     void setUp() {
         mvc = MockMvcBuilders.standaloneSetup(new InquiryController(service, Clock.fixed(NOW, ZoneOffset.UTC)))
+                .setControllerAdvice(new StorageExceptionHandler())
                 .setCustomArgumentResolvers(new AuthenticationPrincipalArgumentResolver()).build();
     }
 

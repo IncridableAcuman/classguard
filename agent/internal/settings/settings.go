@@ -21,6 +21,7 @@ import (
 	"time"
 
 	"uz.classguard/agent/internal/client"
+	"uz.classguard/agent/internal/fsutil"
 	"uz.classguard/agent/internal/rules"
 )
 
@@ -141,10 +142,7 @@ func (l *Loop) init() {
 func (l *Loop) save() {
 	data, err := json.Marshal(l.state)
 	if err == nil {
-		path := filepath.Join(l.Dir, stateFile)
-		if err = os.WriteFile(path+".tmp", data, 0o600); err == nil {
-			err = os.Rename(path+".tmp", path)
-		}
+		err = fsutil.WriteAtomic(filepath.Join(l.Dir, stateFile), data, 0o600)
 	}
 	if err != nil {
 		l.Log.Warn("setting state not kept on disk", "error", err)

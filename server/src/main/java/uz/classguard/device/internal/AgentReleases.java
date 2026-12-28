@@ -336,35 +336,13 @@ public class AgentReleases {
         });
     }
 
-    /** Checks the stored file against the signed size and checksum; then the release can be rolled out. */
+    /**
+     * Checks the stored file against the signed size and checksum; then the release can be rolled out. The release
+     * stays locked while its parts are read, so {@link #storePart} cannot change a part between the check and the
+     * state change.
+     */
     public Change complete(UUID id, OperatorActor actor) {
         storageState.refuseOrdinaryChange();
-        Optional<Row> row = storage.inPlatform(Access.READ_ONLY, s -> s.queryOne(
-                "SELECT * FROM app.agent_release WHERE id = ?", id));
-        if (row.isEmpty()) {
-            return new Change.NotFound();
-        }
-        if (!"uploading".equals(row.get().getString("state"))) {
-            return new Change.Conflict("state_conflict", null);
-        }
-        long size = row.get().getLong("size");
-        int expected = parts(size);
-        MessageDigest digest = sha256();
-        long total = 0;
-        for (int part = 0; part < expected; part++) {
-            int p = part;
-            Optional<byte[]> data = storage.inPlatform(Access.READ_ONLY, s -> s.queryOne(
-                    "SELECT encode(data, 'base64') AS data FROM app.agent_release_part WHERE release_id = ?"
-                    + " AND part = ?", id, p)
-                    .map(r -> bytes(r, "data")));
-            if (data.isEmpty()) {
-                return new Change.Conflict("parts_missing", (long) (expected - part));
-            }
-            digest.update(data.get());
-            total += data.get().length;
-        }
-        boolean matches = total == size
-                && HexFormat.of().formatHex(digest.digest()).equals(row.get().getString("sha256"));
         Instant now = clock.instant();
         return storage.inPlatform(Access.READ_WRITE, s -> {
             Optional<Row> locked = s.queryOne("SELECT * FROM app.agent_release WHERE id = ? FOR UPDATE", id);
@@ -374,6 +352,23 @@ public class AgentReleases {
             if (!"uploading".equals(locked.get().getString("state"))) {
                 return new Change.Conflict("state_conflict", null);
             }
+            long size = locked.get().getLong("size");
+            int expected = parts(size);
+            MessageDigest digest = sha256();
+            long total = 0;
+            for (int part = 0; part < expected; part++) {
+                Optional<byte[]> data = s.queryOne(
+                        "SELECT encode(data, 'base64') AS data FROM app.agent_release_part WHERE release_id = ?"
+                        + " AND part = ?", id, part)
+                        .map(r -> bytes(r, "data"));
+                if (data.isEmpty()) {
+                    return new Change.Conflict("parts_missing", (long) (expected - part));
+                }
+                digest.update(data.get());
+                total += data.get().length;
+            }
+            boolean matches = total == size
+                    && HexFormat.of().formatHex(digest.digest()).equals(locked.get().getString("sha256"));
             if (!matches) {
                 s.update("DELETE FROM app.agent_release_part WHERE release_id = ?", id);
                 return new Change.Conflict("package_mismatch", null);

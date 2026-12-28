@@ -1,6 +1,9 @@
 import { afterEach, describe, expect, it } from 'vitest';
 import { dictionaries } from './dictionaries';
 import { detectLanguage, L, setLanguageForTest, t, tc } from './index';
+import type { Part } from './types';
+
+const PARTS = import.meta.glob<{ default: Part }>('./dict/*.ts', { eager: true });
 
 // The console's own source files (tests, test helpers and this folder left out), read as text.
 const SOURCES = import.meta.glob<string>(
@@ -40,6 +43,24 @@ describe('translations (map 20.16)', () => {
       }
     }
     expect(missing).toEqual([]);
+  });
+
+  it('each text is translated in one dictionary file only', () => {
+    // The files are merged in name order and the last one wins, so a second entry silently replaces the first
+    // everywhere; the review sheet would also show a text users never see. A word that means different things in
+    // different places gets a context key: tc('roomAlert', 'closed {time}') → 'roomAlert|closed {time}'.
+    const twice: string[] = [];
+    for (const language of ['uz', 'ru'] as const) {
+      const first = new Map<string, string>();
+      for (const [file, part] of Object.entries(PARTS)) {
+        for (const english of Object.keys(part.default[language])) {
+          const earlier = first.get(english);
+          if (earlier) twice.push(`${language} ${JSON.stringify(english)}: ${earlier} and ${file}`);
+          else first.set(english, file);
+        }
+      }
+    }
+    expect(twice).toEqual([]);
   });
 
   it('a translation keeps the placeholders of its English text', () => {

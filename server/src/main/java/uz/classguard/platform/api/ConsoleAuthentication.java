@@ -62,6 +62,18 @@ public interface ConsoleAuthentication {
             permissions = Set.copyOf(permissions);
         }
 
+        /**
+         * The organization of a signed-in user who holds the permission. The routes check the permission before a
+         * service runs, so anything else here is a programming error: {@code IllegalStateException}, never a refusal
+         * a client could see.
+         */
+        public static OrganizationId organizationWith(ConsolePrincipal p, String permission) {
+            if (p == null || p.organization() == null || !p.permissions().contains(permission)) {
+                throw new IllegalStateException("not a user with " + permission);
+            }
+            return p.organization();
+        }
+
         /** A principal with an own password. */
         public ConsolePrincipal(OrganizationId organization, UUID actor, String actorName, UUID session,
                 Set<String> permissions, Instant endsAt, Instant verifiedAt, AccessScope scope) {

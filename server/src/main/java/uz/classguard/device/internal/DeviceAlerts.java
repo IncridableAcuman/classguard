@@ -379,8 +379,12 @@ public class DeviceAlerts implements AutoCloseable {
 
     private static Map<UUID, String> names(StorageSession s, List<UUID> devices) {
         Map<UUID, String> names = new HashMap<>();
-        for (UUID d : devices) {
-            s.queryOne("SELECT name FROM app.device WHERE id = ?", d).ifPresent(r -> names.put(d, r.getString("name")));
+        for (int from = 0; from < devices.size(); from += DeviceSql.IN_LIST) {
+            List<UUID> part = devices.subList(from, Math.min(devices.size(), from + DeviceSql.IN_LIST));
+            for (Row r : s.query("SELECT id, name FROM app.device WHERE id IN (" + DeviceSql.placeholders(part.size())
+                    + ")", part.toArray())) {
+                names.put(r.getUuid("id"), r.getString("name"));
+            }
         }
         return names;
     }
@@ -609,9 +613,6 @@ public class DeviceAlerts implements AutoCloseable {
     }
 
     private static OrganizationId organization(ConsolePrincipal p, String permission) {
-        if (p == null || p.organization() == null || !p.permissions().contains(permission)) {
-            throw new IllegalStateException("alerts: not a user with " + permission);
-        }
-        return p.organization();
+        return ConsolePrincipal.organizationWith(p, permission);
     }
 }

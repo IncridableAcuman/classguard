@@ -220,21 +220,14 @@ public class DeviceInsights {
     // ---------------------------------------------------------------- reading
 
     private static OrganizationId organization(ConsolePrincipal p) {
-        if (p == null || p.organization() == null || !p.permissions().contains("device.read")) {
-            throw new IllegalStateException("insights: not a user with device.read");
-        }
-        return p.organization();
-    }
-
-    private static boolean reaches(ConsolePrincipal reader, UUID room) {
-        return reader.scope().organizationWide() || (room != null && reader.scope().reachesRoom(room));
+        return ConsolePrincipal.organizationWith(p, "device.read");
     }
 
     private Map<UUID, String> rooms(ConsolePrincipal reader) {
         return storage.inOrganization(organization(reader), Access.READ_ONLY, s -> {
             Map<UUID, String> out = new LinkedHashMap<>();
             for (Row r : s.query("SELECT id, name FROM app.room ORDER BY lower(name), id")) {
-                if (reaches(reader, r.getUuid("id"))) {
+                if (reader.scope().reachesRoom(r.getUuid("id"))) {
                     out.put(r.getUuid("id"), r.getString("name"));
                 }
             }
@@ -254,7 +247,7 @@ public class DeviceInsights {
                     + " LEFT JOIN app.room_device m ON m.organization_id = d.organization_id AND m.device_id = d.id"
                     + " LEFT JOIN app.room r ON r.organization_id = m.organization_id AND r.id = m.room_id"
                     + " WHERE d.state = 'active' AND NOT d.suspected_copy ORDER BY lower(d.name), d.id");
-            List<Row> shown = rows.stream().filter(r -> reaches(reader, r.getUuid("room_id"))
+            List<Row> shown = rows.stream().filter(r -> reader.scope().reachesRoom(r.getUuid("room_id"))
                     && (room == null || room.equals(r.getUuid("room_id")))
                     && (device == null || device.equals(r.getUuid("id")))).toList();
             if (shown.isEmpty()) {

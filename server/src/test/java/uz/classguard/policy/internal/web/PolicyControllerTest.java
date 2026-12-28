@@ -35,6 +35,7 @@ import uz.classguard.platform.api.OrganizationId;
 import uz.classguard.policy.internal.Policies;
 import uz.classguard.policy.internal.PolicyInvalid;
 import uz.classguard.policy.internal.Settings;
+import uz.classguard.platform.internal.web.StorageExceptionHandler;
 
 /** Answers of the policy routes (SRS §6.3) with the service replaced. */
 class PolicyControllerTest {
@@ -50,6 +51,7 @@ class PolicyControllerTest {
     @BeforeEach
     void setUp() {
         mvc = MockMvcBuilders.standaloneSetup(new PolicyController(policies, p -> verified.get()))
+                .setControllerAdvice(new StorageExceptionHandler())
                 .setCustomArgumentResolvers(new AuthenticationPrincipalArgumentResolver()).build();
         admin = new ConsolePrincipal(new OrganizationId(UUID.randomUUID()), UUID.randomUUID(), "Admin",
                 UUID.randomUUID(), Set.of("policy.read", "policy.manage"), NOW.plusSeconds(600), NOW);

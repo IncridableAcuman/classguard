@@ -178,41 +178,8 @@ public class AgentInstallers {
      */
     public Change complete(UUID id, OperatorActor actor) {
         storageState.refuseOrdinaryChange();
-        Optional<Row> row = storage.inPlatform(Access.READ_ONLY, s -> s.queryOne(
-                "SELECT * FROM app.agent_installer WHERE id = ?", id));
-        if (row.isEmpty()) {
-            return new Change.NotFound();
-        }
-        if (!"uploading".equals(row.get().getString("state"))) {
-            return new Change.Conflict("state_conflict");
-        }
-        long size = row.get().getLong("size");
-        int expected = parts(size);
-        MessageDigest digest = sha256();
-        String system = row.get().getString("system");
-        byte[] start = "linux".equals(system) ? DEB_START : MSI_START;
-        boolean recognized = false;
-        for (int part = 0; part < expected; part++) {
-            int p = part;
-            Optional<byte[]> data = storage.inPlatform(Access.READ_ONLY, s -> s.queryOne(
-                    "SELECT encode(data, 'base64') AS data FROM app.agent_installer_part WHERE installer_id = ?"
-                    + " AND part = ?", id, p).map(r -> bytes(r, "data")));
-            if (data.isEmpty()) {
-                return new Change.Conflict("parts_missing");
-            }
-            if (part == 0) {
-                recognized = data.get().length >= start.length
-                        && Arrays.equals(Arrays.copyOf(data.get(), start.length), start);
-            }
-            digest.update(data.get());
-        }
-        if (!recognized) {
-            storage.inPlatform(Access.READ_WRITE, s -> s.update(
-                    "DELETE FROM app.agent_installer_part WHERE installer_id = ?", id));
-            return new Change.Conflict("linux".equals(system) ? "not_deb" : "not_msi");
-        }
-        String sha = HexFormat.of().formatHex(digest.digest());
         Instant now = clock.instant();
+        // The installer stays locked while its parts are read, so storePart cannot change a part after the checksum.
         return storage.inPlatform(Access.READ_WRITE, s -> {
             Optional<Row> locked = s.queryOne("SELECT * FROM app.agent_installer WHERE id = ? FOR UPDATE", id);
             if (locked.isEmpty()) {
@@ -221,6 +188,30 @@ public class AgentInstallers {
             if (!"uploading".equals(locked.get().getString("state"))) {
                 return new Change.Conflict("state_conflict");
             }
+            long size = locked.get().getLong("size");
+            int expected = parts(size);
+            MessageDigest digest = sha256();
+            String system = locked.get().getString("system");
+            byte[] start = "linux".equals(system) ? DEB_START : MSI_START;
+            boolean recognized = false;
+            for (int part = 0; part < expected; part++) {
+                Optional<byte[]> data = s.queryOne(
+                        "SELECT encode(data, 'base64') AS data FROM app.agent_installer_part WHERE installer_id = ?"
+                        + " AND part = ?", id, part).map(r -> bytes(r, "data"));
+                if (data.isEmpty()) {
+                    return new Change.Conflict("parts_missing");
+                }
+                if (part == 0) {
+                    recognized = data.get().length >= start.length
+                            && Arrays.equals(Arrays.copyOf(data.get(), start.length), start);
+                }
+                digest.update(data.get());
+            }
+            if (!recognized) {
+                s.update("DELETE FROM app.agent_installer_part WHERE installer_id = ?", id);
+                return new Change.Conflict("linux".equals(system) ? "not_deb" : "not_msi");
+            }
+            String sha = HexFormat.of().formatHex(digest.digest());
             s.update("DELETE FROM app.agent_installer WHERE state = 'ready' AND system = ?", system);
             s.update("UPDATE app.agent_installer SET state = 'ready', sha256 = ?, ready_at = ? WHERE id = ?", sha, now,
                     id);

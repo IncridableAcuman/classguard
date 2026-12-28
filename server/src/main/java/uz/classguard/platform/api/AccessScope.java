@@ -30,13 +30,13 @@ public record AccessScope(boolean organizationWide, Set<UUID> branches, Set<UUID
         return new AccessScope(false, branches, rooms);
     }
 
-    /** Whether the room is reached. */
+    /** Whether the room is reached; "no room" ({@code null}, e.g. a computer in no room) only organization-wide. */
     public boolean reachesRoom(UUID room) {
-        return organizationWide || rooms.contains(room);
+        return organizationWide || (room != null && rooms.contains(room));
     }
 
-    /** Whether the whole branch is reached (named, or organization-wide). */
+    /** Whether the whole branch is reached (named, or organization-wide); {@code null} only organization-wide. */
     public boolean reachesBranch(UUID branch) {
-        return organizationWide || branches.contains(branch);
+        return organizationWide || (branch != null && branches.contains(branch));
     }
 }

@@ -4,15 +4,16 @@ import org.springframework.http.HttpHeaders;
 import org.springframework.http.HttpStatus;
 import org.springframework.http.ProblemDetail;
 import org.springframework.http.ResponseEntity;
+import org.springframework.http.converter.HttpMessageNotReadableException;
 import org.springframework.web.bind.annotation.ExceptionHandler;
 import org.springframework.web.bind.annotation.RestControllerAdvice;
 import uz.classguard.platform.api.ApiError;
 import uz.classguard.platform.api.StorageException;
 
 /**
- * Answers of a request whose storage call failed, and of every other unexpected failure (SRS §6.1: 500
- * {@code unexpected} with the request number). The client gets the status and a fixed title only:
- * never SQL, SQLSTATE, a value, an account or a server detail.
+ * Answers of a request whose storage call failed, of a body that cannot be read, and of every other unexpected
+ * failure (SRS §6.1: 500 {@code unexpected} with the request number). The client gets the status and a fixed title
+ * only: never SQL, SQLSTATE, a value, an account or a server detail.
  */
 @RestControllerAdvice
 public class StorageExceptionHandler {
@@ -34,6 +35,12 @@ public class StorageExceptionHandler {
             answer.header(HttpHeaders.RETRY_AFTER, "5");
         }
         return answer.body(body);
+    }
+
+    /** A body that is not JSON or does not fit the route's request type: 400 {@code malformed}, for every route. */
+    @ExceptionHandler(HttpMessageNotReadableException.class)
+    ResponseEntity<ApiError> unreadable() {
+        return ResponseEntity.badRequest().body(ApiError.of("malformed", "Malformed request."));
     }
 
     /**

@@ -188,18 +188,17 @@ public final class RoomAlerts {
             names.put(r.getUuid("id"), r.getString("name"));
         }
         String language = ServerText.language(s, organization);
+        Map<UUID, Set<UUID>> scopes = new HashMap<>();
+        for (Row r : s.query("SELECT user_id, room_id FROM app.user_room_scope")) {
+            scopes.computeIfAbsent(r.getUuid("user_id"), k -> new LinkedHashSet<>()).add(r.getUuid("room_id"));
+        }
         for (Row u : s.query("SELECT u.id, u.email, u.scope FROM app.user_account u JOIN app.user_alert_preference p"
                 + " ON p.organization_id = u.organization_id AND p.user_id = u.id LEFT JOIN app.custom_role c"
                 + " ON c.organization_id = u.organization_id AND c.id = u.custom_role_id WHERE u.state = 'active'"
                 + " AND p.email AND (u.role <> 'custom' OR c.permissions && ARRAY['device.read', 'device.enroll',"
                 + " 'device.manage', 'group.manage']) ORDER BY u.id")) {
-            Set<UUID> reach = null;
-            if ("limited".equals(u.getString("scope"))) {
-                reach = new LinkedHashSet<>();
-                for (Row r : s.query("SELECT room_id FROM app.user_room_scope WHERE user_id = ?", u.getUuid("id"))) {
-                    reach.add(r.getUuid("room_id"));
-                }
-            }
+            Set<UUID> reach = "limited".equals(u.getString("scope"))
+                    ? scopes.getOrDefault(u.getUuid("id"), Set.of()) : null;
             List<String> lines = new ArrayList<>();
             for (Opened o : opened) {
                 if (reach == null || reach.contains(o.room())) {
