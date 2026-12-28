@@ -23,6 +23,7 @@ public final class InsightRules {
             "restart", new String[] {"restart", null},
             "flush_dns", new String[] {"command", "flush_dns"},
             "disk_space", new String[] {"command", "disk_space"},
+            "clean_temp", new String[] {"command", "clean_temp"},
             "diagnose", new String[] {"diagnose", null},
             "inventory", new String[] {"inventory", null});
 
@@ -198,7 +199,7 @@ public final class InsightRules {
             if (freePct < 10) {
                 boolean critical = freePct < 5;
                 out.add(finding("disk_low", critical ? "critical" : "warning", critical ? 25 : 15,
-                        values("freePercent", freePct, "freeGb", round(free / GIB)), List.of("disk_space"),
+                        values("freePercent", freePct, "freeGb", round(free / GIB)), List.of("clean_temp", "disk_space"),
                         List.of("free_disk")));
             } else if (s.diskSlopePerDay() != null && s.diskSlopePerDay() > 0) {
                 int days = (int) Math.floor(free / s.diskSlopePerDay());
@@ -206,7 +207,7 @@ public final class InsightRules {
                     out.add(finding("disk_full_soon", days <= 7 ? "critical" : "warning", days <= 7 ? 20 : 10,
                             values("days", days, "freeGb", round(free / GIB),
                                     "growthGbPerDay", round(s.diskSlopePerDay() / GIB)),
-                            List.of("disk_space"), List.of("free_disk")));
+                            List.of("clean_temp", "disk_space"), List.of("free_disk")));
                 }
             }
         }

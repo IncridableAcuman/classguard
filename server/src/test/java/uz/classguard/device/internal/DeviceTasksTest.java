@@ -13,6 +13,8 @@ class DeviceTasksTest {
         assertThat(DeviceTasks.checkKind("lock", null, false)).isEmpty();
         assertThat(DeviceTasks.checkKind("command", "flush_dns", false)).isEmpty();
         assertThat(DeviceTasks.checkKind("command", "agent_log", false)).isEmpty();
+        assertThat(DeviceTasks.checkKind("command", "clean_temp", false)).isEmpty();
+        assertThat(DeviceTasks.checkKind("command", "restart_print_spooler", false)).isEmpty();
         assertThat(DeviceTasks.checkKind("command", "powershell -c whoami", false)).isEqualTo(Optional.of("command"));
         assertThat(DeviceTasks.checkKind("command", null, false)).isEqualTo(Optional.of("command"));
         assertThat(DeviceTasks.checkKind("diagnose", "disk_space", false)).isEqualTo(Optional.of("command"));

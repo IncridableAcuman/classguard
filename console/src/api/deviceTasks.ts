@@ -95,6 +95,8 @@ export const COMMAND_LABEL: Record<string, string> = {
   running_services: L('Running services'),
   flush_dns: L('Clear the DNS cache'),
   agent_log: L('Agent log (last lines)'),
+  clean_temp: L('Remove temporary files older than 7 days'),
+  restart_print_spooler: L('Restart the printing service'),
 };
 
 /** What the person confirms for each action. */

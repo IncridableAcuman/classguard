@@ -1351,3 +1351,9 @@ the device page draws wear and temperature per disk. Insights: `disk_wearing` wh
 days at its pace of the last 90 days (at least 14 days apart). Tests: DeviceHealthDatabaseTest (day upsert, history,
 year limit, wear pace), InsightRulesTest, DeviceInsights tests, At107RightsListTest, MigrationProgramTest,
 RouteRulesTest, OpenApiContractTest; console device health, insights and i18n tests.
+
+**2026-12-28, agent operations for remediation (map 23.4, D-284).** Agent: `clean_temp` (Go walk of the temporary
+folders, files older than 7 days, no links) and `restart_print_spooler` (net.exe / systemctl), in the task catalog.
+Server: catalog and the fix `clean_temp` for low and filling disks. Console: command and fix labels. Tests: agent
+`TestCleanTempRemovesOnlyOldRegularFiles`, all agent packages, Windows vet; DeviceTasksTest, InsightRulesTest,
+DeviceInsights and DeviceTasks database tests, OpenApiContractTest; console remote actions, insights and i18n.

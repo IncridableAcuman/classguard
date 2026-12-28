@@ -110,6 +110,7 @@ export const FIX: Record<string, string> = {
   restart: L('Restart the computers'),
   flush_dns: L('Clear the DNS cache'),
   disk_space: L('Check the disk space'),
+  clean_temp: L('Remove temporary files older than 7 days'),
   diagnose: L('Run the network and disk checks'),
   inventory: L('Report the inventory again'),
 };

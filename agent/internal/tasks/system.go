@@ -59,6 +59,12 @@ func (s *System) Run(ctx context.Context, kind, command string) (string, error) 
 		if command == "agent_log" {
 			return s.agentLog()
 		}
+		if command == "clean_temp" {
+			return cleanTemp(tempDirs(), time.Now())
+		}
+		if command == "restart_print_spooler" {
+			return s.restartSpooler(ctx)
+		}
 		if command == "server_connection" {
 			out, ok := s.connection(ctx)
 			if !ok {

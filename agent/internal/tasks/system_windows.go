@@ -28,6 +28,34 @@ func system32(name string) string {
 	return filepath.Join(root, "System32", name)
 }
 
+// tempDirs are the system's temporary folders cleaned by clean_temp (D-284): the Windows one and each profile's.
+func tempDirs() []string {
+	root := os.Getenv("SystemRoot")
+	if root == "" {
+		root = `C:\Windows`
+	}
+	dirs := []string{filepath.Join(root, "Temp")}
+	drive := os.Getenv("SystemDrive")
+	if drive == "" {
+		drive = "C:"
+	}
+	profiles, _ := os.ReadDir(drive + `\Users`)
+	for _, p := range profiles {
+		if p.IsDir() && p.Type()&os.ModeSymlink == 0 {
+			dirs = append(dirs, filepath.Join(drive+`\Users`, p.Name(), "AppData", "Local", "Temp"))
+		}
+	}
+	return dirs
+}
+
+// restartSpooler stops and starts the print spooler; net.exe waits for each step (D-284).
+func (s *System) restartSpooler(ctx context.Context) (string, error) {
+	net := system32("net.exe")
+	stopped, _ := s.exec(ctx, net, "stop", "Spooler") // not running is fine
+	started, err := s.exec(ctx, net, "start", "Spooler")
+	return strings.TrimSpace(stopped + "\n" + started), err
+}
+
 func catalogCommand(name string) (string, []string, bool) {
 	switch name {
 	case "network_config":

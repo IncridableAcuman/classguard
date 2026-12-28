@@ -40,6 +40,23 @@ func catalogCommand(name string) (string, []string, bool) {
 	return p, args, ok
 }
 
+// tempDirs are the system's temporary folders cleaned by clean_temp (D-284).
+func tempDirs() []string {
+	return []string{"/tmp", "/var/tmp"}
+}
+
+// restartSpooler restarts the printing service CUPS through systemd (D-284).
+func (s *System) restartSpooler(ctx context.Context) (string, error) {
+	p, ok := find("systemctl")
+	if !ok {
+		return "", errors.New("systemctl not found")
+	}
+	if _, err := s.exec(ctx, p, "restart", "cups.service"); err != nil {
+		return "", err
+	}
+	return s.exec(ctx, p, "is-active", "cups.service")
+}
+
 func (s *System) disks(ctx context.Context) (string, error) {
 	p, ok := find("df")
 	if !ok {

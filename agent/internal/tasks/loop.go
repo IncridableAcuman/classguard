@@ -64,7 +64,7 @@ const SoftwareTimeout = 30 * time.Minute
 // Catalog is the fixed list of read-only commands (D-201).
 // agent_log (map 6.14, D-251) returns the last lines of the agent's own log.
 var Catalog = []string{"network_config", "route_table", "server_connection", "disk_space", "running_services",
-	"flush_dns", "agent_log"}
+	"flush_dns", "agent_log", "clean_temp", "restart_print_spooler"}
 
 // Source fetches tasks and takes results (client.Client).
 type Source interface {

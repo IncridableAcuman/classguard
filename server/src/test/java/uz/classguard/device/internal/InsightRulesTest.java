@@ -60,7 +60,7 @@ class InsightRulesTest {
                 "battery_worn", "disk_old");
         InsightRules.Finding full = h.findings().get(3);
         assertThat(full.values()).containsEntry("days", 15).containsEntry("freeGb", 60.0);
-        assertThat(full.fixes()).containsExactly("disk_space");
+        assertThat(full.fixes()).containsExactly("clean_temp", "disk_space");
         assertThat(h.findings().get(0).advice()).contains("replace_disk");
         assertThat(h.score()).isEqualTo(10);
         assertThat(h.level()).isEqualTo("poor");
