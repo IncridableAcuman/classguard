@@ -37,7 +37,7 @@ function insertDevice(org: string, name: string): string {
 
 test('IT Administrator: creates a branch and a room, refuses a duplicate, renames the room', async ({ page }) => {
   await signIn(page, 'admin@e2e.test', 'admin');
-  await page.getByRole('link', { name: 'Rooms' }).click();
+  await page.getByRole('link', { name: 'Rooms', exact: true }).click();
   await expect(page.getByRole('heading', { name: 'Rooms', level: 1 })).toBeVisible();
   await page.getByLabel('New branch name').fill(branchName);
   await page.getByRole('button', { name: 'Create branch' }).click();

@@ -20,6 +20,9 @@ async function atLeast<T>(work: Promise<T>): Promise<T> {
   }
 }
 
+/** What a sign-in step answers, and the session it read, if any (applied when the wait ends). */
+type Step<T> = { result: T; me?: Me };
+
 export type SignInOutcome = 'signed_in' | 'register_factor' | 'verify_factor';
 
 interface AuthState {
@@ -56,9 +59,23 @@ export function AuthProvider({ children }: { children: ReactNode }) {
    * so it fades in and out smoothly instead of each page drawing its own.
    */
   const [waiting, setWaiting] = useState<string | null>(null);
-  const wait = useCallback(<T,>(label: string, work: () => Promise<T>): Promise<T> => {
+  /**
+   * Runs a sign-in step under the loader. A session it reads is applied only when the wait ends, in the same update
+   * that hides the loader: the console opens once, and the caller's navigation afterwards cannot undo what a person
+   * already did on a page opened earlier.
+   */
+  const wait = useCallback(async <T,>(label: string, work: () => Promise<Step<T>>): Promise<T> => {
     setWaiting(label);
-    return atLeast(work()).finally(() => setWaiting(null));
+    try {
+      const step = await atLeast(work());
+      if (step.me) {
+        setSessionEnded(false);
+        setMe(step.me);
+      }
+      return step.result;
+    } finally {
+      setWaiting(null);
+    }
   }, []);
 
   useEffect(() => {
@@ -92,31 +109,24 @@ export function AuthProvider({ children }: { children: ReactNode }) {
     return () => onSessionEnded(null);
   }, []);
 
-  const loadMe = useCallback(async () => {
-    const current = await api.me();
-    setSessionEnded(false);
-    setMe(current);
-  }, []);
-
-  const finishSignIn = useCallback(() => wait(t('Signing in'), loadMe), [wait, loadMe]);
+  const finishSignIn = useCallback(
+    () => wait(t('Signing in'), async () => ({ result: undefined, me: await api.me() })), [wait]);
 
   const signIn = useCallback((signInName: string | null, email: string, password: string) => wait(t('Signing in'), async () => {
     const answer = signInName === null
       ? await api.operatorSignIn(email, password)
       : await api.signIn(signInName, email, password);
-    if (answer.nextStep !== 'none') return answer.nextStep;
-    await loadMe();
-    return 'signed_in' as const;
-  }), [wait, loadMe]);
+    if (answer.nextStep !== 'none') return { result: answer.nextStep };
+    return { result: 'signed_in' as const, me: await api.me() };
+  }), [wait]);
 
-  const completeSecondStep = useCallback((code: string) => wait(t('Signing in'), async () => {
+  const completeSecondStep = useCallback((code: string) => wait<string[] | 'register_factor'>(t('Signing in'), async () => {
     const answer = await api.completeSecondStep(code);
-    if (answer.nextStep === 'register_factor') return 'register_factor' as const;
+    if (answer.nextStep === 'register_factor') return { result: 'register_factor' as const };
     const codes = answer.recoveryCodes ?? [];
     // The recovery codes are shown before the console opens; the page calls finishSignIn afterwards.
-    if (codes.length === 0) await loadMe();
-    return codes;
-  }), [wait, loadMe]);
+    return { result: codes, me: codes.length === 0 ? await api.me() : undefined };
+  }), [wait]);
 
   const signOut = useCallback(async () => {
     // Every caller leaves the console by a full page load after signing out, so the loader stays until then.
