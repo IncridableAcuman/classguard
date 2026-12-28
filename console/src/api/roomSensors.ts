@@ -44,7 +44,23 @@ export interface RoomLimits {
   temperatureMax: number;
   humidityMin: number;
   humidityMax: number;
+  revision: number;
+  changedAt: string | null;
+  changedByName: string | null;
 }
+/** A room alert opened by the alert job (map 22.3, 22.5, D-283); e-mailed and sent to webhooks. */
+export interface RoomAlert {
+  id: string;
+  roomId: string;
+  roomName: string;
+  branchName: string;
+  kind: RoomWarningKind;
+  level: 'warning' | 'critical';
+  openedAt: string;
+  seenAt: string;
+  closedAt: string | null;
+}
+export type RoomLimitsChange = Omit<RoomLimits, 'changedAt' | 'changedByName'>;
 
 export const roomSensorApi = {
   sensors: (signal?: AbortSignal) => request<{ items: RoomSensor[] }>('/api/v1/room-sensors', { signal }),
@@ -53,6 +69,10 @@ export const roomSensorApi = {
   revoke: (id: string) => request<void>(`/api/v1/room-sensors/${encodeURIComponent(id)}`, { method: 'DELETE' }),
   conditions: (signal?: AbortSignal) =>
     request<{ items: RoomCondition[]; limits: RoomLimits }>('/api/v1/room-conditions', { signal }),
+  alerts: (state: 'open' | 'closed', signal?: AbortSignal) =>
+    request<{ items: RoomAlert[] }>(`/api/v1/room-alerts?state=${state}`, { signal }),
+  changeLimits: (limits: RoomLimitsChange) =>
+    request<RoomLimits>('/api/v1/room-alert-limits', { method: 'PUT', body: limits }),
   capacity: (roomId: string, capacity: number | null) =>
     request<void>(`/api/v1/room-conditions/${encodeURIComponent(roomId)}/capacity`, { method: 'PUT', body: { capacity } }),
 };

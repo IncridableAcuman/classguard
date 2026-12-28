@@ -28,7 +28,8 @@ const DEFAULTS: Record<string, Answer> = {
   'GET /api/v1/agent-installers': { status: 200, body: { items: [], partSize: 2 } },
   // Map 8.13, 8.14 (D-261, D-262): the DNS filter is off and nothing was blocked, unless a test says so.
   'GET /api/v1/web-filter-settings': { status: 200, body: { dnsFilter: false, revision: 0, changedAt: null, changedByName: null } },
-  'GET /api/v1/room-conditions': { status: 200, body: { items: [], limits: { co2Warning: 1000, co2Critical: 1500, temperatureMin: 18, temperatureMax: 26, humidityMin: 30, humidityMax: 60 } } },
+  'GET /api/v1/room-conditions': { status: 200, body: { items: [], limits: { co2Warning: 1000, co2Critical: 1500, temperatureMin: 18, temperatureMax: 26, humidityMin: 30, humidityMax: 60, revision: 0, changedAt: null, changedByName: null } } },
+  'GET /api/v1/room-alerts': { status: 200, body: { items: [] } },
   'GET /api/v1/room-sensors': { status: 200, body: { items: [] } },
   'GET /api/v1/bell-settings': { status: 200, body: { enabled: false, atStart: true, atEnd: true, warningMinutes: 0, sound: 'chime', devices: [], revision: 0, changedAt: null, changedByName: null } },
   'GET /api/v1/site-categories': { status: 200, body: { items: [], attribution: 'UT1' } },

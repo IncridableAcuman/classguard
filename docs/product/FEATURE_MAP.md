@@ -486,9 +486,9 @@ emotion detection is not built (D-276). Cameras and sensors connect through the 
 |---|---|---|---|
 | 22.1 | Classroom occupancy | 🟡 | "Rooms now" page: people now and the share of the room's capacity, from a counter or a camera's own counting through the room-device API (D-277, not accepted). Missing: no real device tested (simulator `qa/roomsim`) |
 | 22.2 | Classroom activity analytics | 🔴 | Later: anonymous room-level activity only, never per pupil; no emotion detection (D-276) |
-| 22.3 | Classroom safety detection | 🟡 | A camera may report a fall or an unusual event as a kind and a time; shown 24 hours as a critical warning of the room (D-277, not accepted). Missing: no alert, e-mail or webhook; no real camera tested |
+| 22.3 | Classroom safety detection | 🟡 | A camera may report a fall or an unusual event as a kind and a time; shown 24 hours as a critical warning of the room (D-277, not accepted); a critical room alert, e-mailed and sent to webhooks, listed on "Rooms now" (D-283, not accepted). Missing: no real camera tested |
 | 22.4 | Entry and exit analytics | 🟡 | Entries and exits per room and day, today on the "Rooms now" page; kept 400 days (D-277, not accepted). Missing: no history chart or report; no real device tested |
-| 22.5 | Classroom environment | 🟡 | Temperature, humidity, CO2 and light per room with warnings above fixed limits (D-277, not accepted). Missing: warnings only on the page (no alerts, e-mail or webhook); limits not per organization; no real sensor tested |
+| 22.5 | Classroom environment | 🟡 | Temperature, humidity, CO2 and light per room with warnings (D-277, not accepted); limits per organization on "Rooms now", warnings become room alerts, e-mailed and sent to webhooks (D-283, not accepted). Missing: no real sensor tested |
 | 22.6 | Smart Bell | 🟡 | Ring at lesson start, end and a warning before the end from the room timetables; chosen computers play one of three sounds (D-275, not accepted). Missing: not run on real speakers; no bell hardware or relay |
 | 22.7 | Smart Energy | 🔴 | Later: lights, air conditioning and devices off in empty rooms, from occupancy and a relay (D-277) |
 

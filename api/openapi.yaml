@@ -2982,7 +2982,7 @@ paths:
                       required: [id, reason, recipient, subject, createdAt, state, attempts, finishedAt, failure]
                       properties:
                         id: {type: string, format: uuid}
-                        reason: {type: string, enum: [alert_opened, alert_escalated, test, report]}
+                        reason: {type: string, enum: [alert_opened, alert_escalated, room_alert_opened, test, report, security_notice, email_verification]}
                         recipient: {type: string}
                         subject: {type: string}
                         createdAt: {type: string, format: date-time}
@@ -3096,7 +3096,7 @@ paths:
       description: >-
         user.manage with the whole organization and a recent verification; audited (webhook.created). url: https only,
         a public address, port 443 or 1024 to 65535. events: some of alert.opened, alert.escalated, alert.closed,
-        audit.recorded (this one needs audit.read). Each request carries X-ClassGuard-Event, X-ClassGuard-Delivery and
+        room_alert.opened, room_alert.closed (D-283), audit.recorded (this one needs audit.read). Each request carries X-ClassGuard-Event, X-ClassGuard-Delivery and
         X-ClassGuard-Signature (t=unix seconds,v1=hex HMAC-SHA-256 of "t.body" with the secret). At most 10 addresses
         (409 too_many).
       security:
@@ -7964,9 +7964,9 @@ paths:
       summary: What the room devices report, per room the reader reaches (D-277)
       description: >-
         The latest values, the occupancy share of the room's capacity, today's entries and exits (organization's time
-        zone), warnings from values of the last hour (CO2 above 1000 ppm, critical above 1500; temperature outside
-        18 to 26 degrees; humidity outside 30 to 60 percent; more people than the capacity) and the safety events of
-        24 hours.
+        zone), warnings from values of the last hour against the organization's limits (by default CO2 above 1000 ppm,
+        critical above 1500; temperature outside 18 to 26 degrees; humidity outside 30 to 60 percent; D-283), more
+        people than the capacity, and the safety events of 24 hours.
       security:
         - userSession: []
       responses:
@@ -7982,19 +7982,102 @@ paths:
                   items:
                     type: array
                     items: {$ref: '#/components/schemas/RoomCondition'}
-                  limits:
-                    type: object
-                    additionalProperties: false
-                    required: [co2Warning, co2Critical, temperatureMin, temperatureMax, humidityMin, humidityMax]
-                    properties:
-                      co2Warning: {type: integer}
-                      co2Critical: {type: integer}
-                      temperatureMin: {type: number}
-                      temperatureMax: {type: number}
-                      humidityMin: {type: number}
-                      humidityMax: {type: number}
+                  limits: {$ref: '#/components/schemas/RoomAlertLimits'}
         '401': {$ref: '#/components/responses/Error'}
         '403': {$ref: '#/components/responses/Error'}
+        '503': {$ref: '#/components/responses/Error'}
+  /api/v1/room-alerts:
+    get:
+      tags: [devices]
+      operationId: listRoomAlerts
+      summary: Room alerts in the rooms the reader reaches (map 22.3, 22.5, D-283)
+      description: >-
+        The alert job opens one alert per room and kind while its warning holds and closes it when it ends; the new
+        ones are e-mailed to users with alert e-mails on and sent to webhooks (room_alert.opened, room_alert.closed).
+        state=open (default): open alerts, critical first; state=closed: closed in the last 7 days. At most 500.
+      security:
+        - userSession: []
+      parameters:
+        - {name: state, in: query, required: false, schema: {type: string, enum: [open, closed]}}
+      responses:
+        '200':
+          description: The alerts.
+          content:
+            application/json:
+              schema:
+                type: object
+                additionalProperties: false
+                required: [items]
+                properties:
+                  items:
+                    type: array
+                    items:
+                      type: object
+                      additionalProperties: false
+                      required: [id, roomId, roomName, branchName, kind, level, openedAt, seenAt, closedAt]
+                      properties:
+                        id: {type: string, format: uuid}
+                        roomId: {type: string, format: uuid}
+                        roomName: {type: string}
+                        branchName: {type: string}
+                        kind: {type: string, enum: [safety_event, over_capacity, co2_high, temperature_low, temperature_high, humidity_low, humidity_high]}
+                        level: {type: string, enum: [warning, critical]}
+                        openedAt: {type: string, format: date-time}
+                        seenAt: {type: string, format: date-time}
+                        closedAt: {type: [string, 'null'], format: date-time}
+        '401': {$ref: '#/components/responses/Error'}
+        '403': {$ref: '#/components/responses/Error'}
+        '422': {$ref: '#/components/responses/Error'}
+        '503': {$ref: '#/components/responses/Error'}
+  /api/v1/room-alert-limits:
+    get:
+      tags: [devices]
+      operationId: getRoomAlertLimits
+      summary: The organization's limits of a healthy room (D-283); revision 0 for the defaults
+      security:
+        - userSession: []
+      responses:
+        '200':
+          description: The limits.
+          content:
+            application/json:
+              schema: {$ref: '#/components/schemas/RoomAlertLimits'}
+        '401': {$ref: '#/components/responses/Error'}
+        '403': {$ref: '#/components/responses/Error'}
+        '503': {$ref: '#/components/responses/Error'}
+    put:
+      tags: [devices]
+      operationId: changeRoomAlertLimits
+      summary: Replace the limits (device.manage, whole organization; recorded as room.alert_limits_changed)
+      security:
+        - userSession: []
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              type: object
+              additionalProperties: false
+              required: [co2Warning, co2Critical, temperatureMin, temperatureMax, humidityMin, humidityMax, revision]
+              properties:
+                co2Warning: {type: integer, minimum: 400, maximum: 5000}
+                co2Critical: {type: integer, minimum: 400, maximum: 5000, description: 'Above co2Warning.'}
+                temperatureMin: {type: integer, minimum: -10, maximum: 40}
+                temperatureMax: {type: integer, minimum: -10, maximum: 40, description: 'Above temperatureMin.'}
+                humidityMin: {type: integer, minimum: 0, maximum: 100}
+                humidityMax: {type: integer, minimum: 0, maximum: 100, description: 'Above humidityMin.'}
+                revision: {type: integer, minimum: 0}
+      responses:
+        '200':
+          description: Stored.
+          content:
+            application/json:
+              schema: {$ref: '#/components/schemas/RoomAlertLimits'}
+        '400': {$ref: '#/components/responses/Error'}
+        '401': {$ref: '#/components/responses/Error'}
+        '403': {$ref: '#/components/responses/Error'}
+        '409': {$ref: '#/components/responses/Error'}
+        '422': {$ref: '#/components/responses/Error'}
         '503': {$ref: '#/components/responses/Error'}
   /api/v1/room-conditions/{roomId}/capacity:
     put:
@@ -10120,9 +10203,23 @@ components:
       properties:
         name: {type: string, maxLength: 100}
         url: {type: string, maxLength: 500}
-        events: {type: array, items: {type: string, enum: [alert.opened, alert.escalated, alert.closed, audit.recorded]}}
+        events: {type: array, items: {type: string, enum: [alert.opened, alert.escalated, alert.closed, room_alert.opened, room_alert.closed, audit.recorded]}}
         enabled: {type: boolean}
         revision: {type: integer, description: 'Required when changing.'}
+    RoomAlertLimits:
+      type: object
+      additionalProperties: false
+      required: [co2Warning, co2Critical, temperatureMin, temperatureMax, humidityMin, humidityMax, revision, changedAt, changedByName]
+      properties:
+        co2Warning: {type: integer}
+        co2Critical: {type: integer}
+        temperatureMin: {type: integer}
+        temperatureMax: {type: integer}
+        humidityMin: {type: integer}
+        humidityMax: {type: integer}
+        revision: {type: integer}
+        changedAt: {type: [string, 'null'], format: date-time}
+        changedByName: {type: [string, 'null']}
     WebhookDelivery:
       type: object
       additionalProperties: false

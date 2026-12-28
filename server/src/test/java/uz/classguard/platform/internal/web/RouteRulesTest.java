@@ -383,6 +383,9 @@ class RouteRulesTest {
             Map.entry("DELETE /api/v1/room-sensors/{id}", "device.manage"),
             Map.entry("GET /api/v1/room-conditions", "device.read"),
             Map.entry("PUT /api/v1/room-conditions/{roomId}/capacity", "device.manage"),
+            Map.entry("GET /api/v1/room-alerts", "device.read"),
+            Map.entry("GET /api/v1/room-alert-limits", "device.read"),
+            Map.entry("PUT /api/v1/room-alert-limits", "device.manage+W"),
             Map.entry("GET /api/v1/web-blocks", "policy.read"),
             // Map section 10 (D-205 to D-208): metrics of a device and the monitoring view.
             Map.entry("GET /api/v1/devices/{id}/metrics", "device.read"),

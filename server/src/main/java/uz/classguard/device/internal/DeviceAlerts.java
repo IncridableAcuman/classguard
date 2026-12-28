@@ -55,6 +55,8 @@ import uz.classguard.platform.api.UserNotices;
  * <li>Escalation (map 12.10, D-226): an open alert nobody acknowledged for the organization's delay (30 minutes by
  * default, 5 to 1440, 0 = off) is marked escalated once; every active owner gets one notice in the console per check
  * and, when e-mail is on, one e-mail listing the escalated alerts.</li>
+ * <li>Room alerts (map 22.3, 22.5, D-283): the same check opens and closes the alerts of rooms ({@link RoomAlerts})
+ * and e-mails the new ones.</li>
  * </ul>
  */
 public class DeviceAlerts implements AutoCloseable {
@@ -283,6 +285,10 @@ public class DeviceAlerts implements AutoCloseable {
             if (email && !fresh.isEmpty()) {
                 mailOpened(s, organization, fresh, now);
             }
+            List<RoomAlerts.Opened> rooms = RoomAlerts.check(s, organization, now);
+            if (email) {
+                RoomAlerts.mail(s, organization, rooms, now);
+            }
             int escalated = settings.escalateAfterMinutes() > 0
                     ? escalate(s, organization, settings.escalateAfterMinutes(), email, now) : 0;
             s.update("DELETE FROM app.device_alert WHERE closed_at < ?", now.minus(KEEP_CLOSED));
@@ -379,14 +385,19 @@ public class DeviceAlerts implements AutoCloseable {
         return names;
     }
 
-    private static String line(String device, String kind, String level, String language) {
-        Map<String, String> values = Map.of("device", cut(device == null ? ServerText.of(language, "unknown computer")
-                : device, 100), "problem", label(kind, language));
+    static String line(String device, String kind, String level, String language) {
+        return lineOf(device == null ? ServerText.of(language, "unknown computer") : device, label(kind, language),
+                level, language);
+    }
+
+    /** A line of an alert e-mail: the computer or room, the problem and whether it is critical. */
+    static String lineOf(String place, String problem, String level, String language) {
+        Map<String, String> values = Map.of("device", cut(place, 100), "problem", problem);
         return "critical".equals(level) ? ServerText.of(language, "{device}: {problem} (critical)", values)
                 : ServerText.of(language, "{device}: {problem}", values);
     }
 
-    private static String body(String head, List<String> lines, String foot, String language) {
+    static String body(String head, List<String> lines, String foot, String language) {
         StringBuilder out = new StringBuilder(head).append("\n\n");
         for (int i = 0; i < lines.size() && i < MAX_LISTED_IN_MAIL; i++) {
             out.append("- ").append(lines.get(i)).append('\n');

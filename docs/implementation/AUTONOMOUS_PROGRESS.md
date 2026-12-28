@@ -1329,3 +1329,12 @@ blocked lookups of 7 and 30 days (scope and place respected) as tiles linking to
 rows; the "Web filtering" report gets three sections for 30 days: by rule set, by room, by day. Tests:
 WebBlocksDatabaseTest (dashboard, limited reader, room place, CSV, report), DashboardDatabaseTest, ServerTextTest,
 ReportsDatabaseTest, console dashboard and i18n tests.
+
+**2026-12-28, room alerts, e-mail, webhooks and the organization's limits (map 22.3, 22.5, D-283).** Change file
+0084 (`room_alert_setting`, `room_alert`, webhook and e-mail reasons widened). The alert job opens and closes room
+alerts (`RoomAlerts.check`) and e-mails new ones to users who reach the room; webhooks and SIEM get
+`room_alert.opened`/`closed`; `GET /api/v1/room-alerts`, `GET`/`PUT /api/v1/room-alert-limits`. "Rooms now" lists open
+and recently closed alerts and has the limits form; webhook form offers the two new events. Tests:
+RoomSensorsDatabaseTest (limits, revision, warnings by limits, job open/close, limited e-mail), IntegrationDatabaseTest
+(room alert webhooks), At107RightsListTest, MigrationProgramTest, RouteRulesTest, OpenApiContractTest, ServerTextTest,
+DeviceAlertsDatabaseTest; console smart classroom, i18n and integrations tests.

@@ -40,6 +40,9 @@ import uz.classguard.platform.api.RouteRules;
  * /api/v1/room-sensors/{id}} revokes (204).</li>
  * <li>{@code GET /api/v1/room-conditions} ({@code device.read}); {@code PUT /api/v1/room-conditions/{roomId}/capacity}
  * {@code {capacity}} ({@code device.manage}; null clears; 204).</li>
+ * <li>Room alerts (map 22.3, 22.5, D-283): {@code GET /api/v1/room-alerts?state=open|closed} ({@code device.read});
+ * {@code GET /api/v1/room-alert-limits} ({@code device.read}); {@code PUT} with all six limits and the revision
+ * ({@code device.manage}, whole organization; 409 {@code old_revision}, 422 {@code invalid_value}).</li>
  * </ul>
  */
 @RestController
@@ -49,6 +52,10 @@ class RoomSensorController {
     }
 
     record CapacityBody(Integer capacity) {
+    }
+
+    record LimitsBody(Integer co2Warning, Integer co2Critical, Integer temperatureMin, Integer temperatureMax,
+            Integer humidityMin, Integer humidityMax, Long revision) {
     }
 
     private static final String BEARER = "Bearer ";
@@ -125,15 +132,69 @@ class RoomSensorController {
     ResponseEntity<?> conditions(@AuthenticationPrincipal ConsolePrincipal principal) {
         Map<String, Object> out = new LinkedHashMap<>();
         out.put("items", sensors.conditions(principal).stream().map(RoomSensorController::condition).toList());
-        Map<String, Object> limits = new LinkedHashMap<>();
-        limits.put("co2Warning", RoomSensors.CO2_WARNING);
-        limits.put("co2Critical", RoomSensors.CO2_CRITICAL);
-        limits.put("temperatureMin", RoomSensors.TEMPERATURE_MIN);
-        limits.put("temperatureMax", RoomSensors.TEMPERATURE_MAX);
-        limits.put("humidityMin", RoomSensors.HUMIDITY_MIN);
-        limits.put("humidityMax", RoomSensors.HUMIDITY_MAX);
-        out.put("limits", limits);
+        out.put("limits", limits(sensors.limits(principal)));
         return ResponseEntity.ok().cacheControl(CacheControl.noStore()).body(out);
+    }
+
+    @GetMapping(path = "/api/v1/room-alert-limits", produces = MediaType.APPLICATION_JSON_VALUE)
+    ResponseEntity<?> alertLimits(@AuthenticationPrincipal ConsolePrincipal principal) {
+        return ResponseEntity.ok().cacheControl(CacheControl.noStore()).body(limits(sensors.limits(principal)));
+    }
+
+    @PutMapping(path = "/api/v1/room-alert-limits", consumes = MediaType.APPLICATION_JSON_VALUE,
+            produces = MediaType.APPLICATION_JSON_VALUE)
+    ResponseEntity<?> changeAlertLimits(@RequestBody LimitsBody body,
+            @AuthenticationPrincipal ConsolePrincipal principal, HttpServletRequest request) {
+        if (body == null) {
+            return malformed();
+        }
+        return switch (sensors.changeLimits(principal, body.co2Warning(), body.co2Critical(), body.temperatureMin(),
+                body.temperatureMax(), body.humidityMin(), body.humidityMax(), body.revision(),
+                RequestNumber.current(), request.getRemoteAddr())) {
+            case RoomSensors.LimitsChange.Done d -> ResponseEntity.ok().cacheControl(CacheControl.noStore())
+                    .body(limits(d.limits()));
+            case RoomSensors.LimitsChange.OldRevision o -> ResponseEntity.status(HttpStatus.CONFLICT)
+                    .body(new ApiError("old_revision", "Changed by someone else.", "revision", RequestNumber.current()));
+            case RoomSensors.LimitsChange.Invalid i -> invalid(i.field());
+        };
+    }
+
+    @GetMapping(path = "/api/v1/room-alerts", produces = MediaType.APPLICATION_JSON_VALUE)
+    ResponseEntity<?> alerts(@org.springframework.web.bind.annotation.RequestParam(name = "state",
+            defaultValue = "open") String state, @AuthenticationPrincipal ConsolePrincipal principal) {
+        if (!"open".equals(state) && !"closed".equals(state)) {
+            return invalid("state");
+        }
+        return ResponseEntity.ok().cacheControl(CacheControl.noStore()).body(Map.of("items",
+                sensors.alerts(principal, "open".equals(state)).stream().map(RoomSensorController::alert).toList()));
+    }
+
+    private static Map<String, Object> limits(uz.classguard.device.internal.RoomAlerts.Limits l) {
+        Map<String, Object> m = new LinkedHashMap<>();
+        m.put("co2Warning", l.co2Warning());
+        m.put("co2Critical", l.co2Critical());
+        m.put("temperatureMin", l.temperatureMin());
+        m.put("temperatureMax", l.temperatureMax());
+        m.put("humidityMin", l.humidityMin());
+        m.put("humidityMax", l.humidityMax());
+        m.put("revision", l.revision());
+        m.put("changedAt", l.changedAt() == null ? null : l.changedAt().toString());
+        m.put("changedByName", l.changedByName());
+        return m;
+    }
+
+    private static Map<String, Object> alert(RoomSensors.RoomAlert a) {
+        Map<String, Object> m = new LinkedHashMap<>();
+        m.put("id", a.id().toString());
+        m.put("roomId", a.roomId().toString());
+        m.put("roomName", a.roomName());
+        m.put("branchName", a.branchName());
+        m.put("kind", a.kind());
+        m.put("level", a.level());
+        m.put("openedAt", a.openedAt().toString());
+        m.put("seenAt", a.seenAt().toString());
+        m.put("closedAt", a.closedAt() == null ? null : a.closedAt().toString());
+        return m;
     }
 
     @PutMapping(path = "/api/v1/room-conditions/{roomId}/capacity", consumes = MediaType.APPLICATION_JSON_VALUE)
@@ -232,7 +293,10 @@ class RoomSensorController {
                     RouteRule.permission("POST", "/api/v1/room-sensors", "device.manage"),
                     RouteRule.permission("DELETE", "/api/v1/room-sensors/{id}", "device.manage"),
                     RouteRule.permission("GET", "/api/v1/room-conditions", "device.read"),
-                    RouteRule.permission("PUT", "/api/v1/room-conditions/{roomId}/capacity", "device.manage"));
+                    RouteRule.permission("PUT", "/api/v1/room-conditions/{roomId}/capacity", "device.manage"),
+                    RouteRule.permission("GET", "/api/v1/room-alerts", "device.read"),
+                    RouteRule.permission("GET", "/api/v1/room-alert-limits", "device.read"),
+                    RouteRule.permission("PUT", "/api/v1/room-alert-limits", "device.manage").wholeOrganization());
         }
     }
 }

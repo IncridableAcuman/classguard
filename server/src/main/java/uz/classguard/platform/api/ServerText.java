@@ -180,6 +180,23 @@ public final class ServerText {
                         + " оповещений");
         text("New alerts on computers you look after:", "Siz kuzatadigan kompyuterlarda yangi ogohlantirishlar:",
                 "Новые оповещения на компьютерах, за которыми вы следите:");
+        // Room alerts (map 22.3, 22.5, D-283).
+        text("ClassGuard room alert: {line}", "ClassGuard xona ogohlantirishi: {line}",
+                "ClassGuard: оповещение кабинета: {line}");
+        text("ClassGuard: {count} new room alerts", "ClassGuard: {count} ta yangi xona ogohlantirishi",
+                "ClassGuard: {count} новое оповещение кабинетов|ClassGuard: {count} новых оповещения кабинетов"
+                        + "|ClassGuard: {count} новых оповещений кабинетов");
+        text("New alerts in rooms you look after:", "Siz kuzatadigan xonalarda yangi ogohlantirishlar:",
+                "Новые оповещения в кабинетах, за которыми вы следите:");
+        text("a camera reported a safety event", "kamera xavfsizlik hodisasini xabar qildi",
+                "камера сообщила о событии безопасности");
+        text("more people than the room's capacity", "odamlar xona sig'imidan ko'p",
+                "людей больше, чем вмещает кабинет");
+        text("CO2 is high", "CO2 yuqori", "высокий уровень CO2");
+        text("too cold", "juda sovuq", "слишком холодно");
+        text("too warm", "juda issiq", "слишком жарко");
+        text("air too dry", "havo juda quruq", "воздух слишком сухой");
+        text("air too humid", "havo juda nam", "воздух слишком влажный");
         text("You get this e-mail because you turned on alert e-mails in the ClassGuard console (Alerts page, My"
                 + " notifications).",
                 "Bu xat sizga ClassGuard konsolida ogohlantirish xatlarini yoqqaningiz uchun keldi (Ogohlantirishlar"

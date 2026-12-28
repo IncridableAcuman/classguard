@@ -4,7 +4,7 @@ import { describe, expect, it } from 'vitest';
 import { renderAt } from '../test/render';
 import { fakeServer, me, READ_ONLY } from '../test/server';
 
-const LIMITS = { co2Warning: 1000, co2Critical: 1500, temperatureMin: 18, temperatureMax: 26, humidityMin: 30, humidityMax: 60 };
+const LIMITS = { co2Warning: 1000, co2Critical: 1500, temperatureMin: 18, temperatureMax: 26, humidityMin: 30, humidityMax: 60, revision: 0, changedAt: null, changedByName: null };
 const ROOM = {
   roomId: 'r-203', roomName: '203', branchId: 'b-1', branchName: 'Main', capacity: 30, people: 24, occupancy: 80,
   peopleAt: '2026-12-27T08:30:00Z', entriesToday: 25, exitsToday: 3, temperature: 23, humidity: 45.5, co2: 1650, light: 320,
@@ -34,6 +34,31 @@ describe('Smart classroom (D-277, D-276)', () => {
     await waitFor(() => expect(server.callsTo('PUT /api/v1/room-conditions/r-203/capacity').at(0)?.body).toEqual({ capacity: 32 }));
   });
 
+  it('lists room alerts and lets an administrator change the limits (D-283)', async () => {
+    const alert = { id: 'a-1', roomId: 'r-203', roomName: '203', branchName: 'Main', kind: 'co2_high', level: 'critical',
+      openedAt: '2026-12-28T08:00:00Z', seenAt: '2026-12-28T08:30:00Z', closedAt: null };
+    const server = fakeServer({
+      'GET /api/v1/me': { status: 200, body: me() },
+      'GET /api/v1/room-conditions': { status: 200, body: { items: [ROOM], limits: LIMITS } },
+      'GET /api/v1/room-alerts': (call) => ({ status: 200, body: { items: call.query.get('state') === 'open' ? [alert] : [] } }),
+      'PUT /api/v1/room-alert-limits': { status: 200, body: { ...LIMITS, co2Warning: 1200, revision: 1 } },
+    });
+    renderAt('/smart-classroom');
+    const alerts = await screen.findByTestId('room-alerts');
+    expect(await within(alerts).findByText('203')).toBeInTheDocument();
+    expect(alerts).toHaveTextContent('CO2 above the limit, air the room');
+    await userEvent.click(within(alerts).getByRole('button', { name: 'Closed in 7 days' }));
+    expect(await within(alerts).findByTestId('room-alerts-none')).toHaveTextContent('No room alert closed in the last 7 days.');
+
+    const input = screen.getByRole('textbox', { name: 'CO2 warning above (ppm)' });
+    await userEvent.clear(input);
+    await userEvent.type(input, '1200');
+    await userEvent.click(screen.getByRole('button', { name: 'Save limits' }));
+    await waitFor(() => expect(server.callsTo('PUT /api/v1/room-alert-limits').at(0)?.body).toEqual({
+      co2Warning: 1200, co2Critical: 1500, temperatureMin: 18, temperatureMax: 26, humidityMin: 30, humidityMax: 60, revision: 0,
+    }));
+  });
+
   it('says honestly when no room has a device and hides capacity for readers', async () => {
     fakeServer({
       'GET /api/v1/me': { status: 200, body: me(READ_ONLY, 'auditor') },
@@ -41,6 +66,8 @@ describe('Smart classroom (D-277, D-276)', () => {
     });
     renderAt('/smart-classroom');
     expect(await screen.findByTestId('rooms-none')).toBeInTheDocument();
+    expect(screen.getByRole('textbox', { name: 'CO2 warning above (ppm)' })).toBeDisabled();
+    expect(screen.queryByRole('button', { name: 'Save limits' })).not.toBeInTheDocument();
   });
 
   it('adds a device and shows its key once, then revokes it', async () => {

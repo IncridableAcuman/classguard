@@ -48,7 +48,7 @@ import uz.classguard.platform.api.StorageSession;
 public class Webhooks {
 
     public static final List<String> EVENTS = List.of("alert.opened", "alert.escalated", "alert.closed",
-            "audit.recorded");
+            "room_alert.opened", "room_alert.closed", "audit.recorded");
     static final int MAX_ENDPOINTS = 10;
     static final int MAX_ATTEMPTS = 6;
     static final int BATCH = 100;

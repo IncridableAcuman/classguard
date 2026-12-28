@@ -194,4 +194,69 @@ class RoomSensorsDatabaseTest {
         sql("UPDATE app.organization SET state = 'suspended' WHERE id = '" + org.value() + "';");
         assertThat(sensors.read(b, people(1, null, null, null))).isEqualTo(new RoomSensors.Outcome.Suspended());
     }
+
+    @Test
+    void theOrganizationsLimitsDecideTheWarningsAndTheAlertJobOpensClosesAndMailsRoomAlerts() {
+        OrganizationId org = organization();
+        UUID room = room(org, "105");
+        UUID other = room(org, "106");
+        String air = key(org, room, "environment");
+        String camera = key(org, other, "camera");
+        sensors.read(air, air(23.0, 45.0, 1200, null));
+        assertThat(only(org).warnings()).extracting(RoomSensors.Warning::kind).containsExactly("co2_high");
+
+        RoomAlerts.Limits defaults = sensors.limits(admin(org));
+        assertThat(defaults).isEqualTo(RoomAlerts.DEFAULTS);
+        assertThat(sensors.changeLimits(admin(org), 1500, 1400, 18, 26, 30, 60, 0L, "r", "192.0.2.1"))
+                .isEqualTo(new RoomSensors.LimitsChange.Invalid("co2Critical"));
+        RoomSensors.LimitsChange.Done done = (RoomSensors.LimitsChange.Done) sensors.changeLimits(admin(org), 1300,
+                2000, 20, 22, 30, 60, 0L, "r", "192.0.2.1");
+        assertThat(done.limits().revision()).isEqualTo(1);
+        assertThat(sensors.changeLimits(admin(org), 1300, 2000, 20, 22, 30, 60, 0L, "r", "192.0.2.1"))
+                .isEqualTo(new RoomSensors.LimitsChange.OldRevision());
+        // 1200 ppm is fine now, 23 degrees too warm.
+        assertThat(only(org).warnings()).extracting(RoomSensors.Warning::kind).containsExactly("temperature_high");
+        assertThat(sql("SELECT count(*) FROM audit.organization_record WHERE organization_id = '" + org.value()
+                + "' AND action = 'room.alert_limits_changed';").strip()).isEqualTo("1");
+
+        // The alert job: one alert per room and kind, the camera's event critical.
+        sensors.read(camera, new RoomSensors.Reading(null, null, null, null, null, null, null, null, "fall"));
+        java.util.List<RoomAlerts.Opened> opened = storage.inOrganization(org,
+                uz.classguard.platform.api.Access.READ_WRITE, s -> RoomAlerts.check(s, org, Instant.now()));
+        assertThat(opened).extracting(RoomAlerts.Opened::kind)
+                .containsExactlyInAnyOrder("temperature_high", "safety_event");
+        java.util.List<RoomAlerts.Opened> again = storage.inOrganization(org,
+                uz.classguard.platform.api.Access.READ_WRITE, s -> RoomAlerts.check(s, org, Instant.now()));
+        assertThat(again).isEmpty();
+        assertThat(sensors.alerts(admin(org), true)).extracting(RoomSensors.RoomAlert::kind)
+                .containsExactly("safety_event", "temperature_high");
+        assertThat(sensors.alerts(limited(org, Set.of(room)), true)).extracting(RoomSensors.RoomAlert::roomName)
+                .containsExactly("105");
+
+        // A user with alert e-mails on, limited to room 105, gets one e-mail about that room only.
+        UUID user = UUID.randomUUID();
+        sql("INSERT INTO app.user_account (organization_id, id, email, name, role, scope, state, password_hash,"
+                + " created_at, revision) VALUES ('" + org.value() + "', '" + user + "', 'teacher@x.test', 'T',"
+                + " 'it_administrator', 'limited', 'active', chr(36) || 'argon2id' || chr(36) || 'v=19', now(), 1);"
+                + " INSERT INTO app.user_scope (organization_id, id, user_id, room_id) VALUES ('" + org.value()
+                + "', gen_random_uuid(), '" + user + "', '" + room + "');"
+                + " INSERT INTO app.user_alert_preference (organization_id, user_id, muted_kinds, email) VALUES ('"
+                + org.value() + "', '" + user + "', '{}', true);");
+        storage.inOrganization(org, uz.classguard.platform.api.Access.READ_WRITE, s -> {
+            RoomAlerts.mail(s, org, opened, Instant.now());
+            return null;
+        });
+        assertThat(sql("SELECT reason || ' ' || recipient || ' ' || subject FROM app.email_message WHERE"
+                + " organization_id = '" + org.value() + "';").strip())
+                .isEqualTo("room_alert_opened teacher@x.test ClassGuard xona ogohlantirishi: 105: juda issiq");
+
+        // Back within the limits: the alert closes and is listed as closed.
+        sensors.read(air, air(21.0, 45.0, 800, null));
+        storage.inOrganization(org, uz.classguard.platform.api.Access.READ_WRITE,
+                s -> RoomAlerts.check(s, org, Instant.now()));
+        assertThat(sensors.alerts(admin(org), true)).extracting(RoomSensors.RoomAlert::kind)
+                .containsExactly("safety_event");
+        assertThat(sensors.alerts(admin(org), false)).extracting(RoomSensors.RoomAlert::kind)
+                .containsExactly("temperature_high");
+    }
 }

@@ -125,6 +125,33 @@ class IntegrationDatabaseTest {
     }
 
     @Test
+    void roomAlertsReachTheAddressesThatAskForThem() {
+        OrganizationId org = organization("hook-room");
+        ConsolePrincipal admin = admin(org, "user.manage");
+        webhooks.create(admin, new Webhooks.Change("Rooms", "https://hooks.example.org/rooms",
+                List.of("room_alert.opened", "room_alert.closed"), true, null), "r-1", null);
+        UUID branch = UUID.randomUUID();
+        UUID room = UUID.randomUUID();
+        sql("UPDATE app.integration_cursor SET alert_since = now() - interval '1 hour' WHERE organization_id = '"
+                + org.value() + "'; INSERT INTO app.branch (organization_id, id, name, created_at, revision) VALUES ('"
+                + org.value() + "', '" + branch + "', 'Main', now(), 1); INSERT INTO app.room (organization_id, id,"
+                + " branch_id, name, created_at, revision) VALUES ('" + org.value() + "', '" + room + "', '" + branch
+                + "', '203', now(), 1); INSERT INTO app.room_alert (organization_id, id, room_id, kind, level,"
+                + " opened_at, seen_at, closed_at) VALUES ('" + org.value() + "', gen_random_uuid(), '" + room
+                + "', 'co2_high', 'critical', now() - interval '10 minutes', now() - interval '5 minutes',"
+                + " now() - interval '5 minutes');");
+        assertThat(webhooks.queue(org)).isEqualTo(2);
+        SENT.clear();
+        answer = 200;
+        assertThat(webhooks.send(org)).isEqualTo(2);
+        assertThat(SENT).extracting(s -> s.headers().get("X-ClassGuard-Event"))
+                .containsExactlyInAnyOrder("room_alert.opened", "room_alert.closed");
+        assertThat(SENT.getFirst().body()).contains("\"roomName\":\"203\"").contains("\"kind\":\"co2_high\"");
+        assertThat(webhooks.create(admin, new Webhooks.Change("Bad", "https://hooks.example.org/x",
+                List.of("room_alert.escalated"), true, null), "r-2", null)).isInstanceOf(Webhooks.Result.Invalid.class);
+    }
+
+    @Test
     void eventsAreQueuedSignedSentAndRetried() {
         OrganizationId org = organization("hook-send");
         OrganizationId other = organization("hook-other");

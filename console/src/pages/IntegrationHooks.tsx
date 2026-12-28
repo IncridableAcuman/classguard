@@ -22,6 +22,8 @@ export const EVENT_LABELS: Record<WebhookEvent, string> = {
   'alert.opened': L('Alert opened'),
   'alert.escalated': L('Alert escalated'),
   'alert.closed': L('Alert closed'),
+  'room_alert.opened': L('Room alert opened'),
+  'room_alert.closed': L('Room alert closed'),
   'audit.recorded': L('Every audit record'),
 };
 

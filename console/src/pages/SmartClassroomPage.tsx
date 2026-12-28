@@ -1,7 +1,7 @@
-import { useState } from 'react';
+import { useEffect, useState, type FormEvent } from 'react';
 import { Link } from 'react-router';
-import { describeError } from '../api/client';
-import { roomSensorApi, type RoomCondition, type RoomLimits, type RoomWarningKind } from '../api/roomSensors';
+import { ApiError, describeError } from '../api/client';
+import { roomSensorApi, type RoomAlert, type RoomCondition, type RoomLimits, type RoomWarningKind } from '../api/roomSensors';
 import { useAuth } from '../auth/AuthContext';
 import { ErrorState, Loading } from '../components/States';
 import { useEvery } from '../components/useEvery';
@@ -9,6 +9,7 @@ import { useLoad } from '../components/useLoad';
 import { useToast } from '../components/Toasts';
 import { Badge } from '../components/ui/badge';
 import { Button } from '../components/ui/button';
+import { FormError } from '../components/ui/alert';
 import { Card } from '../components/ui/card';
 import { Input } from '../components/ui/input';
 import { PageHeader } from '../components/ui/page-header';
@@ -60,13 +61,131 @@ export function SmartClassroomPage() {
           <p>{t('No room has a device yet. Add a people counter, an environment sensor or a camera with its own counting on the Room devices page.')}</p>
         </Card>
       ) : data ? (
-        <div className="mt-5 grid gap-4 md:grid-cols-2 xl:grid-cols-3">
-          {data.items.map((c) => (
-            <RoomCard key={c.roomId} room={c} limits={data.limits} manage={can('device.manage')} onChanged={load.reload} />
+        <>
+          <RoomAlertsSection />
+          <div className="mt-5 grid gap-4 md:grid-cols-2 xl:grid-cols-3">
+            {data.items.map((c) => (
+              <RoomCard key={c.roomId} room={c} limits={data.limits} manage={can('device.manage')} onChanged={load.reload} />
+            ))}
+          </div>
+        </>
+      ) : null}
+      {data && <LimitsSection limits={data.limits} manage={can('device.manage')} onSaved={load.reload} />}
+    </section>
+  );
+}
+
+/**
+ * Room alerts (map 22.3, 22.5, D-283): the alert job opens one per room and kind while its warning holds and closes
+ * it when it ends; new ones are e-mailed to users with alert e-mails on and sent to webhooks.
+ */
+function RoomAlertsSection() {
+  const [state, setState] = useState<'open' | 'closed'>('open');
+  const load = useLoad((signal) => roomSensorApi.alerts(state, signal), [state]);
+  useEvery(60_000, load.reload);
+  const items: RoomAlert[] = load.data?.items ?? [];
+  return (
+    <Card as="section" className="mt-5" aria-labelledby="room-alerts-title" data-testid="room-alerts">
+      <div className="flex flex-wrap items-center justify-between gap-2">
+        <h2 id="room-alerts-title" className="font-semibold">{t('Room alerts')}</h2>
+        <div className="flex gap-2" role="group" aria-label={t('Which alerts')}>
+          <Button size="sm" variant={state === 'open' ? 'default' : 'outline'} aria-pressed={state === 'open'} onClick={() => setState('open')}>{t('Open')}</Button>
+          <Button size="sm" variant={state === 'closed' ? 'default' : 'outline'} aria-pressed={state === 'closed'} onClick={() => setState('closed')}>{t('Closed in 7 days')}</Button>
+        </div>
+      </div>
+      <p className="text-muted-foreground mt-1 text-sm">
+        {t('Checked every minute. New alerts are e-mailed to users who turned alert e-mails on (Alerts page) and sent to webhooks that ask for room alerts.')}
+      </p>
+      {load.loading && !load.data ? (
+        <Loading label={t('Loading room alerts')} />
+      ) : load.error ? (
+        <ErrorState message={describeError(load.error)} onRetry={load.reload} />
+      ) : items.length === 0 ? (
+        <p className="mt-2 text-sm" data-testid="room-alerts-none">{state === 'open' ? t('No open room alert.') : t('No room alert closed in the last 7 days.')}</p>
+      ) : (
+        <ul className="mt-2 flex flex-col gap-1 text-sm">
+          {items.map((a) => (
+            <li key={a.id} className={a.level === 'critical' && !a.closedAt ? 'text-destructive font-medium' : undefined}>
+              <Badge variant={a.level === 'critical' ? 'danger' : 'warning'}>{a.level === 'critical' ? t('Critical') : t('Warning')}</Badge>{' '}
+              <strong>{a.roomName}</strong> ({a.branchName}): {t(WARNING_TEXT[a.kind])}
+              {' · '}{t('since {time}', { time: dateTime(a.openedAt) })}
+              {a.closedAt && <>{' · '}{t('closed {time}', { time: dateTime(a.closedAt) })}</>}
+            </li>
+          ))}
+        </ul>
+      )}
+    </Card>
+  );
+}
+
+const LIMIT_FIELDS = [
+  ['co2Warning', L('CO2 warning above (ppm)')],
+  ['co2Critical', L('CO2 critical above (ppm)')],
+  ['temperatureMin', L('Lowest temperature (°C)')],
+  ['temperatureMax', L('Highest temperature (°C)')],
+  ['humidityMin', L('Lowest humidity (%)')],
+  ['humidityMax', L('Highest humidity (%)')],
+] as const;
+type LimitField = (typeof LIMIT_FIELDS)[number][0];
+
+function texts(limits: RoomLimits): Record<LimitField, string> {
+  return Object.fromEntries(LIMIT_FIELDS.map(([k]) => [k, String(limits[k])])) as Record<LimitField, string>;
+}
+
+/** The organization's limits of a healthy room (D-283): changed by an administrator of the whole organization. */
+function LimitsSection({ limits, manage, onSaved }: { limits: RoomLimits; manage: boolean; onSaved: () => void }) {
+  const toast = useToast();
+  const [values, setValues] = useState<Record<LimitField, string>>(() => texts(limits));
+  const [busy, setBusy] = useState(false);
+  const [error, setError] = useState<string | null>(null);
+  useEffect(() => setValues(texts(limits)), [limits]);
+  async function onSubmit(e: FormEvent) {
+    e.preventDefault();
+    const numbers = Object.fromEntries(LIMIT_FIELDS.map(([k]) => [k, Number(values[k])])) as Record<LimitField, number>;
+    if (LIMIT_FIELDS.some(([k]) => values[k].trim() === '' || !Number.isInteger(numbers[k]))) {
+      setError(t('Every limit is a whole number.'));
+      return;
+    }
+    setBusy(true);
+    setError(null);
+    try {
+      await roomSensorApi.changeLimits({ ...numbers, revision: limits.revision });
+      toast('success', t('Limits saved. The next check uses them.'));
+      onSaved();
+    } catch (failure) {
+      setError(failure instanceof ApiError && failure.code === 'old_revision'
+        ? t('Someone else changed the limits. Reload the page.')
+        : failure instanceof ApiError && failure.status === 403
+          ? t('Only an administrator of the whole organization can change the limits.')
+          : failure instanceof ApiError && failure.code === 'invalid_value'
+            ? t('A limit is out of range, or a highest value is not above its lowest one.')
+            : describeError(failure));
+    } finally {
+      setBusy(false);
+    }
+  }
+  return (
+    <Card as="section" className="mt-5" aria-labelledby="room-limits-title">
+      <h2 id="room-limits-title" className="font-semibold">{t('Limits of a healthy room')}</h2>
+      <p className="text-muted-foreground mt-1 text-sm">
+        {limits.changedAt
+          ? t('Changed {time} by {name}', { time: dateTime(limits.changedAt), name: limits.changedByName ?? '' })
+          : t('The recommended values are in use.')}
+      </p>
+      <form onSubmit={onSubmit} className="mt-3 flex flex-col gap-3">
+        <div className="grid gap-3 sm:grid-cols-2 lg:grid-cols-3">
+          {LIMIT_FIELDS.map(([k, label]) => (
+            <label key={k} className="flex flex-col gap-1 text-sm">
+              {t(label)}
+              <Input inputMode="numeric" value={values[k]} disabled={!manage || busy}
+                onChange={(e) => setValues({ ...values, [k]: e.target.value })} />
+            </label>
           ))}
         </div>
-      ) : null}
-    </section>
+        {error && <FormError>{error}</FormError>}
+        {manage && <div><Button type="submit" disabled={busy}>{t('Save limits')}</Button></div>}
+      </form>
+    </Card>
   );
 }
 

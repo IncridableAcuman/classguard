@@ -71,7 +71,7 @@ export const integrations = {
   apiDescription: (signal?: AbortSignal) => request<ApiDescription>('/api/v1/api-description', { signal }),
 };
 
-export type WebhookEvent = 'alert.opened' | 'alert.escalated' | 'alert.closed' | 'audit.recorded';
+export type WebhookEvent = 'alert.opened' | 'alert.escalated' | 'alert.closed' | 'room_alert.opened' | 'room_alert.closed' | 'audit.recorded';
 
 export interface Webhook {
   id: string;

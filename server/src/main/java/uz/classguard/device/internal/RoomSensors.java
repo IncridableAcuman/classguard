@@ -407,6 +407,7 @@ public class RoomSensors {
         return storage.inOrganization(organization, Access.READ_ONLY, s -> {
             ZoneId zone = zone(s);
             String today = LocalDate.now(clock.withZone(zone)).toString();
+            RoomAlerts.Limits limits = RoomAlerts.limits(s);
             Map<UUID, Condition> out = new LinkedHashMap<>();
             Map<UUID, List<Event>> events = new TreeMap<>();
             for (Row e : s.query("SELECT room_id, kind, occurred_at FROM app.room_event WHERE occurred_at >= ?"
@@ -440,31 +441,11 @@ public class RoomSensors {
                 Integer co2 = r.getInteger("co2");
                 Instant environmentAt = latest(r.getInstant("temperature_at"), r.getInstant("humidity_at"),
                         r.getInstant("co2_at"), r.getInstant("light_at"));
-                List<Warning> warnings = new ArrayList<>();
-                if (fresh(r.getInstant("people_at"), now) && capacity != null && people != null && people > capacity) {
-                    warnings.add(new Warning("over_capacity", "warning"));
-                }
-                if (fresh(r.getInstant("co2_at"), now) && co2 != null && co2 > CO2_WARNING) {
-                    warnings.add(new Warning("co2_high", co2 > CO2_CRITICAL ? "critical" : "warning"));
-                }
-                if (fresh(r.getInstant("temperature_at"), now) && temperature != null) {
-                    if (temperature < TEMPERATURE_MIN) {
-                        warnings.add(new Warning("temperature_low", "warning"));
-                    } else if (temperature > TEMPERATURE_MAX) {
-                        warnings.add(new Warning("temperature_high", "warning"));
-                    }
-                }
-                if (fresh(r.getInstant("humidity_at"), now) && humidity != null) {
-                    if (humidity < HUMIDITY_MIN) {
-                        warnings.add(new Warning("humidity_low", "warning"));
-                    } else if (humidity > HUMIDITY_MAX) {
-                        warnings.add(new Warning("humidity_high", "warning"));
-                    }
-                }
                 List<Event> roomEvents = events.getOrDefault(room, List.of());
-                if (!roomEvents.isEmpty()) {
-                    warnings.add(0, new Warning("safety_event", "critical"));
-                }
+                List<Warning> warnings = RoomAlerts.warnings(new RoomAlerts.Values(capacity, people,
+                        r.getInstant("people_at"), co2, r.getInstant("co2_at"), temperature,
+                        r.getInstant("temperature_at"), humidity, r.getInstant("humidity_at"), !roomEvents.isEmpty()),
+                        limits, now);
                 Integer occupancy = capacity == null || people == null ? null
                         : (int) Math.round(100.0 * people / capacity);
                 out.put(room, new Condition(room, r.getString("name"), r.getUuid("branch_id"),
@@ -475,6 +456,98 @@ public class RoomSensors {
             }
             return List.copyOf(out.values());
         });
+    }
+
+    // ---------------------------------------------------------------- room alerts (map 22.3, 22.5, D-283)
+
+    public record RoomAlert(UUID id, UUID roomId, String roomName, String branchName, String kind, String level,
+            Instant openedAt, Instant seenAt, Instant closedAt) {
+    }
+
+    public sealed interface LimitsChange {
+        record Done(RoomAlerts.Limits limits) implements LimitsChange {
+        }
+
+        record OldRevision() implements LimitsChange {
+        }
+
+        record Invalid(String field) implements LimitsChange {
+        }
+    }
+
+    /** The organization's limits of a healthy room. */
+    public RoomAlerts.Limits limits(ConsolePrincipal reader) {
+        OrganizationId organization = organization(reader, "device.read");
+        return storage.inOrganization(organization, Access.READ_ONLY, RoomAlerts::limits);
+    }
+
+    /**
+     * Replaces the limits ({@code device.manage} and the whole organization), with the revision read (0 for the
+     * defaults); recorded as {@code room.alert_limits_changed}. The next alert check uses them.
+     */
+    public LimitsChange changeLimits(ConsolePrincipal admin, Integer co2Warning, Integer co2Critical,
+            Integer temperatureMin, Integer temperatureMax, Integer humidityMin, Integer humidityMax, Long revision,
+            String requestId, String address) {
+        OrganizationId organization = organization(admin, "device.manage");
+        if (!admin.scope().organizationWide()) {
+            throw new IllegalStateException("room alerts: not organization-wide");
+        }
+        String field = RoomAlerts.invalid(co2Warning, co2Critical, temperatureMin, temperatureMax, humidityMin,
+                humidityMax);
+        if (field != null) {
+            return new LimitsChange.Invalid(field);
+        }
+        if (revision == null || revision < 0) {
+            return new LimitsChange.Invalid("revision");
+        }
+        storageState.refuseOrdinaryChange();
+        Instant now = clock.instant().truncatedTo(ChronoUnit.MICROS);
+        return storage.inOrganization(organization, Access.READ_WRITE, s -> {
+            Optional<Row> row = s.queryOne("SELECT revision FROM app.room_alert_setting FOR UPDATE");
+            long current = row.map(r -> r.getLong("revision")).orElse(0L);
+            if (current != revision) {
+                return (LimitsChange) new LimitsChange.OldRevision();
+            }
+            RoomAlerts.Limits before = RoomAlerts.limits(s);
+            if (row.isEmpty()) {
+                s.update("INSERT INTO app.room_alert_setting (organization_id, co2_warning, co2_critical,"
+                        + " temperature_min, temperature_max, humidity_min, humidity_max, changed_at, changed_by_name,"
+                        + " revision) VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, 1)", organization, co2Warning, co2Critical,
+                        temperatureMin, temperatureMax, humidityMin, humidityMax, now, name(admin));
+            } else {
+                s.update("UPDATE app.room_alert_setting SET co2_warning = ?, co2_critical = ?, temperature_min = ?,"
+                        + " temperature_max = ?, humidity_min = ?, humidity_max = ?, changed_at = ?,"
+                        + " changed_by_name = ?, revision = revision + 1", co2Warning, co2Critical, temperatureMin,
+                        temperatureMax, humidityMin, humidityMax, now, name(admin));
+            }
+            TreeMap<String, String> details = new TreeMap<>();
+            details.put("before", before.co2Warning() + "/" + before.co2Critical() + " ppm, "
+                    + before.temperatureMin() + "-" + before.temperatureMax() + " C, " + before.humidityMin() + "-"
+                    + before.humidityMax() + " %");
+            details.put("after", co2Warning + "/" + co2Critical + " ppm, " + temperatureMin + "-" + temperatureMax
+                    + " C, " + humidityMin + "-" + humidityMax + " %");
+            audit.recordInOrganization(s, new AuditRecord(requestId, ActorKind.USER, admin.actor(), admin.actorName(),
+                    address, "room.alert_limits_changed", AuditResult.SUCCESS, "organization", organization.value(),
+                    null, details));
+            return new LimitsChange.Done(RoomAlerts.limits(s));
+        });
+    }
+
+    /** Room alerts in rooms the reader reaches: open ones, or those closed in the last 7 days; at most 500. */
+    public List<RoomAlert> alerts(ConsolePrincipal reader, boolean open) {
+        OrganizationId organization = organization(reader, "device.read");
+        Instant since = clock.instant().minus(Duration.ofDays(7));
+        return storage.inOrganization(organization, Access.READ_ONLY, s -> s.query("SELECT a.*, r.name AS room_name,"
+                + " b.name AS branch_name FROM app.room_alert a JOIN app.room r ON r.organization_id ="
+                + " a.organization_id AND r.id = a.room_id JOIN app.branch b ON b.organization_id = r.organization_id"
+                + " AND b.id = r.branch_id WHERE " + (open ? "a.closed_at IS NULL" : "a.closed_at >= ?")
+                + " ORDER BY " + (open ? "a.level = 'critical' DESC, a.opened_at DESC" : "a.closed_at DESC")
+                + ", a.id LIMIT 2000", open ? new Object[0] : new Object[] {since}).stream()
+                .filter(r -> reader.scope().reachesRoom(r.getUuid("room_id"))).limit(500)
+                .map(r -> new RoomAlert(r.getUuid("id"), r.getUuid("room_id"), r.getString("room_name"),
+                        r.getString("branch_name"), r.getString("kind"), r.getString("level"),
+                        r.getInstant("opened_at"), r.getInstant("seen_at"), r.getInstant("closed_at")))
+                .toList());
     }
 
     // ---------------------------------------------------------------- helpers

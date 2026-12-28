@@ -17,7 +17,8 @@ import uz.classguard.platform.api.StorageSession;
  * <ul>
  * <li>{@code audit.recorded}: every record of the organization's audit log after a position. Positions are given
  * under the lock of the organization's chain, so they become visible in order and none is skipped.</li>
- * <li>{@code alert.opened}, {@code alert.escalated}, {@code alert.closed}: the times of the alerts after a point in
+ * <li>{@code alert.opened}, {@code alert.escalated}, {@code alert.closed}, {@code room_alert.opened},
+ * {@code room_alert.closed} (D-283): the times of the device and room alerts after a point in
  * time, only up to {@link #SETTLE} before now, so the alert job's transaction of that time has ended; at most
  * {@link #WINDOW} per read.</li>
  * </ul>
@@ -82,6 +83,14 @@ final class IntegrationEvents {
                 add(alerts, r, "escalated", r.getInstant("escalated_at"), alertSince, until);
                 add(alerts, r, "closed", r.getInstant("closed_at"), alertSince, until);
             }
+            // Room alerts (map 22.3, 22.5, D-283): rooms only, never people (D-276).
+            for (Row r : s.query("SELECT a.id, a.room_id, r.name AS room_name, a.kind, a.level, a.opened_at,"
+                    + " a.closed_at FROM app.room_alert a JOIN app.room r ON r.organization_id = a.organization_id"
+                    + " AND r.id = a.room_id WHERE (a.opened_at > ? AND a.opened_at <= ?)"
+                    + " OR (a.closed_at > ? AND a.closed_at <= ?)", alertSince, until, alertSince, until)) {
+                addRoom(alerts, r, "opened", r.getInstant("opened_at"), alertSince, until);
+                addRoom(alerts, r, "closed", r.getInstant("closed_at"), alertSince, until);
+            }
             alerts.sort(Comparator.comparing(Event::occurredAt).thenComparing(Event::key));
         }
         events.addAll(alerts);
@@ -104,6 +113,23 @@ final class IntegrationEvents {
         String severity = "closed".equals(what) ? "info" : "critical".equals(r.getString("level")) ? "critical"
                 : "warning";
         out.add(new Event("alert." + what + ":" + r.getUuid("id"), "alert." + what, at, severity, data));
+    }
+
+    private static void addRoom(List<Event> out, Row r, String what, Instant at, Instant since, Instant until) {
+        if (at == null || !at.isAfter(since) || at.isAfter(until)) {
+            return;
+        }
+        Map<String, Object> data = new LinkedHashMap<>();
+        data.put("alertId", r.getUuid("id").toString());
+        data.put("roomId", r.getUuid("room_id").toString());
+        data.put("roomName", r.getString("room_name"));
+        data.put("kind", r.getString("kind"));
+        data.put("level", r.getString("level"));
+        data.put("openedAt", r.getInstant("opened_at").toString());
+        data.put("closedAt", r.getInstant("closed_at") == null ? null : r.getInstant("closed_at").toString());
+        String severity = "closed".equals(what) ? "info" : "critical".equals(r.getString("level")) ? "critical"
+                : "warning";
+        out.add(new Event("room_alert." + what + ":" + r.getUuid("id"), "room_alert." + what, at, severity, data));
     }
 
     private static Object details(String text) {
