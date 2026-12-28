@@ -114,6 +114,10 @@ class TenantIsolationTest {
                     + " INSERT INTO app.device_disk_health (organization_id, device_id, position, name, status)"
                     + " SELECT " + id + ", d.id, 0, 'disk 0', 'ok' FROM app.device d WHERE d.organization_id = " + id
                     + ";"
+                    // Disk health history (0085, map 23.2): one day of the seed device's disk.
+                    + " INSERT INTO app.device_disk_day (organization_id, device_id, day, name, status, wear_percent)"
+                    + " SELECT " + id + ", d.id, current_date, 'disk 0', 'ok', 10 FROM app.device d"
+                    + " WHERE d.organization_id = " + id + ";"
                     // Map 23 part 2 (0083, D-281): a busy program, an update and an error count of the seed device.
                     + " INSERT INTO app.device_program_sample (organization_id, device_id, received_at, name, cpu,"
                     + " memory_bytes) SELECT " + id + ", d.id, now(), 'app.exe', 1, 1 FROM app.device d"
@@ -257,6 +261,13 @@ class TenantIsolationTest {
                     + " INSERT INTO app.room_event (organization_id, id, room_id, sensor_id, kind, occurred_at,"
                     + " received_at) SELECT " + id + ", gen_random_uuid(), se.room_id, se.id, 'unusual', now(), now()"
                     + " FROM se;"
+                    // Room alerts (0084, map 22.3, 22.5, D-283): the organization's limits and an open alert.
+                    + " INSERT INTO app.room_alert_setting (organization_id, co2_warning, co2_critical, temperature_min,"
+                    + " temperature_max, humidity_min, humidity_max, changed_at, changed_by_name, revision) VALUES ("
+                    + id + ", 1000, 1500, 18, 26, 30, 60, now(), 'X', 1);"
+                    + " INSERT INTO app.room_alert (organization_id, id, room_id, kind, level, opened_at, seen_at)"
+                    + " SELECT " + id + ", gen_random_uuid(), r.id, 'co2_high', 'warning', now(), now() FROM app.room r"
+                    + " WHERE r.organization_id = " + id + ";"
                     // Custom roles and scopes (0028, map section 2): a role, the seed user limited to the seed room,
                     // and a limited invitation for the same room.
                     + " INSERT INTO app.custom_role (organization_id, id, name, permissions, created_at, revision)"

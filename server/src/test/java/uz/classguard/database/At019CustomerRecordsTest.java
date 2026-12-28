@@ -287,7 +287,16 @@ class At019CustomerRecordsTest {
                     + " VALUES (?, gen_random_uuid(), current_date, 1, 1)",
             "INSERT INTO app.room_event (organization_id, id, room_id, sensor_id, kind, occurred_at, received_at)"
                     + " VALUES (?, gen_random_uuid(), gen_random_uuid(), gen_random_uuid(), 'fall', " + NOW + ", "
-                    + NOW + ")");
+                    + NOW + ")",
+            // Room alerts (0084, map 22.3, 22.5, D-283).
+            "INSERT INTO app.room_alert_setting (organization_id, co2_warning, co2_critical, temperature_min,"
+                    + " temperature_max, humidity_min, humidity_max, changed_at, changed_by_name, revision)"
+                    + " VALUES (?, 1000, 1500, 18, 26, 30, 60, " + NOW + ", 'X', 1)",
+            "INSERT INTO app.room_alert (organization_id, id, room_id, kind, level, opened_at, seen_at)"
+                    + " VALUES (?, gen_random_uuid(), gen_random_uuid(), 'co2_high', 'warning', " + NOW + ", " + NOW + ")",
+            // Disk health history (0085, map 23.2).
+            "INSERT INTO app.device_disk_day (organization_id, device_id, day, name, status)"
+                    + " VALUES (?, gen_random_uuid(), current_date, 'disk 0', 'ok')");
 
     /** Platform tables: closed in an organization context (§3). */
     private static final List<String> PLATFORM_TABLES = List.of("app.operator_account", "app.operator_session",
@@ -386,7 +395,9 @@ class At019CustomerRecordsTest {
                 + " + (SELECT count(*) FROM app.device_error_count)"
                 + " + (SELECT count(*) FROM app.bell_setting) + (SELECT count(*) FROM app.bell_device)"
                 + " + (SELECT count(*) FROM app.room_sensor) + (SELECT count(*) FROM app.room_condition)"
-                + " + (SELECT count(*) FROM app.room_count_day) + (SELECT count(*) FROM app.room_event);"))
+                + " + (SELECT count(*) FROM app.room_count_day) + (SELECT count(*) FROM app.room_event)"
+                + " + (SELECT count(*) FROM app.room_alert_setting) + (SELECT count(*) FROM app.room_alert)"
+                + " + (SELECT count(*) FROM app.device_disk_day);"))
                 .isEqualTo("0");
     }
 
