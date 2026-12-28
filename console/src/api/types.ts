@@ -8,7 +8,7 @@ export type Ownership = 'corporate' | 'byod' | 'shared' | 'kiosk';
 
 export interface Me {
   user: { id: string; name: string; email: string };
-  organization: { id: string; name: string; signInName: string } | null;
+  organization: { id: string; name: string; signInName: string; kind?: OrganizationKind } | null;
   role: string;
   permissions: string[];
   sessionEndsAt: string;
@@ -647,6 +647,9 @@ export interface CreatedRoomEnrollmentCode {
   expiresAt: string;
 }
 
+/** D-288: the kind of an organization (schema OrganizationKind). */
+export type OrganizationKind = 'school' | 'college' | 'company' | 'government' | 'other';
+
 /** The own organization (map item 3.5); only the Owner changes the name, the sign-in name never changes. */
 export interface OrganizationSettings {
   name: string;
@@ -656,6 +659,8 @@ export interface OrganizationSettings {
   revision: number;
   /** D-236: the language of the e-mails, reports and CSV files the server writes. */
   language: 'uz' | 'ru' | 'en';
+  /** D-288: the kind of organization; it chooses the words the console uses. */
+  kind: OrganizationKind;
 }
 
 /** An organization in the Platform Operator's list (FR-ORG-001, map items 3.1, 3.4). */

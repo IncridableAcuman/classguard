@@ -121,7 +121,7 @@ describe('audit chain (FR-AUD-002)', () => {
     expect(await screen.findByLabelText('One-time password for owner@school9.uz')).toHaveTextContent('Ab23-Cd45-Ef67-Gh89');
     expect(screen.getByText('school-9')).toBeInTheDocument();
     expect(s.callsTo('POST /api/v1/organizations')[0]?.body).toEqual({
-      name: 'School 9', signInName: 'school-9', ownerEmail: 'owner@school9.uz', ownerName: 'Olim Owner', recoveryContact: null,
+      name: 'School 9', signInName: 'school-9', ownerEmail: 'owner@school9.uz', ownerName: 'Olim Owner', recoveryContact: null, kind: 'school',
     });
   });
 });

@@ -162,7 +162,7 @@ class SessionLifecycleRouteTest {
         HttpResponse<String> me = me(setCookie.substring(0, setCookie.indexOf(';')));
         assertThat(me.statusCode()).isEqualTo(200);
         assertThat(me.body()).contains("\"organization\":{\"id\":\"" + first.value()
-                + "\",\"name\":\"Org first-org\",\"signInName\":\"first-org\"}")
+                + "\",\"name\":\"Org first-org\",\"signInName\":\"first-org\",\"kind\":\"school\"}")
                 .contains("\"name\":\"User Name\",\"email\":\"user@example.org\"")
                 .contains("\"role\":\"owner\"")
                 .contains("\"permissions\":[\"audit.read\",\"data.export\",\"device.enroll\",\"device.manage\","

@@ -3,7 +3,7 @@ import { ApiError, onSessionEnded } from '../api/client';
 import { api } from '../api/endpoints';
 import type { Me } from '../api/types';
 import { GuardLoader } from '../components/GuardLoader';
-import { t } from '../i18n';
+import { setVocabularyOf, t } from '../i18n';
 
 /**
  * Signing in and out answer in a few milliseconds locally, so the shield loader would only flash: these steps last at
@@ -138,6 +138,8 @@ export function AuthProvider({ children }: { children: ReactNode }) {
     }),
     [me, sessionEnded, loadError, signIn, completeSecondStep, finishSignIn, signOut],
   );
+  // D-288: set before the children draw their texts, so the first page already uses the organization's words.
+  setVocabularyOf(me?.organization?.kind);
   return (
     <AuthContext.Provider value={value}>
       {children}

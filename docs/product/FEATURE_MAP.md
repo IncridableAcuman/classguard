@@ -74,7 +74,7 @@ Tashkilotlar va ularning ichki tuzilmasini boshqarish.
 | 3.2 | Multi-tenant architecture | 🟢 | Every customer table carries its organization (FR-ORG-004) |
 | 3.3 | Tenant isolation | 🟢 | Forced row rules on every table; TenantIsolationTest, At019CustomerRecordsTest |
 | 3.4 | Organization activation / suspension | 🟢 | Suspend with a reason, reactivate (D-192); message at sign-in; enrollment refused (D-162) |
-| 3.5 | Organization settings | 🟢 | Owner's organization settings page; the organization's language (D-236) |
+| 3.5 | Organization settings | 🟢 | Owner's organization settings page; the organization's language (D-236); the kind of organization (school, college, company, government, other) chosen at creation and changed by the Owner, which picks the console's words: lessons and classrooms or sessions and rooms (D-288, 0087) |
 | 3.6 | Branch management | 🟢 | Rooms page: create, rename, delete branches (0021) |
 | 3.7 | Building management | 🟢 | Buildings panel on the Rooms page (0029) |
 | 3.8 | Floor management | 🟢 | Floors of a building; a room's place is building and floor (0029) |

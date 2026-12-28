@@ -44,7 +44,8 @@ import uz.classguard.platform.api.RequestNumber;
 class OrganizationController {
 
     /** Typed input; {@link #toString()} shows nothing (personal data, recovery contact). */
-    record CreateBody(String name, String signInName, String ownerEmail, String ownerName, String recoveryContact) {
+    record CreateBody(String name, String signInName, String ownerEmail, String ownerName, String recoveryContact,
+            String kind) {
         @Override
         public String toString() {
             return "CreateBody[values hidden]";
@@ -82,7 +83,7 @@ class OrganizationController {
             return invalid("ownerName");
         }
         CreationResult result = creation.create(new NewOrganization(body.name(), body.signInName(),
-                body.ownerEmail(), body.recoveryContact()), actor(principal, request));
+                body.ownerEmail(), body.recoveryContact(), body.kind()), actor(principal, request));
         return switch (result) {
             case CreationResult.Created created -> {
                 Map<String, Object> answer = new LinkedHashMap<>();

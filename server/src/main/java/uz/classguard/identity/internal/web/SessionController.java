@@ -137,6 +137,7 @@ class SessionController {
                 organization.put("id", me.organization().id().toString());
                 organization.put("name", me.organization().name());
                 organization.put("signInName", me.organization().signInName());
+                organization.put("kind", me.organization().kind());
             }
             Map<String, Object> answer = new LinkedHashMap<>();
             answer.put("user", user);

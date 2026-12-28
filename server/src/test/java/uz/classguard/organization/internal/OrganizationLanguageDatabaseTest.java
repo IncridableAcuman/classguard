@@ -70,7 +70,7 @@ class OrganizationLanguageDatabaseTest {
         OrganizationSettings.Settings before = settings.read(owner);
         assertThat(before.language()).isEqualTo("uz");
 
-        var done = (OrganizationSettings.Result.Done) settings.change(owner, null, "ru", before.revision(),
+        var done = (OrganizationSettings.Result.Done) settings.change(owner, new OrganizationSettings.Change(null, "ru", null), before.revision(),
                 "req-lang-1", "192.0.2.9");
         assertThat(done.settings().language()).isEqualTo("ru");
         assertThat(done.settings().displayName()).isEqualTo("School 9");
@@ -80,31 +80,32 @@ class OrganizationLanguageDatabaseTest {
                 .contains("\"language_before\": \"uz\"").doesNotContain("name_before");
 
         // The same language again changes nothing and records nothing.
-        var same = (OrganizationSettings.Result.Done) settings.change(owner, null, "ru", done.settings().revision(),
+        var same = (OrganizationSettings.Result.Done) settings.change(owner, new OrganizationSettings.Change(null, "ru", null), done.settings().revision(),
                 "req-lang-2", "192.0.2.9");
         assertThat(same.settings().revision()).isEqualTo(done.settings().revision());
         assertThat(audited("req-lang-2")).isEqualTo("-");
 
         // A name change keeps the language.
-        var renamed = (OrganizationSettings.Result.Done) settings.change(owner, "School 9 Urganch", null,
-                done.settings().revision(), "req-lang-3", "192.0.2.9");
+        var renamed = (OrganizationSettings.Result.Done) settings.change(owner,
+                new OrganizationSettings.Change("School 9 Urganch", null, null), done.settings().revision(),
+                "req-lang-3", "192.0.2.9");
         assertThat(renamed.settings().language()).isEqualTo("ru");
         assertThat(audited("req-lang-3")).contains("name_after").doesNotContain("language_after");
 
-        settings.change(owner, null, "uz", renamed.settings().revision(), "req-lang-4", "192.0.2.9");
+        settings.change(owner, new OrganizationSettings.Change(null, "uz", null), renamed.settings().revision(), "req-lang-4", "192.0.2.9");
     }
 
     @Test
     void onlyKnownLanguagesTheCurrentRevisionAndTheOwnerAreAccepted() {
         ConsolePrincipal owner = user("organization.manage");
         long revision = settings.read(owner).revision();
-        assertThatThrownBy(() -> settings.change(owner, null, "de", revision, "req-lang-5", "192.0.2.9"))
+        assertThatThrownBy(() -> settings.change(owner, new OrganizationSettings.Change(null, "de", null), revision, "req-lang-5", "192.0.2.9"))
                 .isInstanceOf(InvalidInput.class).extracting("field").isEqualTo("language");
-        assertThatThrownBy(() -> settings.change(owner, null, null, revision, "req-lang-5", "192.0.2.9"))
+        assertThatThrownBy(() -> settings.change(owner, new OrganizationSettings.Change(null, null, null), revision, "req-lang-5", "192.0.2.9"))
                 .isInstanceOf(InvalidInput.class);
-        assertThat(settings.change(owner, null, "en", revision + 5, "req-lang-5", "192.0.2.9"))
+        assertThat(settings.change(owner, new OrganizationSettings.Change(null, "en", null), revision + 5, "req-lang-5", "192.0.2.9"))
                 .isInstanceOf(OrganizationSettings.Result.OldRevision.class);
-        assertThatThrownBy(() -> settings.change(user("device.read"), null, "en", revision, "req-lang-5", "x"))
+        assertThatThrownBy(() -> settings.change(user("device.read"), new OrganizationSettings.Change(null, "en", null), revision, "req-lang-5", "x"))
                 .isInstanceOf(IllegalStateException.class);
         assertThat(settings.read(owner).language()).isEqualTo("uz");
         assertThat(audited("req-lang-5")).isEqualTo("-");

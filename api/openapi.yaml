@@ -6518,11 +6518,12 @@ paths:
             schema:
               type: object
               additionalProperties: false
-              description: At least one of name and language.
+              description: At least one of name, language and kind.
               required: [revision]
               properties:
                 name: {type: string, minLength: 1, maxLength: 200}
                 language: {type: string, enum: [uz, ru, en]}
+                kind: {$ref: '#/components/schemas/OrganizationKind'}
                 revision: {type: integer, minimum: 1}
       responses:
         '200':
@@ -10155,6 +10156,12 @@ components:
           maxLength: 200
         recoveryContact:
           type: [string, 'null']
+        kind:
+          $ref: '#/components/schemas/OrganizationKind'
+    OrganizationKind:
+      type: string
+      enum: [school, college, company, government, other]
+      description: D-288, the kind of organization; it chooses the words the console uses (school when not given)
     ListedOrganization:
       type: object
       additionalProperties: false
@@ -10704,7 +10711,7 @@ components:
     OrganizationSettings:
       type: object
       additionalProperties: false
-      required: [name, signInName, state, createdAt, revision, language]
+      required: [name, signInName, state, createdAt, revision, language, kind]
       properties:
         name: {type: string}
         signInName: {type: string}
@@ -10715,6 +10722,7 @@ components:
           type: string
           enum: [uz, ru, en]
           description: D-236, the language of e-mails, report titles and columns and CSV files the server writes
+        kind: {$ref: '#/components/schemas/OrganizationKind'}
     Building:
       type: object
       additionalProperties: false
@@ -11667,7 +11675,7 @@ components:
             - type: 'null'
             - type: object
               additionalProperties: false
-              required: [id, name, signInName]
+              required: [id, name, signInName, kind]
               properties:
                 id:
                   type: string
@@ -11676,6 +11684,8 @@ components:
                   type: string
                 signInName:
                   type: string
+                kind:
+                  $ref: '#/components/schemas/OrganizationKind'
         role:
           type: string
           enum: [platform_operator, owner, it_administrator, read_only_operator, custom]

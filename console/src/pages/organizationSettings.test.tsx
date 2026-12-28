@@ -7,6 +7,7 @@ import { error, fakeServer, me } from '../test/server';
 const SETTINGS = {
   name: 'School 7', signInName: 'school-7', state: 'active', createdAt: '2026-12-01T08:00:00Z', revision: 3,
   language: 'uz',
+  kind: 'school',
 };
 
 describe('organization language (D-236, map 20.16)', () => {
@@ -44,6 +45,31 @@ describe('organization language (D-236, map 20.16)', () => {
     await user.click(within(form).getByRole('button', { name: 'Save language' }));
     expect(await screen.findByText(/Someone else changed the organization/)).toBeInTheDocument();
     await waitFor(() => expect(server.callsTo('GET /api/v1/organization').length).toBeGreaterThan(1));
+  });
+
+  it('lets the Owner change the kind of organization, and then the console uses its words (D-288)', async () => {
+    let kind = 'school';
+    const server = fakeServer({
+      'GET /api/v1/me': () => {
+        const answer = me(['organization.manage', 'device.read'], 'owner');
+        return { status: 200, body: { ...answer, organization: { ...answer.organization, kind } } };
+      },
+      'GET /api/v1/organization': { status: 200, body: SETTINGS },
+      'PATCH /api/v1/organization': ({ body }) => {
+        kind = (body as { kind: string }).kind;
+        return { status: 200, body: { ...SETTINGS, kind, revision: 4 } };
+      },
+    });
+    const user = userEvent.setup();
+    renderAt('/organization');
+    const form = await screen.findByRole('form', { name: 'Kind of organization' });
+    await user.selectOptions(within(form).getByRole('combobox', { name: 'Kind' }), 'company');
+    await user.click(within(form).getByRole('button', { name: 'Save kind' }));
+    await waitFor(() => expect(server.callsTo('PATCH /api/v1/organization')).toHaveLength(1));
+    expect(server.callsTo('PATCH /api/v1/organization')[0]!.body).toEqual({ kind: 'company', revision: 3 });
+    expect(await screen.findByText('The console now uses the words of: Company.')).toBeInTheDocument();
+    // The session is read again, so the menu and every page switch to the company's words.
+    await waitFor(() => expect(server.callsTo('GET /api/v1/me').length).toBeGreaterThan(1));
   });
 
   it('is read-only for users who are not the Owner', async () => {

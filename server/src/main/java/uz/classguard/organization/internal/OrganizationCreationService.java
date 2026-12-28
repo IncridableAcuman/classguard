@@ -17,6 +17,7 @@ import uz.classguard.organization.api.EmailAddress;
 import uz.classguard.organization.api.InvalidInput;
 import uz.classguard.organization.api.InvitationToken;
 import uz.classguard.organization.api.NewOrganization;
+import uz.classguard.organization.api.OrganizationKind;
 import uz.classguard.organization.api.OperatorActor;
 import uz.classguard.organization.api.OrganizationCreation;
 import uz.classguard.organization.api.Role;
@@ -73,7 +74,7 @@ class OrganizationCreationService implements OrganizationCreation {
     }
 
     private record Checked(String displayName, SignInName signInName, EmailAddress ownerEmail,
-            String recoveryContact) {
+            String recoveryContact, OrganizationKind kind) {
     }
 
     /** Result of the creation transaction; a used name is a value, because the transaction is already lost. */
@@ -113,9 +114,9 @@ class OrganizationCreationService implements OrganizationCreation {
         Instant now = clock.instant().truncatedTo(ChronoUnit.MICROS);
         try {
             session.update("INSERT INTO app.organization (id, sign_in_name, display_name, state, created_at,"
-                    + " recovery_contact, language, revision) VALUES (?, ?, ?, 'active', ?, ?, ?, 1)", organization,
-                    checked.signInName().value(), checked.displayName(), now, checked.recoveryContact(),
-                    language);
+                    + " recovery_contact, language, kind, revision) VALUES (?, ?, ?, 'active', ?, ?, ?, ?, 1)",
+                    organization, checked.signInName().value(), checked.displayName(), now, checked.recoveryContact(),
+                    language, checked.kind().code());
         } catch (StorageException.Conflict e) {
             if ("23505".equals(e.sqlState())) {
                 return new Attempt.NameUsed();
@@ -135,6 +136,7 @@ class OrganizationCreationService implements OrganizationCreation {
         audit.startOrganizationChain(session);
         TreeMap<String, String> own = new TreeMap<>();
         own.put("display_name", checked.displayName());
+        own.put("kind", checked.kind().code());
         own.put("invitation_id", invitationId.toString());
         own.put("invitation_email", checked.ownerEmail().value());
         own.put("invitation_role", Role.OWNER.code());
@@ -172,7 +174,9 @@ class OrganizationCreationService implements OrganizationCreation {
         String displayName = freeText(input.displayName(), 200, "name");
         String recovery = input.recoveryContact() == null ? null
                 : freeText(input.recoveryContact(), 500, "recoveryContact");
-        return new Checked(displayName, signInName, ownerEmail, recovery);
+        OrganizationKind kind = input.kind() == null ? OrganizationKind.DEFAULT
+                : OrganizationKind.of(input.kind()).orElseThrow(() -> new InvalidInput("kind"));
+        return new Checked(displayName, signInName, ownerEmail, recovery, kind);
     }
 
     /** Free text, never converted (SRS §6.1): 1 to {@code max} characters, not blank, no control character. */

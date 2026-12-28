@@ -1,4 +1,6 @@
 import { dictionaries } from './dictionaries';
+import { VOCABULARIES, vocabularyOf, type Vocabulary } from './vocabulary';
+import type { Entry } from './types';
 
 /**
  * Console languages (map 20.16, CORE-05): Uzbek (Latin script), Russian and English.
@@ -85,6 +87,20 @@ export function setLanguageForTest(next: Language) {
   applyToDocument();
 }
 
+let vocabulary: Vocabulary = 'education';
+
+/**
+ * D-288: the words of the signed-in organization's kind (vocabulary.ts). Set when the session is known; texts drawn
+ * afterwards use them.
+ */
+export function setVocabularyOf(kind: string | null | undefined) {
+  vocabulary = vocabularyOf(kind);
+}
+
+export function currentVocabulary(): Vocabulary {
+  return vocabulary;
+}
+
 export type Vars = Record<string, string | number>;
 
 /** Russian plural form: 0 one (1, 21), 1 few (2-4, 22-24), 2 many (0, 5-20, 11-14). */
@@ -105,9 +121,12 @@ function fill(text: string, vars?: Vars): string {
  * [one, few, many]; the form is chosen by vars.count.
  */
 export function t(english: string, vars?: Vars): string {
-  if (current === 'en') return fill(english, vars);
-  const entry = dictionaries[current][english];
-  if (entry === undefined) return fill(english, vars);
+  const entry = VOCABULARIES[vocabulary]?.[current][english]
+    ?? (current === 'en' ? english : dictionaries[current][english]);
+  return render(entry ?? english, vars);
+}
+
+function render(entry: Entry, vars?: Vars): string {
   if (typeof entry === 'string') return fill(entry, vars);
   const count = typeof vars?.count === 'number' ? vars.count : Number(vars?.count ?? 0);
   return fill(entry[current === 'ru' ? russianForm(count) : 0] ?? entry[0], vars);

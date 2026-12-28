@@ -1,7 +1,9 @@
 import { useState, type FormEvent } from 'react';
 import { api } from '../api/endpoints';
 import { ApiError, describeError } from '../api/client';
-import type { ListedOrganization } from '../api/types';
+import type { ListedOrganization, OrganizationKind } from '../api/types';
+import { NativeSelect } from '../components/ui/native-select';
+import { kindOptions } from '../organizationKinds';
 import { useLoad } from '../components/useLoad';
 import { EmptyState, ErrorState, Loading } from '../components/States';
 import { Dialog } from '../components/Dialog';
@@ -117,6 +119,7 @@ function CreateOrganization({ onDone }: { onDone: () => void }) {
   const [ownerEmail, setOwnerEmail] = useState('');
   const [ownerName, setOwnerName] = useState('');
   const [recovery, setRecovery] = useState('');
+  const [kind, setKind] = useState<OrganizationKind>('school');
   const [problem, setProblem] = useState<{ field: string | null; text: string } | null>(null);
   const [issued, setIssued] = useState<{ signInName: string; email: string; password: string } | null>(null);
   const [busy, setBusy] = useState(false);
@@ -133,10 +136,11 @@ function CreateOrganization({ onDone }: { onDone: () => void }) {
     try {
       const created = await api.createOrganization({
         name: name.trim(), signInName, ownerEmail: ownerEmail.trim(), ownerName: ownerName.trim(), recoveryContact: recovery.trim() || null,
+        kind,
       });
       setIssued({ signInName, email: ownerEmail.trim(), password: created.ownerTemporaryPassword });
       toast('success', t('Organization {name} created.', { name: name.trim() }));
-      setName(''); setSignInName(''); setOwnerEmail(''); setOwnerName(''); setRecovery('');
+      setName(''); setSignInName(''); setOwnerEmail(''); setOwnerName(''); setRecovery(''); setKind('school');
       onDone();
     } catch (failure) {
       if (failure instanceof ApiError && failure.code === 'already_exists') {
@@ -173,6 +177,12 @@ function CreateOrganization({ onDone }: { onDone: () => void }) {
           <span>{t('Name of the first owner')}</span>
           <Input value={ownerName} maxLength={200} onChange={(e) => setOwnerName(e.target.value)}
             aria-invalid={problem?.field === 'ownerName'} />
+        </Field>
+        <Field>
+          <span>{t('Kind of organization')}</span>
+          <NativeSelect value={kind} onChange={(e) => setKind(e.target.value as OrganizationKind)}>
+            {kindOptions().map((o) => <option key={o.value} value={o.value}>{o.label}</option>)}
+          </NativeSelect>
         </Field>
         <Field>
           <span>{t('Recovery contact (optional)')}</span>

@@ -509,7 +509,7 @@ class At107RightsListTest {
                         "app.operator_session classguard_app UPDATE end_reason,ended_at,last_activity_at,"
                                 + "last_verified_at",
                         "app.operator_setup_link classguard_app UPDATE state",
-                        "app.organization classguard_app UPDATE display_name,language,recovery_contact,"
+                        "app.organization classguard_app UPDATE display_name,kind,language,recovery_contact,"
                                 + "recovery_contact_changed_at,revision,state",
                         "app.organization_audit_window classguard_app UPDATE blocked,combined_start,enrollment_refused,last_at,no_wait,over_limit,overflow,summarized",
                         "app.organization_chain classguard_app UPDATE last_position,last_value",

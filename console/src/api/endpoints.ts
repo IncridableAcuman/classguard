@@ -45,6 +45,7 @@ import type {
   Floor,
   MembershipChange,
   ListedOrganization,
+  OrganizationKind,
   OrganizationSettings,
   Room,
   RoomDeviceChange,
@@ -328,7 +329,7 @@ export const api = {
   organizations: (cursor: string | undefined, signal?: AbortSignal) =>
     request<Page<ListedOrganization>>('/api/v1/organizations', { query: { cursor, limit: 50 }, signal }),
   /** D-232: the first owner gets an account with a one-time password, shown once. */
-  createOrganization: (body: { name: string; signInName: string; ownerEmail: string; ownerName: string; recoveryContact: string | null }) =>
+  createOrganization: (body: { name: string; signInName: string; ownerEmail: string; ownerName: string; recoveryContact: string | null; kind?: OrganizationKind }) =>
     request<{ id: string; ownerTemporaryPassword: string }>('/api/v1/organizations', { method: 'POST', body }),
   /** FR-IAM-006 (D-247): the operator's view of an organization's recovery contact and access recoveries. */
   accessRecoveryOverview: (id: string, signal?: AbortSignal) =>

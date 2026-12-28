@@ -25,7 +25,7 @@ import uz.classguard.platform.api.RequestNumber;
 @RestController
 class OrganizationSettingsController {
 
-    record SettingsBody(String name, String language, Long revision) {
+    record SettingsBody(String name, String language, String kind, Long revision) {
     }
 
     /** {@link #toString()} shows nothing (personal data). */
@@ -54,8 +54,8 @@ class OrganizationSettingsController {
         if (body == null) {
             return ResponseEntity.badRequest().body(ApiError.of("malformed", "Malformed request."));
         }
-        return switch (settings.change(principal, body.name(), body.language(), body.revision(),
-                RequestNumber.current(), request.getRemoteAddr())) {
+        return switch (settings.change(principal, new OrganizationSettings.Change(body.name(), body.language(),
+                body.kind()), body.revision(), RequestNumber.current(), request.getRemoteAddr())) {
             case OrganizationSettings.Result.Done d -> ResponseEntity.ok(answer(d.settings()));
             case OrganizationSettings.Result.OldRevision o -> ResponseEntity.status(HttpStatus.CONFLICT)
                     .body(new ApiError("old_revision", "Changed by someone else.", "revision", RequestNumber.current()));
@@ -95,6 +95,7 @@ class OrganizationSettingsController {
         item.put("createdAt", s.createdAt().toString());
         item.put("revision", s.revision());
         item.put("language", s.language());
+        item.put("kind", s.kind());
         return item;
     }
 

@@ -92,7 +92,7 @@ class OrganizationCreationTest {
                 + " result, target_kind, target_id, target_name FROM audit.organization_record;"))
                 .isEqualTo("1|req-1|operator|" + OPERATOR + "|Operator One|192.0.2.5|organization.created|success|"
                         + "organization|" + id + "|maktab-1");
-        assertThat(sql("SELECT details FROM audit.organization_record;")).isEqualTo("{\"display_name\": \"Maktab 1\", "
+        assertThat(sql("SELECT details FROM audit.organization_record;")).isEqualTo("{\"kind\": \"school\", \"display_name\": \"Maktab 1\", "
                 + "\"invitation_id\": \"" + created.invitationId() + "\", \"invitation_role\": \"owner\", "
                 + "\"invitation_email\": \"owner@example.org\", \"invitation_expires_at\": \""
                 + created.invitationExpiresAt() + "\", \"recovery_contact_recorded\": \"yes\"}");

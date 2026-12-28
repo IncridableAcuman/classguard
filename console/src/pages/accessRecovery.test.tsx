@@ -20,6 +20,7 @@ const WAITING = {
 const SETTINGS = {
   name: 'School 7', signInName: 'school-7', state: 'active', createdAt: '2026-12-01T08:00:00Z', revision: 3,
   language: 'uz',
+  kind: 'school',
 };
 
 describe('access recovery by the Platform Operator (FR-IAM-006, D-247)', () => {

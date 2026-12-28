@@ -7,8 +7,8 @@ import uz.classguard.platform.api.StorageSession;
 /** Reading of the organization of a storage context (SRS §6, {@code GET /api/v1/me}). */
 public interface OrganizationDirectory {
 
-    /** Identity, name, sign-in name and state of an organization. */
-    record OrganizationSummary(OrganizationId id, String name, String signInName, boolean active) {
+    /** Identity, name, sign-in name, state and kind (an {@link OrganizationKind} code, D-288) of an organization. */
+    record OrganizationSummary(OrganizationId id, String name, String signInName, boolean active, String kind) {
     }
 
     /**

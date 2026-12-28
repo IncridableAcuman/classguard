@@ -13,9 +13,9 @@ class JdbcOrganizationDirectory implements OrganizationDirectory {
     public Optional<OrganizationSummary> current(StorageSession session) {
         OrganizationId organization = session.organization()
                 .orElseThrow(() -> new IllegalStateException("organization directory: platform context"));
-        return session.queryOne("SELECT display_name, sign_in_name, state FROM app.organization WHERE id = ?",
+        return session.queryOne("SELECT display_name, sign_in_name, state, kind FROM app.organization WHERE id = ?",
                 organization).map(r -> new OrganizationSummary(organization, r.getString("display_name"),
-                        r.getString("sign_in_name"), "active".equals(r.getString("state"))));
+                        r.getString("sign_in_name"), "active".equals(r.getString("state")), r.getString("kind")));
     }
 
     @Override

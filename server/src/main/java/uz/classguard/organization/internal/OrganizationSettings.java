@@ -10,6 +10,7 @@ import uz.classguard.audit.api.AuditLog;
 import uz.classguard.audit.api.AuditRecord;
 import uz.classguard.audit.api.AuditResult;
 import uz.classguard.organization.api.InvalidInput;
+import uz.classguard.organization.api.OrganizationKind;
 import uz.classguard.platform.api.Access;
 import uz.classguard.platform.api.AuditStorageState;
 import uz.classguard.platform.api.ConsoleAuthentication.ConsolePrincipal;
@@ -26,6 +27,9 @@ import uz.classguard.platform.api.Storage;
  * <p>D-236 (map 20.16): the organization's language ({@code uz}, {@code ru}, {@code en}) for the texts the server
  * writes (e-mails, report titles and columns, CSV files). Only the Owner changes it, with the same revision; the
  * audit record then holds the language before and after.
+ *
+ * <p>D-288: the organization's {@link OrganizationKind}, which chooses the words the console uses; changed the same
+ * way.
  */
 @Service
 public class OrganizationSettings {
@@ -43,7 +47,18 @@ public class OrganizationSettings {
     }
 
     public record Settings(String displayName, String signInName, String state, Instant createdAt, long revision,
-            String language) {
+            String language, String kind) {
+
+        Settings with(String newName, String newLanguage, String newKind, long newRevision) {
+            return new Settings(newName, signInName, state, createdAt, newRevision, newLanguage, newKind);
+        }
+    }
+
+    /** A change asked for by the Owner; a value left null stays as it is. */
+    public record Change(String displayName, String language, String kind) {
+        boolean empty() {
+            return displayName == null && language == null && kind == null;
+        }
     }
 
     public sealed interface Result {
@@ -64,65 +79,81 @@ public class OrganizationSettings {
         this.storageState = storageState;
     }
 
+    private static final String SETTINGS_COLUMNS = "display_name, sign_in_name, state, created_at, revision, language,"
+            + " kind";
+
     public Settings read(ConsolePrincipal reader) {
         OrganizationId organization = own(reader);
         return storage.inOrganization(organization, Access.READ_ONLY, s -> settings(s.queryOne(
-                "SELECT display_name, sign_in_name, state, created_at, revision, language FROM app.organization"
-                        + " WHERE id = ?",
-                organization).orElseThrow()));
+                "SELECT " + SETTINGS_COLUMNS + " FROM app.organization WHERE id = ?", organization).orElseThrow()));
     }
 
-    /** Changes the display name, the language or both; a value left null stays as it is. */
-    public Result change(ConsolePrincipal owner, String displayName, String language, Long revision, String requestId,
-            String address) {
+    /** Changes the display name, the language, the kind or several of them, with the revision. */
+    public Result change(ConsolePrincipal owner, Change change, Long revision, String requestId, String address) {
         OrganizationId organization = own(owner);
         if (!owner.permissions().contains("organization.manage")) {
             throw new IllegalStateException("organization settings: not an owner");
         }
-        if (displayName == null && language == null) {
-            throw new InvalidInput("name");
-        }
-        String checked = displayName == null ? null : FreeText.check(displayName, 200, "name");
-        if (checked != null && !checked.equals(checked.strip())) {
-            throw new InvalidInput("name");
-        }
-        if (language != null && !LANGUAGES.contains(language)) {
-            throw new InvalidInput("language");
-        }
+        Change checked = check(change);
         if (revision == null || revision < 1) {
             throw new InvalidInput("revision");
         }
         storageState.refuseOrdinaryChange();
         return storage.inOrganization(organization, Access.READ_WRITE, s -> {
-            Optional<Row> row = s.queryOne("SELECT display_name, sign_in_name, state, created_at, revision, language"
-                    + " FROM app.organization WHERE id = ? FOR UPDATE", organization);
+            Optional<Row> row = s.queryOne("SELECT " + SETTINGS_COLUMNS + " FROM app.organization WHERE id = ?"
+                    + " FOR UPDATE", organization);
             Settings before = settings(row.orElseThrow());
             if (before.revision() != revision.longValue()) {
                 return new Result.OldRevision();
             }
-            String name = checked == null ? before.displayName() : checked;
-            String lang = language == null ? before.language() : language;
-            if (before.displayName().equals(name) && before.language().equals(lang)) {
+            String name = orElse(checked.displayName(), before.displayName());
+            String lang = orElse(checked.language(), before.language());
+            String kind = orElse(checked.kind(), before.kind());
+            TreeMap<String, String> details = new TreeMap<>();
+            putChange(details, "name", before.displayName(), name);
+            putChange(details, "language", before.language(), lang);
+            putChange(details, "kind", before.kind(), kind);
+            if (details.isEmpty()) {
                 return new Result.Done(before);
             }
             long after = revision + 1;
-            s.update("UPDATE app.organization SET display_name = ?, language = ?, revision = ? WHERE id = ?", name,
-                    lang, after, organization);
-            TreeMap<String, String> details = new TreeMap<>();
-            if (!before.displayName().equals(name)) {
-                details.put("name_before", before.displayName());
-                details.put("name_after", name);
-            }
-            if (!before.language().equals(lang)) {
-                details.put("language_before", before.language());
-                details.put("language_after", lang);
-            }
+            s.update("UPDATE app.organization SET display_name = ?, language = ?, kind = ?, revision = ? WHERE id = ?",
+                    name, lang, kind, after, organization);
             audit.recordInOrganization(s, new AuditRecord(requestId, ActorKind.USER, owner.actor(), owner.actorName(),
                     address, "organization.changed", AuditResult.SUCCESS, "organization", organization.value(),
                     before.signInName(), details));
-            return new Result.Done(new Settings(name, before.signInName(), before.state(), before.createdAt(), after,
-                    lang));
+            return new Result.Done(before.with(name, lang, kind, after));
         });
+    }
+
+    /** The change with every given value checked; refuses an empty change. */
+    private static Change check(Change change) {
+        if (change == null || change.empty()) {
+            throw new InvalidInput("name");
+        }
+        String name = change.displayName() == null ? null : FreeText.check(change.displayName(), 200, "name");
+        if (name != null && !name.equals(name.strip())) {
+            throw new InvalidInput("name");
+        }
+        if (change.language() != null && !LANGUAGES.contains(change.language())) {
+            throw new InvalidInput("language");
+        }
+        if (change.kind() != null && OrganizationKind.of(change.kind()).isEmpty()) {
+            throw new InvalidInput("kind");
+        }
+        return new Change(name, change.language(), change.kind());
+    }
+
+    private static String orElse(String value, String current) {
+        return value == null ? current : value;
+    }
+
+    /** Adds {@code <field>_before} and {@code <field>_after} to the audit details when the value changed. */
+    private static void putChange(TreeMap<String, String> details, String field, String before, String after) {
+        if (!before.equals(after)) {
+            details.put(field + "_before", before);
+            details.put(field + "_after", after);
+        }
     }
 
     /**
@@ -176,7 +207,7 @@ public class OrganizationSettings {
 
     private static Settings settings(Row r) {
         return new Settings(r.getString("display_name"), r.getString("sign_in_name"), r.getString("state"),
-                r.getInstant("created_at"), r.getLong("revision"), r.getString("language"));
+                r.getInstant("created_at"), r.getLong("revision"), r.getString("language"), r.getString("kind"));
     }
 
     private static OrganizationId own(ConsolePrincipal p) {
