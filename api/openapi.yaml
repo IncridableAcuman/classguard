@@ -3814,6 +3814,60 @@ paths:
         '404': {$ref: '#/components/responses/Error'}
         '422': {$ref: '#/components/responses/Error'}
         '503': {$ref: '#/components/responses/Error'}
+  /api/v1/public/agent-installer:
+    get:
+      tags: [enrollment]
+      operationId: getPublicAgentInstaller
+      summary: The installer for the download buttons of the landing page (map 6.4, D-282)
+      description: >-
+        Open, no session. The same answer as GET /api/v1/agent-installer. The installer holds only public things; a
+        computer joins only with a room code, typed into the window the agent opens after an installation without
+        ROOMCODE. 404 not_found while none is ready; 422 field system for another system.
+      security: []
+      parameters:
+        - {name: system, in: query, required: false, schema: {type: string, enum: [windows, linux], default: windows}}
+      responses:
+        '200':
+          description: The ready installer.
+          content:
+            application/json:
+              schema:
+                type: object
+                additionalProperties: false
+                required: [system, version, fileName, size, sha256, readyAt]
+                properties:
+                  system: {type: string, enum: [windows, linux]}
+                  version: {type: string}
+                  fileName: {type: string}
+                  size: {type: integer}
+                  sha256: {type: string}
+                  readyAt: {type: string, format: date-time}
+        '404': {$ref: '#/components/responses/Error'}
+        '422': {$ref: '#/components/responses/Error'}
+  /api/v1/public/agent-installer/file:
+    get:
+      tags: [enrollment]
+      operationId: downloadPublicAgentInstaller
+      summary: Download the Windows or Linux installer from the landing page (D-282)
+      description: >-
+        Open, no session. The same file as GET /api/v1/agent-installer/file. 404 not_found while none is ready; 422
+        field system for another system; 503 overloaded with Retry-After while too many downloads run.
+      security: []
+      parameters:
+        - {name: system, in: query, required: false, schema: {type: string, enum: [windows, linux], default: windows}}
+      responses:
+        '200':
+          description: The installer file.
+          headers:
+            Content-Disposition: {schema: {type: string}}
+          content:
+            application/x-msi:
+              schema: {type: string, contentEncoding: binary}
+            application/vnd.debian.binary-package:
+              schema: {type: string, contentEncoding: binary}
+        '404': {$ref: '#/components/responses/Error'}
+        '422': {$ref: '#/components/responses/Error'}
+        '503': {$ref: '#/components/responses/Error'}
   /api/v1/agent-releases:
     get:
       tags: [platform]

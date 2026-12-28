@@ -421,6 +421,8 @@ class RouteRulesTest {
             Map.entry("DELETE /api/v1/agent-installers/{id}", "release.manage"),
             Map.entry("GET /api/v1/agent-installer", "device.enroll"),
             Map.entry("GET /api/v1/agent-installer/file", "device.enroll"),
+            Map.entry("GET /api/v1/public/agent-installer", "OPEN"),
+            Map.entry("GET /api/v1/public/agent-installer/file", "OPEN"),
             Map.entry("GET /api/v1/devices/{id}/effective-rules", "policy.read"),
             // C-6: the live status of a room's computers (the console polls it).
             Map.entry("GET /api/v1/rooms/{id}/live", "device.read")));

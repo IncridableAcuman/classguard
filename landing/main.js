@@ -97,6 +97,7 @@
           <span>${esc(f.q)}</span><i aria-hidden="true"></i></button></h3>
         <div class="qa__a" id="qa-${i}" role="region" aria-labelledby="qb-${i}" hidden><p>${esc(f.a)}</p></div>
       </div>`).join('');
+    if (typeof renderDownloads === 'function') renderDownloads();
 
     const people = T.founders.people;
     $('#founders-list').innerHTML = people.map((p, i) => {
@@ -226,6 +227,36 @@
       },
     };
   })();
+
+  // Download: the installers the Platform Operator uploaded to this server, open without a session (D-282).
+  const apiBase = (SITE.api || '').replace(/\/$/, '');
+  var installers = {};   // var: render() may run before this line
+  function megabytes(n) { return (n / 1048576).toFixed(1) + ' MB'; }
+  function renderDownloads() {
+    document.querySelectorAll('.dl[data-system]').forEach((card) => {
+      const info = installers && installers[card.dataset.system];
+      const meta = card.querySelector('[data-meta]');
+      const link = card.querySelector('[data-file]');
+      if (info === undefined) {
+        meta.textContent = T.download.checking;
+      } else if (info === null) {
+        meta.textContent = T.download.missing;
+      } else {
+        meta.textContent = `${T.download.version} ${info.version} · ${T.download.size} ${megabytes(info.size)} · SHA-256 ${info.sha256.slice(0, 12)}…`;
+      }
+      link.toggleAttribute('aria-disabled', info === null);
+      link.classList.toggle('is-off', info === null);
+    });
+  }
+  document.querySelectorAll('.dl[data-system]').forEach((card) => {
+    const system = card.dataset.system;
+    card.querySelector('[data-file]').href = `${apiBase}/api/v1/public/agent-installer/file?system=${system}`;
+    card.querySelector('[data-file]').addEventListener('click', (e) => { if (installers[system] === null) e.preventDefault(); });
+    fetch(`${apiBase}/api/v1/public/agent-installer?system=${system}`, { headers: { Accept: 'application/json' } })
+      .then((r) => (r.ok ? r.json() : r.status === 404 ? null : Promise.reject(r.status)))
+      .then((info) => { installers[system] = info; renderDownloads(); })
+      .catch(() => { delete installers[system]; const m = card.querySelector('[data-meta]'); m.textContent = ''; });
+  });
 
   // "Sign in": the ClassGuard console (SITE.console, else the server in SITE.api, else this page's own server).
   const consoleBase = (SITE.console || SITE.api || '').replace(/\/$/, '');

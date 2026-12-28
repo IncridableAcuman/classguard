@@ -29,6 +29,7 @@ import (
 	"os/signal"
 	"path/filepath"
 	"runtime"
+	"slices"
 	"strings"
 	"sync"
 	"sync/atomic"
@@ -40,6 +41,7 @@ import (
 	"uz.classguard/agent/internal/beat"
 	"uz.classguard/agent/internal/bell"
 	"uz.classguard/agent/internal/client"
+	"uz.classguard/agent/internal/connect"
 	"uz.classguard/agent/internal/devicekey"
 	"uz.classguard/agent/internal/dnsfilter"
 	"uz.classguard/agent/internal/enforce"
@@ -86,6 +88,9 @@ func main() {
 	case "screen-helper":
 		// D-270: started by the service in the signed-in user's session for a screen session with consent.
 		err = screen.RunHelper()
+	case "code-helper":
+		// D-282: started by the waiting service in the signed-in user's session to ask for the room code.
+		err = connect.RunWindow()
 	case "lock-helper":
 		// D-280: started by the service in the signed-in user's session to cover the screen while it is locked.
 		err = screenlock.RunHelper()
@@ -346,6 +351,35 @@ func run(args []string) error {
 		return err
 	}
 	defer lock.Close()
+	if waiter := codeWaiter(*dir, log); waiter != nil {
+		// Installed without a room code (D-282): nothing is sent to the server until a code is accepted.
+		if asService {
+			return winsvc.Run(func(ctx context.Context) {
+				if waiter.Wait(ctx) {
+					if a, err := prepare(*dir, log); err == nil {
+						a.Run(ctx)
+					} else {
+						log.Error("cannot start", "error", err)
+					}
+				}
+			})
+		}
+		ctx, stop := signal.NotifyContext(context.Background(), os.Interrupt, syscall.SIGTERM)
+		if launched {
+			var cancel context.CancelFunc
+			ctx, cancel = update.WatchStop(ctx)
+			defer cancel()
+		}
+		enrolled := waiter.Wait(ctx)
+		stop()
+		if !enrolled {
+			return nil
+		}
+		if launched {
+			// The launcher starts the enrolled worker again at once.
+			return errRestart
+		}
+	}
 	agent, err := prepare(*dir, log)
 	if err != nil {
 		log.Error("cannot start", "error", err)
@@ -373,6 +407,41 @@ func run(args []string) error {
 		return errRestart
 	}
 	return nil
+}
+
+// codeWaiter is the waiter for a room code when the computer is not enrolled and the installation left pending.json
+// (D-282); nil otherwise.
+func codeWaiter(dir string, log *slog.Logger) *connect.Waiter {
+	if _, err := state.Load(dir); !errors.Is(err, state.ErrNotEnrolled) {
+		return nil
+	}
+	pending, err := connect.LoadPending(dir)
+	if err != nil {
+		return nil
+	}
+	enrolled := func() bool {
+		_, err := state.Load(dir)
+		return err == nil
+	}
+	w := &connect.Waiter{Log: log, Enrolled: enrolled}
+	// Nil outside Windows: there the code is given with classguard-enroll and the waiter only watches the state.
+	if launch := screen.LaunchCommand; launch != nil {
+		w.Launch = func(ctx context.Context) (*screen.Helper, error) { return launch(ctx, "code-helper") }
+	}
+	w.Enroll = func(_ context.Context, code string) error {
+		if !validRoomCode(code) {
+			return connect.ErrBadForm
+		}
+		args := append(slices.Clone(pending.EnrollArgs), "-room-code", code)
+		if err := enroll(args); err != nil {
+			return err
+		}
+		if err := connect.RemovePending(dir); err != nil {
+			log.Warn("pending.json not removed", "error", err)
+		}
+		return nil
+	}
+	return w
 }
 
 // agent runs the heartbeat, the inventory and, with a rules key, the rules; it returns when ctx ends and all have
@@ -594,10 +663,13 @@ func install(args []string) error {
 // closeDir leaves the data directory to the service account only; a failure is reported, the directory may then
 // still be open to the administrators.
 // setupPlan is what setup does: the enroll arguments when the computer is not enrolled yet (nil otherwise), and
-// whether a new rules key is installed on an enrolled computer.
+// whether a new rules key is installed on an enrolled computer. Without a room code (the MSI from the landing page
+// installed by a double click, D-282) wait is set: enrollArgs then lack the code, are kept in pending.json and the
+// service asks the person at the computer for the code.
 type setupPlan struct {
 	enrollArgs []string
 	rulesKey   string
+	wait       bool
 }
 
 // planSetup decides from the flags and the files next to the program: server-ca.pem (the certificate authority of
@@ -626,14 +698,18 @@ func planSetup(args []string, programDir string, enrolled bool) (setupPlan, erro
 	if *server == "" {
 		return setupPlan{}, errors.New("setup needs -server on a computer that is not enrolled yet")
 	}
-	if (*roomCode == "") == (*roomCodeFile == "") {
-		return setupPlan{}, errors.New("setup needs one of -room-code, -room-code-file on a computer that is not enrolled yet")
+	if *roomCode != "" && *roomCodeFile != "" {
+		return setupPlan{}, errors.New("setup takes only one of -room-code, -room-code-file")
 	}
 	a := []string{"-server", *server, "-ca", *ca, "-data", *dir}
-	if *roomCode != "" {
+	wait := false
+	switch {
+	case *roomCode != "":
 		a = append(a, "-room-code", *roomCode)
-	} else {
+	case *roomCodeFile != "":
 		a = append(a, "-room-code-file", *roomCodeFile)
+	default:
+		wait = true
 	}
 	if *address != "" {
 		a = append(a, "-address", *address)
@@ -644,7 +720,7 @@ func planSetup(args []string, programDir string, enrolled bool) (setupPlan, erro
 	if key != "" {
 		a = append(a, "-rules-key", key)
 	}
-	return setupPlan{enrollArgs: a}, nil
+	return setupPlan{enrollArgs: a, wait: wait}, nil
 }
 
 // setup is what the MSI runs after copying the files (C-7b, D-177): enroll with the room code unless the computer is
@@ -675,11 +751,24 @@ func setup(args []string) error {
 	if err != nil {
 		return err
 	}
-	if plan.enrollArgs != nil {
+	switch {
+	case plan.wait:
+		// No code given: the service starts and asks for it in a window (D-282).
+		if err := state.Prepare(dir); err != nil {
+			return fmt.Errorf("data directory: %w", err)
+		}
+		err := connect.SavePending(dir, connect.Pending{EnrollArgs: plan.enrollArgs})
+		closeDir(dir)
+		if err != nil {
+			return err
+		}
+		fmt.Println("not enrolled yet: the agent asks for the room code at the computer")
+	case plan.enrollArgs != nil:
 		if err := enroll(plan.enrollArgs); err != nil {
 			return err
 		}
-	} else {
+		_ = connect.RemovePending(dir)
+	default:
 		fmt.Println("already enrolled; the device and its key stay")
 		if plan.rulesKey != "" {
 			if err := rulesKey([]string{"-key", plan.rulesKey, "-data", dir}); err != nil {

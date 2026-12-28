@@ -353,3 +353,20 @@ button { font: inherit; cursor: pointer; }
   .toast { display: none; }
   .lead { font-size: 17px; }
 }
+
+/* Download (D-282) */
+.downloads { display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 22px; max-width: 980px; margin: 0 auto; }
+.dl { display: flex; flex-direction: column; gap: 12px; padding: 28px; border: 1px solid var(--line); border-radius: var(--radius); background: var(--paper); }
+.dl__icon { width: 44px; height: 44px; display: grid; place-items: center; border-radius: 12px; background: rgba(255, 138, 61, .12); color: var(--accent); }
+.dl__icon svg { width: 24px; height: 24px; fill: none; stroke: currentColor; stroke-width: 1.8; stroke-linecap: round; stroke-linejoin: round; }
+.dl h3 { font-size: 18px; }
+.dl__meta { color: var(--muted); font-size: 14px; min-height: 1.5em; overflow-wrap: anywhere; }
+.dl__btn { align-self: flex-start; }
+.dl__btn.is-off { opacity: .45; pointer-events: none; }
+.dl__cmd { display: block; font-size: 12.5px; padding: 10px 12px; border-radius: 10px; background: rgba(127, 127, 127, .1); overflow-x: auto; white-space: nowrap; }
+.dl-steps { max-width: 980px; margin: 28px auto 0; padding: 24px 28px; border: 1px dashed var(--line); border-radius: var(--radius); }
+.dl-steps h3 { font-size: 16px; margin-bottom: 10px; }
+.dl-steps ol { padding-left: 20px; display: grid; gap: 6px; color: var(--muted); }
+.dl-steps ol li { list-style: decimal; }
+.dl__label { font-size: 13px; color: var(--muted); margin-top: 4px; }
+@media (max-width: 760px) { .downloads { grid-template-columns: 1fr; } }

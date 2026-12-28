@@ -14,6 +14,10 @@
   browser policies; the data folder with the device key stays, so a reinstallation is the same device.
   ROOMCODE is hidden from the installer log (MsiHiddenProperties, HideTarget).
 
+  Without ROOMCODE (the package downloaded from the landing page and opened by a double click, D-282) the service is
+  installed and started all the same, sends nothing to the server and shows the person at the computer a window that
+  asks for the room code; once a code is accepted the computer lands in its room.
+
   Removal of an enrolled computer needs the one-time removal code from the device page of the console (map 6.15,
   D-267); without it, or with a wrong or expired code, the removal is rolled back and the agent keeps running:
     msiexec /x ClassGuardAgent.msi /qn REMOVALCODE=XXXX-XXXX-XXXX

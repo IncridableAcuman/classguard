@@ -48,6 +48,10 @@ import uz.classguard.platform.api.RouteRules;
  * {@code not_found} when none is ready) and {@code GET /api/v1/agent-installer/file} (the file; 503 {@code overloaded}
  * with Retry-After while too many downloads run), both with {@code ?system=windows} (the default) or
  * {@code linux}.</li>
+ * <li>Anyone, without a session (D-282): {@code GET /api/v1/public/agent-installer} and
+ * {@code GET /api/v1/public/agent-installer/file}, the same answers, for the download buttons of the landing page. The
+ * installer holds only public things (server name, its certificate authority, public keys); a computer still joins
+ * only with a room code.</li>
  * </ul>
  */
 @RestController
@@ -175,6 +179,19 @@ class AgentInstallerController {
         }
     }
 
+    /** The same answer as {@link #ready}, without a session, for the landing page (D-282). */
+    @GetMapping(path = "/api/v1/public/agent-installer", produces = MediaType.APPLICATION_JSON_VALUE)
+    ResponseEntity<?> publicReady(@RequestParam(name = "system", required = false) String system) {
+        return ready(system);
+    }
+
+    /** The same file as {@link #file}, without a session, for the landing page (D-282). */
+    @GetMapping(path = "/api/v1/public/agent-installer/file")
+    void publicFile(@RequestParam(name = "system", required = false) String system, HttpServletResponse response)
+            throws IOException {
+        file(system, response);
+    }
+
     @ExceptionHandler(HttpMessageNotReadableException.class)
     ResponseEntity<ApiError> unreadable() {
         return DeviceAnswers.malformed();
@@ -234,7 +251,10 @@ class AgentInstallerController {
                 RequestNumber.current());
     }
 
-    /** Route rules: uploads by the Platform Operator, downloads by those who enroll computers. */
+    /**
+     * Route rules: uploads by the Platform Operator, downloads by those who enroll computers and, for the landing page,
+     * by anyone (D-282).
+     */
     @Component
     static class Routes implements RouteRules {
         @Override
@@ -246,7 +266,9 @@ class AgentInstallerController {
                     RouteRule.permission("POST", "/api/v1/agent-installers/{id}/completion", "release.manage"),
                     RouteRule.permission("DELETE", "/api/v1/agent-installers/{id}", "release.manage"),
                     RouteRule.permission("GET", "/api/v1/agent-installer", "device.enroll"),
-                    RouteRule.permission("GET", "/api/v1/agent-installer/file", "device.enroll"));
+                    RouteRule.permission("GET", "/api/v1/agent-installer/file", "device.enroll"),
+                    RouteRule.open("GET", "/api/v1/public/agent-installer"),
+                    RouteRule.open("GET", "/api/v1/public/agent-installer/file"));
         }
     }
 }

@@ -1313,3 +1313,13 @@ crashes, disk errors, error bursts and an update next to a problem, also as room
 (routes, /proc stat, Windows event JSON, dpkg, journal, top programs, the loop), InsightRulesTest, the new
 DeviceInsightDataDatabaseTest through DeviceMetrics.report. Windows parts not run on a real Windows computer. Not
 accepted.
+
+**2026-12-28, agent download from the landing page and joining with the code window (map 6.4, D-282).** Server: open
+`GET /api/v1/public/agent-installer` and `/file` beside the `device.enroll` routes. Landing: Download section (uz, ru,
+en) with version, size and SHA-256 of each installer, disabled while none is uploaded. Agent: `setup` without a room
+code saves `pending.json` and starts the service; the worker waits (`internal/connect`) and shows the `code-helper`
+window in the console user's session until a code is accepted, then restarts enrolled. Checked: agent tests (connect,
+setup plan), Windows cross build and vet, MSI built with wixl 0.103, Linux worker waits instead of failing; server
+RouteRules, OpenApiContract, EnrollmentBoundary and installer tests; on the QA stack the operator uploaded the MSI,
+the open routes served it without a session (same SHA-256), the old route still answers 401, and the landing page
+showed and downloaded it (Playwright). The window itself not run on real Windows. Not accepted.

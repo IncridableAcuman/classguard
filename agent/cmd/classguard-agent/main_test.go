@@ -66,9 +66,21 @@ func TestSetupOnAnEnrolledComputerKeepsTheDevice(t *testing.T) {
 
 func TestSetupWithoutServerOrCodeOnANewComputerIsRefused(t *testing.T) {
 	dir := t.TempDir()
-	for _, args := range [][]string{{"-room-code", "C"}, {"-server", "s"}, {"-server", "s", "-room-code", "C", "-room-code-file", "f"}} {
+	for _, args := range [][]string{{"-room-code", "C"}, {"-server", "s", "-room-code", "C", "-room-code-file", "f"}} {
 		if _, err := planSetup(args, dir, false); err == nil {
 			t.Errorf("accepted %v", args)
 		}
+	}
+}
+
+func TestSetupWithoutACodeWaitsForOneAtTheComputer(t *testing.T) {
+	dir := t.TempDir()
+	plan, err := planSetup([]string{"-server", "agent.school.uz", "-room-code", "", "-address", "", "-data", "D"}, dir, false)
+	if err != nil {
+		t.Fatal(err)
+	}
+	want := []string{"-server", "agent.school.uz", "-ca", filepath.Join(dir, "server-ca.pem"), "-data", "D"}
+	if !plan.wait || strings.Join(plan.enrollArgs, " ") != strings.Join(want, " ") {
+		t.Fatalf("plan %+v", plan)
 	}
 }
