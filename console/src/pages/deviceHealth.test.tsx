@@ -3,8 +3,9 @@ import { describe, expect, it } from 'vitest';
 import { renderAt } from '../test/render';
 import { details, fakeServer, IT_ADMIN, me } from '../test/server';
 
-function serve(metrics: object) {
+function serve(metrics: object, history: object = { disks: [] }) {
   return fakeServer({
+    'GET /api/v1/devices/d-1/disk-history': { status: 200, body: history },
     'GET /api/v1/me': { status: 200, body: me(IT_ADMIN) },
     'GET /api/v1/devices/d-1': { status: 200, body: details({ state: 'active' }) },
     'GET /api/v1/devices/d-1/events': { status: 200, body: { items: [], nextCursor: null, serverTime: '2026-12-24T10:00:00Z' } },
@@ -40,6 +41,20 @@ describe('disk and battery health (map 10.9, D-271)', () => {
       'Battery: 81 % charged · on mains power · holds 42 % of its design capacity · 512 charge cycles');
     expect(screen.getByTestId('device-issues')).toHaveTextContent('A disk reports a problem (SMART)');
     expect(screen.getByTestId('device-issues')).toHaveTextContent('Battery below half of its design capacity');
+  });
+
+  it('draws the wear and temperature history of each disk (map 23.2)', async () => {
+    const server = serve({
+      range: '24h', latest: null, points: [], issues: [],
+      health: { readAt: '2026-12-24T09:00:00Z', battery: null,
+        disks: [{ name: 'disk 0', model: null, status: 'ok', temperatureC: 38, wearPercent: 61, powerOnHours: 9000 }] },
+    }, { disks: [{ name: 'disk 0', days: [
+      { day: '2026-11-24', status: 'ok', temperatureC: 36, wearPercent: 51, powerOnHours: 8300 },
+      { day: '2026-12-24', status: 'ok', temperatureC: 38, wearPercent: 61, powerOnHours: 9000 },
+    ] }] });
+    renderAt('/devices/d-1');
+    expect(await screen.findByRole('img', { name: 'Disk disk 0: wear and temperature' })).toBeInTheDocument();
+    expect(server.callsTo('GET /api/v1/devices/d-1/disk-history').at(0)?.query.get('days')).toBe('90');
   });
 
   it('shows nothing extra before the first reading', async () => {

@@ -447,7 +447,55 @@ public class DeviceMetrics {
                     + " temperature_c, wear_percent, power_on_hours) VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?)", organization,
                     device, i, d.name().strip(), d.model() == null || d.model().isBlank() ? null : d.model().strip(),
                     d.status(), d.temperatureC(), d.wearPercent(), d.powerOnHours());
+            // Map 23.2: the day's last reading of each disk, kept DISK_DAYS.
+            s.update("INSERT INTO app.device_disk_day AS t (organization_id, device_id, day, name, status,"
+                    + " temperature_c, wear_percent, power_on_hours) VALUES (?, ?, ?::date, ?, ?, ?, ?, ?)"
+                    + " ON CONFLICT (organization_id, device_id, name, day) DO UPDATE SET status = excluded.status,"
+                    + " temperature_c = excluded.temperature_c, wear_percent = excluded.wear_percent,"
+                    + " power_on_hours = excluded.power_on_hours", organization, device,
+                    now.atZone(java.time.ZoneOffset.UTC).toLocalDate().toString(), d.name().strip(), d.status(),
+                    d.temperatureC(), d.wearPercent(), d.powerOnHours());
         }
+        s.update("DELETE FROM app.device_disk_day WHERE device_id = ? AND day < ?::date", device,
+                now.atZone(java.time.ZoneOffset.UTC).toLocalDate().minusDays(DISK_DAYS).toString());
+    }
+
+    /** Days of disk history kept (map 23.2). */
+    static final int DISK_DAYS = 365;
+
+    public record DiskDay(String day, String status, Integer temperatureC, Integer wearPercent, Integer powerOnHours) {
+    }
+
+    public record DiskHistory(String name, List<DiskDay> days) {
+    }
+
+    /**
+     * The daily disk readings of one device for the last {@code days} days (30, 90 or 365), one list per disk name;
+     * empty for an unknown or unreached device (map 23.2).
+     */
+    public Optional<List<DiskHistory>> diskHistory(ConsolePrincipal reader, UUID device, int days) {
+        OrganizationId organization = organization(reader);
+        if (days != 30 && days != 90 && days != 365) {
+            throw new IllegalArgumentException("days");
+        }
+        return storage.inOrganization(organization, Access.READ_ONLY, s -> {
+            Optional<Row> found = s.queryOne("SELECT d.id, m.room_id FROM app.device d LEFT JOIN app.room_device m"
+                    + " ON m.organization_id = d.organization_id AND m.device_id = d.id WHERE d.id = ?", device);
+            if (found.isEmpty() || !reaches(reader, found.get().getUuid("room_id"))) {
+                return Optional.<List<DiskHistory>>empty();
+            }
+            Map<String, List<DiskDay>> byName = new LinkedHashMap<>();
+            for (Row r : s.query("SELECT name, to_char(day, 'YYYY-MM-DD') AS day, status, temperature_c, wear_percent,"
+                    + " power_on_hours FROM app.device_disk_day WHERE device_id = ? AND day > current_date - ?"
+                    + " ORDER BY name, day", device, days)) {
+                byName.computeIfAbsent(r.getString("name"), k -> new ArrayList<>()).add(new DiskDay(
+                        r.getString("day"), r.getString("status"), r.getInteger("temperature_c"),
+                        r.getInteger("wear_percent"), r.getInteger("power_on_hours")));
+            }
+            List<DiskHistory> out = new ArrayList<>();
+            byName.forEach((n, l) -> out.add(new DiskHistory(n, List.copyOf(l))));
+            return Optional.of(List.copyOf(out));
+        });
     }
 
     /** The latest readings of the devices (D-271). */

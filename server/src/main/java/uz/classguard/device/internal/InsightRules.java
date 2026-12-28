@@ -33,6 +33,8 @@ public final class InsightRules {
     static final int DISK_WEAR = 90;
     static final int DISK_HOT_C = 60;
     static final int DISK_OLD_HOURS = 35_000;
+    /** Map 23.2: a disk whose wear reaches {@link #DISK_WEAR} within this many days at its pace is worn soon. */
+    static final int DISK_WEAR_SOON_DAYS = 180;
     static final int DISK_FULL_DAYS = 30;
     static final int BATTERY_WORN = 60;
     static final double MEMORY_HIGH = 85;
@@ -115,7 +117,13 @@ public final class InsightRules {
     public record ErrorBurst(String source, int id, int recent, double usualPerDay) {
     }
 
-    public record DiskState(String name, String status, Integer temperatureC, Integer wearPercent, Integer powerOnHours) {
+    /** A disk now; {@code wearPerMonth} is the growth of its wear over the stored days (map 23.2), null when unknown. */
+    public record DiskState(String name, String status, Integer temperatureC, Integer wearPercent, Integer powerOnHours,
+            Double wearPerMonth) {
+
+        public DiskState(String name, String status, Integer temperatureC, Integer wearPercent, Integer powerOnHours) {
+            this(name, status, temperatureC, wearPercent, powerOnHours, null);
+        }
     }
 
     /** One finding of one device. */
@@ -164,6 +172,15 @@ public final class InsightRules {
             if (d.wearPercent() != null && d.wearPercent() >= DISK_WEAR) {
                 out.add(finding("disk_worn", "warning", 15, values("disk", d.name(), "wear", d.wearPercent()),
                         List.of(), List.of("replace_disk")));
+            }
+            if (d.wearPercent() != null && d.wearPercent() < DISK_WEAR && d.wearPerMonth() != null
+                    && d.wearPerMonth() > 0) {
+                int days = (int) Math.floor((DISK_WEAR - d.wearPercent()) / d.wearPerMonth() * 30);
+                if (days <= DISK_WEAR_SOON_DAYS) {
+                    out.add(finding("disk_wearing", "warning", 10, values("disk", d.name(), "wear", d.wearPercent(),
+                            "perMonth", round(d.wearPerMonth()), "days", days), List.of(),
+                            List.of("plan_replacement")));
+                }
             }
             if (d.temperatureC() != null && d.temperatureC() >= DISK_HOT_C) {
                 out.add(finding("disk_hot", "warning", 10, values("disk", d.name(), "temperature", d.temperatureC()),

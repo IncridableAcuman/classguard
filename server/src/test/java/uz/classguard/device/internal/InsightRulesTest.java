@@ -70,6 +70,16 @@ class InsightRulesTest {
     }
 
     @Test
+    void aDiskWearingFastIsPredictedFromItsHistory() {
+        InsightRules.DeviceHealth h = InsightRules.health(with(calm("PC-1"), Map.of("disks", List.of(
+                new InsightRules.DiskState("Disk 0", "ok", 40, 61, 9_000, 10.0),
+                new InsightRules.DiskState("Disk 1", "ok", 40, 20, 9_000, 1.0)))));
+        assertThat(kinds(h)).containsExactly("disk_wearing");
+        assertThat(h.findings().get(0).values()).containsEntry("days", 87).containsEntry("perMonth", 10.0);
+        assertThat(h.findings().get(0).advice()).containsExactly("plan_replacement");
+    }
+
+    @Test
     void anomaliesCompareTheLastHoursWithTheComputersOwnWeek() {
         // 85 % processor against a usual 20 % with a spread of 4: far outside; memory 95 % against 50 %.
         InsightRules.DeviceHealth h = InsightRules.health(with(calm("PC-1"), Map.of("recentCpu", 85.0,

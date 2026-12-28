@@ -1,7 +1,8 @@
 import { useId, useMemo, useState } from 'react';
 import { api } from '../api/endpoints';
 import { describeError } from '../api/client';
-import type { DeviceHealthReading, DiskHealth, HealthIssue, HealthKind, MetricLatest, MetricPoint, MetricRange } from '../api/types';
+import type { DeviceHealthReading, DiskHealth, DiskHistory, HealthIssue, HealthKind, MetricLatest, MetricPoint, MetricRange } from '../api/types';
+import { LineChart } from '../components/LineChart';
 import { useLoad } from '../components/useLoad';
 import { useEvery } from '../components/useEvery';
 import { ErrorState, Loading } from '../components/States';
@@ -102,6 +103,7 @@ export function MetricsSection({ deviceId }: { deviceId: string }) {
         <>
           <div className="mt-3" data-testid="device-issues"><IssueList issues={m.issues} /></div>
           {m.health && <HealthFacts health={m.health} />}
+          {m.health && m.health.disks.length > 0 && <DiskHistorySection deviceId={deviceId} />}
           {m.latest ? <LatestFacts latest={m.latest} /> : (
             <p className="mt-3 text-muted-foreground" data-testid="metrics-none">
               {t('No metrics yet. The ClassGuard agent sends them every 5 minutes once the computer is active.')}
@@ -128,6 +130,49 @@ export function MetricsSection({ deviceId }: { deviceId: string }) {
         </>
       ) : null}
     </Card>
+  );
+}
+
+type DiskDay = DiskHistory['days'][number];
+
+/** Map 23.2: how each disk's wear and temperature moved, from the day's last reading; kept a year. */
+function DiskHistorySection({ deviceId }: { deviceId: string }) {
+  const [days, setDays] = useState<30 | 90 | 365>(90);
+  const load = useLoad((signal) => api.deviceDiskHistory(deviceId, days, signal), [deviceId, days]);
+  const at = (p: DiskDay) => Date.parse(`${p.day}T00:00:00Z`);
+  const label = (p: DiskDay) => new Date(at(p)).toLocaleDateString(locale(), { day: 'numeric', month: 'short', timeZone: 'UTC' });
+  const disks = (load.data?.disks ?? []).filter((d) => d.days.length > 1);
+  return (
+    <div className="mt-4" data-testid="disk-history">
+      <div className="flex flex-wrap items-center justify-between gap-2">
+        <h3 className="text-sm font-medium">{t('Disk history')}</h3>
+        <div role="group" aria-label={t('Disk history period')} className="flex gap-1">
+          {([30, 90, 365] as const).map((n) => (
+            <Button key={n} size="sm" variant={n === days ? 'default' : 'outline'} aria-pressed={n === days} onClick={() => setDays(n)}>
+              {t('{count} days', { count: n })}
+            </Button>
+          ))}
+        </div>
+      </div>
+      {load.loading && !load.data ? (
+        <Loading label={t('Loading disk history')} />
+      ) : load.error ? (
+        <ErrorState message={describeError(load.error)} onRetry={load.reload} />
+      ) : disks.length === 0 ? (
+        <p className="text-muted-foreground mt-1 text-sm" data-testid="disk-history-none">{t('Not enough days yet: a line is kept for each day the computer reports its disks.')}</p>
+      ) : (
+        <div className="mt-2 grid gap-4 lg:grid-cols-2">
+          {disks.map((d) => (
+            <LineChart key={d.name} title={t('Disk {disk}: wear and temperature', { disk: d.name })} points={d.days} at={at} label={label}
+              format={(v) => String(Math.round(v))}
+              series={[
+                { name: t('Rated life used (%)'), color: 'var(--series-1)', value: (p) => p.wearPercent },
+                { name: t('Temperature (°C)'), color: 'var(--series-2)', value: (p) => p.temperatureC },
+              ]} />
+          ))}
+        </div>
+      )}
+    </div>
   );
 }
 

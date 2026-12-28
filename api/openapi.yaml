@@ -4732,6 +4732,54 @@ paths:
         '404': {$ref: '#/components/responses/Error'}
         '422': {$ref: '#/components/responses/Error'}
         '429': {$ref: '#/components/responses/Error'}
+  /api/v1/devices/{id}/disk-history:
+    get:
+      tags: [devices]
+      operationId: getDeviceDiskHistory
+      summary: Daily disk health readings of one device (map 23.2)
+      description: >-
+        The last reading of each disk per day (UTC), kept 365 days; the predictions use the wear growth of the last
+        90 days (disk_wearing: 90 % wear within 180 days at that pace).
+      security:
+        - userSession: []
+      parameters:
+        - {name: id, in: path, required: true, schema: {type: string, format: uuid}}
+        - {name: days, in: query, required: false, schema: {type: integer, enum: [30, 90, 365]}}
+      responses:
+        '200':
+          description: One list per disk name, oldest first.
+          content:
+            application/json:
+              schema:
+                type: object
+                additionalProperties: false
+                required: [disks]
+                properties:
+                  disks:
+                    type: array
+                    items:
+                      type: object
+                      additionalProperties: false
+                      required: [name, days]
+                      properties:
+                        name: {type: string}
+                        days:
+                          type: array
+                          items:
+                            type: object
+                            additionalProperties: false
+                            required: [day, status, temperatureC, wearPercent, powerOnHours]
+                            properties:
+                              day: {type: string, format: date}
+                              status: {type: string, enum: [ok, warning, failing, unknown]}
+                              temperatureC: {type: [integer, 'null']}
+                              wearPercent: {type: [integer, 'null']}
+                              powerOnHours: {type: [integer, 'null']}
+        '401': {$ref: '#/components/responses/Error'}
+        '403': {$ref: '#/components/responses/Error'}
+        '404': {$ref: '#/components/responses/Error'}
+        '422': {$ref: '#/components/responses/Error'}
+        '503': {$ref: '#/components/responses/Error'}
   /api/v1/devices/{id}/metrics:
     get:
       tags: [devices]

@@ -108,6 +108,8 @@ class At107RightsListTest {
                         // Room alerts (0084, D-283).
                         "app.room_alert_setting " + ORG,
                         "app.room_alert " + ORG,
+                        // Disk health history (0085, map 23.2).
+                        "app.device_disk_day " + ORG,
                         "app.device_metric_hour " + ORG,
                         "app.device_group " + ORG,
                         "app.device_group_member " + ORG,
@@ -258,6 +260,7 @@ class At107RightsListTest {
                         "app.room_event classguard_app DELETE,INSERT,SELECT",
                         "app.room_alert_setting classguard_app INSERT,SELECT",
                         "app.room_alert classguard_app DELETE,INSERT,SELECT",
+                        "app.device_disk_day classguard_app DELETE,INSERT,SELECT",
                         "app.device_metric_hour classguard_app DELETE,INSERT,SELECT",
                         "app.device_group classguard_app DELETE,INSERT,SELECT",
                         "app.branch classguard_app DELETE,INSERT,SELECT",
@@ -422,6 +425,7 @@ class At107RightsListTest {
                         "app.room_alert_setting classguard_app UPDATE changed_at,changed_by_name,co2_critical,"
                                 + "co2_warning,humidity_max,humidity_min,revision,temperature_max,temperature_min",
                         "app.room_alert classguard_app UPDATE closed_at,level,seen_at",
+                        "app.device_disk_day classguard_app UPDATE power_on_hours,status,temperature_c,wear_percent",
                         "app.device_rules_key classguard_app UPDATE key_ids,reported_at",
                         // Map section 12 (0040): alerts, organization kinds, muted kinds of a user.
                         "app.device_alert classguard_app UPDATE acknowledged_at,acknowledged_by_name,closed_at,"

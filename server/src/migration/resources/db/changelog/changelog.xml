@@ -94,4 +94,5 @@
     <include file="0082-wake-and-screen-lock.sql" relativeToChangelogFile="true"/>
     <include file="0083-device-insight-data.sql" relativeToChangelogFile="true"/>
     <include file="0084-room-alerts.sql" relativeToChangelogFile="true"/>
+    <include file="0085-disk-health-history.sql" relativeToChangelogFile="true"/>
 </databaseChangeLog>

@@ -390,6 +390,7 @@ class RouteRulesTest {
             Map.entry("GET /api/v1/web-blocks", "policy.read"),
             // Map section 10 (D-205 to D-208): metrics of a device and the monitoring view.
             Map.entry("GET /api/v1/devices/{id}/metrics", "device.read"),
+            Map.entry("GET /api/v1/devices/{id}/disk-history", "device.read"),
             Map.entry("GET /api/v1/monitoring", "device.read"),
             Map.entry("GET /monitoring", "OPEN"),
             // C-4: the signed effective rules of the device of the TLS key, and their preview in the console.

@@ -30,6 +30,7 @@ import uz.classguard.platform.api.RouteRules;
  * Metrics and monitoring routes (map section 10, D-205 to D-208). {@code PUT /agent/v1/metrics}: only on the agent
  * TLS name with the device key in TLS, like the heartbeat; 200 {@code stored}; 429 with {@code Retry-After} when the
  * last sample is less than 4 minutes old; 409 {@code device_not_active}; 401, 403, 422, 400 as the heartbeat.
+ * {@code GET /api/v1/devices/{id}/disk-history?days=30|90|365} gives the daily disk readings (map 23.2).
  * {@code GET /api/v1/devices/{id}/metrics?range=24h|7d|90d} and {@code GET /api/v1/monitoring} need
  * {@code device.read}.
  */
@@ -79,6 +80,30 @@ class MetricsController {
                     .body(ApiError.of("organization_suspended", "The organization is suspended."));
             case DeviceMetrics.Outcome.Invalid i -> DeviceAnswers.invalid(i.field());
         };
+    }
+
+    @GetMapping(path = "/api/v1/devices/{id}/disk-history", produces = MediaType.APPLICATION_JSON_VALUE)
+    ResponseEntity<?> diskHistory(@PathVariable("id") String id,
+            @RequestParam(name = "days", required = false, defaultValue = "90") String days,
+            @AuthenticationPrincipal ConsolePrincipal principal) {
+        UUID device = DeviceAnswers.uuid(id);
+        if (device == null) {
+            return DeviceAnswers.notFound();
+        }
+        if (!List.of("30", "90", "365").contains(days)) {
+            return DeviceAnswers.invalid("days");
+        }
+        return metrics.diskHistory(principal, device, Integer.parseInt(days)).<ResponseEntity<?>>map(list ->
+                ResponseEntity.ok().cacheControl(CacheControl.noStore()).body(Map.of("disks", list.stream().map(d ->
+                        Map.of("name", d.name(), "days", d.days().stream().map(x -> {
+                            Map<String, Object> m = new LinkedHashMap<>();
+                            m.put("day", x.day());
+                            m.put("status", x.status());
+                            m.put("temperatureC", x.temperatureC());
+                            m.put("wearPercent", x.wearPercent());
+                            m.put("powerOnHours", x.powerOnHours());
+                            return m;
+                        }).toList())).toList()))).orElseGet(DeviceAnswers::notFound);
     }
 
     @GetMapping(path = "/api/v1/devices/{id}/metrics", produces = MediaType.APPLICATION_JSON_VALUE)
@@ -238,6 +263,7 @@ class MetricsController {
         public List<RouteRule> rules() {
             return List.of(RouteRule.enrollment("PUT", "/agent/v1/metrics"),
                     RouteRule.permission("GET", "/api/v1/devices/{id}/metrics", "device.read"),
+                    RouteRule.permission("GET", "/api/v1/devices/{id}/disk-history", "device.read"),
                     RouteRule.permission("GET", "/api/v1/monitoring", "device.read"));
         }
     }

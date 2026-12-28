@@ -1344,3 +1344,10 @@ the periodic report `room-entries` (by room, by day); "Rooms now" draws entries 
 Tests: RoomSensorsDatabaseTest (days, rooms, limited reader, report; also made the room order of the alert test
 independent of random branch names), OpenApiContractTest, RouteRulesTest, ServerTextTest, ReportsDatabaseTest, console
 smart classroom and i18n tests.
+
+**2026-12-28, SMART history and the wear pace prediction (map 23.2).** Change file 0085 (`device_disk_day`): each
+health reading keeps the day's last values per disk, 365 days. `GET /api/v1/devices/{id}/disk-history?days=30|90|365`;
+the device page draws wear and temperature per disk. Insights: `disk_wearing` when a disk reaches 90 % wear within 180
+days at its pace of the last 90 days (at least 14 days apart). Tests: DeviceHealthDatabaseTest (day upsert, history,
+year limit, wear pace), InsightRulesTest, DeviceInsights tests, At107RightsListTest, MigrationProgramTest,
+RouteRulesTest, OpenApiContractTest; console device health, insights and i18n tests.

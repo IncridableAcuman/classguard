@@ -156,4 +156,40 @@ class DeviceHealthDatabaseTest {
         assertThat(metrics.report(withHealth(new DeviceMetrics.Health(null, new DeviceMetrics.Battery(101, null, null,
                 null))), tls(key))).isEqualTo(new DeviceMetrics.Outcome.Invalid("health.battery"));
     }
+
+    @Test
+    void eachDayKeepsTheLastReadingOfEachDiskAndTheWearPaceFollowsFromIt() {
+        OrganizationId org = organization();
+        var key = keys.p256();
+        UUID device = device(org, key, "active");
+        assertThat(metrics.report(withHealth(new DeviceMetrics.Health(List.of(new DeviceMetrics.Disk("disk 0", null,
+                "ok", 40, 60, 9_000)), null)), tls(key))).isInstanceOf(DeviceMetrics.Outcome.Stored.class);
+        sql("UPDATE app.device_metric SET received_at = received_at - interval '5 minutes' WHERE device_id = '"
+                + device + "';");
+        metrics.report(withHealth(new DeviceMetrics.Health(List.of(new DeviceMetrics.Disk("disk 0", null, "ok", 45, 61,
+                9_001)), null)), tls(key));
+        // One line for today, holding the later reading; plus 30 days ago with 51 % wear.
+        sql("INSERT INTO app.device_disk_day (organization_id, device_id, day, name, status, temperature_c,"
+                + " wear_percent, power_on_hours) VALUES ('" + org.value() + "', '" + device + "', (now() AT TIME ZONE"
+                + " 'UTC')::date - 30, 'disk 0', 'ok', 39, 51, 8_300), ('" + org.value() + "', '" + device
+                + "', (now() AT TIME ZONE 'UTC')::date - 400, 'disk 0', 'ok', 30, 10, 100);");
+        java.util.List<DeviceMetrics.DiskHistory> history = metrics.diskHistory(reader(org), device, 90).orElseThrow();
+        assertThat(history).singleElement().extracting(DeviceMetrics.DiskHistory::name).isEqualTo("disk 0");
+        assertThat(history.getFirst().days()).extracting(DeviceMetrics.DiskDay::wearPercent).containsExactly(51, 61);
+        assertThat(history.getFirst().days().getLast().temperatureC()).isEqualTo(45);
+        assertThat(metrics.diskHistory(reader(org), UUID.randomUUID(), 90)).isEmpty();
+
+        // 10 % in 30 days: 29 % to go is 87 days, within 180.
+        java.util.Map<String, Double> pace = storage.inOrganization(org, uz.classguard.platform.api.Access.READ_ONLY,
+                DeviceInsights::wearPace);
+        assertThat(pace.get(device + "|disk 0")).isEqualTo(10.0);
+
+        // The next reading removes days older than a year.
+        sql("UPDATE app.device_metric SET received_at = received_at - interval '5 minutes' WHERE device_id = '"
+                + device + "';");
+        metrics.report(withHealth(new DeviceMetrics.Health(List.of(new DeviceMetrics.Disk("disk 0", null, "ok", 45, 61,
+                9_002)), null)), tls(key));
+        assertThat(sql("SELECT count(*) FROM app.device_disk_day WHERE device_id = '" + device + "';").strip())
+                .isEqualTo("2");
+    }
 }

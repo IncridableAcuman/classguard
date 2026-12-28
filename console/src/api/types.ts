@@ -715,6 +715,11 @@ export interface DiskHealth {
   wearPercent: number | null;
   powerOnHours: number | null;
 }
+/** Daily disk readings of one disk (map 23.2), oldest first. */
+export interface DiskHistory {
+  name: string;
+  days: { day: string; status: DiskHealth['status']; temperatureC: number | null; wearPercent: number | null; powerOnHours: number | null }[];
+}
 export interface BatteryHealth {
   chargePercent: number | null;
   healthPercent: number | null;

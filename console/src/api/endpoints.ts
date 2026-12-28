@@ -15,6 +15,7 @@ import type {
   DashboardWidgets,
   DeviceMetricSeries,
   MetricRange,
+  DiskHistory,
   Monitoring,
   RuleLevelAssignment,
   RuleLevels,
@@ -103,6 +104,8 @@ export const api = {
   /** FR-INV-001 on request (D-239): a task of kind inventory; the agent reports within minutes while online. */
   requestInventory: (id: string) =>
     request<{ taskId: string }>(`/api/v1/devices/${encodeURIComponent(id)}/inventory-request`, { method: 'POST' }),
+  deviceDiskHistory: (id: string, days: 30 | 90 | 365, signal?: AbortSignal) =>
+    request<{ disks: DiskHistory[] }>(`/api/v1/devices/${encodeURIComponent(id)}/disk-history`, { query: { days: String(days) }, signal }),
   deviceMetrics: (id: string, range: MetricRange, signal?: AbortSignal) =>
     request<DeviceMetricSeries>(`/api/v1/devices/${encodeURIComponent(id)}/metrics`, { query: { range }, signal }),
   /** Map 20.2 (D-250): one branch or room; history, rule sets and assignments stay the whole organization. */

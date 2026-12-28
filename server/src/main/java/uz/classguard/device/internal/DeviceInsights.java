@@ -144,7 +144,7 @@ public class DeviceInsights {
                     InsightRules.causes(health), CHECKED, NOT_COLLECTED), null, null);
             case "health" -> new Answer("health", scope, id, name, null, health, null);
             case "predictions" -> new Answer("predictions", scope, id, name, null, only(health, Set.of("disk_failing",
-                    "disk_warning", "disk_worn", "disk_hot", "disk_old", "disk_full_soon", "battery_worn",
+                    "disk_warning", "disk_worn", "disk_wearing", "disk_hot", "disk_old", "disk_full_soon", "battery_worn",
                     "disk_errors", "system_crashes")), null);
             case "anomalies" -> new Answer("anomalies", scope, id, name, null, only(health, Set.of("anomaly_cpu",
                     "anomaly_memory", "anomaly_network", "network_server", "error_burst")), null);
@@ -262,13 +262,15 @@ public class DeviceInsights {
                     battery.put(r.getUuid("device_id"), r.getInteger("battery_health"));
                 }
             }
+            Map<String, Double> pace = wearPace(s);
             Map<UUID, List<InsightRules.DiskState>> disks = new HashMap<>();
             for (Row r : s.query("SELECT device_id, name, status, temperature_c, wear_percent, power_on_hours"
                     + " FROM app.device_disk_health ORDER BY device_id, position")) {
                 if (wanted.contains(r.getUuid("device_id"))) {
                     disks.computeIfAbsent(r.getUuid("device_id"), k -> new ArrayList<>()).add(new InsightRules.DiskState(
                             r.getString("name"), r.getString("status"), r.getInteger("temperature_c"),
-                            r.getInteger("wear_percent"), r.getInteger("power_on_hours")));
+                            r.getInteger("wear_percent"), r.getInteger("power_on_hours"),
+                            pace.get(r.getUuid("device_id") + "|" + r.getString("name"))));
                 }
             }
             Map<UUID, Set<String>> alerts = new HashMap<>();
@@ -297,6 +299,25 @@ public class DeviceInsights {
             return List.copyOf(out);
         });
     }
+
+    /**
+     * Map 23.2: how fast each disk wears, in percent per 30 days, from its first and last daily reading of the last 90
+     * days; only with at least {@link #WEAR_MIN_DAYS} days between them. Key: device id and disk name.
+     */
+    static Map<String, Double> wearPace(StorageSession s) {
+        Map<String, Double> out = new HashMap<>();
+        for (Row r : s.query("SELECT device_id, name, (last - first)::double precision AS grown, (last_day - first_day)"
+                + " AS days FROM (SELECT device_id, name, min(day) AS first_day, max(day) AS last_day,"
+                + " (array_agg(wear_percent ORDER BY day))[1] AS first, (array_agg(wear_percent ORDER BY day DESC))[1]"
+                + " AS last FROM app.device_disk_day WHERE wear_percent IS NOT NULL AND day > current_date - 90"
+                + " GROUP BY device_id, name) t WHERE last_day - first_day >= ?", WEAR_MIN_DAYS)) {
+            out.put(r.getUuid("device_id") + "|" + r.getString("name"),
+                    number(r, "grown") * 30 / r.getInteger("days"));
+        }
+        return out;
+    }
+
+    static final int WEAR_MIN_DAYS = 14;
 
     /**
      * One row of numbers per computer from the hourly table: the last 6 hours against the week before (anomalies),
