@@ -1367,3 +1367,11 @@ OpenApiContractTest; console insights and i18n.
 2025.1.1, self-test SA4017; the agent for Linux and Windows together, backup, qa) is a step of the CI Go job. Its
 first run found dead code (`Loop.verify`), a test status literal and a Windows nil check; fixed. The Linux package
 now has `Recommends: smartmontools`. Checked: staticcheck PASSED, agent go vet (Linux, Windows), go test, Windows build.
+
+**2026-12-28, automatic update of installed programs (map 9.8, D-286).** Deployment level `earlier` for kind
+`install`: `DeviceTasks.withEarlierVersion` finds the reached computers whose last successful ClassGuard install of a
+program with the package's name was an earlier version (`compareVersions`, digits by value), not removed since and
+without an open task of this package. Console: "Where: computers with an earlier version" and the upload checkbox
+"Update the computers that have an earlier version". No change file. Tests: DeviceTasksTest (versions),
+DeviceTasksDatabaseTest (earlier, removed, newer, open task, uninstall refused, limited user), device package,
+OpenApiContractTest, RouteRulesTest; console software page and i18n tests.

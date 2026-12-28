@@ -63,6 +63,14 @@ const part: Part = {
       "O'chiq kompyuterlar 7 kun ichida ulanganda vazifani oladi.",
     'Only programs with a silent removal are removed; others are reported as refused.':
       "Faqat jim olib tashlanadigan dasturlar olib tashlanadi; boshqalari rad etilgan deb ko'rsatiladi.",
+    'Computers with an earlier version': 'Eski versiyasi bor kompyuterlar',
+    'Update the computers that have an earlier version of this program':
+      "Bu dasturning eski versiyasi bor kompyuterlarni yangilash",
+    'Only computers where ClassGuard installed an earlier version that is still there get it; a newer version is never replaced.':
+      "Faqat ClassGuard eski versiyani o'rnatgan va u hali turgan kompyuterlar oladi; yangiroq versiya hech qachon almashtirilmaydi.",
+    'Update sent to {count} computers with an earlier version.':
+      'Yangilash eski versiyasi bor {count} ta kompyuterga yuborildi.',
+    'No computer has an earlier version to update.': "Yangilanadigan eski versiyali kompyuter yo'q.",
   },
   ru: {
     'Software': 'Программы',
@@ -125,6 +133,14 @@ const part: Part = {
       'Выключенные компьютеры получат задачу при подключении, в течение 7 дней.',
     'Only programs with a silent removal are removed; others are reported as refused.':
       'Удаляются только программы с тихим удалением; остальные отмечаются как отклонённые.',
+    'Computers with an earlier version': 'Компьютеры с более старой версией',
+    'Update the computers that have an earlier version of this program':
+      'Обновить компьютеры, на которых стоит более старая версия этой программы',
+    'Only computers where ClassGuard installed an earlier version that is still there get it; a newer version is never replaced.':
+      'Получат только компьютеры, где ClassGuard установил более старую версию и она ещё стоит; более новая версия никогда не заменяется.',
+    'Update sent to {count} computers with an earlier version.':
+      'Обновление отправлено на {count} компьютеров с более старой версией.',
+    'No computer has an earlier version to update.': 'Нет компьютеров с более старой версией для обновления.',
   },
 };
 

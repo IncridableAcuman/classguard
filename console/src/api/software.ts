@@ -3,7 +3,8 @@ import { partBase64 } from './agentReleases';
 
 /** Software deployment (map 9.7 to 9.12, D-258). */
 export type SilentKind = 'msi' | 'nsis' | 'inno' | 'quiet';
-export type DeployLevel = 'device' | 'room' | 'branch' | 'organization';
+/** {@code earlier} (map 9.8, D-286): every computer that has an earlier version of the program from ClassGuard. */
+export type DeployLevel = 'device' | 'room' | 'branch' | 'organization' | 'earlier';
 /** file (D-269): a plain file into the ClassGuard folder of the computer. */
 export type DeployKind = 'install' | 'uninstall' | 'file';
 

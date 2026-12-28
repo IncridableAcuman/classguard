@@ -16,6 +16,7 @@ import { FormError } from '../components/ui/alert';
 import { Badge } from '../components/ui/badge';
 import { Button } from '../components/ui/button';
 import { Card } from '../components/ui/card';
+import { Checkbox } from '../components/ui/checkbox';
 import { Field } from '../components/ui/field';
 import { Input } from '../components/ui/input';
 import { NativeSelect } from '../components/ui/native-select';
@@ -29,6 +30,7 @@ const SILENT_LABEL: Record<SilentKind, string> = {
 };
 const LEVEL_LABEL: Record<DeployLevel, string> = {
   device: L('One computer'), room: L('A room'), branch: L('A branch'), organization: L('The whole organization'),
+  earlier: L('Computers with an earlier version'),
 };
 const TASK_STATE: Record<string, string> = {
   waiting: L('Waiting'), delivered: L('Running'), succeeded: L('Done'), failed: L('Failed'), expired: L('Expired'),
@@ -52,6 +54,20 @@ export function softwareProblem(failure: unknown): string {
     }
   }
   return describeError(failure);
+}
+
+/**
+ * Map 9.8, D-286: installs a ready package on every computer that has an earlier version of the program from
+ * ClassGuard; the answer is the sentence for the toast.
+ */
+export async function updateEarlier(packageId: string): Promise<string> {
+  try {
+    const answer = await softwareApi.deploy({ kind: 'install', packageId, level: 'earlier' });
+    return t('Update sent to {count} computers with an earlier version.', { count: answer.tasks });
+  } catch (failure) {
+    if (failure instanceof ApiError && failure.code === 'device_not_active') return t('No computer has an earlier version to update.');
+    throw failure;
+  }
 }
 
 export const mib = (bytes: number) => `${(bytes / 1048576).toFixed(1)} MiB`;
@@ -245,6 +261,7 @@ function UploadDialog({ partSize, maxSize, onClose, onDone }: {
   const [version, setVersion] = useState('');
   const [silent, setSilent] = useState<SilentKind>('quiet');
   const [programName, setProgramName] = useState('');
+  const [update, setUpdate] = useState(false);
   const [problem, setProblem] = useState<string | null>(null);
   const [progress, setProgress] = useState<string | null>(null);
   const [busy, setBusy] = useState(false);
@@ -266,6 +283,13 @@ function UploadDialog({ partSize, maxSize, onClose, onDone }: {
       setProgress(t('Sending part {done} of {all}', { done: 0, all: pkg.partsExpected }));
       await uploadPackage(pkg, file, partSize, (done) => setProgress(t('Sending part {done} of {all}', { done, all: pkg.partsExpected })));
       toast('success', t('Package {name} is ready to install.', { name: pkg.name }));
+      if (update) {
+        try {
+          toast('success', await updateEarlier(pkg.id));
+        } catch (failure) {
+          toast('error', softwareProblem(failure));
+        }
+      }
       onDone();
     } catch (failure) {
       setBusy(false);
@@ -295,6 +319,10 @@ function UploadDialog({ partSize, maxSize, onClose, onDone }: {
           <span>{t('Program name as Windows lists it (optional, for removal)')}</span>
           <Input value={programName} maxLength={200} onChange={(e) => setProgramName(e.target.value)} />
         </Field>
+        <label className="mt-2 flex items-center gap-2 text-sm">
+          <Checkbox checked={update} onChange={(e) => setUpdate(e.target.checked)} />
+          {t('Update the computers that have an earlier version of this program')}
+        </label>
         <p className="text-muted-foreground text-sm">{t('At most {size}.', { size: mib(maxSize) })}</p>
         {progress && <p role="status" className="text-muted-foreground text-sm">{progress}</p>}
         {problem && <FormError>{problem}</FormError>}
@@ -323,6 +351,8 @@ export function DeployDialog({ kind, pkg, packages, onClose, onDone }: {
     ? api.devices({ search: search || undefined }, signal) : Promise.resolve(null)), [level, search]);
 
   const byName = kind === 'uninstall' && !pkg;
+  const levels = (Object.keys(LEVEL_LABEL) as DeployLevel[]).filter((l) => l !== 'earlier' || kind === 'install');
+  const noTarget = level === 'organization' || level === 'earlier';
   const title = kind === 'install' ? t('Install {name}', { name: pkg ? `${pkg.name} ${pkg.version}` : '' })
     : kind === 'file' ? t('Send {name}', { name: pkg?.name ?? '' })
       : t('Remove {name}', { name: pkg?.programName ?? t('a program') });
@@ -331,12 +361,12 @@ export function DeployDialog({ kind, pkg, packages, onClose, onDone }: {
     event.preventDefault();
     if (byName && !programName.trim()) { setProblem(t('Enter the program name as Windows lists it.')); return; }
     if (!byName && !packageId) { setProblem(t('Choose a package.')); return; }
-    if (level !== 'organization' && !targetId) { setProblem(t('Choose where to deploy.')); return; }
+    if (!noTarget && !targetId) { setProblem(t('Choose where to deploy.')); return; }
     setBusy(true);
     setProblem(null);
     try {
       const answer = await softwareApi.deploy({
-        kind, level, targetId: level === 'organization' ? undefined : targetId,
+        kind, level, targetId: noTarget ? undefined : targetId,
         packageId: byName ? undefined : packageId, programName: byName ? programName.trim() : undefined,
       });
       toast('success', answer.skipped > 0
@@ -370,7 +400,7 @@ export function DeployDialog({ kind, pkg, packages, onClose, onDone }: {
         <Field>
           <span>{t('Where')}</span>
           <NativeSelect value={level} onChange={(e) => { setLevel(e.target.value as DeployLevel); setTargetId(''); }}>
-            {(Object.keys(LEVEL_LABEL) as DeployLevel[]).map((l) => <option key={l} value={l}>{t(LEVEL_LABEL[l])}</option>)}
+            {levels.map((l) => <option key={l} value={l}>{t(LEVEL_LABEL[l])}</option>)}
           </NativeSelect>
         </Field>
         {level === 'room' && (
@@ -405,7 +435,7 @@ export function DeployDialog({ kind, pkg, packages, onClose, onDone }: {
         )}
         <p className="text-muted-foreground text-sm">
           {kind === 'install'
-            ? t('Computers that are off get the task when they connect, within 7 days.')
+            ? `${level === 'earlier' ? `${t('Only computers where ClassGuard installed an earlier version that is still there get it; a newer version is never replaced.')} ` : ''}${t('Computers that are off get the task when they connect, within 7 days.')}`
             : kind === 'file'
               ? t('The file is saved in the ClassGuard folder (Public Documents on Windows, /srv/classguard/files on Linux) and replaces a file of the same name. Computers that are off get it within 7 days.')
               : t('Only programs with a silent removal are removed; others are reported as refused.')}

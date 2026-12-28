@@ -247,7 +247,12 @@ class DeviceTasksDatabaseTest {
     /** D-258: uploads a ready package of the given bytes. */
     private static SoftwarePackages.Package upload(SoftwarePackages packages, School school, String name,
             String fileName, String silent, String program, byte[] file) {
-        SoftwarePackages.Package started = ((SoftwarePackages.Change.Done) packages.start(school.admin(), name, "1.0",
+        return upload(packages, school, name, "1.0", fileName, silent, program, file);
+    }
+
+    private static SoftwarePackages.Package upload(SoftwarePackages packages, School school, String name,
+            String version, String fileName, String silent, String program, byte[] file) {
+        SoftwarePackages.Package started = ((SoftwarePackages.Change.Done) packages.start(school.admin(), name, version,
                 fileName, silent, program, (long) file.length, "r", "192.0.2.1")).pkg();
         for (int part = 0; part * SoftwarePackages.PART_SIZE < file.length; part++) {
             int from = part * SoftwarePackages.PART_SIZE;
@@ -256,6 +261,59 @@ class DeviceTasksDatabaseTest {
                     java.util.Base64.getEncoder().encodeToString(chunk))).isInstanceOf(SoftwarePackages.Change.Done.class);
         }
         return ((SoftwarePackages.Change.Done) packages.complete(school.admin(), started.id(), "r", "192.0.2.1")).pkg();
+    }
+
+    /** Map 9.8, D-286: a newer version goes to the computers whose last ClassGuard install was an earlier one. */
+    @Test
+    void aNewerVersionUpdatesOnlyComputersWithAnEarlierVersionStillInstalled() {
+        SoftwarePackages packages = new SoftwarePackages(storage, audit, () -> false, new DeviceAgentIdentity(storage),
+                Clock.systemUTC(), 2);
+        School school = school();
+        DeviceKeyMaterial.Key k1 = keys.p256();
+        DeviceKeyMaterial.Key k2 = keys.p256();
+        DeviceKeyMaterial.Key k3 = keys.p256();
+        DeviceKeyMaterial.Key k4 = keys.p256();
+        UUID pc1 = device(school, k1, "active", false, school.room());
+        UUID pc2 = device(school, k2, "active", false, school.room());
+        UUID pc3 = device(school, k3, "active", false, school.otherRoom());
+        device(school, k4, "active", false, school.otherRoom());
+        byte[] file = {'M', 'Z', 1, 2, 3};
+        SoftwarePackages.Package v1 = upload(packages, school, "Scratch", "3.9", "s1.exe", "quiet", "Scratch 3", file);
+        SoftwarePackages.Package v3 = upload(packages, school, "Scratch", "3.10.1", "s3.exe", "quiet", "Scratch 3",
+                file);
+        // pc1 keeps 3.9; pc2 removed it afterwards; pc3 has the newer 3.10.1; pc4 never had it.
+        succeed(k1, tasks.software(school.admin(), "install", v1.id(), null, "device", pc1, "r", null));
+        succeed(k2, tasks.software(school.admin(), "install", v1.id(), null, "device", pc2, "r", null));
+        succeed(k2, tasks.software(school.admin(), "uninstall", v1.id(), null, "device", pc2, "r", null));
+        succeed(k3, tasks.software(school.admin(), "install", v3.id(), null, "device", pc3, "r", null));
+
+        SoftwarePackages.Package v2 = upload(packages, school, "scratch", "3.10", "s2.exe", "quiet", "Scratch 3",
+                file);
+        DeviceTasks.Creation.Created update = (DeviceTasks.Creation.Created) tasks.software(school.admin(), "install",
+                v2.id(), null, "earlier", null, "r", null);
+        assertThat(update.tasks()).singleElement().satisfies(t -> {
+            assertThat(t.device()).isEqualTo(pc1);
+            assertThat(t.packageId()).isEqualTo(v2.id());
+        });
+        // Asked again while the task is open: nothing more to update.
+        assertThat(tasks.software(school.admin(), "install", v2.id(), null, "earlier", null, "r", null))
+                .isEqualTo(new DeviceTasks.Creation.NoActiveDevice());
+        // Only installs update; a limited user updates only the computers of its rooms.
+        assertThat(tasks.software(school.admin(), "uninstall", v2.id(), null, "earlier", null, "r", null))
+                .isEqualTo(new DeviceTasks.Creation.Invalid("level"));
+        SoftwarePackages.Package v4 = upload(packages, school, "Scratch", "4.0", "s4.exe", "quiet", "Scratch 3",
+                file);
+        ConsolePrincipal limited = principal(school.id(), school.admin().actor(),
+                AccessScope.limited(Set.of(), Set.of(school.otherRoom())));
+        assertThat(((DeviceTasks.Creation.Created) tasks.software(limited, "install", v4.id(), null, "earlier", null,
+                "r", null)).tasks()).singleElement().satisfies(t -> assertThat(t.device()).isEqualTo(pc3));
+    }
+
+    private static void succeed(DeviceKeyMaterial.Key key, DeviceTasks.Creation creation) {
+        DeviceTasks.Task task = ((DeviceTasks.Creation.Created) creation).tasks().get(0);
+        assertThat(tasks.fetch(tls(key))).isInstanceOf(DeviceTasks.AgentAnswer.Tasks.class);
+        assertThat(tasks.report(tls(key), task.id(), "succeeded", "exit code 0", null))
+                .isInstanceOf(DeviceTasks.AgentAnswer.Stored.class);
     }
 
     @Test

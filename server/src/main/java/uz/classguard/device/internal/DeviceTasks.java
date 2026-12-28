@@ -62,7 +62,11 @@ public class DeviceTasks {
     public static final Duration SOFTWARE_LIFETIME = Duration.ofDays(7);
     /** D-258 install and uninstall; D-269 file puts a file into the ClassGuard folder of the computer. */
     public static final Set<String> SOFTWARE_KINDS = Set.of("install", "uninstall", "file");
-    public static final Set<String> LEVELS = Set.of("device", "room", "branch", "organization");
+    /**
+     * Where a software deployment goes; {@code earlier} (map 9.8, D-286) installs a newer version on every computer
+     * where ClassGuard last installed an earlier version of the same program and it was not removed since.
+     */
+    public static final Set<String> LEVELS = Set.of("device", "room", "branch", "organization", "earlier");
     static final int MAX_DEPLOY_DEVICES = 2000;
     /** {@code inventory} (D-239): report the inventory at once (FR-INV-001 "on request"). */
     public static final Set<String> KINDS = Set.of("lock", "restart", "shutdown", "sign_out", "diagnose", "command",
@@ -457,8 +461,11 @@ public class DeviceTasks {
         if (level == null || !LEVELS.contains(level)) {
             return new Creation.Invalid("level");
         }
-        if (target == null && !"organization".equals(level)) {
+        if (target == null && !"organization".equals(level) && !"earlier".equals(level)) {
             return new Creation.Invalid("targetId");
+        }
+        if ("earlier".equals(level) && !"install".equals(kind)) {
+            return new Creation.Invalid("level");
         }
         if (("install".equals(kind) || "file".equals(kind)) && packageId == null) {
             return new Creation.Invalid("packageId");
@@ -475,8 +482,9 @@ public class DeviceTasks {
         return storage.inOrganization(organization, Access.READ_WRITE, s -> {
             UUID pkg = null;
             String remove = program;
+            Optional<SoftwarePackages.Package> found = Optional.empty();
             if (packageId != null) {
-                Optional<SoftwarePackages.Package> found = SoftwarePackages.find(s, packageId);
+                found = SoftwarePackages.find(s, packageId);
                 if (found.isEmpty()) {
                     return new Creation.NotFound();
                 }
@@ -526,6 +534,7 @@ public class DeviceTasks {
                             + " WHERE m.branch_id = ? ORDER BY d.name, d.id LIMIT ? FOR SHARE OF d", target,
                             MAX_DEPLOY_DEVICES);
                 }
+                case "earlier" -> devices = withEarlierVersion(s, actor, found.orElseThrow(), now());
                 default -> {
                     if (DeviceScope.limited(actor)) {
                         return new Creation.NotFound();
@@ -533,6 +542,9 @@ public class DeviceTasks {
                     devices = s.query("SELECT id, name, state, suspected_copy FROM app.device"
                             + " WHERE state = 'active' ORDER BY name, id LIMIT ? FOR SHARE", MAX_DEPLOY_DEVICES);
                 }
+            }
+            if (devices.isEmpty() && "earlier".equals(level)) {
+                return new Creation.NoActiveDevice();
             }
             if (devices.isEmpty() && "device".equals(level)) {
                 return new Creation.NotFound();
@@ -553,6 +565,54 @@ public class DeviceTasks {
             }
             return new Creation.Created(List.copyOf(tasks), skipped);
         });
+    }
+
+    /**
+     * Map 9.8, D-286: the computers the actor reaches whose last successful ClassGuard install of a program with the
+     * package's name was an earlier version, with no successful removal of that program after it and no open install
+     * task of this package. A computer whose last install was the same or a newer version is left alone.
+     */
+    static List<Row> withEarlierVersion(StorageSession s, ConsolePrincipal actor, SoftwarePackages.Package pkg,
+            Instant now) {
+        List<Row> rows = s.query("SELECT d.id, d.name, d.state, d.suspected_copy, last.version FROM app.device d"
+                + " JOIN LATERAL (SELECT p.version, p.program_name, t.finished_at FROM app.device_task t"
+                + " JOIN app.software_package p ON p.organization_id = t.organization_id AND p.id = t.package_id"
+                + " WHERE t.organization_id = d.organization_id AND t.device_id = d.id AND t.kind = 'install'"
+                + " AND t.state = 'succeeded' AND p.file_type IN ('msi', 'exe') AND lower(p.name) = lower(?)"
+                + " ORDER BY t.finished_at DESC NULLS LAST, t.created_at DESC LIMIT 1) last ON true"
+                + " WHERE NOT EXISTS (SELECT 1 FROM app.device_task u WHERE u.organization_id = d.organization_id"
+                + " AND u.device_id = d.id AND u.kind = 'uninstall' AND u.state = 'succeeded'"
+                + " AND u.program_name = last.program_name AND u.finished_at > last.finished_at)"
+                + " AND NOT EXISTS (SELECT 1 FROM app.device_task o WHERE o.organization_id = d.organization_id"
+                + " AND o.device_id = d.id AND o.kind = 'install' AND o.package_id = ? AND o.state IN ('waiting',"
+                + " 'delivered') AND o.expires_at > ?)"
+                + " ORDER BY d.name, d.id LIMIT ? FOR SHARE OF d", pkg.name(), pkg.id(), now,
+                MAX_DEPLOY_DEVICES);
+        return rows.stream().filter(r -> compareVersions(r.getString("version"), pkg.version()) < 0)
+                .filter(r -> DeviceScope.reaches(s, actor, r.getUuid("id"))).toList();
+    }
+
+    /**
+     * Compares two version texts part by part ("1.10.2" after "1.9"): parts of digits by value, other parts by text
+     * ignoring case, a missing part as 0 ("1.2" equals "1.2.0").
+     */
+    static int compareVersions(String a, String b) {
+        String[] x = a == null ? new String[0] : a.strip().split("[^A-Za-z0-9]+|(?<=\\d)(?=\\D)|(?<=\\D)(?=\\d)");
+        String[] y = b == null ? new String[0] : b.strip().split("[^A-Za-z0-9]+|(?<=\\d)(?=\\D)|(?<=\\D)(?=\\d)");
+        for (int i = 0; i < Math.max(x.length, y.length); i++) {
+            String p = i < x.length && !x[i].isEmpty() ? x[i] : "0";
+            String q = i < y.length && !y[i].isEmpty() ? y[i] : "0";
+            int c;
+            if (p.chars().allMatch(Character::isDigit) && q.chars().allMatch(Character::isDigit)) {
+                c = new java.math.BigInteger(p).compareTo(new java.math.BigInteger(q));
+            } else {
+                c = p.compareToIgnoreCase(q);
+            }
+            if (c != 0) {
+                return Integer.signum(c);
+            }
+        }
+        return 0;
     }
 
     /**

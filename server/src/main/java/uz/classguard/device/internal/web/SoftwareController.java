@@ -50,6 +50,7 @@ import uz.classguard.platform.api.RouteRules;
  * <li>{@code POST /api/v1/software-deployments} {@code {kind, packageId?, programName?, level, targetId?}}, kind
  * {@code install}, {@code uninstall} or {@code file} (D-269, a plain file)
  * ({@code device.manage}, fresh verification): install or uninstall on a computer, room, branch or the organization;
+ * level {@code earlier} (map 9.8, D-286) installs the package where an earlier version of the program was installed;
  * 201 {@code {batchId, tasks, skipped}}; 409 {@code device_not_active} when no computer is usable.
  * {@code GET /api/v1/software-deployments?packageId=} and {@code GET /api/v1/software-deployments/{batch}}
  * ({@code device.read}): deployments with the number of computers per state, and the computers of one.</li>

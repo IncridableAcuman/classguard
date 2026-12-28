@@ -5622,7 +5622,9 @@ paths:
       description: >-
         device.manage with a fresh verification. kind install needs a ready packageId; kind uninstall needs programName
         or a packageId with a program name; kind file (D-269) needs a ready plain-file packageId. level device, room or branch with targetId, or organization (only for a
-        person of the whole organization). One signed task per active computer (at most 2000), living 7 days; inactive
+        person of the whole organization). level earlier (map 9.8, D-286, kind install only, no targetId) updates every
+        reached computer whose last successful ClassGuard install of a program with the package's name was an earlier
+        version and that has not removed it since. One signed task per active computer (at most 2000), living 7 days; inactive
         computers and suspected copies are skipped. 409 device_not_active when none is left. Audit device.task_created.
       security:
         - userSession: []
@@ -5640,7 +5642,7 @@ paths:
                 kind: {type: string, enum: [install, uninstall, file]}
                 packageId: {type: string, format: uuid}
                 programName: {type: string, maxLength: 200}
-                level: {type: string, enum: [device, room, branch, organization]}
+                level: {type: string, enum: [device, room, branch, organization, earlier]}
                 targetId: {type: string, format: uuid}
       responses:
         '201':
