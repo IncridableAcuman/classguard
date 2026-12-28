@@ -35,7 +35,7 @@ const TEXT = {
       lead: "ClassGuard sinf kompyuterlarini bitta konsoldan boshqaradi: dars jadvali bo'yicha saytlarni cheklaydi, butun xonani bir bosishda bloklaydi, har bir kompyuterning holati va dasturlarini ko'rsatadi.",
       primary: "Bepul pilotni boshlash",
       secondary: "Qanday ishlaydi?",
-      points: ["Ekran kuzatilmaydi", "Imzolangan qoidalar", "Uch tilda"],
+      points: ["Ekran faqat rozilik bilan", "Imzolangan qoidalar", "Uch tilda"],
     },
     demo: {
       room: "Informatika xonasi 204",
@@ -46,7 +46,7 @@ const TEXT = {
       blockedSub: "PC-07 · dars qoidasi",
       lockAll: "Xonani bloklash",
     },
-    trust: ["TLS 1.3 shifrlash", "Raqamli imzoli qoidalar", "O'zgartirib bo'lmaydigan audit", "Shifrlangan zaxira nusxa", "Ekran va klaviatura kuzatilmaydi"],
+    trust: ["TLS 1.3 shifrlash", "Raqamli imzoli qoidalar", "O'zgartirib bo'lmaydigan audit", "Shifrlangan zaxira nusxa", "Yashirin kuzatuv yo'q"],
     problems: {
       eyebrow: "Muammo → yechim",
       title: "Kompyuter xonasidagi kundalik muammolar",
@@ -90,7 +90,7 @@ const TEXT = {
       notes: [
         "Internet uzilsa ham oxirgi qabul qilingan qoidalar ishlashda davom etadi.",
         "Agent faqat o'z kaliti bilan tanilgan kompyuterdan ulanadi; nusxalangan kompyuter aniqlanadi.",
-        "Ekran, klaviatura va shaxsiy fayllar o'qilmaydi — faqat hozir tizimga kirgan hisob nomi ko'rinadi.",
+        "Ekran faqat kompyuterdagi odam rozi bo'lsagina ko'riladi va yozib olinmaydi; klaviatura va shaxsiy fayllar o'qilmaydi.",
       ],
     },
     setup: {
@@ -150,7 +150,7 @@ const TEXT = {
       eyebrow: "Ko'p so'raladigan savollar",
       title: "Savollaringizga javoblar",
       items: [
-        { q: "O'quvchining ekranini yoki yozganlarini ko'rasizmi?", a: "Yo'q. ClassGuard ekran tasvirini, klaviaturani va shaxsiy fayllarni o'qimaydi. Faqat hozir tizimga kirgan hisob nomi ko'rsatiladi, uning tarixi saqlanmaydi." },
+        { q: "O'quvchining ekranini yoki yozganlarini ko'rasizmi?", a: "Yashirincha — yo'q. Administrator ekranni ko'rishni so'rasa, kompyuterdagi odamga so'rovchining nomi bilan savol chiqadi va u rozi bo'lsagina ekran ko'rinadi; ko'rish davomida ekranda to'xtatish tugmali banner turadi, hech narsa yozib olinmaydi. Yozilgan matn, klaviatura va shaxsiy fayllar o'qilmaydi." },
         { q: "Qaysi operatsion tizimlarda ishlaydi?", a: "Sinf kompyuterlari uchun Windows 10 va 11. Agentning Linux versiyasi ham bor. Konsol istalgan zamonaviy brauzerda ochiladi." },
         { q: "Internet uzilib qolsa nima bo'ladi?", a: "Kompyuter oxirgi qabul qilgan imzolangan qoidalar bilan ishlashda davom etadi. Aloqa tiklanganda holat va hisobotlar yuboriladi." },
         { q: "O'quvchilar cheklovni chetlab o'ta oladimi?", a: "Chrome, Edge va Firefox siyosat orqali boshqariladi, maxfiy oynalar o'chiriladi, qoida vaqtida boshqa brauzerlar to'xtatiladi. O'quvchilar administrator bo'lmagan hisobda ishlashi kerak; administrator hisob ishlatilsa, konsol buni ko'rsatadi." },
@@ -196,7 +196,7 @@ const TEXT = {
       lead: "ClassGuard управляет компьютерами классов из одной консоли: ограничивает сайты по расписанию уроков, блокирует весь класс одним нажатием и показывает состояние и программы каждого компьютера.",
       primary: "Начать бесплатный пилот",
       secondary: "Как это работает?",
-      points: ["Экран не просматривается", "Подписанные правила", "На трёх языках"],
+      points: ["Экран только с согласия", "Подписанные правила", "На трёх языках"],
     },
     demo: {
       room: "Кабинет информатики 204",
@@ -207,7 +207,7 @@ const TEXT = {
       blockedSub: "PC-07 · правило урока",
       lockAll: "Заблокировать класс",
     },
-    trust: ["Шифрование TLS 1.3", "Правила с цифровой подписью", "Неизменяемый аудит", "Зашифрованные резервные копии", "Без слежки за экраном и клавиатурой"],
+    trust: ["Шифрование TLS 1.3", "Правила с цифровой подписью", "Неизменяемый аудит", "Зашифрованные резервные копии", "Без скрытой слежки"],
     problems: {
       eyebrow: "Проблема → решение",
       title: "Ежедневные проблемы компьютерного класса",
@@ -251,7 +251,7 @@ const TEXT = {
       notes: [
         "Даже без интернета продолжают действовать последние полученные правила.",
         "Агент подключается только с компьютера, опознанного по его ключу; клонированный компьютер обнаруживается.",
-        "Экран, клавиатура и личные файлы не читаются — видно только имя учётной записи, вошедшей сейчас.",
+        "Экран виден только с согласия человека за компьютером и не записывается; клавиатура и личные файлы не читаются.",
       ],
     },
     setup: {
@@ -311,7 +311,7 @@ const TEXT = {
       eyebrow: "Часто задаваемые вопросы",
       title: "Ответы на ваши вопросы",
       items: [
-        { q: "Вы видите экран ученика или то, что он печатает?", a: "Нет. ClassGuard не читает изображение экрана, клавиатуру и личные файлы. Показывается только имя учётной записи, вошедшей сейчас; его история не хранится." },
+        { q: "Вы видите экран ученика или то, что он печатает?", a: "Скрытно — нет. Если администратор просит показать экран, человеку за компьютером приходит вопрос с именем запросившего, и экран виден только после его согласия; пока идёт просмотр, на экране висит баннер с кнопкой остановки, ничего не записывается. Набранный текст, клавиатура и личные файлы не читаются." },
         { q: "В каких операционных системах работает?", a: "Для компьютеров классов — Windows 10 и 11. Есть и версия агента для Linux. Консоль открывается в любом современном браузере." },
         { q: "Что будет, если пропадёт интернет?", a: "Компьютер продолжает работать с последними полученными подписанными правилами. Когда связь восстановится, состояние и отчёты будут отправлены." },
         { q: "Смогут ли ученики обойти ограничения?", a: "Chrome, Edge и Firefox управляются через политики, режим инкогнито отключается, во время правила другие браузеры останавливаются. Ученики должны работать под учётной записью без прав администратора; если используется учётная запись администратора, консоль это покажет." },
@@ -357,7 +357,7 @@ const TEXT = {
       lead: "ClassGuard manages classroom computers from one console: it limits websites by the lesson timetable, locks a whole room in one click and shows the state and software of every computer.",
       primary: "Start a free pilot",
       secondary: "How does it work?",
-      points: ["No screen watching", "Signed rules", "Three languages"],
+      points: ["Screen only with consent", "Signed rules", "Three languages"],
     },
     demo: {
       room: "Computer lab 204",
@@ -368,7 +368,7 @@ const TEXT = {
       blockedSub: "PC-07 · lesson rule",
       lockAll: "Lock the room",
     },
-    trust: ["TLS 1.3 encryption", "Digitally signed rules", "Tamper-evident audit", "Encrypted backups", "No screen or keyboard tracking"],
+    trust: ["TLS 1.3 encryption", "Digitally signed rules", "Tamper-evident audit", "Encrypted backups", "No hidden monitoring"],
     problems: {
       eyebrow: "Problem → solution",
       title: "Everyday problems of a computer lab",
@@ -412,7 +412,7 @@ const TEXT = {
       notes: [
         "Without internet, the last rules received keep working.",
         "The agent connects only from the computer known by its key; a cloned computer is detected.",
-        "Screens, keystrokes and personal files are never read — only the name of the account signed in now is shown.",
+        "The screen is seen only when the person at the computer agrees, and it is never recorded; keystrokes and personal files are never read.",
       ],
     },
     setup: {
@@ -472,7 +472,7 @@ const TEXT = {
       eyebrow: "Frequently asked questions",
       title: "Answers to your questions",
       items: [
-        { q: "Do you see a student's screen or what they type?", a: "No. ClassGuard does not read the screen, the keyboard or personal files. Only the name of the account signed in now is shown, and its history is not kept." },
+        { q: "Can you see a student's screen or what they type?", a: "Not secretly. When an administrator asks to see the screen, the person at the computer gets a question naming who asks, and the screen is shown only after they agree; while it runs, a banner with a stop button stays on the screen and nothing is recorded. Typed text, the keyboard and personal files are never read." },
         { q: "Which operating systems are supported?", a: "Windows 10 and 11 for classroom computers. There is a Linux version of the agent too. The console opens in any modern browser." },
         { q: "What happens if the internet goes down?", a: "The computer keeps working with the last signed rules it received. When the connection returns, its state and reports are sent." },
         { q: "Can students get around the limits?", a: "Chrome, Edge and Firefox are managed through policies, private windows are turned off, and other browsers are stopped while a rule is active. Students should use standard accounts; if an administrator account is used, the console shows it." },
