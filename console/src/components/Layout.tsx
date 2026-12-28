@@ -48,6 +48,8 @@ import {
   Activity,
   Sparkles,
   X,
+  PanelLeftClose,
+  PanelLeftOpen,
 } from 'lucide-react';
 import { goToLanding } from '../lib/landing';
 import { useAuth } from '../auth/AuthContext';
@@ -169,6 +171,8 @@ const SECTIONS: { title: string; items: Item[] }[] = [
   },
 ];
 
+const FOLDED_KEY = 'classguard.menu.folded';
+
 export function Layout() {
   const { me, can, signOut } = useAuth();
   const service = useLoadedServiceState();
@@ -178,6 +182,16 @@ export function Layout() {
   const { theme, toggle } = useTheme();
   const [menuOpen, setMenuOpen] = useState(false);
   const [confirmSignOut, setConfirmSignOut] = useState(false);
+  // On a wide screen the menu can be folded to its icons; the choice is kept in this browser.
+  const [folded, setFolded] = useState(() => localStorage.getItem(FOLDED_KEY) === '1');
+  const [tip, setTip] = useState<{ label: string; top: number } | null>(null);
+  function toggleFolded() {
+    setFolded((value) => {
+      localStorage.setItem(FOLDED_KEY, value ? '0' : '1');
+      return !value;
+    });
+    setTip(null);
+  }
 
   useEffect(() => setMenuOpen(false), [location.pathname]);
 
@@ -193,6 +207,17 @@ export function Layout() {
   const openMenuButton = useRef<HTMLButtonElement>(null);
   const closeMenuButton = useRef<HTMLButtonElement>(null);
   const wide = useWideScreen();
+  const narrow = folded && wide;
+  /** A folded menu shows each item's name beside its icon on hover or keyboard focus. */
+  function tipProps(label: string) {
+    if (!narrow) return {};
+    const show = (event: { currentTarget: HTMLElement }) => {
+      const box = event.currentTarget.getBoundingClientRect();
+      setTip({ label, top: box.top + box.height / 2 });
+    };
+    return { onMouseEnter: show, onFocus: show, onMouseLeave: () => setTip(null), onBlur: () => setTip(null) };
+  }
+  useEffect(() => setTip(null), [location.pathname, narrow]);
   useFocusOnPageChange(mainRef);
   useEffect(() => {
     if (menuOpen && !wide) closeMenuButton.current?.focus();
@@ -255,15 +280,28 @@ export function Layout() {
 
       <aside
         className={cn(
-          'fixed inset-y-0 left-0 z-40 flex w-68 flex-col border-r border-sidebar-border bg-sidebar transition-transform duration-300 ease-out lg:sticky lg:top-0 lg:h-screen lg:translate-x-0',
+          'fixed inset-y-0 left-0 z-40 flex w-68 flex-col border-r border-sidebar-border bg-sidebar transition-[translate,width] duration-300 ease-out lg:sticky lg:top-0 lg:h-screen lg:translate-x-0',
           menuOpen ? 'translate-x-0 shadow-2xl' : '-translate-x-full',
+          narrow && 'w-18',
         )}
         id="console-menu"
         inert={!wide && !menuOpen}
         onKeyDown={onMenuKeyDown}
       >
-        <div className="flex h-16 items-center justify-between px-5">
-          <Logo />
+        <Button
+          variant="outline"
+          size="icon"
+          className="absolute top-5 -right-3.5 z-10 hidden size-7 rounded-full bg-card text-muted-foreground shadow-sm hover:text-foreground lg:inline-flex"
+          aria-label={narrow ? t('Expand menu') : t('Collapse menu')}
+          aria-expanded={!narrow}
+          aria-controls="console-menu"
+          title={narrow ? t('Expand menu') : t('Collapse menu')}
+          onClick={toggleFolded}
+        >
+          {narrow ? <PanelLeftOpen className="size-3.5" aria-hidden="true" /> : <PanelLeftClose className="size-3.5" aria-hidden="true" />}
+        </Button>
+        <div className={cn('flex h-16 items-center justify-between px-5', narrow && 'justify-center px-0')}>
+          <Logo withName={!narrow} />
           <Button
             variant="ghost"
             size="icon"
@@ -277,11 +315,17 @@ export function Layout() {
         </div>
 
         {me?.organization && (
-          <div className="mx-3 mb-2 flex items-center gap-2.5 rounded-xl border border-sidebar-border bg-card px-3 py-2.5 shadow-xs">
+          <div
+            className={cn(
+              'mx-3 mb-2 flex items-center gap-2.5 rounded-xl border border-sidebar-border bg-card px-3 py-2.5 shadow-xs',
+              narrow && 'justify-center px-0',
+            )}
+            {...tipProps(me.organization.name)}
+          >
             <span className="inline-grid size-7 place-items-center rounded-lg bg-primary/10 text-primary">
               <Building2 className="size-4" aria-hidden="true" />
             </span>
-            <span className="min-w-0 flex-1">
+            <span className={cn('min-w-0 flex-1', narrow && 'sr-only')}>
               <span className="block text-[0.68rem] font-medium uppercase tracking-wider text-muted-foreground">
                 {t('Organization')}
               </span>
@@ -290,21 +334,24 @@ export function Layout() {
           </div>
         )}
 
-        <nav className="flex-1 overflow-y-auto px-3 py-3" aria-label={t('Main')}>
+        <nav className="flex-1 overflow-x-hidden overflow-y-auto px-3 py-3" aria-label={t('Main')} onScroll={() => setTip(null)}>
           {sections.map((section) => (
-            <div key={section.title} className="mb-5">
-              <p className="mb-1.5 px-3 text-[0.68rem] font-semibold uppercase tracking-[0.12em] text-muted-foreground">
+            <div key={section.title} className={narrow ? 'mb-3' : 'mb-5'}>
+              <p className={cn('mb-1.5 px-3 text-[0.68rem] font-semibold uppercase tracking-[0.12em] text-muted-foreground', narrow && 'sr-only')}>
                 {t(section.title)}
               </p>
+              {narrow && <div aria-hidden="true" className="mx-auto mb-2 h-px w-6 bg-sidebar-border" />}
               <ul className="m-0 flex list-none flex-col gap-0.5 p-0">
                 {section.items.map((item) => (
                   <li key={item.to}>
                     <NavLink
                       to={item.to}
+                      {...tipProps(t(item.label))}
                       className={({ isActive }) =>
                         cn(
                           'group relative flex items-center gap-3 rounded-lg px-3 py-2 text-sm font-medium text-sidebar-foreground transition-colors hover:bg-sidebar-accent/70 hover:text-foreground hover:no-underline',
                           isActive && 'text-primary hover:text-primary',
+                          narrow && 'justify-center px-0 py-2.5',
                         )
                       }
                     >
@@ -324,7 +371,7 @@ export function Layout() {
                               isActive ? 'text-primary' : 'text-muted-foreground group-hover:text-foreground',
                             )}
                           />
-                          <span className="relative">{t(item.label)}</span>
+                          <span className={narrow ? 'sr-only' : 'relative'}>{t(item.label)}</span>
                         </>
                       )}
                     </NavLink>
@@ -337,21 +384,23 @@ export function Layout() {
 
         {me && (
           <div className="border-t border-sidebar-border p-3">
-            <div className="flex items-center gap-3 rounded-xl px-2 py-2">
+            <div className={cn('flex items-center gap-3 rounded-xl px-2 py-2', narrow && 'justify-center px-0')} {...tipProps(me.user.name)}>
               <Avatar name={me.user.name} />
-              <span className="min-w-0 flex-1">
+              <span className={cn('min-w-0 flex-1', narrow && 'sr-only')}>
                 <span className="block truncate text-sm font-semibold">{me.user.name}</span>
                 <span className="block truncate text-xs text-muted-foreground">{ROLE[me.role] ? t(ROLE[me.role]!) : me.role}</span>
               </span>
             </div>
-            <div className="mt-1 flex gap-1.5">
+            <div className={cn('mt-1 flex gap-1.5', narrow && 'flex-col items-center')}>
               <Button
                 variant="ghost"
-                className="flex-1 justify-start text-muted-foreground"
+                size={narrow ? 'icon' : 'default'}
+                className={cn('text-muted-foreground', !narrow && 'flex-1 justify-start')}
                 onClick={() => setConfirmSignOut(true)}
+                {...tipProps(t('Sign out'))}
               >
                 <LogOut aria-hidden="true" />
-                {t('Sign out')}
+                <span className={narrow ? 'sr-only' : undefined}>{t('Sign out')}</span>
               </Button>
               <Button
                 variant="ghost"
@@ -359,7 +408,8 @@ export function Layout() {
                 className="text-muted-foreground"
                 onClick={toggle}
                 aria-label={theme === 'dark' ? t('Use light theme') : t('Use dark theme')}
-                title={theme === 'dark' ? t('Light theme') : t('Dark theme')}
+                title={narrow ? undefined : theme === 'dark' ? t('Light theme') : t('Dark theme')}
+                {...tipProps(theme === 'dark' ? t('Light theme') : t('Dark theme'))}
               >
                 {theme === 'dark' ? <Sun aria-hidden="true" /> : <Moon aria-hidden="true" />}
               </Button>
@@ -367,6 +417,24 @@ export function Layout() {
           </div>
         )}
       </aside>
+
+      <AnimatePresence>
+        {narrow && tip && (
+          <motion.div
+            key={tip.label}
+            role="tooltip"
+            className="pointer-events-none fixed left-21 z-50 -translate-y-1/2 rounded-lg bg-foreground px-2.5 py-1.5 text-xs font-medium whitespace-nowrap text-background shadow-lg"
+            style={{ top: tip.top }}
+            initial={{ opacity: 0, x: -4 }}
+            animate={{ opacity: 1, x: 0 }}
+            exit={{ opacity: 0 }}
+            transition={{ duration: 0.12 }}
+          >
+            <span aria-hidden="true" className="absolute top-1/2 -left-1 size-2 -translate-y-1/2 rotate-45 bg-foreground" />
+            {tip.label}
+          </motion.div>
+        )}
+      </AnimatePresence>
 
       <div className="flex min-w-0 flex-1 flex-col">
         <header className="sticky top-0 z-20 flex h-16 items-center gap-3 border-b bg-background/75 px-4 backdrop-blur-xl sm:px-8">
