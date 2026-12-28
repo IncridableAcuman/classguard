@@ -18,8 +18,11 @@ func Launch(ctx context.Context) (*Helper, error) {
 	return LaunchCommand(ctx, "screen-helper")
 }
 
-// LaunchCommand is Launch for another helper command of the agent (the screen lock of D-280: "lock-helper").
-func LaunchCommand(_ context.Context, command string) (*Helper, error) {
+// LaunchCommand is Launch for another helper command of the agent (the screen lock of D-280: "lock-helper"). A
+// variable like its nil counterpart outside Windows, so callers check it the same way on every system.
+var LaunchCommand = launchCommand
+
+func launchCommand(_ context.Context, command string) (*Helper, error) {
 	session := windows.WTSGetActiveConsoleSessionId()
 	if session == 0xFFFFFFFF {
 		return nil, ErrNobody

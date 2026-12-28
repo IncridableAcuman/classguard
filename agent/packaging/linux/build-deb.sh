@@ -93,6 +93,7 @@ Maintainer: ClassGuard <support@classguard.invalid>
 Section: admin
 Priority: optional
 Depends: systemd
+Recommends: smartmontools
 Installed-Size: $size_kb
 Description: ClassGuard Agent for the server $server
  Applies the website rules, the timetable and the device settings of the

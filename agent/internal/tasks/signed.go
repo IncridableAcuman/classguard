@@ -58,15 +58,10 @@ type errRefused string
 
 func (e errRefused) Error() string { return "refused: " + string(e) }
 
-// verify answers the task as signed by the server, or why it is refused. A signed task whose expiry lies more than
-// the journal's keep time in the past is refused: within that time the journal already stops a repeat, so a task
-// can never be replayed, and a computer clock off by up to a day does not refuse valid tasks.
-func (l *Loop) verify(t client.Task) (client.Task, error) {
-	out, _, err := l.verified(t)
-	return out, err
-}
-
-// verified is verify with the whole signed document, for the package or program of software tasks (D-258).
+// verified answers the task as signed by the server with the whole signed document (the package or program of
+// software tasks, D-258), or why it is refused. A signed task whose expiry lies more than the journal's keep time in
+// the past is refused: within that time the journal already stops a repeat, so a task can never be replayed, and a
+// computer clock off by up to a day does not refuse valid tasks.
 func (l *Loop) verified(t client.Task) (client.Task, *signedTask, error) {
 	if t.Signed == nil {
 		return t, nil, errRefused("not signed by the server")

@@ -1362,3 +1362,8 @@ DeviceInsights and DeviceTasks database tests, OpenApiContractTest; console remo
 `missingComputers`; need `computers` when a room has fewer active computers than its capacity. Console capacity table
 shows "3 of 5 seats" and "2 more computers". Tests: InsightRulesTest, DeviceInsightsDatabaseTest,
 OpenApiContractTest; console insights and i18n.
+
+**2026-12-28, static analysis in CI and smartmontools (map 21.8, 10.9).** `scripts/staticcheck.sh` (staticcheck
+2025.1.1, self-test SA4017; the agent for Linux and Windows together, backup, qa) is a step of the CI Go job. Its
+first run found dead code (`Loop.verify`), a test status literal and a Windows nil check; fixed. The Linux package
+now has `Recommends: smartmontools`. Checked: staticcheck PASSED, agent go vet (Linux, Windows), go test, Windows build.

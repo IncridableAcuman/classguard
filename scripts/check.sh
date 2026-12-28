@@ -6,7 +6,8 @@
 #   scripts/check.sh --scans    only the scans and their self-test (no Gradle build)
 #
 # Needs Docker (test databases and the scanners) and network for the dependency and image scans (osv.dev, the
-# registries and Trivy's vulnerability database). The Go programs are scanned by scripts/govulncheck.sh.
+# registries and Trivy's vulnerability database). The Go programs are scanned by scripts/govulncheck.sh
+# and analysed by scripts/staticcheck.sh.
 set -euo pipefail
 
 GITLEAKS_IMAGE="ghcr.io/gitleaks/gitleaks:v8.30.1@sha256:c00b6bd0aeb3071cbcb79009cb16a60dd9e0a7c60e2be9ab65d25e6bc8abbb7f"

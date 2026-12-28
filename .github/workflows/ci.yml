@@ -97,6 +97,8 @@ jobs:
         run: go vet ./... && go build -trimpath -o /dev/null ./...
       - name: known vulnerabilities the code reaches, standard library included (govulncheck, map 21.9)
         run: ../scripts/govulncheck.sh ${{ matrix.module }}
+      - name: static analysis (staticcheck, map 21.8)
+        run: ../scripts/staticcheck.sh ${{ matrix.module }}
 
   qa:
     name: QA stack (E2E, load, penetration, disaster recovery)

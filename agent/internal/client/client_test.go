@@ -64,7 +64,7 @@ func TestEnrollSendsTheKeyInTLSAndTheBodyAndReadsTheAnswer(t *testing.T) {
 		seen.Store(body)
 		got := r.TLS.PeerCertificates[0].PublicKey.(*ecdsa.PublicKey)
 		if !got.Equal(&key.Private.PublicKey) {
-			http.Error(w, "key", 401)
+			http.Error(w, "key", http.StatusUnauthorized)
 			return
 		}
 		w.Header().Set("Content-Type", "application/json")
