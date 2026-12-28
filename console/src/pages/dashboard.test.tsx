@@ -19,7 +19,8 @@ const FULL: Dashboard = {
     branches: [{ id: 'b-1', name: 'Main', current: 8, total: 10 }] },
   webFiltering: { ruleSets: 3, published: 2, archived: 1, modes: { block: 2, allow_only: 0 }, domains: 40, pages: 2,
     assignments: { organization: 1, branch: 0, room: 4, group: 0, device: 1 }, roomsWithTimetable: 2, lessons: 12,
-    devicesWithRules: 9, devicesWithoutRules: 1, topSets: [{ id: 's-1', name: 'Exams', devices: 6 }] },
+    devicesWithRules: 9, devicesWithoutRules: 1, topSets: [{ id: 's-1', name: 'Exams', devices: 6 }],
+    blockedLast7Days: 57, blockedLast30Days: 321 },
   history: true,
 };
 
@@ -90,6 +91,7 @@ describe('dashboard', () => {
     expect(screen.getByTestId('widget-compliance')).toHaveTextContent('8 of 10');
     expect(within(screen.getByTestId('widget-applications')).getByText('<b>Chrome</b>')).toBeInTheDocument();
     expect(screen.getByTestId('widget-web_filtering')).toHaveTextContent('visited sites are not collected');
+    expect(screen.getByTestId('widget-web_filtering')).toHaveTextContent('321Blocked in 30 days');
     expect(screen.getByTestId('widget-organization')).toHaveTextContent('5Rooms');
     expect(await screen.findByRole('img', { name: 'Apply current rules' })).toBeInTheDocument();
   });

@@ -1323,3 +1323,9 @@ setup plan), Windows cross build and vet, MSI built with wixl 0.103, Linux worke
 RouteRules, OpenApiContract, EnrollmentBoundary and installer tests; on the QA stack the operator uploaded the MSI,
 the open routes served it without a session (same SHA-256), the old route still answers 401, and the landing page
 showed and downloaded it (Playwright). The window itself not run on real Windows. Not accepted.
+
+**2026-12-28, blocked counts in the dashboard and the report file (map 8.15, D-262).** Dashboard web filtering adds
+blocked lookups of 7 and 30 days (scope and place respected) as tiles linking to the Website rules page and as CSV
+rows; the "Web filtering" report gets three sections for 30 days: by rule set, by room, by day. Tests:
+WebBlocksDatabaseTest (dashboard, limited reader, room place, CSV, report), DashboardDatabaseTest, ServerTextTest,
+ReportsDatabaseTest, console dashboard and i18n tests.

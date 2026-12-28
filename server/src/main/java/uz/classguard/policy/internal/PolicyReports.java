@@ -13,7 +13,8 @@ import uz.classguard.platform.api.ServerText;
 /**
  * Reports of the policy module (map 15.5, 15.7), both with {@code policy.read}, state now. Compliance: whether each
  * reached computer applies its current website rules (map 7.19). Web filtering: the rule sets, their rooms and how
- * many computers apply them. No browsing data exists to report (D-166, D-172: browsers enforce, nothing is logged).
+ * many computers apply them, and the DNS filter's counts of blocked lookups of the last 30 days (D-262, map 8.15). No
+ * browsing data exists to report (D-166, D-172: browsers enforce, nothing is logged).
  */
 public final class PolicyReports {
 
@@ -106,10 +107,12 @@ public final class PolicyReports {
     static final class WebFiltering implements ReportSource {
         private final SiteRules rules;
         private final EffectiveRules effective;
+        private final WebBlocks blocks;
 
-        WebFiltering(SiteRules rules, EffectiveRules effective) {
+        WebFiltering(SiteRules rules, EffectiveRules effective, WebBlocks blocks) {
             this.rules = rules;
             this.effective = effective;
+            this.blocks = blocks;
         }
 
         @Override
@@ -124,8 +127,8 @@ public final class PolicyReports {
 
         @Override
         public String description() {
-            return ServerText.key("Website rule sets, their rooms and how many computers apply them. Browsing is not"
-                    + " recorded.");
+            return ServerText.key("Website rule sets, their rooms, how many computers apply them and how many lookups the"
+                    + " DNS filter blocked in the last 30 days. Browsing is not recorded.");
         }
 
         @Override
@@ -140,6 +143,7 @@ public final class PolicyReports {
 
         @Override
         public List<Section> build(ConsolePrincipal reader, Instant from, Instant to, String language) {
+            WebBlocks.Statistics stats = blocks.statistics(reader, 30, null, null);
             Map<String, int[]> bySet = new LinkedHashMap<>(); // set name -> computers, current
             int without = 0;
             for (EffectiveRules.ComplianceDevice d : effective.compliance(reader, null, null).devices()) {
@@ -173,7 +177,38 @@ public final class PolicyReports {
                     new Section(ServerText.of(language, "Coverage"), List.of(ServerText.of(language, "Measure"),
                             ServerText.of(language, "Computers")), List.of(List.of(
                                     ServerText.of(language, "Computers without website rules"),
-                                    Integer.toString(without)))));
+                                    Integer.toString(without)))),
+                    blockedBySet(stats, language), blockedByRoom(stats, language), blockedByDay(stats, language));
+        }
+
+        /** Blocked lookups of the last 30 days (map 8.15, D-262): counts only, no site or account. */
+        private static Section blockedBySet(WebBlocks.Statistics stats, String language) {
+            List<List<String>> rows = new ArrayList<>();
+            rows.add(List.of(ServerText.of(language, "All rule sets"), Long.toString(stats.total())));
+            for (WebBlocks.RuleSetTotal t : stats.byRuleSet()) {
+                rows.add(List.of(t.name(), Long.toString(t.count())));
+            }
+            return new Section(ServerText.of(language, "Blocked lookups in the last 30 days"), List.of(
+                    ServerText.of(language, "Rule set"), ServerText.of(language, "Blocked lookups")), rows);
+        }
+
+        private static Section blockedByRoom(WebBlocks.Statistics stats, String language) {
+            List<List<String>> rows = new ArrayList<>();
+            for (WebBlocks.RoomTotal t : stats.byRoom()) {
+                rows.add(List.of(t.name() == null ? ServerText.of(language, "Computers in no room") : t.name(),
+                        Long.toString(t.count())));
+            }
+            return new Section(ServerText.of(language, "Blocked lookups by room"), List.of(
+                    ServerText.of(language, "Room"), ServerText.of(language, "Blocked lookups")), rows);
+        }
+
+        private static Section blockedByDay(WebBlocks.Statistics stats, String language) {
+            List<List<String>> rows = new ArrayList<>();
+            for (WebBlocks.DayTotal t : stats.byDay()) {
+                rows.add(List.of(t.day(), Long.toString(t.count())));
+            }
+            return new Section(ServerText.of(language, "Blocked lookups by day"), List.of(
+                    ServerText.of(language, "Day"), ServerText.of(language, "Blocked lookups")), rows);
         }
     }
 }

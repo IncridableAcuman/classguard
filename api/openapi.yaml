@@ -4795,7 +4795,9 @@ paths:
       description: >-
         Any console user of an organization. devices, organization, connections, security and applications need
         device.read; compliance and webFiltering need policy.read; a section without its permission is null. A reader
-        limited to rooms (D-186) counts only what it reaches. Web filtering is counted from the settings only (D-210).
+        limited to rooms (D-186) counts only what it reaches. Web filtering is counted from the settings (D-210),
+        with blockedLast7Days and blockedLast30Days: the DNS filter's blocked lookups by the room a computer is in now
+        (D-262, map 8.15).
         history says whether the reader may read the daily history. With branchId or roomId (map 20.2, D-250) the
         device numbers, compliance and the computers following rule sets count only devices in that place; rule
         sets, assignments, timetables and the history stay those of the whole organization.

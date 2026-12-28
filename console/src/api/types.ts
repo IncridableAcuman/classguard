@@ -829,6 +829,8 @@ export interface Dashboard {
     devicesWithRules: number;
     devicesWithoutRules: number;
     topSets: { id: string; name: string; devices: number }[];
+    blockedLast7Days: number;
+    blockedLast30Days: number;
   } | null;
   history: boolean;
 }

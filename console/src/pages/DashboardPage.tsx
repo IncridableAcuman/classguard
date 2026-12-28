@@ -284,6 +284,9 @@ function Widget({ kind, d, days, onDays, place }: { kind: DashboardWidget; d: Da
           <Bars title={t('Rule sets by mode')} items={entries(x.modes)} />
           <Bars title={t('Assigned at level')} items={entries(x.assignments)} />
           <Bars title={t('Computers following a rule set')} items={x.topSets.map((s) => ({ name: s.name, devices: s.devices }))} raw />
+          <h3 className="mt-4 text-sm font-medium">{t('Blocked sites')}</h3>
+          <Tiles items={[[L('Blocked in 7 days'), x.blockedLast7Days, '/site-rules'], [L('Blocked in 30 days'), x.blockedLast30Days, '/site-rules']]} />
+          <p className="mt-2 text-sm text-muted-foreground">{t('Counted by the DNS filter of the computers; which site was blocked is never collected.')}</p>
         </>
       );
     }

@@ -86,7 +86,8 @@ class PolicyConfiguration {
     }
 
     @Bean
-    uz.classguard.platform.api.ReportSource webFilteringReport(SiteRules rules, EffectiveRules effective) {
-        return new PolicyReports.WebFiltering(rules, effective);
+    uz.classguard.platform.api.ReportSource webFilteringReport(SiteRules rules, EffectiveRules effective,
+            WebBlocks blocks) {
+        return new PolicyReports.WebFiltering(rules, effective, blocks);
     }
 }

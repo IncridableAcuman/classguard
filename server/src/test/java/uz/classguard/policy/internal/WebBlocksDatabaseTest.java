@@ -231,4 +231,40 @@ class WebBlocksDatabaseTest {
         OrganizationId other = organization();
         assertThat(blocks.statistics(admin(other), 7, null, null).total()).isZero();
     }
+
+    @Test
+    void theDashboardAndTheWebFilteringReportShowTheBlockedCounts() {
+        OrganizationId org = organization();
+        UUID roomA = room(org);
+        UUID roomB = room(org);
+        UUID a = device(org, roomA, "active");
+        UUID b = device(org, roomB, "active");
+        UUID set = ruleSet(org);
+        String day = today();
+        String tenDaysAgo = LocalDate.parse(day).minusDays(10).toString();
+        send(org, a, new WebBlocks.Count(day, set.toString(), 4L), new WebBlocks.Count(tenDaysAgo, set.toString(), 6L));
+        send(org, b, new WebBlocks.Count(day, set.toString(), 20L));
+
+        Dashboard dashboard = new Dashboard(storage, audit, new uz.classguard.device.internal.DeviceFleetStatistics(),
+                effective);
+        Dashboard.WebFiltering all = dashboard.overview(admin(org)).webFiltering();
+        assertThat(all.blockedLast7Days()).isEqualTo(24);
+        assertThat(all.blockedLast30Days()).isEqualTo(30);
+        Dashboard.WebFiltering teacher = dashboard.overview(limited(org, Set.of(roomA))).webFiltering();
+        assertThat(teacher.blockedLast7Days()).isEqualTo(4);
+        assertThat(teacher.blockedLast30Days()).isEqualTo(10);
+        assertThat(dashboard.overview(admin(org), new uz.classguard.device.api.FleetStatistics.Place(null, roomB))
+                .webFiltering().blockedLast30Days()).isEqualTo(20);
+        assertThat(dashboard.export(admin(org), "web_filtering", 30, "req-wb", "192.0.2.1").orElseThrow().rows())
+                .contains(List.of("blocked lookups", "last 30 days", "30"));
+
+        List<uz.classguard.platform.api.ReportSource.Section> report = new PolicyReports.WebFiltering(rules, effective,
+                blocks).build(admin(org), null, null, "en");
+        assertThat(report).extracting(uz.classguard.platform.api.ReportSource.Section::title).contains(
+                "Blocked lookups in the last 30 days", "Blocked lookups by room", "Blocked lookups by day");
+        assertThat(report.get(2).rows().get(0)).containsExactly("All rule sets", "30");
+        assertThat(report.get(3).rows()).hasSize(2);
+        assertThat(report.get(4).rows()).hasSize(30);
+        assertThat(report.get(4).rows().getLast()).containsExactly(day, "24");
+    }
 }

@@ -346,11 +346,20 @@ public final class ServerText {
         text("Applied at", "Qo'llangan vaqti", "Время применения");
         text("Rule set (level)", "Qoidalar to'plami (daraja)", "Набор правил (уровень)");
         text("Web filtering", "Veb-filtrlash", "Веб-фильтрация");
-        text("Website rule sets, their rooms and how many computers apply them. Browsing is not recorded.",
-                "Sayt qoidalari to'plamlari, ularning xonalari va ularni nechta kompyuter qo'llashi. Saytlarga"
-                        + " kirishlar yozib olinmaydi.",
-                "Наборы правил для сайтов, их кабинеты и сколько компьютеров их применяют. Посещения сайтов не"
-                        + " записываются.");
+        text("Website rule sets, their rooms, how many computers apply them and how many lookups the DNS filter"
+                + " blocked in the last 30 days. Browsing is not recorded.",
+                "Sayt qoidalari to'plamlari, ularning xonalari, ularni nechta kompyuter qo'llashi va DNS filtri oxirgi"
+                        + " 30 kunda nechta so'rovni blokladi. Saytlarga kirishlar yozib olinmaydi.",
+                "Наборы правил для сайтов, их кабинеты, сколько компьютеров их применяют и сколько запросов DNS-фильтр"
+                        + " заблокировал за последние 30 дней. Посещения сайтов не записываются.");
+        text("All rule sets", "Barcha qoidalar to'plamlari", "Все наборы правил");
+        text("Blocked lookups", "Bloklangan so'rovlar", "Заблокированные запросы");
+        text("Blocked lookups in the last 30 days", "Oxirgi 30 kunda bloklangan so'rovlar",
+                "Заблокированные запросы за последние 30 дней");
+        text("Blocked lookups by room", "Xonalar bo'yicha bloklangan so'rovlar", "Заблокированные запросы по кабинетам");
+        text("Blocked lookups by day", "Kunlar bo'yicha bloklangan so'rovlar", "Заблокированные запросы по дням");
+        text("Computers in no room", "Xonaga biriktirilmagan kompyuterlar", "Компьютеры вне кабинетов");
+        text("Day", "Kun", "День");
         text("allow only listed sites", "faqat ro'yxatdagi saytlarga ruxsat", "разрешать только сайты из списка");
         text("block listed sites", "ro'yxatdagi saytlarni bloklash", "блокировать сайты из списка");
         text("not published", "e'lon qilinmagan", "не опубликован");

@@ -34,8 +34,9 @@ import uz.classguard.platform.api.StorageSession;
  * <li>Numbers by section, each shown only with its permission: devices, organization structure, online and offline,
  * security, applications ({@code device.read}); rules compliance and web filtering ({@code policy.read}). A reader
  * limited to rooms (D-186) counts only what it reaches.</li>
- * <li>Web filtering (D-210) is counted from the settings only: rule sets, their lists, where they are assigned and how
- * many computers follow them. No visited or blocked site is collected.</li>
+ * <li>Web filtering (D-210) is counted from the settings: rule sets, their lists, where they are assigned and how
+ * many computers follow them; with the DNS filter's daily counts of blocked lookups of the last 7 and 30 days (D-262,
+ * map 8.15). No visited or blocked site is collected.</li>
  * <li>History (D-211): the job {@code dashboard_snapshot} writes every hour the line of the day (time zone of the
  * organization's timetable) with the organization's numbers, and removes lines older than 365 days. History is for
  * whole-organization readers with {@code device.read}.</li>
@@ -61,7 +62,7 @@ public class Dashboard implements AutoCloseable {
 
     public record WebFiltering(long ruleSets, long published, long archived, Map<String, Long> modes, long domains,
             long pages, Map<String, Long> assignments, long roomsWithTimetable, long lessons, long devicesWithRules,
-            long devicesWithoutRules, List<SetUse> topSets) {
+            long devicesWithoutRules, List<SetUse> topSets, long blockedLast7Days, long blockedLast30Days) {
     }
 
     public record BranchRate(UUID branch, String name, long current, long total) {
@@ -235,9 +236,38 @@ public class Dashboard implements AutoCloseable {
                 .sorted(java.util.Comparator.comparingLong(SetUse::devices).reversed()
                         .thenComparing(SetUse::name, String.CASE_INSENSITIVE_ORDER))
                 .limit(10).toList();
+        long[] blocked = blocked(s, reader, place);
         return new WebFiltering(sets.getLong("sets"), sets.getLong("published"), sets.getLong("archived"), modes,
                 domains, pages, assignments, a.getLong("timetables"), a.getLong("lessons"),
-                c.devices().size() - without, without, top);
+                c.devices().size() - without, without, top, blocked[0], blocked[1]);
+    }
+
+    /**
+     * Blocked lookups of the last 7 and 30 days of the organization's time zone (D-262), counted by the room the
+     * computer is in now; a limited reader counts only rooms it reaches, computers in no room only with the whole
+     * organization.
+     */
+    private static long[] blocked(StorageSession s, ConsolePrincipal reader, FleetStatistics.Place place) {
+        LocalDate today = today(s);
+        long[] out = new long[2];
+        for (Row r : s.query("SELECT rd.room_id, r.branch_id, sum(c.count) FILTER (WHERE c.day > ?::date) AS week,"
+                + " sum(c.count) AS month FROM app.web_block_count c"
+                + " LEFT JOIN app.room_device rd ON rd.organization_id = c.organization_id AND rd.device_id = c.device_id"
+                + " LEFT JOIN app.room r ON r.organization_id = rd.organization_id AND r.id = rd.room_id"
+                + " WHERE c.day > ?::date AND c.day <= ?::date GROUP BY rd.room_id, r.branch_id",
+                today.minusDays(7).toString(), today.minusDays(30).toString(), today.toString())) {
+            UUID room = r.getUuid("room_id");
+            if (room == null ? !reader.scope().organizationWide() : !reader.scope().reachesRoom(room)) {
+                continue;
+            }
+            if (!place.holds(r.getUuid("branch_id"), room)) {
+                continue;
+            }
+            Long week = r.getLong("week");
+            out[0] += week == null ? 0 : week;
+            out[1] += r.getLong("month");
+        }
+        return out;
     }
 
     /** The daily lines of the last {@code days} days, oldest first; empty for a reader without the whole organization. */
@@ -428,6 +458,8 @@ public class Dashboard implements AutoCloseable {
                 rows.add(List.of("devices with rules", "", Long.toString(w.devicesWithRules())));
                 rows.add(List.of("devices without rules", "", Long.toString(w.devicesWithoutRules())));
                 w.topSets().forEach(u -> rows.add(List.of("devices following", u.name(), Long.toString(u.devices()))));
+                rows.add(List.of("blocked lookups", "last 7 days", Long.toString(w.blockedLast7Days())));
+                rows.add(List.of("blocked lookups", "last 30 days", Long.toString(w.blockedLast30Days())));
                 return new Table("web-filtering", List.of("Measure", "Name", "Value"), rows);
             }
             default -> {

@@ -25,6 +25,10 @@ const part: Part = {
     'By rule set': "Qoidalar to'plami bo'yicha",
     'By room': "Xonalar bo'yicha",
     'No room': "Xonasiz",
+    'Blocked in 7 days': '7 kunda bloklangan',
+    'Blocked in 30 days': '30 kunda bloklangan',
+    'Counted by the DNS filter of the computers; which site was blocked is never collected.':
+      "Kompyuterlarning DNS filtri sanagan; qaysi sayt bloklangani hech qachon yig'ilmaydi.",
   },
   ru: {
     'DNS filter': 'DNS-фильтр',
@@ -49,6 +53,10 @@ const part: Part = {
     'By rule set': 'По наборам правил',
     'By room': 'По кабинетам',
     'No room': 'Без кабинета',
+    'Blocked in 7 days': 'Заблокировано за 7 дней',
+    'Blocked in 30 days': 'Заблокировано за 30 дней',
+    'Counted by the DNS filter of the computers; which site was blocked is never collected.':
+      'Считает DNS-фильтр компьютеров; какой сайт был заблокирован, никогда не собирается.',
   },
 };
 
