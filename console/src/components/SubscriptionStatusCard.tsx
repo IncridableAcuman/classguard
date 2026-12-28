@@ -2,7 +2,7 @@ import { Badge } from './ui/badge';
 import { Card } from './ui/card';
 import { dateTime } from '../format';
 import { t } from '../i18n';
-import { STATE_BADGE, STATE_LABEL, type SubscriptionStatus } from '../api/subscriptions';
+import { STATE_BADGE, STATE_LABEL, planLabel, type SubscriptionStatus } from '../api/subscriptions';
 
 /** The computers counted against the limit, as text and a bar (map 17.3, 17.9). */
 export function UsageBar({ used, limit }: { used: number; limit: number | null }) {
@@ -28,7 +28,7 @@ export function SubscriptionStatusCard({ status }: { status: SubscriptionStatus 
       <div className="flex flex-wrap items-start justify-between gap-4">
         <div>
           <div className="flex flex-wrap items-center gap-2">
-            <h2 className="mb-0 text-lg font-semibold">{status.planName ?? t('No subscription')}</h2>
+            <h2 className="mb-0 text-lg font-semibold">{status.planName ? planLabel(status.planName) : t('No subscription')}</h2>
             {status.trial && <Badge variant="info">{t('Trial')}</Badge>}
             <Badge variant={STATE_BADGE[status.state]}>{t(STATE_LABEL[status.state])}</Badge>
           </div>
@@ -45,8 +45,8 @@ export function SubscriptionStatusCard({ status }: { status: SubscriptionStatus 
                   <span className="text-muted-foreground"> · {t('{count} days left', { count: status.daysLeft })}</span>
                 )}
               </dd>
-              <dt className="text-muted-foreground">{t('Read-only from')}</dt>
-              <dd>{dateTime(status.readOnlyFrom)}</dd>
+              <dt className="text-muted-foreground">{t('Closed from')}</dt>
+              <dd>{dateTime(status.blockedFrom)}</dd>
             </dl>
           )}
         </div>

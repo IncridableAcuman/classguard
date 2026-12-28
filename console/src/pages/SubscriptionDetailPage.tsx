@@ -21,7 +21,7 @@ import { Input } from '../components/ui/input';
 import { PageHeader } from '../components/ui/page-header';
 import { Table, TableBody, TableCell, TableHead, TableHeader, TableRow } from '../components/ui/table';
 import { Textarea } from '../components/ui/textarea';
-import { EventTable, invoiceState } from './SubscriptionPage';
+import { EventTable, invoiceState, invoiceWhat } from './SubscriptionPage';
 import { whole } from './SubscriptionsPage';
 
 type Action = 'apply' | 'code' | 'invoice';
@@ -222,7 +222,7 @@ function InvoicesCard({ organizationId, invoices, onChanged }: {
                   {i.number}
                   <div className="text-muted-foreground font-sans text-xs">{dateTime(i.issuedAt)} · {i.issuedByName}</div>
                 </TableCell>
-                <TableCell className="text-sm">{i.planName} × {i.periods}</TableCell>
+                <TableCell className="text-sm">{invoiceWhat(i)}</TableCell>
                 <TableCell className="text-right text-sm">{som(i.amountUzs)}</TableCell>
                 <TableCell>
                   {invoiceState(i)}

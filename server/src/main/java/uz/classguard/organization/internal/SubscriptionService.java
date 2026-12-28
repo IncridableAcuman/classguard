@@ -47,7 +47,12 @@ import uz.classguard.platform.api.StorageSession;
  * organization context never reads a platform row. A new organization starts with a trial of {@value #TRIAL_DAYS} days
  * and {@value #TRIAL_DEVICES} computers; one created before D-218 has none and no limit. State by time: {@code active},
  * {@code expiring} from {@value #WARNING_DAYS} days before the end, {@code grace} for {@value #GRACE_DAYS} days after
- * it, then {@code read_only}: no new computer, no change in the console (D-220).</li>
+ * it, then {@code blocked}: no new computer and the console closed except the subscription page (D-285, which
+ * replaced the read-only console and the 7 days of D-220); enrolled computers keep their last rules.</li>
+ * <li>Per-computer price (D-285): the owner orders N computers (at least those enrolled) for 1 to {@value #MAX_MONTHS}
+ * months of {@value #MONTH_DAYS} days at {@value #PRICE_PER_COMPUTER_MONTH_UZS} UZS per computer and month, and pays
+ * the invoice online. Paid, it extends from the current end when that is still ahead (also a trial's end); more
+ * computers in a running paid period also pay the rest of that period for the added ones.</li>
  * <li>Applying a plan (activation, code, payment): the same plan before its end extends from the end, otherwise the
  * new period starts now (D-219).</li>
  * <li>Activation codes (17.4): issued by the operator for one organization and plan, shown once, stored as a SHA-256
@@ -65,13 +70,22 @@ public class SubscriptionService implements Licensing {
     public static final int TRIAL_DAYS = 30;
     public static final int TRIAL_DEVICES = 10;
     public static final int WARNING_DAYS = 14;
-    public static final int GRACE_DAYS = 7;
+    public static final int GRACE_DAYS = 3;
+    /** D-285: the price of one computer for one month (30 days), in UZS. */
+    public static final long PRICE_PER_COMPUTER_MONTH_UZS = 5_000;
+    public static final int MONTH_DAYS = 30;
+    public static final int MAX_MONTHS = 12;
+    public static final int MAX_COMPUTERS = 100_000;
+    /** Open per-computer invoices an organization may have at a time. */
+    public static final int MAX_OPEN_ORDERS = 5;
+    /** The name of a per-computer subscription and invoice (no plan). */
+    public static final String PER_COMPUTER_NAME = "Per computer";
     public static final int CODE_VALID_DAYS = 30;
     public static final int MAX_PERIODS = 5;
     public static final String TRIAL_NAME = "Trial";
 
     /** States of a subscription; {@code none} for an organization without one (no limit). */
-    public static final List<String> STATES = List.of("none", "active", "expiring", "grace", "read_only");
+    public static final List<String> STATES = List.of("none", "active", "expiring", "grace", "blocked");
     public static final Set<String> PAYMENT_METHODS = Set.of("bank_transfer", "cash", "card", "other");
 
     private static final String CODE_ALPHABET = "ABCDEFGHJKLMNPQRSTUVWXYZ23456789";
@@ -95,14 +109,14 @@ public class SubscriptionService implements Licensing {
      * The subscription of one organization now.
      *
      * @param state one of {@link #STATES}
-     * @param readOnlyFrom the moment the organization becomes read-only (end plus grace), or null without one
+     * @param blockedFrom the moment the console closes (end plus grace, D-285), or null without one
      * @param daysLeft whole days until the end (negative after it), or null without one
      */
     public record Status(String state, String planName, boolean trial, Integer deviceLimit, long devicesUsed,
-            Instant startsAt, Instant endsAt, Instant readOnlyFrom, Long daysLeft) {
+            Instant startsAt, Instant endsAt, Instant blockedFrom, Long daysLeft) {
 
-        public boolean readOnly() {
-            return "read_only".equals(state);
+        public boolean blocked() {
+            return "blocked".equals(state);
         }
     }
 
@@ -117,7 +131,29 @@ public class SubscriptionService implements Licensing {
 
     public record Invoice(UUID id, String number, Instant issuedAt, String planName, int deviceLimit, int periodDays,
             int periods, long amountUzs, String state, String issuedByName, Instant paidAt, String paymentMethod,
-            String paymentReference, Instant finishedAt, String finishedByName, long revision) {
+            String paymentReference, Instant finishedAt, String finishedByName, long revision, boolean perComputer) {
+    }
+
+    /**
+     * D-285: what an order of {@code computers} for {@code months} costs now. {@code addedUzs} pays the computers added
+     * to a running paid period for the rest of it ({@code addedDays}); the new months start at {@code startsAt}.
+     */
+    public record Quote(int computers, int months, long pricePerComputerMonthUzs, long monthsUzs, long addedUzs,
+            int addedDays, long amountUzs, long minimumComputers, Instant startsAt, Instant endsAt) {
+    }
+
+    /** The answer to an owner's order. */
+    public sealed interface Order {
+        record Done(Invoice invoice) implements Order {
+        }
+
+        /** Fewer computers than are enrolled. */
+        record BelowUsed(long used) implements Order {
+        }
+
+        /** Already {@value #MAX_OPEN_ORDERS} open per-computer invoices. */
+        record TooManyOpen() implements Order {
+        }
     }
 
     public record Detail(UUID organizationId, String organizationName, String signInName, String organizationState,
@@ -217,7 +253,7 @@ public class SubscriptionService implements Licensing {
         if (now.isBefore(ends.plus(Duration.ofDays(GRACE_DAYS)))) {
             return "grace";
         }
-        return "read_only";
+        return "blocked";
     }
 
     private Instant now() {
@@ -235,7 +271,7 @@ public class SubscriptionService implements Licensing {
         if (row.isEmpty()) {
             return Optional.empty();
         }
-        if ("read_only".equals(state(row.get().getInstant("ends_at"), now))) {
+        if ("blocked".equals(state(row.get().getInstant("ends_at"), now))) {
             return Optional.of(SUBSCRIPTION_EXPIRED);
         }
         if (activeDevices.count(s) >= row.get().getInteger("device_limit")) {
@@ -249,11 +285,11 @@ public class SubscriptionService implements Licensing {
         return storage.inOrganization(organization, Access.READ_ONLY, s -> status(s, now()));
     }
 
-    /** Whether the organization is read-only now (D-220); false without a subscription. */
-    public boolean readOnly(OrganizationId organization) {
+    /** Whether the organization's console is closed now (D-285); false without a subscription. */
+    public boolean blocked(OrganizationId organization) {
         Instant now = now();
         return storage.inOrganization(organization, Access.READ_ONLY, s -> s.queryOne(
-                "SELECT ends_at FROM app.subscription").map(r -> "read_only".equals(state(r.getInstant("ends_at"),
+                "SELECT ends_at FROM app.subscription").map(r -> "blocked".equals(state(r.getInstant("ends_at"),
                 now))).orElse(false));
     }
 
@@ -498,7 +534,8 @@ public class SubscriptionService implements Licensing {
                 r.getInteger("device_limit"), r.getInteger("period_days"), r.getInteger("periods"),
                 r.getLong("amount_uzs"), r.getString("state"), r.getString("issued_by_name"),
                 r.getInstant("paid_at"), r.getString("payment_method"), r.getString("payment_reference"),
-                r.getInstant("finished_at"), r.getString("finished_by_name"), r.getLong("revision"));
+                r.getInstant("finished_at"), r.getString("finished_by_name"), r.getLong("revision"),
+                r.getUuid("plan_id") == null);
     }
 
     // ------------------------------------------------------------------------------------------------- operator
@@ -765,6 +802,116 @@ public class SubscriptionService implements Licensing {
         });
     }
 
+    /** D-285: the price of an order now; computers and months are checked like an order. */
+    public Quote quote(OrganizationId organization, Integer computers, Integer months) {
+        int count = computers(computers);
+        int length = months(months);
+        Instant now = now();
+        return storage.inOrganization(organization, Access.READ_ONLY, s -> quote(s, count, length, now));
+    }
+
+    private Quote quote(StorageSession s, int computers, int months, Instant now) {
+        long used = activeDevices.count(s);
+        Optional<Row> row = s.queryOne("SELECT * FROM app.subscription");
+        Instant ends = row.map(r -> r.getInstant("ends_at")).orElse(null);
+        boolean ahead = ends != null && ends.isAfter(now);
+        long added = 0;
+        int addedDays = 0;
+        if (ahead && !row.get().getBoolean("trial") && computers > row.get().getInteger("device_limit")) {
+            addedDays = (int) Math.ceilDiv(Duration.between(now, ends).getSeconds(), 86_400L);
+            long extra = computers - row.get().getInteger("device_limit");
+            // The rest of the running period for the added computers, rounded up to whole 100 UZS.
+            added = Math.ceilDiv(extra * addedDays * PRICE_PER_COMPUTER_MONTH_UZS, MONTH_DAYS * 100L) * 100L;
+        }
+        long monthsPart = (long) computers * months * PRICE_PER_COMPUTER_MONTH_UZS;
+        Instant starts = ahead ? ends : now;
+        return new Quote(computers, months, PRICE_PER_COMPUTER_MONTH_UZS, monthsPart, added, addedDays,
+                monthsPart + added, Math.max(1, used), starts, starts.plus(Duration.ofDays((long) months * MONTH_DAYS)));
+    }
+
+    /**
+     * D-285: the owner orders computers for months; the invoice (no plan, the quoted amount) is paid online and then
+     * applies like any paid invoice. Allowed while the console is closed.
+     */
+    public Order order(OrganizationId organization, Integer computers, Integer months, UUID userId, String userName,
+            String address, String requestId) {
+        storageState.refuseOrdinaryChange();
+        int count = computers(computers);
+        int length = months(months);
+        Instant now = now();
+        return storage.inOrganization(organization, Access.READ_WRITE, s -> {
+            // Serializes the orders of this organization (the open-invoice count).
+            s.queryOne("SELECT 1 FROM app.subscription FOR UPDATE");
+            Quote q = quote(s, count, length, now);
+            if (count < q.minimumComputers()) {
+                return new Order.BelowUsed(q.minimumComputers());
+            }
+            long open = s.queryOne("SELECT count(*) AS n FROM app.invoice WHERE plan_id IS NULL AND state = 'issued'")
+                    .orElseThrow().getLong("n");
+            if (open >= MAX_OPEN_ORDERS) {
+                return new Order.TooManyOpen();
+            }
+            UUID id = UUID.randomUUID();
+            String number = "CG-" + DAY.format(now) + "-" + random(NUMBER_ALPHABET, 6);
+            s.update("""
+                    INSERT INTO app.invoice (organization_id, id, number, issued_at, plan_id, plan_name, device_limit,
+                                             period_days, periods, amount_uzs, state, issued_by_name, revision)
+                    VALUES (?, ?, ?, ?, NULL, ?, ?, ?, ?, ?, 'issued', ?, 1)""", organizationOf(s), id, number, now,
+                    PER_COMPUTER_NAME, count, MONTH_DAYS, length, q.amountUzs(), shortName(userName));
+            event(s, now, "invoice_issued", userName, PER_COMPUTER_NAME, count, null, q.amountUzs(), number);
+            TreeMap<String, String> details = new TreeMap<>();
+            details.put("number", number);
+            details.put("computers", Integer.toString(count));
+            details.put("months", Integer.toString(length));
+            details.put("amount_uzs", Long.toString(q.amountUzs()));
+            audit.recordInOrganization(s, new AuditRecord(requestId, ActorKind.USER, userId, userName, address,
+                    "subscription.invoice_issued", AuditResult.SUCCESS, "invoice", id, number, details));
+            return new Order.Done(invoice(s.queryOne("SELECT * FROM app.invoice WHERE id = ?", id).orElseThrow()));
+        });
+    }
+
+    /** D-285: the owner cancels an open per-computer invoice of the organization (an operator's invoice stays). */
+    public Change cancelOrder(OrganizationId organization, UUID invoiceId, UUID userId, String userName, String address,
+            String requestId) {
+        storageState.refuseOrdinaryChange();
+        Instant now = now();
+        return storage.inOrganization(organization, Access.READ_WRITE, s -> {
+            Optional<Row> row = s.queryOne("SELECT * FROM app.invoice WHERE id = ? AND plan_id IS NULL FOR UPDATE",
+                    invoiceId);
+            if (row.isEmpty()) {
+                return new Change.NotFound("invoice");
+            }
+            Invoice i = invoice(row.get());
+            if (!"issued".equals(i.state())) {
+                return new Change.Conflict("invoice_not_open");
+            }
+            s.update("""
+                    UPDATE app.invoice SET state = 'cancelled', finished_at = ?, finished_by_name = ?,
+                           revision = revision + 1 WHERE id = ?""", now, shortName(userName), invoiceId);
+            event(s, now, "invoice_cancelled", userName, i.planName(), i.deviceLimit(), null, i.amountUzs(),
+                    i.number());
+            TreeMap<String, String> details = new TreeMap<>();
+            details.put("number", i.number());
+            audit.recordInOrganization(s, new AuditRecord(requestId, ActorKind.USER, userId, userName, address,
+                    "subscription.invoice_cancelled", AuditResult.SUCCESS, "invoice", invoiceId, i.number(), details));
+            return new Change.Done(null);
+        });
+    }
+
+    private static int computers(Integer computers) {
+        if (computers == null || computers < 1 || computers > MAX_COMPUTERS) {
+            throw new InvalidInput("computers");
+        }
+        return computers;
+    }
+
+    private static int months(Integer months) {
+        if (months == null || months < 1 || months > MAX_MONTHS) {
+            throw new InvalidInput("months");
+        }
+        return months;
+    }
+
     // ------------------------------------------------------------------------------------------------- helpers
 
     /** What an operator step recorded; {@code code} is the new activation code, if one was issued. */
@@ -823,8 +970,11 @@ public class SubscriptionService implements Licensing {
     private static Instant apply(StorageSession s, UUID planId, String planName, int deviceLimit, int days,
             Instant now, String kind, String actorName, Long amount, String note) {
         Optional<Row> row = s.queryOne("SELECT * FROM app.subscription FOR UPDATE");
-        boolean extend = row.isPresent() && !row.get().getBoolean("trial")
-                && planId.equals(row.get().getUuid("plan_id")) && row.get().getInstant("ends_at").isAfter(now);
+        boolean ahead = row.isPresent() && row.get().getInstant("ends_at").isAfter(now);
+        // D-219: the same plan extends from the end. D-285: a per-computer period extends from any end still ahead,
+        // a trial's included, so a payment before the end loses no day.
+        boolean extend = ahead && (planId == null || !row.get().getBoolean("trial")
+                && planId.equals(row.get().getUuid("plan_id")));
         Instant starts = extend ? row.get().getInstant("starts_at") : now;
         Instant ends = (extend ? row.get().getInstant("ends_at") : now).plus(Duration.ofDays(days));
         if (row.isPresent()) {

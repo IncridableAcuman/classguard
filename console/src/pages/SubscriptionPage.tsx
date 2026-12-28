@@ -1,7 +1,8 @@
-import { useState, type FormEvent } from 'react';
+import { useEffect, useState, type FormEvent } from 'react';
 import { ApiError, describeError } from '../api/client';
 import {
-  EVENT_LABEL, METHOD_LABEL, som, subscriptionApi, type Invoice, type PaymentProvider, type SubscriptionEvent,
+  EVENT_LABEL, METHOD_LABEL, planLabel, som, subscriptionApi, type Invoice, type PaymentProvider, type SubscriptionEvent,
+  type SubscriptionQuote, type SubscriptionStatus,
 } from '../api/subscriptions';
 import { useAuth } from '../auth/AuthContext';
 import { EmptyState, ErrorState, Loading } from '../components/States';
@@ -55,6 +56,10 @@ export function SubscriptionPage() {
       ) : status.data ? (
         <SubscriptionStatusCard status={status.data} />
       ) : null}
+      {owner && status.data && (
+        <OrderForm status={status.data} providers={providers.data?.providers ?? []}
+          onOrdered={() => history.reload()} />
+      )}
       {owner && <ActivationForm onActivated={() => { status.reload(); history.reload(); }} />}
       {owner && (history.loading && !history.data ? (
         <Loading label={t('Loading the history')} />
@@ -62,16 +67,145 @@ export function SubscriptionPage() {
         <ErrorState message={describeError(history.error)} onRetry={history.reload} />
       ) : history.data ? (
         <>
-          <InvoiceTable invoices={history.data.invoices} providers={providers.data?.providers ?? []} />
+          <InvoiceTable invoices={history.data.invoices} providers={providers.data?.providers ?? []}
+            onChanged={history.reload} />
           <EventTable events={history.data.events} />
         </>
       ) : null)}
       {!owner && (
         <p className="text-muted-foreground text-sm">
-          {t('The owner of your organization renews the subscription with ClassGuard.')}
+          {t('The owner of your organization pays the subscription.')}
         </p>
       )}
     </section>
+  );
+}
+
+const MONTH_CHOICES = [1, 3, 6, 12];
+
+/**
+ * D-285: the owner orders computers for months at 5,000 UZS per computer and month; the server quotes the price
+ * (also the rest of a running period for added computers), the order becomes an invoice paid online.
+ */
+function OrderForm({ status, providers, onOrdered }: {
+  status: SubscriptionStatus; providers: PaymentProvider[]; onOrdered: () => void;
+}) {
+  const minimum = Math.max(1, status.devicesUsed);
+  const [computers, setComputers] = useState(String(Math.max(minimum, status.trial ? 0 : status.deviceLimit ?? 0)));
+  const [months, setMonths] = useState(1);
+  const [quote, setQuote] = useState<SubscriptionQuote | null>(null);
+  const [problem, setProblem] = useState<string | null>(null);
+  const [busy, setBusy] = useState(false);
+  const [ordered, setOrdered] = useState<Invoice | null>(null);
+  const toast = useToast();
+  const count = /^\d{1,6}$/.test(computers.trim()) ? Number(computers.trim()) : NaN;
+  const countProblem = !Number.isInteger(count) || count < 1 || count > 100000
+    ? t('Enter the number of computers (1 to 100,000).')
+    : count < minimum
+      ? t('{count} computers are enrolled now: order at least that many.', { count: minimum })
+      : null;
+
+  useEffect(() => {
+    if (countProblem) {
+      setQuote(null);
+      return undefined;
+    }
+    const controller = new AbortController();
+    const timer = window.setTimeout(() => {
+      subscriptionApi.quote(count, months, controller.signal).then(setQuote, (failure) => {
+        if (!controller.signal.aborted) setProblem(describeError(failure));
+      });
+    }, 250);
+    return () => { window.clearTimeout(timer); controller.abort(); };
+  }, [count, months, countProblem]);
+
+  async function onSubmit(event: FormEvent) {
+    event.preventDefault();
+    setProblem(countProblem);
+    if (countProblem) return;
+    setBusy(true);
+    try {
+      const invoice = await subscriptionApi.order(count, months);
+      setOrdered(invoice);
+      toast('success', t('Invoice {number} created.', { number: invoice.number }));
+      onOrdered();
+    } catch (failure) {
+      setProblem(failure instanceof ApiError && failure.code === 'too_many_open_invoices'
+        ? t('There are already 5 unpaid invoices. Pay or cancel one of them below.')
+        : describeError(failure));
+    }
+    setBusy(false);
+  }
+
+  return (
+    <Card as="form" className="mb-5 grid gap-3" onSubmit={onSubmit} noValidate aria-labelledby="order-title">
+      <h2 id="order-title" className="mb-0">{t('Pay the subscription')}</h2>
+      <p className="text-muted-foreground text-sm">
+        {t('{price} per computer for one month (30 days). Choose how many computers and how many months.',
+          { price: som(5000) })}
+      </p>
+      <div className="flex flex-wrap items-end gap-4 [&>label]:mb-0">
+        <Field className="w-44">
+          <span>{t('Computers')}</span>
+          <Input name="computers" inputMode="numeric" value={computers} aria-invalid={!!countProblem}
+            onChange={(e) => { setComputers(e.target.value); setOrdered(null); setProblem(null); }} />
+        </Field>
+        <fieldset className="grid gap-1">
+          <legend className="mb-1 text-sm font-medium">{t('Months')}</legend>
+          <div className="flex gap-1" role="group">
+            {MONTH_CHOICES.map((m) => (
+              <Button key={m} type="button" size="sm" variant={months === m ? 'default' : 'outline'}
+                aria-pressed={months === m} onClick={() => { setMonths(m); setOrdered(null); }}>
+                {t('{count} mo.', { count: m })}
+              </Button>
+            ))}
+          </div>
+        </fieldset>
+      </div>
+      <p className="text-muted-foreground text-xs">
+        {t('{count} computers are enrolled now.', { count: status.devicesUsed })}
+      </p>
+      {countProblem ? (
+        <p className="text-destructive text-sm" role="alert">{countProblem}</p>
+      ) : quote && (
+        <div className="bg-muted/40 rounded-md p-3 text-sm" data-testid="order-quote" aria-live="polite">
+          <div>
+            {t('{computers} computers × {months} months × {price}', {
+              computers: quote.computers, months: quote.months, price: som(quote.pricePerComputerMonthUzs),
+            })} = {som(quote.monthsUzs)}
+          </div>
+          {quote.addedUzs > 0 && (
+            <div>
+              {t('Added computers for the remaining {days} days of the current period', { days: quote.addedDays })}
+              {' '}= {som(quote.addedUzs)}
+            </div>
+          )}
+          <div className="mt-1 text-base font-semibold">{t('Total: {amount}', { amount: som(quote.amountUzs) })}</div>
+          <div className="text-muted-foreground text-xs">
+            {t('Paid until {end} (from {start}).', { start: dateTime(quote.startsAt), end: dateTime(quote.endsAt) })}
+          </div>
+        </div>
+      )}
+      {problem && !countProblem && <FormError>{problem}</FormError>}
+      {ordered ? (
+        <div className="grid gap-1 text-sm">
+          <p>{t('Invoice {number} for {amount} is ready.', { number: ordered.number, amount: som(ordered.amountUzs) })}</p>
+          {providers.length > 0 ? (
+            <PayButtons invoice={ordered} providers={providers} />
+          ) : (
+            <p className="text-muted-foreground">
+              {t('Online payment is not set up on this server yet: send the invoice number to ClassGuard to pay by bank transfer.')}
+            </p>
+          )}
+        </div>
+      ) : (
+        <div>
+          <Button type="submit" disabled={busy || !!countProblem || !quote}>
+            {busy ? t('Creating…') : t('Create the invoice')}
+          </Button>
+        </div>
+      )}
+    </Card>
   );
 }
 
@@ -158,14 +292,45 @@ function PayButtons({ invoice, providers }: { invoice: Invoice; providers: Payme
   );
 }
 
-function InvoiceTable({ invoices, providers }: { invoices: Invoice[]; providers: PaymentProvider[] }) {
+/** D-285: an own per-computer invoice that is not paid yet may be cancelled by the owner. */
+function CancelOrder({ invoice, onChanged }: { invoice: Invoice; onChanged: () => void }) {
+  const [busy, setBusy] = useState(false);
+  const toast = useToast();
+  async function cancel() {
+    setBusy(true);
+    try {
+      await subscriptionApi.cancelOrder(invoice.id);
+      toast('success', t('Invoice {number} cancelled.', { number: invoice.number }));
+      onChanged();
+    } catch (failure) {
+      toast('error', describeError(failure));
+      setBusy(false);
+    }
+  }
+  return (
+    <Button size="sm" variant="ghost" disabled={busy} onClick={cancel}
+      aria-label={t('Cancel invoice {number}', { number: invoice.number })}>
+      {busy ? t('Cancelling…') : t('Cancel')}
+    </Button>
+  );
+}
+
+export function invoiceWhat(i: Invoice) {
+  return i.perComputer
+    ? t('{computers} computers × {months} months', { computers: i.deviceLimit, months: i.periods })
+    : `${i.planName} × ${i.periods}`;
+}
+
+function InvoiceTable({ invoices, providers, onChanged }: {
+  invoices: Invoice[]; providers: PaymentProvider[]; onChanged: () => void;
+}) {
   const payable = providers.length > 0 && invoices.some((i) => i.state === 'issued' && i.amountUzs > 0);
   return (
     <Card as="section" className="mb-5" aria-labelledby="invoices-title">
       <h2 id="invoices-title">{t('Invoices')}</h2>
       {payable && (
         <p className="text-muted-foreground text-sm">
-          {t('Pay an open invoice online: the plan applies as soon as the payment is confirmed. Card details are entered on the payment service, never in ClassGuard.')}
+          {t('Pay an open invoice online: the subscription applies as soon as the payment is confirmed. Card details are entered on the payment service, never in ClassGuard.')}
         </p>
       )}
       {invoices.length === 0 ? (
@@ -186,7 +351,7 @@ function InvoiceTable({ invoices, providers }: { invoices: Invoice[]; providers:
               <TableRow key={i.id}>
                 <TableCell className="font-mono text-sm">{i.number}</TableCell>
                 <TableCell className="text-sm">{dateTime(i.issuedAt)}</TableCell>
-                <TableCell className="text-sm">{i.planName} × {i.periods}</TableCell>
+                <TableCell className="text-sm">{invoiceWhat(i)}</TableCell>
                 <TableCell className="text-right text-sm">{som(i.amountUzs)}</TableCell>
                 <TableCell>
                   {invoiceState(i)}
@@ -198,6 +363,7 @@ function InvoiceTable({ invoices, providers }: { invoices: Invoice[]; providers:
                   {i.state === 'issued' && i.amountUzs > 0 && providers.length > 0 && (
                     <PayButtons invoice={i} providers={providers} />
                   )}
+                  {i.state === 'issued' && i.perComputer && <CancelOrder invoice={i} onChanged={onChanged} />}
                 </TableCell>
               </TableRow>
             ))}
@@ -234,7 +400,7 @@ export function EventTable({ events }: { events: SubscriptionEvent[] }) {
                   {e.note && <div className="text-muted-foreground text-xs">{e.note}</div>}
                 </TableCell>
                 <TableCell className="text-sm">
-                  {e.planName ?? '—'}
+                  {planLabel(e.planName)}
                   {e.endsAt && <div className="text-muted-foreground text-xs">{t('until {time}', { time: dateTime(e.endsAt) })}</div>}
                 </TableCell>
                 <TableCell className="text-sm">{e.actorName}</TableCell>

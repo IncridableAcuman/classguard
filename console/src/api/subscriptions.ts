@@ -6,7 +6,7 @@ import { request } from './client';
  * Operator's plans, subscriptions, activation codes, invoices and payments.
  */
 
-export type SubscriptionState = 'none' | 'active' | 'expiring' | 'grace' | 'read_only';
+export type SubscriptionState = 'none' | 'active' | 'expiring' | 'grace' | 'blocked';
 export type PaymentMethod = 'bank_transfer' | 'cash' | 'card' | 'other' | 'payme' | 'click';
 
 /** Online payment of an issued invoice (map 17.7, D-245). */
@@ -20,8 +20,22 @@ export interface SubscriptionStatus {
   devicesUsed: number;
   startsAt: string | null;
   endsAt: string | null;
-  readOnlyFrom: string | null;
+  blockedFrom: string | null;
   daysLeft: number | null;
+}
+
+/** D-285: the price of N computers for M months (5,000 UZS per computer and month). */
+export interface SubscriptionQuote {
+  computers: number;
+  months: number;
+  pricePerComputerMonthUzs: number;
+  monthsUzs: number;
+  addedUzs: number;
+  addedDays: number;
+  amountUzs: number;
+  minimumComputers: number;
+  startsAt: string;
+  endsAt: string;
 }
 
 export interface SubscriptionPlan {
@@ -89,6 +103,8 @@ export interface Invoice {
   finishedAt: string | null;
   finishedByName: string | null;
   revision: number;
+  /** Ordered by the owner per computer (D-285), no plan. */
+  perComputer: boolean;
 }
 
 export interface SubscriptionDetail {
@@ -134,6 +150,12 @@ export const subscriptionApi = {
   paymentLink: (invoiceId: string, provider: PaymentProvider, language: string) =>
     request<{ url: string }>(`/api/v1/subscription/invoices/${encodeURIComponent(invoiceId)}/payment-link?provider=${
       provider}&language=${encodeURIComponent(language)}`),
+  quote: (computers: number, months: number, signal?: AbortSignal) =>
+    request<SubscriptionQuote>(`/api/v1/subscription/quote?computers=${computers}&months=${months}`, { signal }),
+  order: (computers: number, months: number) =>
+    request<Invoice>('/api/v1/subscription/invoices', { method: 'POST', body: { computers, months } }),
+  cancelOrder: (invoiceId: string) =>
+    request<void>(`/api/v1/subscription/invoices/${encodeURIComponent(invoiceId)}/cancellation`, { method: 'POST' }),
   activate: (code: string) =>
     request<SubscriptionStatus & { activatedPlan: string }>('/api/v1/subscription/activation', {
       method: 'POST', body: { code },
@@ -176,7 +198,7 @@ export const STATE_LABEL: Record<SubscriptionState, string> = {
   active: L('Active'),
   expiring: L('Ending soon'),
   grace: L('Grace period'),
-  read_only: L('Read-only'),
+  blocked: L('Blocked'),
 };
 
 export const STATE_BADGE: Record<SubscriptionState, 'neutral' | 'success' | 'warning' | 'danger' | 'info'> = {
@@ -184,7 +206,7 @@ export const STATE_BADGE: Record<SubscriptionState, 'neutral' | 'success' | 'war
   active: 'success',
   expiring: 'warning',
   grace: 'danger',
-  read_only: 'danger',
+  blocked: 'danger',
 };
 
 export const EVENT_LABEL: Record<EventKind, string> = {
@@ -206,6 +228,11 @@ export const METHOD_LABEL: Record<PaymentMethod, string> = {
   payme: 'Payme',
   click: 'Click',
 };
+
+/** D-285: the server's name of a per-computer subscription, shown in the console language. */
+export const PER_COMPUTER = 'Per computer';
+export const planLabel = (name: string | null | undefined) =>
+  (name == null ? '—' : name === PER_COMPUTER ? t('Per computer') : name);
 
 /** An amount in Uzbek som, grouped in the console language. */
 export const som = (amount: number | null | undefined) =>

@@ -3,8 +3,7 @@ import { Link } from 'react-router';
 import { ApiError, describeError } from '../api/client';
 import {
   period, som, STATE_BADGE, STATE_LABEL, subscriptionApi, type PlanInput, type SubscriptionPlan,
-  type SubscriptionState,
-} from '../api/subscriptions';
+  type SubscriptionState, planLabel } from '../api/subscriptions';
 import { EmptyState, ErrorState, Loading } from '../components/States';
 import { UsageBar } from '../components/SubscriptionStatusCard';
 import { useToast } from '../components/Toasts';
@@ -20,7 +19,7 @@ import { Input } from '../components/ui/input';
 import { PageActions, PageHeader } from '../components/ui/page-header';
 import { Table, TableBody, TableCell, TableHead, TableHeader, TableRow } from '../components/ui/table';
 
-const STATES: SubscriptionState[] = ['active', 'expiring', 'grace', 'read_only', 'none'];
+const STATES: SubscriptionState[] = ['active', 'expiring', 'grace', 'blocked', 'none'];
 
 /** The plan rules of the server (D-218). Returns the field and its sentence, or null. */
 export function planProblem(p: { name: string; deviceLimit: string; periodDays: string; priceUzs: string }):
@@ -101,7 +100,7 @@ export function SubscriptionsPage() {
                         <div className="text-muted-foreground text-xs">{i.signInName}</div>
                       </TableCell>
                       <TableCell>
-                        <span className="mr-2 text-sm">{i.subscription.planName ?? '—'}</span>
+                        <span className="mr-2 text-sm">{planLabel(i.subscription.planName)}</span>
                         <Badge variant={STATE_BADGE[i.subscription.state]}>{t(STATE_LABEL[i.subscription.state])}</Badge>
                         {i.openInvoices > 0 && (
                           <div className="text-muted-foreground text-xs">{t('{count} open invoices', { count: i.openInvoices })}</div>

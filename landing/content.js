@@ -136,8 +136,8 @@ const TEXT = {
     pricing: {
       eyebrow: "Narx",
       title: "Pilotdan boshlang, keyin o'sing",
-      lead: "Narx kompyuterlar va filiallar soniga qarab kelishiladi. Pilot — bepul.",
-      contact: "Narx kelishiladi",
+      lead: "Har bir kompyuter uchun oyiga 5 000 so'm. Dastlabki 30 kun — 10 ta kompyutergacha bepul.",
+      contact: "5 000 so'm / kompyuter / oy",
       free: "Bepul",
       popular: "Ko'p tanlanadi",
       plans: [
@@ -159,7 +159,7 @@ const TEXT = {
         { q: "O'qituvchilar ham foydalana oladimi?", a: "Ha. Rollar orqali o'qituvchiga faqat o'z xonalari yoki faqat ko'rish huquqi beriladi. Muhim amallar uchun ikki bosqichli tasdiqlash so'raladi." },
         { q: "Kompyuter masofadan o'chirilsa, o'quvchi ogohlantiriladimi?", a: "Ha. Qayta yoqish yoki o'chirishdan 60 soniya oldin ekranda ogohlantirish chiqadi, ishni saqlashga vaqt qoladi." },
         { q: "Ma'lumotlarimiz xavfsizmi?", a: "Ulanishlar TLS bilan shifrlanadi, qoidalar raqamli imzolanadi, har bir tashkilot ma'lumoti ma'lumotlar bazasi darajasida ajratilgan. Zaxira nusxalar shifrlanadi, audit jurnalini sezdirmay o'zgartirib bo'lmaydi." },
-        { q: "Narxi qancha?", a: "Pilot bepul. Keyin narx kompyuterlar va filiallar soniga qarab kelishiladi — bog'laning, taklif tayyorlaymiz." },
+        { q: "Narxi qancha?", a: "Har bir kompyuter uchun oyiga 5 000 so'm: masalan, 30 ta kompyuterli xona oyiga 150 000 so'm. Dastlabki 30 kun 10 ta kompyutergacha bepul. To'lov konsolda Payme yoki Click orqali; to'lanmasa, muddat tugagach 3 kun o'tib konsol yopiladi (kompyuterlardagi qoidalar ishlayveradi)." },
       ],
     },
     founders: {
@@ -297,8 +297,8 @@ const TEXT = {
     pricing: {
       eyebrow: "Цены",
       title: "Начните с пилота, затем растите",
-      lead: "Цена согласуется в зависимости от числа компьютеров и филиалов. Пилот — бесплатно.",
-      contact: "Цена по запросу",
+      lead: "5 000 сумов за компьютер в месяц. Первые 30 дней — бесплатно, до 10 компьютеров.",
+      contact: "5 000 сумов / компьютер / месяц",
       free: "Бесплатно",
       popular: "Чаще выбирают",
       plans: [
@@ -320,7 +320,7 @@ const TEXT = {
         { q: "Могут ли пользоваться учителя?", a: "Да. Через роли учителю даются только его кабинеты или только право просмотра. Для важных действий запрашивается двухэтапное подтверждение." },
         { q: "Предупреждается ли ученик при удалённом выключении?", a: "Да. За 60 секунд до перезагрузки или выключения на экране появляется предупреждение, чтобы успеть сохранить работу." },
         { q: "Безопасны ли наши данные?", a: "Соединения шифруются TLS, правила подписываются цифровой подписью, данные каждой организации разделены на уровне базы данных. Резервные копии шифруются, журнал аудита нельзя незаметно изменить." },
-        { q: "Сколько это стоит?", a: "Пилот бесплатный. Далее цена согласуется в зависимости от числа компьютеров и филиалов — свяжитесь с нами, мы подготовим предложение." },
+        { q: "Сколько это стоит?", a: "5 000 сумов за компьютер в месяц: кабинет из 30 компьютеров — 150 000 сумов в месяц. Первые 30 дней бесплатно, до 10 компьютеров. Оплата в консоли через Payme или Click; без оплаты консоль закрывается через 3 дня после окончания (правила на компьютерах продолжают действовать)." },
       ],
     },
     founders: {
@@ -458,8 +458,8 @@ const TEXT = {
     pricing: {
       eyebrow: "Pricing",
       title: "Start with a pilot, then grow",
-      lead: "The price depends on the number of computers and branches. The pilot is free.",
-      contact: "Price on request",
+      lead: "5,000 UZS per computer per month. The first 30 days are free for up to 10 computers.",
+      contact: "5,000 UZS / computer / month",
       free: "Free",
       popular: "Most chosen",
       plans: [
@@ -481,7 +481,7 @@ const TEXT = {
         { q: "Can teachers use it?", a: "Yes. With roles, a teacher gets only their own rooms or read-only access. Important actions ask for two-step verification." },
         { q: "Is a student warned before a remote shutdown?", a: "Yes. A warning appears on the screen 60 seconds before a restart or shutdown, so work can be saved." },
         { q: "Is our data safe?", a: "Connections are encrypted with TLS, rules are digitally signed, and each organization's data is separated at the database level. Backups are encrypted, and the audit log cannot be changed unnoticed." },
-        { q: "How much does it cost?", a: "The pilot is free. After that the price depends on the number of computers and branches — contact us and we will prepare an offer." },
+        { q: "How much does it cost?", a: "5,000 UZS per computer per month: a room of 30 computers costs 150,000 UZS a month. The first 30 days are free for up to 10 computers. You pay in the console with Payme or Click; if it is not paid, the console closes 3 days after the end (the computers keep their rules)." },
       ],
     },
     founders: {

@@ -15,7 +15,7 @@ const ORG = '44444444-4444-4444-8444-444444444444';
 function status(overrides: Partial<SubscriptionStatus> = {}): SubscriptionStatus {
   return {
     state: 'active', planName: 'School 50', trial: false, deviceLimit: 50, devicesUsed: 31,
-    startsAt: '2026-12-01T00:00:00Z', endsAt: '2027-12-01T00:00:00Z', readOnlyFrom: '2027-12-08T00:00:00Z',
+    startsAt: '2026-12-01T00:00:00Z', endsAt: '2027-12-01T00:00:00Z', blockedFrom: '2027-12-08T00:00:00Z',
     daysLeft: 339, ...overrides,
   };
 }
@@ -28,7 +28,12 @@ const PLAN: SubscriptionPlan = {
 const INVOICE: Invoice = {
   id: 'i-1', number: 'CG-20261227-ABC123', issuedAt: '2026-12-27T08:00:00Z', planName: 'School 50', deviceLimit: 50,
   periodDays: 365, periods: 1, amountUzs: 6000000, state: 'issued', issuedByName: 'Op', paidAt: null,
-  paymentMethod: null, paymentReference: null, finishedAt: null, finishedByName: null, revision: 1,
+  paymentMethod: null, paymentReference: null, finishedAt: null, finishedByName: null, revision: 1, perComputer: false,
+};
+
+const QUOTE = {
+  computers: 50, months: 1, pricePerComputerMonthUzs: 5000, monthsUzs: 250000, addedUzs: 0, addedDays: 0,
+  amountUzs: 250000, minimumComputers: 31, startsAt: '2027-12-01T00:00:00Z', endsAt: '2027-12-31T00:00:00Z',
 };
 
 function detail(overrides: Partial<SubscriptionDetail> = {}): SubscriptionDetail {
@@ -63,6 +68,7 @@ describe('own subscription (map 17.2 to 17.5, 17.8)', () => {
       'GET /api/v1/subscription/history': { status: 200, body: { events: detail().events, invoices: [INVOICE] } },
       'GET /api/v1/subscription/payment-providers': { status: 200, body: { providers: [] } },
       'POST /api/v1/subscription/activation': error(422, 'code_refused', 'code'),
+      'GET /api/v1/subscription/quote': { status: 200, body: QUOTE },
     });
     renderAt('/subscription');
     const user = userEvent.setup();
@@ -93,6 +99,7 @@ describe('own subscription (map 17.2 to 17.5, 17.8)', () => {
       'GET /api/v1/subscription/history': { status: 200, body: { events: [], invoices: [INVOICE, paid] } },
       'GET /api/v1/subscription/payment-providers': { status: 200, body: { providers: ['payme', 'click'] } },
       'GET /api/v1/subscription/invoices/i-1/payment-link': { status: 200, body: { url: 'https://checkout.paycom.uz/bT0x' } },
+      'GET /api/v1/subscription/quote': { status: 200, body: QUOTE },
     });
     renderAt('/subscription');
     const user = userEvent.setup();
@@ -114,9 +121,9 @@ describe('own subscription (map 17.2 to 17.5, 17.8)', () => {
     });
     renderAt('/subscription');
     const banner = await screen.findByTestId('subscription-banner');
-    expect(banner).toHaveTextContent('The console becomes read-only on');
+    expect(banner).toHaveTextContent('otherwise the console closes until it is paid');
     expect(within(banner).queryByRole('link')).not.toBeInTheDocument();
-    expect(await screen.findByText(/The owner of your organization renews/)).toBeInTheDocument();
+    expect(await screen.findByText(/The owner of your organization pays/)).toBeInTheDocument();
     expect(screen.queryByRole('form', { name: 'Enter an activation code' })).not.toBeInTheDocument();
   });
 
@@ -126,11 +133,80 @@ describe('own subscription (map 17.2 to 17.5, 17.8)', () => {
       'GET /api/v1/subscription': { status: 200, body: status({ devicesUsed: 50 }) },
       'GET /api/v1/subscription/history': { status: 200, body: { events: [], invoices: [] } },
       'GET /api/v1/subscription/payment-providers': { status: 200, body: { providers: [] } },
+      'GET /api/v1/subscription/quote': { status: 200, body: QUOTE },
     });
     renderAt('/subscription');
     const banner = await screen.findByTestId('subscription-banner');
-    expect(banner).toHaveTextContent('All 50 computers of the plan are in use.');
-    expect(within(banner).getByRole('link', { name: 'Renew or enter a code' })).toBeInTheDocument();
+    expect(banner).toHaveTextContent('All 50 computers of the subscription are in use.');
+    expect(within(banner).getByRole('link', { name: 'Pay the subscription' })).toBeInTheDocument();
+  });
+
+  it('orders computers for months at 5,000 per computer and pays the invoice (D-285)', async () => {
+    const open = vi.spyOn(navigate, 'openExternal').mockImplementation(() => {});
+    const ordered: Invoice = { ...INVOICE, id: 'i-9', number: 'CG-20261228-NEW001', planName: 'Per computer',
+      deviceLimit: 40, periodDays: 30, periods: 3, amountUzs: 600000, perComputer: true };
+    const s = fakeServer({
+      'GET /api/v1/me': { status: 200, body: OWNER },
+      'GET /api/v1/subscription': { status: 200, body: status({ deviceLimit: 50, devicesUsed: 31 }) },
+      'GET /api/v1/subscription/history': { status: 200, body: { events: [], invoices: [ordered] } },
+      'GET /api/v1/subscription/payment-providers': { status: 200, body: { providers: ['payme'] } },
+      'GET /api/v1/subscription/quote': { status: 200, body: { ...QUOTE, computers: 40, months: 3, monthsUzs: 600000,
+        amountUzs: 600000 } },
+      'POST /api/v1/subscription/invoices': { status: 201, body: ordered },
+      'POST /api/v1/subscription/invoices/i-9/cancellation': { status: 204 },
+      'GET /api/v1/subscription/invoices/i-9/payment-link': { status: 200, body: { url: 'https://checkout.paycom.uz/x' } },
+    });
+    renderAt('/subscription');
+    const user = userEvent.setup();
+    const form = await screen.findByRole('form', { name: 'Pay the subscription' });
+    const computers = within(form).getByLabelText('Computers');
+    expect(computers).toHaveValue('50');
+    await user.clear(computers);
+    await user.type(computers, '20');
+    expect(within(form).getByRole('alert')).toHaveTextContent('31 computers are enrolled now: order at least that many.');
+    expect(within(form).getByRole('button', { name: 'Create the invoice' })).toBeDisabled();
+    await user.clear(computers);
+    await user.type(computers, '40');
+    await user.click(within(form).getByRole('button', { name: '3 mo.' }));
+    expect(await within(form).findByText('Total: 600,000 UZS')).toBeInTheDocument();
+    await waitFor(() => expect(s.callsTo('GET /api/v1/subscription/quote').at(-1)?.query.get('months')).toBe('3'));
+    expect(s.callsTo('GET /api/v1/subscription/quote').at(-1)?.query.get('computers')).toBe('40');
+    await user.click(within(form).getByRole('button', { name: 'Create the invoice' }));
+    expect(s.callsTo('POST /api/v1/subscription/invoices')[0]?.body).toEqual({ computers: 40, months: 3 });
+    await user.click(await within(form).findByRole('button', { name: 'Pay invoice CG-20261228-NEW001 with Payme' }));
+    await waitFor(() => expect(open).toHaveBeenCalledWith('https://checkout.paycom.uz/x'));
+    expect(await screen.findByText('40 computers × 3 months')).toBeInTheDocument();
+    await user.click(screen.getByRole('button', { name: 'Cancel invoice CG-20261228-NEW001' }));
+    await waitFor(() => expect(s.callsTo('POST /api/v1/subscription/invoices/i-9/cancellation')).toHaveLength(1));
+    open.mockRestore();
+  });
+
+  it('closes the console when blocked, except the subscription page (D-285)', async () => {
+    fakeServer({
+      'GET /api/v1/me': { status: 200, body: me(['device.read'], 'teacher') },
+      'GET /api/v1/subscription': { status: 200, body: status({ state: 'blocked', daysLeft: -5 }) },
+    });
+    renderAt('/devices');
+    const closed = await screen.findByTestId('subscription-blocked');
+    expect(closed).toHaveTextContent('The subscription has ended');
+    expect(closed).toHaveTextContent('Ask the owner of your organization to pay the subscription.');
+    expect(screen.queryByTestId('subscription-banner')).not.toBeInTheDocument();
+  });
+
+  it('sends the owner of a blocked organization to the subscription page', async () => {
+    fakeServer({
+      'GET /api/v1/me': { status: 200, body: OWNER },
+      'GET /api/v1/subscription': { status: 200, body: status({ state: 'blocked', daysLeft: -5 }) },
+      'GET /api/v1/subscription/history': { status: 200, body: { events: [], invoices: [] } },
+      'GET /api/v1/subscription/payment-providers': { status: 200, body: { providers: [] } },
+      'GET /api/v1/subscription/quote': { status: 200, body: QUOTE },
+    });
+    renderAt('/devices');
+    const user = userEvent.setup();
+    const closed = await screen.findByTestId('subscription-blocked');
+    await user.click(within(closed).getByRole('link', { name: 'Pay the subscription' }));
+    expect(await screen.findByRole('form', { name: 'Pay the subscription' })).toBeInTheDocument();
+    expect(screen.queryByTestId('subscription-blocked')).not.toBeInTheDocument();
   });
 });
 

@@ -386,12 +386,12 @@ Kelajakda ClassGuard tijoriy mahsulot sifatida sotilishi uchun.
 
 | № | Funksiya | Holati | Izoh |
 |---|---|---|---|
-| 17.1 | Subscription plans | 🟢 | Operator's Subscriptions page: plans (D-218 to D-221, not accepted) |
+| 17.1 | Subscription plans | 🟢 | 5,000 UZS per computer per month (D-285, not accepted); the operator's plans stay for special offers (D-218) |
 | 17.2 | Organization licensing | 🟢 | A plan applied to an organization; read-only after the grace period (not accepted) |
 | 17.3 | Device limits | 🟢 | Enrollment refused when the plan's computers are full (not accepted) |
 | 17.4 | License activation | 🟢 | One-time activation codes entered by the Owner (not accepted) |
-| 17.5 | License expiration | 🟢 | Banner when it ends soon, grace, then read-only (D-220, not accepted) |
-| 17.6 | Billing management | 🟢 | Invoices created and cancelled by the operator (not accepted) |
+| 17.5 | License expiration | 🟢 | Banner 14 days before the end, 3 days of grace, then the console closes except the Subscription page until it is paid; computers keep their last rules (D-285, not accepted) |
+| 17.6 | Billing management | 🟢 | The owner orders N computers for 1 to 12 months and gets the invoice at once (price shown before, D-285); the operator still issues and cancels plan invoices (not accepted) |
 | 17.7 | Payment integration | 🟢 | Payme and Click pay issued invoices online; the operator still records bank transfers and cash. D-245 approved 2026-12-27; the Click formats are not yet checked in Click's test environment (not accepted) |
 | 17.8 | Subscription history | 🟢 | History on the Owner's and the operator's pages (not accepted) |
 | 17.9 | Usage statistics | 🟢 | Totals on the operator's Subscriptions page (not accepted) |

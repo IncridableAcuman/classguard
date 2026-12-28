@@ -3317,10 +3317,12 @@ paths:
     get:
       tags: [organization]
       operationId: getOwnSubscription
-      summary: The own organization's subscription (map 17.2 to 17.5, D-218, D-220)
+      summary: The own organization's subscription (map 17.2 to 17.5, D-218, D-285)
       description: >-
         Any session of an organization. state: none (no subscription, no limit), active, expiring (14 days before the end),
-        grace (7 days after it), read_only (afterwards: changes refused with 403 subscription_expired, no new computer).
+        grace (3 days after it), blocked (afterwards: every console request except the session, /api/v1/me and
+        /api/v1/subscription is refused with 403 subscription_expired, no new computer; enrolled computers keep their
+        last rules).
       security:
         - userSession: []
       responses:
@@ -3362,7 +3364,7 @@ paths:
       operationId: redeemActivationCode
       summary: Enter an activation code (map 17.4, D-219)
       description: >-
-        organization.manage with the whole organization; allowed in read-only. A wrong, used, cancelled, expired or
+        organization.manage with the whole organization; allowed while the console is closed. A wrong, used, cancelled, expired or
         foreign code is 422 code_refused (field code); 10 tries an hour per user (429 with Retry-After). Audited.
       security:
         - userSession: []
@@ -3394,6 +3396,83 @@ paths:
         '404': {$ref: '#/components/responses/Error'}
         '422': {$ref: '#/components/responses/Error'}
         '429': {$ref: '#/components/responses/Error'}
+  /api/v1/subscription/quote:
+    get:
+      tags: [organization]
+      operationId: quoteSubscription
+      summary: The price of computers for months (D-285)
+      description: >-
+        organization.manage with the whole organization; allowed while the console is closed. 5,000 UZS per computer
+        and month (30 days); computers added to a running paid period also pay its rest (addedUzs, rounded up to
+        100 UZS). The months start at the current end when it is still ahead, otherwise now.
+      security:
+        - userSession: []
+      parameters:
+        - {name: computers, in: query, required: true, schema: {type: integer, minimum: 1, maximum: 100000}}
+        - {name: months, in: query, required: true, schema: {type: integer, minimum: 1, maximum: 12}}
+      responses:
+        '200':
+          description: The price now.
+          content:
+            application/json:
+              schema: {$ref: '#/components/schemas/SubscriptionQuote'}
+        '400': {$ref: '#/components/responses/Error'}
+        '401': {$ref: '#/components/responses/Error'}
+        '403': {$ref: '#/components/responses/Error'}
+        '404': {$ref: '#/components/responses/Error'}
+  /api/v1/subscription/invoices:
+    post:
+      tags: [organization]
+      operationId: orderSubscription
+      summary: Order computers for months as an invoice to pay online (D-285)
+      description: >-
+        organization.manage with the whole organization; allowed while the console is closed. The invoice has the
+        quoted amount and no plan (perComputer); paid with Payme or Click it applies the computers as the limit and
+        extends by the months. Fewer computers than are enrolled is 422 below_devices_used (field computers); more than
+        5 open per-computer invoices is 409 too_many_open_invoices. Audited.
+      security:
+        - userSession: []
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              type: object
+              additionalProperties: false
+              required: [computers, months]
+              properties:
+                computers: {type: integer, minimum: 1, maximum: 100000}
+                months: {type: integer, minimum: 1, maximum: 12}
+      responses:
+        '201':
+          description: The invoice.
+          content:
+            application/json:
+              schema: {$ref: '#/components/schemas/Invoice'}
+        '400': {$ref: '#/components/responses/Error'}
+        '401': {$ref: '#/components/responses/Error'}
+        '403': {$ref: '#/components/responses/Error'}
+        '404': {$ref: '#/components/responses/Error'}
+        '409': {$ref: '#/components/responses/Error'}
+        '422': {$ref: '#/components/responses/Error'}
+  /api/v1/subscription/invoices/{id}/cancellation:
+    post:
+      tags: [organization]
+      operationId: cancelSubscriptionOrder
+      summary: Cancel an own open per-computer invoice (D-285)
+      description: >-
+        organization.manage with the whole organization. Only a per-computer invoice of the organization; an operator's
+        invoice is 404. Not open is 409 state_conflict. Audited.
+      security:
+        - userSession: []
+      parameters:
+        - {name: id, in: path, required: true, schema: {type: string, format: uuid}}
+      responses:
+        '204': {description: Cancelled.}
+        '401': {$ref: '#/components/responses/Error'}
+        '403': {$ref: '#/components/responses/Error'}
+        '404': {$ref: '#/components/responses/Error'}
+        '409': {$ref: '#/components/responses/Error'}
   /api/v1/subscription/payment-providers:
     get:
       tags: [organization]
@@ -3423,7 +3502,7 @@ paths:
       operationId: invoicePaymentLink
       summary: The address of the provider's payment page for an issued invoice (map 17.7, D-245)
       description: >-
-        organization.manage with the whole organization; allowed in read-only. The provider calls the server when the
+        organization.manage with the whole organization; allowed while the console is closed. The provider calls the server when the
         payment is done, and the invoice is then paid and its plan applied. 404 not_found with field invoice or
         provider (not configured); 409 invoice_not_open for a paid or cancelled invoice.
       security:
@@ -10351,17 +10430,33 @@ components:
     SubscriptionStatus:
       type: object
       additionalProperties: false
-      required: [state, planName, trial, deviceLimit, devicesUsed, startsAt, endsAt, readOnlyFrom, daysLeft]
+      required: [state, planName, trial, deviceLimit, devicesUsed, startsAt, endsAt, blockedFrom, daysLeft]
       properties:
-        state: {type: string, enum: [none, active, expiring, grace, read_only]}
+        state: {type: string, enum: [none, active, expiring, grace, blocked]}
         planName: {type: [string, 'null']}
         trial: {type: boolean}
         deviceLimit: {type: [integer, 'null']}
         devicesUsed: {type: integer}
         startsAt: {type: [string, 'null'], format: date-time}
         endsAt: {type: [string, 'null'], format: date-time}
-        readOnlyFrom: {type: [string, 'null'], format: date-time}
+        blockedFrom: {type: [string, 'null'], format: date-time}
         daysLeft: {type: [integer, 'null']}
+    SubscriptionQuote:
+      type: object
+      additionalProperties: false
+      required: [computers, months, pricePerComputerMonthUzs, monthsUzs, addedUzs, addedDays, amountUzs,
+                 minimumComputers, startsAt, endsAt]
+      properties:
+        computers: {type: integer}
+        months: {type: integer}
+        pricePerComputerMonthUzs: {type: integer}
+        monthsUzs: {type: integer}
+        addedUzs: {type: integer}
+        addedDays: {type: integer}
+        amountUzs: {type: integer}
+        minimumComputers: {type: integer}
+        startsAt: {type: string, format: date-time}
+        endsAt: {type: string, format: date-time}
     SubscriptionPlan:
       type: object
       additionalProperties: false
@@ -10408,7 +10503,7 @@ components:
     Invoice:
       type: object
       additionalProperties: false
-      required: [id, number, issuedAt, planName, deviceLimit, periodDays, periods, amountUzs, state, issuedByName, paidAt, paymentMethod, paymentReference, finishedAt, finishedByName, revision]
+      required: [id, number, issuedAt, planName, deviceLimit, periodDays, periods, amountUzs, state, issuedByName, paidAt, paymentMethod, paymentReference, finishedAt, finishedByName, revision, perComputer]
       properties:
         id: {type: string, format: uuid}
         number: {type: string}
@@ -10426,6 +10521,7 @@ components:
         finishedAt: {type: [string, 'null'], format: date-time}
         finishedByName: {type: [string, 'null']}
         revision: {type: integer}
+        perComputer: {type: boolean, description: 'Ordered by the owner per computer (D-285), no plan.'}
     SubscriptionDetail:
       type: object
       additionalProperties: false

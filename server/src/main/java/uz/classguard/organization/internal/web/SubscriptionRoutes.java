@@ -25,6 +25,13 @@ class SubscriptionRoutes implements RouteRules {
                         .wholeOrganization(),
                 RouteRule.permission("GET", "/api/v1/subscription/payment-providers", "organization.manage")
                         .wholeOrganization(),
+                // D-285: the owner orders computers for months and pays the invoice online.
+                RouteRule.permission("GET", "/api/v1/subscription/quote", "organization.manage")
+                        .wholeOrganization(),
+                RouteRule.permission("POST", "/api/v1/subscription/invoices", "organization.manage")
+                        .wholeOrganization(),
+                RouteRule.permission("POST", "/api/v1/subscription/invoices/{id}/cancellation", "organization.manage")
+                        .wholeOrganization(),
                 RouteRule.permission("GET", "/api/v1/subscription/invoices/{id}/payment-link", "organization.manage")
                         .wholeOrganization(),
                 RouteRule.open("POST", "/payment/payme"),

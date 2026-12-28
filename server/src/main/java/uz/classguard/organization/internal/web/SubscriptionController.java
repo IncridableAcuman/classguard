@@ -20,6 +20,7 @@ import org.springframework.web.bind.annotation.PathVariable;
 import org.springframework.web.bind.annotation.PostMapping;
 import org.springframework.web.bind.annotation.PutMapping;
 import org.springframework.web.bind.annotation.RequestBody;
+import org.springframework.web.bind.annotation.RequestParam;
 import org.springframework.web.bind.annotation.RestController;
 import uz.classguard.organization.api.InvalidInput;
 import uz.classguard.organization.api.OperatorActor;
@@ -66,6 +67,9 @@ class SubscriptionController {
     }
 
     record RevisionBody(Long revision) {
+    }
+
+    record OrderBody(Integer computers, Integer months) {
     }
 
     /** {@link #toString()} hides the code. */
@@ -138,6 +142,84 @@ class SubscriptionController {
                     .body(new ApiError("code_refused", "This activation code is not valid.", "code",
                             RequestNumber.current()));
         };
+    }
+
+    /** D-285: the price of N computers for M months now (5,000 UZS per computer and month). */
+    @GetMapping(path = "/api/v1/subscription/quote", produces = MediaType.APPLICATION_JSON_VALUE)
+    ResponseEntity<?> quote(@RequestParam(name = "computers", required = false) String computers,
+            @RequestParam(name = "months", required = false) String months,
+            @AuthenticationPrincipal ConsolePrincipal user) {
+        if (user == null || user.organization() == null) {
+            return notFound("organization");
+        }
+        return ResponseEntity.ok(quote(subscriptions.quote(user.organization(), number(computers, "computers"),
+                number(months, "months"))));
+    }
+
+    /** D-285: the owner's order becomes an invoice to pay online. */
+    @PostMapping(path = "/api/v1/subscription/invoices", consumes = MediaType.APPLICATION_JSON_VALUE,
+            produces = MediaType.APPLICATION_JSON_VALUE)
+    ResponseEntity<?> order(@RequestBody OrderBody body, @AuthenticationPrincipal ConsolePrincipal user,
+            HttpServletRequest request) {
+        if (body == null) {
+            return malformed();
+        }
+        if (user == null || user.organization() == null) {
+            return notFound("organization");
+        }
+        return switch (subscriptions.order(user.organization(), body.computers(), body.months(), user.actor(),
+                user.actorName(), request.getRemoteAddr(), RequestNumber.current())) {
+            case SubscriptionService.Order.Done done -> ResponseEntity.status(HttpStatus.CREATED)
+                    .body(invoice(done.invoice()));
+            case SubscriptionService.Order.BelowUsed b -> ResponseEntity.unprocessableContent()
+                    .body(new ApiError("below_devices_used", "At least " + b.used()
+                            + " computers are enrolled; order at least that many.", "computers",
+                            RequestNumber.current()));
+            case SubscriptionService.Order.TooManyOpen t -> conflict("too_many_open_invoices",
+                    "Pay or cancel an open invoice first.", null);
+        };
+    }
+
+    /** D-285: the owner cancels an own open per-computer invoice. */
+    @PostMapping(path = "/api/v1/subscription/invoices/{id}/cancellation")
+    ResponseEntity<?> cancelOrder(@PathVariable("id") String id, @AuthenticationPrincipal ConsolePrincipal user,
+            HttpServletRequest request) {
+        if (user == null || user.organization() == null) {
+            return notFound("organization");
+        }
+        Optional<UUID> invoiceId = uuid(id);
+        if (invoiceId.isEmpty()) {
+            return notFound("invoice");
+        }
+        return switch (subscriptions.cancelOrder(user.organization(), invoiceId.get(), user.actor(), user.actorName(),
+                request.getRemoteAddr(), RequestNumber.current())) {
+            case Change.Done d -> ResponseEntity.noContent().build();
+            case Change.NotFound n -> notFound("invoice");
+            case Change.Conflict c -> conflict("state_conflict", "This invoice is no longer open.", null);
+            default -> throw new IllegalStateException("cancel order");
+        };
+    }
+
+    private static Integer number(String value, String field) {
+        if (value == null || !value.matches("[0-9]{1,6}")) {
+            throw new InvalidInput(field);
+        }
+        return Integer.valueOf(value);
+    }
+
+    private static Map<String, Object> quote(SubscriptionService.Quote q) {
+        Map<String, Object> m = new LinkedHashMap<>();
+        m.put("computers", q.computers());
+        m.put("months", q.months());
+        m.put("pricePerComputerMonthUzs", q.pricePerComputerMonthUzs());
+        m.put("monthsUzs", q.monthsUzs());
+        m.put("addedUzs", q.addedUzs());
+        m.put("addedDays", q.addedDays());
+        m.put("amountUzs", q.amountUzs());
+        m.put("minimumComputers", q.minimumComputers());
+        m.put("startsAt", text(q.startsAt()));
+        m.put("endsAt", text(q.endsAt()));
+        return m;
     }
 
     // ------------------------------------------------------------------------------------------ plans
@@ -376,7 +458,7 @@ class SubscriptionController {
         m.put("devicesUsed", s.devicesUsed());
         m.put("startsAt", text(s.startsAt()));
         m.put("endsAt", text(s.endsAt()));
-        m.put("readOnlyFrom", text(s.readOnlyFrom()));
+        m.put("blockedFrom", text(s.blockedFrom()));
         m.put("daysLeft", s.daysLeft());
         return m;
     }
@@ -455,6 +537,7 @@ class SubscriptionController {
         m.put("finishedAt", text(i.finishedAt()));
         m.put("finishedByName", i.finishedByName());
         m.put("revision", i.revision());
+        m.put("perComputer", i.perComputer());
         return m;
     }
 

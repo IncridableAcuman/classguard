@@ -53,7 +53,9 @@ import { goToLanding } from '../lib/landing';
 import { useAuth } from '../auth/AuthContext';
 import type { Feature } from '../api/operations';
 import { MaintenanceBanner, ServiceStateContext, useLoadedServiceState } from './ServiceState';
-import { SubscriptionBanner } from './SubscriptionBanner';
+import { SubscriptionBanner, SubscriptionBlocked } from './SubscriptionBanner';
+import { subscriptionApi } from '../api/subscriptions';
+import { useLoad } from './useLoad';
 import { EmailVerificationBanner } from './EmailVerificationBanner';
 import { OwnPendingReset } from './PendingResetNotice';
 import { useToast } from './Toasts';
@@ -176,6 +178,12 @@ export function Layout() {
   const [menuOpen, setMenuOpen] = useState(false);
 
   useEffect(() => setMenuOpen(false), [location.pathname]);
+
+  // D-285: the subscription of the user's organization, read again on every page change (a payment opens the console).
+  const member = !!me?.organization;
+  const subscription = useLoad((signal) => (member ? subscriptionApi.own(signal).catch(() => null)
+    : Promise.resolve(null)), [member, location.pathname]);
+  const blocked = subscription.data?.state === 'blocked';
 
   // Map 20.15: focus follows a page change; on a phone the closed menu is out of reach of Tab and screen readers,
   // the opened one takes focus, and Escape or its close button closes it and returns focus to the menu button.
@@ -387,7 +395,7 @@ export function Layout() {
             <LanguageSwitcher />
             {me?.organization && (
               <>
-                {can('device.read') && <AlertIndicator />}
+                {can('device.read') && !blocked && <AlertIndicator />}
                 <NoticeBell />
               </>
             )}
@@ -402,10 +410,12 @@ export function Layout() {
             transition={{ duration: 0.28, ease: [0.22, 1, 0.36, 1] }}
           >
             <MaintenanceBanner />
-            <SubscriptionBanner />
+            <SubscriptionBanner status={subscription.data ?? null} />
             <OwnPendingReset />
             <EmailVerificationBanner />
-            <Outlet />
+            {blocked && subscription.data && location.pathname !== '/subscription' && location.pathname !== '/profile'
+              ? <SubscriptionBlocked status={subscription.data} />
+              : <Outlet />}
           </motion.div>
         </main>
       </div>

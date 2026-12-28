@@ -5,6 +5,7 @@ import static org.assertj.core.api.Assertions.assertThatThrownBy;
 
 import java.time.Duration;
 import java.time.Instant;
+import java.util.Optional;
 import java.util.UUID;
 import org.junit.jupiter.api.AfterAll;
 import org.junit.jupiter.api.BeforeAll;
@@ -106,7 +107,7 @@ class SubscriptionDatabaseTest {
         assertThat(status.deviceLimit()).isEqualTo(10);
         assertThat(status.devicesUsed()).isZero();
         assertThat(Duration.between(status.startsAt(), status.endsAt())).isEqualTo(Duration.ofDays(30));
-        assertThat(status.readOnlyFrom()).isEqualTo(status.endsAt().plus(Duration.ofDays(7)));
+        assertThat(status.blockedFrom()).isEqualTo(status.endsAt().plus(Duration.ofDays(3)));
         assertThat(subscriptions.ownHistory(org).events()).extracting(SubscriptionService.Event::kind)
                 .containsExactly("trial_started");
     }
@@ -264,16 +265,16 @@ class SubscriptionDatabaseTest {
                 + "' AND name = 'PC-1';");
         assertThat(enroll(org, "PC-3")).isEqualTo("enrolled");
 
-        // Ended three days ago: grace, everything still works.
-        sql("UPDATE app.subscription SET starts_at = now() - interval '40 days', ends_at = now() - interval '3 days'"
+        // Ended two days ago: grace (3 days, D-285), everything still works.
+        sql("UPDATE app.subscription SET starts_at = now() - interval '40 days', ends_at = now() - interval '2 days'"
                 + " WHERE organization_id = '" + org.value() + "';");
         assertThat(subscriptions.status(org).state()).isEqualTo("grace");
-        assertThat(subscriptions.readOnly(org)).isFalse();
-        // Ended eight days ago: read-only, no new computer.
-        sql("UPDATE app.subscription SET ends_at = now() - interval '8 days' WHERE organization_id = '" + org.value()
+        assertThat(subscriptions.blocked(org)).isFalse();
+        // Ended four days ago: blocked, no new computer.
+        sql("UPDATE app.subscription SET ends_at = now() - interval '4 days' WHERE organization_id = '" + org.value()
                 + "';");
-        assertThat(subscriptions.status(org).state()).isEqualTo("read_only");
-        assertThat(subscriptions.readOnly(org)).isTrue();
+        assertThat(subscriptions.status(org).state()).isEqualTo("blocked");
+        assertThat(subscriptions.blocked(org)).isTrue();
         sql("UPDATE app.device SET state = 'retired', retired_at = now(), removal_confirmed = true WHERE organization_id = '" + org.value()
                 + "';");
         assertThat(enroll(org, "PC-4")).isEqualTo(Licensing.SUBSCRIPTION_EXPIRED);
@@ -288,10 +289,76 @@ class SubscriptionDatabaseTest {
         OrganizationId old = organization("no-subscription");
         sql("DELETE FROM app.subscription WHERE organization_id = '" + old.value() + "';");
         assertThat(subscriptions.status(old).state()).isEqualTo("none");
-        assertThat(subscriptions.readOnly(old)).isFalse();
+        assertThat(subscriptions.blocked(old)).isFalse();
         for (int i = 0; i < 12; i++) {
             assertThat(enroll(old, "Old-PC-" + i)).isEqualTo("enrolled");
         }
+    }
+
+    @Test
+    void theOwnerOrdersComputersForMonthsAtFiveThousandSumAndThePaymentExtendsFromTheEnd() {
+        OrganizationId org = organization("per-computer");
+        assertThat(enroll(org, "PC-1")).isEqualTo("enrolled");
+        assertThat(enroll(org, "PC-2")).isEqualTo("enrolled");
+        Instant trialEnds = subscriptions.status(org).endsAt();
+
+        // 5 computers × 3 months × 5,000 = 75,000; the trial's rest is not charged, the months follow the trial.
+        SubscriptionService.Quote q = subscriptions.quote(org, 5, 3);
+        assertThat(q.amountUzs()).isEqualTo(75_000);
+        assertThat(q.addedUzs()).isZero();
+        assertThat(q.minimumComputers()).isEqualTo(2);
+        assertThat(q.startsAt()).isEqualTo(trialEnds);
+        assertThat(q.endsAt()).isEqualTo(trialEnds.plus(Duration.ofDays(90)));
+        assertThatThrownBy(() -> subscriptions.quote(org, 5, 13)).isInstanceOf(InvalidInput.class);
+        assertThatThrownBy(() -> subscriptions.quote(org, 0, 1)).isInstanceOf(InvalidInput.class);
+
+        // Fewer computers than enrolled are refused.
+        assertThat(subscriptions.order(org, 1, 1, UUID.randomUUID(), "Owner", "127.0.0.1", null))
+                .isEqualTo(new SubscriptionService.Order.BelowUsed(2));
+        SubscriptionService.Invoice invoice = ((SubscriptionService.Order.Done) subscriptions.order(org, 5, 3,
+                UUID.randomUUID(), "Owner", "127.0.0.1", null)).invoice();
+        assertThat(invoice.perComputer()).isTrue();
+        assertThat(invoice.amountUzs()).isEqualTo(75_000);
+        assertThat(invoice.deviceLimit()).isEqualTo(5);
+        assertThat(invoice.periods()).isEqualTo(3);
+
+        // Paid online: 5 computers until the trial's end plus 90 days, no plan, no trial.
+        Optional<SubscriptionService.OnlineRefusal> refusal = storage.inOrganization(org, Access.READ_WRITE,
+                s -> subscriptions.payOnline(s, invoice.id(), "payme", "tx-1", 75_000, Instant.now()));
+        assertThat(refusal).isEmpty();
+        Status paid = subscriptions.status(org);
+        assertThat(paid.trial()).isFalse();
+        assertThat(paid.planName()).isEqualTo(SubscriptionService.PER_COMPUTER_NAME);
+        assertThat(paid.deviceLimit()).isEqualTo(5);
+        assertThat(paid.endsAt()).isEqualTo(trialEnds.plus(Duration.ofDays(90)));
+
+        // 2 more computers in the running paid period pay its rest for the added ones, rounded up to 100 UZS.
+        SubscriptionService.Quote more = subscriptions.quote(org, 7, 1);
+        long days = more.addedDays();
+        assertThat(days).isBetween(119L, 121L);
+        assertThat(more.addedUzs()).isEqualTo((2 * days * 5_000 + 2_999) / 3_000 * 100);
+        assertThat(more.amountUzs()).isEqualTo(35_000 + more.addedUzs());
+        assertThat(more.startsAt()).isEqualTo(paid.endsAt());
+
+        // An open order is cancelled by the owner; a paid one is not; at most five are open.
+        SubscriptionService.Invoice open = ((SubscriptionService.Order.Done) subscriptions.order(org, 7, 1,
+                UUID.randomUUID(), "Owner", "127.0.0.1", null)).invoice();
+        assertThat(subscriptions.cancelOrder(org, open.id(), UUID.randomUUID(), "Owner", "127.0.0.1", null))
+                .isInstanceOf(Change.Done.class);
+        assertThat(subscriptions.cancelOrder(org, invoice.id(), UUID.randomUUID(), "Owner", "127.0.0.1", null))
+                .isEqualTo(new Change.Conflict("invoice_not_open"));
+        for (int i = 0; i < SubscriptionService.MAX_OPEN_ORDERS; i++) {
+            assertThat(subscriptions.order(org, 5, 1, UUID.randomUUID(), "Owner", "127.0.0.1", null))
+                    .isInstanceOf(SubscriptionService.Order.Done.class);
+        }
+        assertThat(subscriptions.order(org, 5, 1, UUID.randomUUID(), "Owner", "127.0.0.1", null))
+                .isEqualTo(new SubscriptionService.Order.TooManyOpen());
+
+        // After the end and the grace a per-computer payment starts from now.
+        sql("UPDATE app.subscription SET starts_at = now() - interval '60 days', ends_at = now() - interval '5 days'"
+                + " WHERE organization_id = '" + org.value() + "';");
+        assertThat(subscriptions.blocked(org)).isTrue();
+        assertThat(subscriptions.quote(org, 5, 1).startsAt()).isBefore(Instant.now().plusSeconds(5));
     }
 
     @Test
