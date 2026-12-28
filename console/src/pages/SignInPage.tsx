@@ -5,6 +5,7 @@ import { ApiError, describeError } from '../api/client';
 import { motion } from 'framer-motion';
 import { ArrowLeft, ArrowRight, Building2, Globe, LoaderCircle, Lock, Mail, Monitor, ShieldCheck } from 'lucide-react';
 import { Logo } from '../components/Logo';
+import { GuardLoader } from '../components/GuardLoader';
 import { LanguageSwitcher } from '../components/LanguageSwitcher';
 import { Alert, FormError } from '../components/ui/alert';
 import { Button } from '../components/ui/button';
@@ -111,6 +112,7 @@ export function SignInPage() {
 
       <div className="relative flex items-center justify-center p-6 sm:p-12">
         <LanguageSwitcher className="absolute top-4 right-4" />
+        {busy && <GuardLoader label={t('Signing in')} />}
         {step !== 'password' ? (
           <SecondStepForm
             step={step}

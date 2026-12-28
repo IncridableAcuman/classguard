@@ -64,6 +64,7 @@ test('IT Administrator: devices, filters, sort, paging, details 404 and sign-out
   await expect(page.getByText('Device not found')).toBeVisible();
 
   await page.getByRole('button', { name: 'Sign out' }).click();
+  await page.getByRole('dialog').getByRole('button', { name: 'Sign out' }).click();
   // Sign-out leaves the console for the public landing page (Layout, goToLanding).
   await expect(page).toHaveURL(/\/welcome\/$/);
   const me = await page.request.get('/api/v1/me');

@@ -11,6 +11,7 @@ import { Field } from '../components/ui/field';
 import { Input } from '../components/ui/input';
 import { t } from '../i18n';
 import { QrCode } from '../components/QrCode';
+import { GuardLoader } from '../components/GuardLoader';
 
 type Step = 'register_factor' | 'verify_factor';
 
@@ -149,6 +150,7 @@ export function SecondStepForm({ step, onRestart, onRegister }: {
         />
       </Field>
       {message && <FormError>{message}</FormError>}
+      {busy && <GuardLoader label={t('Signing in')} />}
       <Button className="mt-2 h-10 w-full" type="submit" disabled={busy || (step === 'register_factor' && !registration)}>
         {busy && <LoaderCircle className="animate-spin" aria-hidden="true" />}
         {busy ? t('Checking…') : step === 'register_factor' ? t('Confirm and sign in') : t('Sign in')}
@@ -211,6 +213,7 @@ function RecoveryCodes({ codes, onContinue }: { codes: string[]; onContinue: () 
         {t('I have saved these codes.')}
       </label>
       {message && <FormError>{message}</FormError>}
+      {busy && <GuardLoader label={t('Signing in')} />}
       <Button className="h-10 w-full" onClick={next} disabled={!saved || busy}>
         {t('Continue to the console')}
       </Button>

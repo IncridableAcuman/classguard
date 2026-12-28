@@ -1,4 +1,4 @@
-import { screen, waitFor } from '@testing-library/react';
+import { screen, waitFor, within } from '@testing-library/react';
 import userEvent from '@testing-library/user-event';
 import { describe, expect, it, vi } from 'vitest';
 import * as landingPage from '../lib/landing';
@@ -92,7 +92,16 @@ describe('authentication and protected routes', () => {
       'DELETE /api/v1/session': { status: 204 },
     });
     renderAt('/devices');
-    await userEvent.setup().click(await screen.findByRole('button', { name: 'Sign out' }));
+    const user = userEvent.setup();
+    await user.click(await screen.findByRole('button', { name: 'Sign out' }));
+    // A confirmation first: Cancel keeps the session.
+    const dialog = await screen.findByRole('dialog', { name: 'Sign out of ClassGuard?' });
+    await user.click(within(dialog).getByRole('button', { name: 'Cancel' }));
+    expect(screen.queryByRole('dialog')).not.toBeInTheDocument();
+    expect(server.callsTo('DELETE /api/v1/session')).toHaveLength(0);
+    await user.click(screen.getByRole('button', { name: 'Sign out' }));
+    await user.click(within(await screen.findByRole('dialog')).getByRole('button', { name: 'Sign out' }));
+    expect(await screen.findByText('Signing out')).toBeInTheDocument();
     await waitFor(() => expect(landing).toHaveBeenCalledTimes(1));
     expect(server.callsTo('DELETE /api/v1/session')).toHaveLength(1);
   });

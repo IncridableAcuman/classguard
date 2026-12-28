@@ -67,6 +67,7 @@ import { useTheme } from './Theme';
 import { Button } from './ui/button';
 import { L, t } from '../i18n';
 import { LanguageSwitcher } from './LanguageSwitcher';
+import { Dialog } from './Dialog';
 
 const ROLE: Record<string, string> = {
   owner: L('Owner'),
@@ -176,6 +177,7 @@ export function Layout() {
   const location = useLocation();
   const { theme, toggle } = useTheme();
   const [menuOpen, setMenuOpen] = useState(false);
+  const [confirmSignOut, setConfirmSignOut] = useState(false);
 
   useEffect(() => setMenuOpen(false), [location.pathname]);
 
@@ -208,6 +210,7 @@ export function Layout() {
 
   /** After signing out the visitor lands on the public landing page; it leads back to the console. */
   async function onSignOut() {
+    setConfirmSignOut(false);
     try {
       await signOut();
       goToLanding();
@@ -345,7 +348,7 @@ export function Layout() {
               <Button
                 variant="ghost"
                 className="flex-1 justify-start text-muted-foreground"
-                onClick={onSignOut}
+                onClick={() => setConfirmSignOut(true)}
               >
                 <LogOut aria-hidden="true" />
                 {t('Sign out')}
@@ -419,6 +422,27 @@ export function Layout() {
           </motion.div>
         </main>
       </div>
+      <AnimatePresence>
+        {confirmSignOut && me && (
+          <Dialog title={t('Sign out of ClassGuard?')} onClose={() => setConfirmSignOut(false)}>
+            <div className="mb-5 flex items-center gap-3 rounded-xl border bg-muted/40 px-3 py-2.5">
+              <Avatar name={me.user.name} />
+              <span className="min-w-0">
+                <span className="block truncate font-semibold">{me.user.name}</span>
+                <span className="block truncate text-xs text-muted-foreground">{me.user.email}</span>
+              </span>
+            </div>
+            <p className="text-muted-foreground">{t('You will need to sign in again to open the console.')}</p>
+            <div className="mt-6 flex justify-end gap-2">
+              <Button variant="outline" data-autofocus onClick={() => setConfirmSignOut(false)}>{t('Cancel')}</Button>
+              <Button variant="destructive" onClick={() => void onSignOut()}>
+                <LogOut aria-hidden="true" />
+                {t('Sign out')}
+              </Button>
+            </div>
+          </Dialog>
+        )}
+      </AnimatePresence>
     </div>
     </ServiceStateContext.Provider>
   );

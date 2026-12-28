@@ -2,6 +2,8 @@ import { createContext, useCallback, useContext, useEffect, useMemo, useState, t
 import { ApiError, onSessionEnded } from '../api/client';
 import { api } from '../api/endpoints';
 import type { Me } from '../api/types';
+import { GuardLoader } from '../components/GuardLoader';
+import { t } from '../i18n';
 
 export type SignInOutcome = 'signed_in' | 'register_factor' | 'verify_factor';
 
@@ -34,6 +36,8 @@ export function AuthProvider({ children }: { children: ReactNode }) {
   const [sessionEnded, setSessionEnded] = useState(false);
   const [loadError, setLoadError] = useState<ApiError | null>(null);
   const [attempt, setAttempt] = useState(0);
+  // Every caller leaves the console by a full page load after signing out, so the loader stays until then.
+  const [signingOut, setSigningOut] = useState(false);
 
   useEffect(() => {
     const controller = new AbortController();
@@ -91,8 +95,12 @@ export function AuthProvider({ children }: { children: ReactNode }) {
   }, [finishSignIn]);
 
   const signOut = useCallback(async () => {
+    setSigningOut(true);
     try {
       await api.signOut();
+    } catch (error) {
+      setSigningOut(false);
+      throw error;
     } finally {
       setMe(null);
       setSessionEnded(false);
@@ -113,7 +121,12 @@ export function AuthProvider({ children }: { children: ReactNode }) {
     }),
     [me, sessionEnded, loadError, signIn, completeSecondStep, finishSignIn, signOut],
   );
-  return <AuthContext.Provider value={value}>{children}</AuthContext.Provider>;
+  return (
+    <AuthContext.Provider value={value}>
+      {children}
+      {signingOut && <GuardLoader label={t('Signing out')} />}
+    </AuthContext.Provider>
+  );
 }
 
 export function useAuth(): AuthState {

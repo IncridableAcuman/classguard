@@ -2,7 +2,8 @@ import type { ReactNode } from 'react';
 import { Navigate, useLocation } from 'react-router';
 import { Button } from '../components/ui/button';
 import { useAuth } from './AuthContext';
-import { ErrorState, Loading } from '../components/States';
+import { ErrorState } from '../components/States';
+import { GuardLoader } from '../components/GuardLoader';
 import { describeError } from '../api/client';
 import { t } from '../i18n';
 import { InitialPasswordPage } from '../pages/InitialPasswordPage';
@@ -18,7 +19,7 @@ export function RequireAuth({ children, permission, signedInOnly = false }: {
 }) {
   const { me, can, loadError, reload } = useAuth();
   const location = useLocation();
-  if (me === undefined) return <Loading label={t('Loading your session')} />;
+  if (me === undefined) return <GuardLoader label={t('Loading your session')} />;
   if (loadError) return <ErrorState page message={describeError(loadError)} onRetry={reload} />;
   if (me === null) {
     return <Navigate to="/sign-in" replace state={{ from: location.pathname + location.search }} />;

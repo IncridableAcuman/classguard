@@ -229,6 +229,7 @@ test('tenant isolation: a token of another organization enrolls only there; neit
   expect((await page.request.get(`/api/v1/devices/${run.device}`)).status()).toBe(404);
 
   await page.getByRole('button', { name: 'Sign out' }).click();
+  await page.getByRole('dialog').getByRole('button', { name: 'Sign out' }).click();
   await signIn(page, 'admin@e2e.test', 'admin');
   expect((await page.request.get(`/api/v1/devices/${run.otherDevice}`)).status()).toBe(404);
   const ours = (await (await page.request.get('/api/v1/devices?limit=200')).json()).items as { id: string }[];
