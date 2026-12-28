@@ -7986,6 +7986,56 @@ paths:
         '401': {$ref: '#/components/responses/Error'}
         '403': {$ref: '#/components/responses/Error'}
         '503': {$ref: '#/components/responses/Error'}
+  /api/v1/room-counts:
+    get:
+      tags: [devices]
+      operationId: getRoomCounts
+      summary: Entries and exits per day and room in the rooms the reader reaches (map 22.4)
+      description: >-
+        Days of the organization's time zone; kept 400 days. Also the report room-entries for any period.
+      security:
+        - userSession: []
+      parameters:
+        - {name: days, in: query, required: false, schema: {type: integer, enum: [7, 30, 90]}}
+        - {name: roomId, in: query, required: false, schema: {type: string, format: uuid}}
+      responses:
+        '200':
+          description: The counts.
+          content:
+            application/json:
+              schema:
+                type: object
+                additionalProperties: false
+                required: [from, to, byDay, byRoom]
+                properties:
+                  from: {type: string, format: date}
+                  to: {type: string, format: date}
+                  byDay:
+                    type: array
+                    items:
+                      type: object
+                      additionalProperties: false
+                      required: [day, entries, exits]
+                      properties:
+                        day: {type: string, format: date}
+                        entries: {type: integer}
+                        exits: {type: integer}
+                  byRoom:
+                    type: array
+                    items:
+                      type: object
+                      additionalProperties: false
+                      required: [roomId, roomName, branchName, entries, exits]
+                      properties:
+                        roomId: {type: string, format: uuid}
+                        roomName: {type: string}
+                        branchName: {type: string}
+                        entries: {type: integer}
+                        exits: {type: integer}
+        '401': {$ref: '#/components/responses/Error'}
+        '403': {$ref: '#/components/responses/Error'}
+        '422': {$ref: '#/components/responses/Error'}
+        '503': {$ref: '#/components/responses/Error'}
   /api/v1/room-alerts:
     get:
       tags: [devices]

@@ -1,7 +1,9 @@
 import { useEffect, useState, type FormEvent } from 'react';
 import { Link } from 'react-router';
 import { ApiError, describeError } from '../api/client';
-import { roomSensorApi, type RoomAlert, type RoomCondition, type RoomLimits, type RoomWarningKind } from '../api/roomSensors';
+import { roomSensorApi, type RoomAlert, type RoomCondition, type RoomCounts, type RoomLimits, type RoomWarningKind } from '../api/roomSensors';
+import { LineChart } from '../components/LineChart';
+import { NativeSelect } from '../components/ui/native-select';
 import { useAuth } from '../auth/AuthContext';
 import { ErrorState, Loading } from '../components/States';
 import { useEvery } from '../components/useEvery';
@@ -70,6 +72,7 @@ export function SmartClassroomPage() {
           </div>
         </>
       ) : null}
+      {data && data.items.length > 0 && <CountsSection rooms={data.items} />}
       {data && <LimitsSection limits={data.limits} manage={can('device.manage')} onSaved={load.reload} />}
     </section>
   );
@@ -114,6 +117,66 @@ function RoomAlertsSection() {
           ))}
         </ul>
       )}
+    </Card>
+  );
+}
+
+type DayCount = RoomCounts['byDay'][number];
+
+/** Entries and exits per day for 7, 30 or 90 days, all rooms or one (map 22.4); the report "Entries and exits" too. */
+function CountsSection({ rooms }: { rooms: RoomCondition[] }) {
+  const [days, setDays] = useState(30);
+  const [room, setRoom] = useState('');
+  const load = useLoad((signal) => roomSensorApi.counts(days, room || null, signal), [days, room]);
+  const at = (p: DayCount) => Date.parse(`${p.day}T00:00:00Z`);
+  const dayLabel = (p: DayCount) => new Date(at(p)).toLocaleDateString(locale(), { day: 'numeric', month: 'short', timeZone: 'UTC' });
+  const c = load.data;
+  const total = c ? c.byDay.reduce((n, d) => n + d.entries, 0) : 0;
+  return (
+    <Card as="section" className="mt-5" aria-labelledby="room-counts-title" data-testid="room-counts">
+      <h2 id="room-counts-title" className="font-semibold">{t('Entries and exits')}</h2>
+      <div className="mt-2 flex flex-wrap items-end gap-3">
+        <div role="group" aria-label={t('Period')} className="flex gap-1">
+          {[7, 30, 90].map((n) => (
+            <Button key={n} size="sm" variant={n === days ? 'default' : 'outline'} aria-pressed={n === days} onClick={() => setDays(n)}>
+              {t('{count} days', { count: n })}
+            </Button>
+          ))}
+        </div>
+        <label className="flex flex-col gap-1 text-sm">
+          {t('Room')}
+          <NativeSelect value={room} onChange={(e) => setRoom(e.target.value)}>
+            <option value="">{t('All rooms')}</option>
+            {rooms.map((r) => <option key={r.roomId} value={r.roomId}>{r.roomName} ({r.branchName})</option>)}
+          </NativeSelect>
+        </label>
+      </div>
+      {load.loading && !c ? (
+        <Loading label={t('Loading entries and exits')} />
+      ) : load.error ? (
+        <ErrorState message={describeError(load.error)} onRetry={load.reload} />
+      ) : c && total === 0 && c.byDay.every((d) => d.exits === 0) ? (
+        <p className="mt-3 text-sm" data-testid="room-counts-none">{t('No entries or exits were counted in this period.')}</p>
+      ) : c ? (
+        <>
+          <div className="mt-3">
+            <LineChart title={t('Entries and exits per day')} points={c.byDay} at={at} label={dayLabel}
+              format={(v) => num(Math.round(v))}
+              series={[
+                { name: t('Entries'), color: 'var(--series-1)', value: (p) => p.entries },
+                { name: t('Exits'), color: 'var(--series-2)', value: (p) => p.exits },
+              ]} />
+          </div>
+          {!room && c.byRoom.length > 1 && (
+            <ul className="mt-3 text-sm" data-testid="room-counts-rooms">
+              {c.byRoom.map((r) => (
+                <li key={r.roomId}>{t('{room}: {entries} in, {exits} out', { room: r.roomName, entries: num(r.entries), exits: num(r.exits) })}</li>
+              ))}
+            </ul>
+          )}
+          <p className="text-muted-foreground mt-2 text-xs">{t('For any period as a file: Reports, "Entries and exits".')}</p>
+        </>
+      ) : null}
     </Card>
   );
 }

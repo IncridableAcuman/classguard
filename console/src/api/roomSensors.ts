@@ -60,6 +60,13 @@ export interface RoomAlert {
   seenAt: string;
   closedAt: string | null;
 }
+/** Entries and exits per day and room (map 22.4). */
+export interface RoomCounts {
+  from: string;
+  to: string;
+  byDay: { day: string; entries: number; exits: number }[];
+  byRoom: { roomId: string; roomName: string; branchName: string; entries: number; exits: number }[];
+}
 export type RoomLimitsChange = Omit<RoomLimits, 'changedAt' | 'changedByName'>;
 
 export const roomSensorApi = {
@@ -69,6 +76,8 @@ export const roomSensorApi = {
   revoke: (id: string) => request<void>(`/api/v1/room-sensors/${encodeURIComponent(id)}`, { method: 'DELETE' }),
   conditions: (signal?: AbortSignal) =>
     request<{ items: RoomCondition[]; limits: RoomLimits }>('/api/v1/room-conditions', { signal }),
+  counts: (days: number, roomId: string | null, signal?: AbortSignal) =>
+    request<RoomCounts>(`/api/v1/room-counts?days=${days}${roomId ? `&roomId=${encodeURIComponent(roomId)}` : ''}`, { signal }),
   alerts: (state: 'open' | 'closed', signal?: AbortSignal) =>
     request<{ items: RoomAlert[] }>(`/api/v1/room-alerts?state=${state}`, { signal }),
   changeLimits: (limits: RoomLimitsChange) =>

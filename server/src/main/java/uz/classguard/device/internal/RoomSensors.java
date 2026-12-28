@@ -458,6 +458,72 @@ public class RoomSensors {
         });
     }
 
+    // ---------------------------------------------------------------- entries and exits history (map 22.4)
+
+    public static final List<Integer> COUNT_RANGES = List.of(7, 30, 90);
+
+    public record DayCount(String day, long entries, long exits) {
+    }
+
+    public record RoomCount(UUID roomId, String roomName, String branchName, long entries, long exits) {
+    }
+
+    public record Counts(String from, String to, List<DayCount> byDay, List<RoomCount> byRoom) {
+    }
+
+    /** Entries and exits of the last {@code days} days of the organization's time zone, all reached rooms or one. */
+    public Counts counts(ConsolePrincipal reader, int days, UUID room) {
+        if (!COUNT_RANGES.contains(days)) {
+            throw new IllegalArgumentException("days");
+        }
+        OrganizationId organization = organization(reader, "device.read");
+        return storage.inOrganization(organization, Access.READ_ONLY, s -> {
+            LocalDate today = LocalDate.now(clock.withZone(zone(s)));
+            return counts(s, reader, today.minusDays(days - 1L), today, room);
+        });
+    }
+
+    /** As {@link #counts(ConsolePrincipal, int, UUID)} between two instants (reports), in the organization's days. */
+    Counts counts(ConsolePrincipal reader, Instant from, Instant to) {
+        OrganizationId organization = organization(reader, "device.read");
+        return storage.inOrganization(organization, Access.READ_ONLY, s -> {
+            ZoneId zone = zone(s);
+            return counts(s, reader, from.atZone(zone).toLocalDate(), to.atZone(zone).toLocalDate(), null);
+        });
+    }
+
+    private static Counts counts(StorageSession s, ConsolePrincipal reader, LocalDate from, LocalDate to, UUID room) {
+        Map<String, long[]> byDay = new LinkedHashMap<>();
+        for (LocalDate d = from; !d.isAfter(to); d = d.plusDays(1)) {
+            byDay.put(d.toString(), new long[2]);
+        }
+        Map<UUID, RoomCount> byRoom = new LinkedHashMap<>();
+        for (Row r : s.query("SELECT to_char(c.day, 'YYYY-MM-DD') AS day, c.room_id, r.name AS room_name,"
+                + " b.name AS branch_name, c.entries, c.exits FROM app.room_count_day c JOIN app.room r"
+                + " ON r.organization_id = c.organization_id AND r.id = c.room_id JOIN app.branch b"
+                + " ON b.organization_id = r.organization_id AND b.id = r.branch_id"
+                + " WHERE c.day >= ?::date AND c.day <= ?::date ORDER BY lower(b.name), lower(r.name), c.day",
+                from.toString(), to.toString())) {
+            UUID id = r.getUuid("room_id");
+            if (!reader.scope().reachesRoom(id) || (room != null && !room.equals(id))) {
+                continue;
+            }
+            long entries = r.getInteger("entries");
+            long exits = r.getInteger("exits");
+            long[] d = byDay.get(r.getString("day"));
+            if (d != null) {
+                d[0] += entries;
+                d[1] += exits;
+            }
+            RoomCount old = byRoom.get(id);
+            byRoom.put(id, new RoomCount(id, r.getString("room_name"), r.getString("branch_name"),
+                    (old == null ? 0 : old.entries()) + entries, (old == null ? 0 : old.exits()) + exits));
+        }
+        List<DayCount> days = new ArrayList<>();
+        byDay.forEach((d, v) -> days.add(new DayCount(d, v[0], v[1])));
+        return new Counts(from.toString(), to.toString(), List.copyOf(days), List.copyOf(byRoom.values()));
+    }
+
     // ---------------------------------------------------------------- room alerts (map 22.3, 22.5, D-283)
 
     public record RoomAlert(UUID id, UUID roomId, String roomName, String branchName, String kind, String level,

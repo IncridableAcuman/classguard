@@ -100,6 +100,10 @@ class RoomSensorsDatabaseTest {
         return new RoomSensors.Reading(at, null, null, null, temperature, humidity, co2, 300, null);
     }
 
+    private static RoomSensors.Condition condition(OrganizationId org, UUID room) {
+        return sensors.conditions(admin(org)).stream().filter(c -> c.roomId().equals(room)).findFirst().orElseThrow();
+    }
+
     private static RoomSensors.Condition only(OrganizationId org) {
         return sensors.conditions(admin(org)).getFirst();
     }
@@ -203,7 +207,7 @@ class RoomSensorsDatabaseTest {
         String air = key(org, room, "environment");
         String camera = key(org, other, "camera");
         sensors.read(air, air(23.0, 45.0, 1200, null));
-        assertThat(only(org).warnings()).extracting(RoomSensors.Warning::kind).containsExactly("co2_high");
+        assertThat(condition(org, room).warnings()).extracting(RoomSensors.Warning::kind).containsExactly("co2_high");
 
         RoomAlerts.Limits defaults = sensors.limits(admin(org));
         assertThat(defaults).isEqualTo(RoomAlerts.DEFAULTS);
@@ -215,7 +219,7 @@ class RoomSensorsDatabaseTest {
         assertThat(sensors.changeLimits(admin(org), 1300, 2000, 20, 22, 30, 60, 0L, "r", "192.0.2.1"))
                 .isEqualTo(new RoomSensors.LimitsChange.OldRevision());
         // 1200 ppm is fine now, 23 degrees too warm.
-        assertThat(only(org).warnings()).extracting(RoomSensors.Warning::kind).containsExactly("temperature_high");
+        assertThat(condition(org, room).warnings()).extracting(RoomSensors.Warning::kind).containsExactly("temperature_high");
         assertThat(sql("SELECT count(*) FROM audit.organization_record WHERE organization_id = '" + org.value()
                 + "' AND action = 'room.alert_limits_changed';").strip()).isEqualTo("1");
 
@@ -258,5 +262,33 @@ class RoomSensorsDatabaseTest {
                 .containsExactly("safety_event");
         assertThat(sensors.alerts(admin(org), false)).extracting(RoomSensors.RoomAlert::kind)
                 .containsExactly("temperature_high");
+    }
+
+    @Test
+    void entriesAndExitsAddUpPerDayAndRoomAndMakeAReport() {
+        OrganizationId org = organization();
+        UUID a = room(org, "A1");
+        UUID b = room(org, "B1");
+        String today = java.time.LocalDate.now(java.time.ZoneId.of("Asia/Tashkent")).toString();
+        String earlier = java.time.LocalDate.parse(today).minusDays(3).toString();
+        sql("INSERT INTO app.room_count_day (organization_id, room_id, day, entries, exits) VALUES ('" + org.value()
+                + "', '" + a + "', '" + today + "', 10, 4), ('" + org.value() + "', '" + a + "', '" + earlier
+                + "', 5, 5), ('" + org.value() + "', '" + b + "', '" + today + "', 7, 1);");
+
+        RoomSensors.Counts all = sensors.counts(admin(org), 7, null);
+        assertThat(all.byDay()).hasSize(7);
+        assertThat(all.byDay().getLast()).isEqualTo(new RoomSensors.DayCount(today, 17, 5));
+        assertThat(all.byDay().get(3)).isEqualTo(new RoomSensors.DayCount(earlier, 5, 5));
+        assertThat(all.byRoom()).extracting(RoomSensors.RoomCount::roomName, RoomSensors.RoomCount::entries)
+                .containsExactlyInAnyOrder(tuple("A1", 15L), tuple("B1", 7L));
+        assertThat(sensors.counts(admin(org), 7, b).byDay().getLast().entries()).isEqualTo(7);
+        assertThat(sensors.counts(limited(org, Set.of(b)), 30, null).byRoom())
+                .extracting(RoomSensors.RoomCount::roomName).containsExactly("B1");
+
+        java.util.List<uz.classguard.platform.api.ReportSource.Section> report = new RoomCountsReport(sensors).build(
+                admin(org), Instant.now().minus(java.time.Duration.ofDays(10)), Instant.now(), "en");
+        assertThat(report.get(0).rows()).extracting(r -> r.get(0) + " " + r.get(2) + " " + r.get(3))
+                .containsExactlyInAnyOrder("A1 15 9", "B1 7 1");
+        assertThat(report.get(1).rows()).hasSize(11);
     }
 }

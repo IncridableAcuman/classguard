@@ -1338,3 +1338,9 @@ and recently closed alerts and has the limits form; webhook form offers the two 
 RoomSensorsDatabaseTest (limits, revision, warnings by limits, job open/close, limited e-mail), IntegrationDatabaseTest
 (room alert webhooks), At107RightsListTest, MigrationProgramTest, RouteRulesTest, OpenApiContractTest, ServerTextTest,
 DeviceAlertsDatabaseTest; console smart classroom, i18n and integrations tests.
+
+**2026-12-28, entries and exits history and report (map 22.4).** `GET /api/v1/room-counts?days=7|30|90&roomId=`,
+the periodic report `room-entries` (by room, by day); "Rooms now" draws entries and exits per day with a room filter.
+Tests: RoomSensorsDatabaseTest (days, rooms, limited reader, report; also made the room order of the alert test
+independent of random branch names), OpenApiContractTest, RouteRulesTest, ServerTextTest, ReportsDatabaseTest, console
+smart classroom and i18n tests.

@@ -40,6 +40,8 @@ import uz.classguard.platform.api.RouteRules;
  * /api/v1/room-sensors/{id}} revokes (204).</li>
  * <li>{@code GET /api/v1/room-conditions} ({@code device.read}); {@code PUT /api/v1/room-conditions/{roomId}/capacity}
  * {@code {capacity}} ({@code device.manage}; null clears; 204).</li>
+ * <li>{@code GET /api/v1/room-counts?days=7|30|90&roomId=} ({@code device.read}): entries and exits per day and per
+ * room reached (map 22.4).</li>
  * <li>Room alerts (map 22.3, 22.5, D-283): {@code GET /api/v1/room-alerts?state=open|closed} ({@code device.read});
  * {@code GET /api/v1/room-alert-limits} ({@code device.read}); {@code PUT} with all six limits and the revision
  * ({@code device.manage}, whole organization; 409 {@code old_revision}, 422 {@code invalid_value}).</li>
@@ -157,6 +159,44 @@ class RoomSensorController {
                     .body(new ApiError("old_revision", "Changed by someone else.", "revision", RequestNumber.current()));
             case RoomSensors.LimitsChange.Invalid i -> invalid(i.field());
         };
+    }
+
+    @GetMapping(path = "/api/v1/room-counts", produces = MediaType.APPLICATION_JSON_VALUE)
+    ResponseEntity<?> counts(@org.springframework.web.bind.annotation.RequestParam(name = "days",
+            defaultValue = "30") String days, @org.springframework.web.bind.annotation.RequestParam(name = "roomId",
+            required = false) String roomId, @AuthenticationPrincipal ConsolePrincipal principal) {
+        int range;
+        try {
+            range = Integer.parseInt(days);
+        } catch (NumberFormatException e) {
+            return invalid("days");
+        }
+        if (!RoomSensors.COUNT_RANGES.contains(range)) {
+            return invalid("days");
+        }
+        UUID room = null;
+        if (roomId != null) {
+            room = uuid(roomId);
+            if (room == null) {
+                return invalid("roomId");
+            }
+        }
+        RoomSensors.Counts c = sensors.counts(principal, range, room);
+        Map<String, Object> out = new LinkedHashMap<>();
+        out.put("from", c.from());
+        out.put("to", c.to());
+        out.put("byDay", c.byDay().stream().map(d -> Map.of("day", d.day(), "entries", d.entries(), "exits",
+                d.exits())).toList());
+        out.put("byRoom", c.byRoom().stream().map(r -> {
+            Map<String, Object> m = new LinkedHashMap<>();
+            m.put("roomId", r.roomId().toString());
+            m.put("roomName", r.roomName());
+            m.put("branchName", r.branchName());
+            m.put("entries", r.entries());
+            m.put("exits", r.exits());
+            return m;
+        }).toList());
+        return ResponseEntity.ok().cacheControl(CacheControl.noStore()).body(out);
     }
 
     @GetMapping(path = "/api/v1/room-alerts", produces = MediaType.APPLICATION_JSON_VALUE)
@@ -295,6 +335,7 @@ class RoomSensorController {
                     RouteRule.permission("GET", "/api/v1/room-conditions", "device.read"),
                     RouteRule.permission("PUT", "/api/v1/room-conditions/{roomId}/capacity", "device.manage"),
                     RouteRule.permission("GET", "/api/v1/room-alerts", "device.read"),
+                    RouteRule.permission("GET", "/api/v1/room-counts", "device.read"),
                     RouteRule.permission("GET", "/api/v1/room-alert-limits", "device.read"),
                     RouteRule.permission("PUT", "/api/v1/room-alert-limits", "device.manage").wholeOrganization());
         }

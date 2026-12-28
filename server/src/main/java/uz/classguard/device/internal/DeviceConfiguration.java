@@ -120,6 +120,12 @@ class DeviceConfiguration {
         return new DeviceReports.Applications(storage);
     }
 
+    /** Entries and exits of rooms (map 22.4). */
+    @Bean
+    uz.classguard.platform.api.ReportSource roomEntriesReport(RoomSensors sensors) {
+        return new RoomCountsReport(sensors);
+    }
+
     /** Alerts on devices and their job (map section 12). */
     @Bean(destroyMethod = "close")
     DeviceAlerts deviceAlerts(Storage storage, AuditLog audit, AuditStorageState storageState,

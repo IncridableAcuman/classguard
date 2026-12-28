@@ -59,6 +59,29 @@ describe('Smart classroom (D-277, D-276)', () => {
     }));
   });
 
+  it('draws entries and exits per day and filters by room (map 22.4)', async () => {
+    const server = fakeServer({
+      'GET /api/v1/me': { status: 200, body: me() },
+      'GET /api/v1/room-conditions': { status: 200, body: { items: [ROOM, { ...ROOM, roomId: 'r-204', roomName: '204' }], limits: LIMITS } },
+      'GET /api/v1/room-counts': (call) => ({ status: 200, body: {
+        from: '2026-12-27', to: '2026-12-28',
+        byDay: [{ day: '2026-12-27', entries: 4, exits: 3 }, { day: '2026-12-28', entries: call.query.get('roomId') ? 7 : 12, exits: 2 }],
+        byRoom: [{ roomId: 'r-203', roomName: '203', branchName: 'Main', entries: 9, exits: 3 }, { roomId: 'r-204', roomName: '204', branchName: 'Main', entries: 7, exits: 2 }],
+      } }),
+    });
+    renderAt('/smart-classroom');
+    const section = await screen.findByTestId('room-counts');
+    expect(await within(section).findByTestId('room-counts-rooms')).toHaveTextContent('203: 9 in, 3 out');
+    expect(within(section).getByRole('img', { name: 'Entries and exits per day' })).toBeInTheDocument();
+    await userEvent.click(within(section).getByRole('button', { name: '7 days' }));
+    await userEvent.selectOptions(within(section).getByRole('combobox', { name: 'Room' }), 'r-204');
+    await waitFor(() => {
+      const last = server.callsTo('GET /api/v1/room-counts').at(-1);
+      expect(last?.query.get('days')).toBe('7');
+      expect(last?.query.get('roomId')).toBe('r-204');
+    });
+  });
+
   it('says honestly when no room has a device and hides capacity for readers', async () => {
     fakeServer({
       'GET /api/v1/me': { status: 200, body: me(READ_ONLY, 'auditor') },

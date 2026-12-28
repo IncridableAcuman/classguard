@@ -377,6 +377,15 @@ public final class ServerText {
         text("Blocked lookups by day", "Kunlar bo'yicha bloklangan so'rovlar", "Заблокированные запросы по дням");
         text("Computers in no room", "Xonaga biriktirilmagan kompyuterlar", "Компьютеры вне кабинетов");
         text("Day", "Kun", "День");
+        // Entries and exits report (map 22.4).
+        text("Entries and exits", "Kirish va chiqishlar", "Входы и выходы");
+        text("Entries and exits per room and day of the period, as the room devices counted them.",
+                "Davr davomida xonalar va kunlar bo'yicha kirish va chiqishlar, xona qurilmalari sanaganidek.",
+                "Входы и выходы по кабинетам и дням периода, как их посчитали устройства кабинетов.");
+        text("Entries", "Kirishlar", "Входы");
+        text("Exits", "Chiqishlar", "Выходы");
+        text("By room", "Xonalar bo'yicha", "По кабинетам");
+        text("By day", "Kunlar bo'yicha", "По дням");
         text("allow only listed sites", "faqat ro'yxatdagi saytlarga ruxsat", "разрешать только сайты из списка");
         text("block listed sites", "ro'yxatdagi saytlarni bloklash", "блокировать сайты из списка");
         text("not published", "e'lon qilinmagan", "не опубликован");
