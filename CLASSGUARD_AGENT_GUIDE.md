@@ -1,14 +1,14 @@
-# ClassGuard --- Agent Development Guide
+# Guardix --- Agent Development Guide
 
 > **Purpose:** This file is the persistent module map and
 > development-direction reference for AI coding agents working on
-> ClassGuard. Read it before planning or implementing any feature. Keep
+> Guardix. Read it before planning or implementing any feature. Keep
 > it updated when the Product Owner explicitly changes scope or
 > decisions.
 
 ## 1. Product identity
 
-ClassGuard is intended to become a **Universal Endpoint Management
+Guardix is intended to become a **Universal Endpoint Management
 (UEM)** platform for organizations of different sizes and types,
 including SMB, enterprise, education, and public-sector organizations.
 
@@ -41,7 +41,7 @@ It is **not only a classroom-management product**.
 -   Database: PostgreSQL.
 -   Initial development team: one developer supported by AI coding
     agents.
--   The working product name "ClassGuard" is temporary.
+-   The working product name "Guardix" is temporary.
 
 ## 2. Core development principles
 
@@ -253,7 +253,7 @@ just because implementation appears nearly complete.
 
 ## 6. Authentication and account-provisioning product rule
 
-ClassGuard must **not provide public self-registration**.
+Guardix must **not provide public self-registration**.
 
 -   No public `register` endpoint or open sign-up flow.
 -   A user account is created by an authorized administrator or
@@ -402,7 +402,7 @@ re-verified against the repository before acting.
 
 ## 11. How to use this file
 
-At the start of a ClassGuard task, the AI agent should:
+At the start of a Guardix task, the AI agent should:
 
 1.  Read this file.
 2.  Inspect `git status` and the current branch without modifying them.

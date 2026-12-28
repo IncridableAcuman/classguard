@@ -174,7 +174,7 @@ func ask(viewer string, control bool) uintptr {
 			"%[1]s хочет посмотреть ваш экран и управлять мышью и клавиатурой. Разрешить?\n"+
 			"Пока идёт управление, вверху экрана видна надпись, и его можно остановить в любой момент. "+
 			"Ничего не записывается.", viewer)
-		r, _, _ := procMessageBoxTimeout.Call(0, text(question), text("ClassGuard"),
+		r, _, _ := procMessageBoxTimeout.Call(0, text(question), text("Guardix"),
 			mbYesNo|mbIconQuestion|mbDefButton2|mbSystemModal|mbSetForeground|mbTopMost, 0, 60000)
 		return r
 	}
@@ -184,7 +184,7 @@ func ask(viewer string, control bool) uintptr {
 		"%[1]s хочет посмотреть ваш экран. Разрешить?\n"+
 		"Пока идёт просмотр, вверху экрана видна надпись, и его можно остановить в любой момент. "+
 		"Ничего не записывается.", viewer)
-	r, _, _ := procMessageBoxTimeout.Call(0, text(question), text("ClassGuard"),
+	r, _, _ := procMessageBoxTimeout.Call(0, text(question), text("Guardix"),
 		mbYesNo|mbIconQuestion|mbDefButton2|mbSystemModal|mbSetForeground|mbTopMost, 0, 60000)
 	return r
 }
@@ -288,7 +288,7 @@ func banner(viewer string, control bool, byUser *atomic.Bool) (uintptr, error) {
 	screen, _, _ := procGetSystemMetrics.Call(smCXScreen)
 	x := (int32(screen) - width) / 2
 	hwnd, _, err := procCreateWindowEx.Call(exTopMost|exToolWin|exNoActive, uintptr(unsafe.Pointer(class)),
-		text("ClassGuard"), wsPopup|wsVisible|wsBorder, uintptr(x), 0, width, height, 0, 0, instance, 0)
+		text("Guardix"), wsPopup|wsVisible|wsBorder, uintptr(x), 0, width, height, 0, 0, instance, 0)
 	if hwnd == 0 {
 		return 0, fmt.Errorf("banner: %w", err)
 	}

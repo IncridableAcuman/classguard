@@ -1,9 +1,9 @@
-# ClassGuard audit part maintenance: makes the audit parts of the present month and the next two (D-143).
+# Guardix audit part maintenance: makes the audit parts of the present month and the next two (D-143).
 # LOCAL M1 ONLY (D-144): installed by database/scripts/install-maintenance.sh on a developer computer; this is not
 # a production unit. Runs as its own restricted system user; the password and the database authority come from
 # files in /etc/classguard/partition (directory 700 of the user; password 600). Started daily by classguard-partition.timer.
 [Unit]
-Description=ClassGuard partition (local M1)
+Description=Guardix partition (local M1)
 After=network-online.target docker.service
 Wants=network-online.target
 

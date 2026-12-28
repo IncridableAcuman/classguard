@@ -18,7 +18,7 @@ SECRETS=/etc/classguard/migrate
 
 if ! id "$USER_NAME" >/dev/null 2>&1; then
     useradd --system --user-group --no-create-home --home-dir /nonexistent --shell /usr/sbin/nologin \
-        --comment "ClassGuard migration program" "$USER_NAME"
+        --comment "Guardix migration program" "$USER_NAME"
 fi
 for group in docker sudo adm; do
     if id -nG "$USER_NAME" | tr ' ' '\n' | grep -qx "$group"; then

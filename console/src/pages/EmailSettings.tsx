@@ -157,7 +157,7 @@ export function EmailSettingsCard() {
         <Field className="sm:col-span-2">
           <span>{t('Sender address')}</span>
           <Input type="email" value={v.fromAddress ?? ''} required maxLength={254} disabled={busy}
-            placeholder="classguard@school.example" onChange={(e) => set({ fromAddress: e.target.value })} />
+            placeholder="guardix@organization.example" onChange={(e) => set({ fromAddress: e.target.value })} />
         </Field>
         <div className="flex flex-wrap gap-2 sm:col-span-2">
           <Button type="submit" disabled={busy}>{t('Save e-mail server')}</Button>

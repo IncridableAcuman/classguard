@@ -2,7 +2,7 @@ import { motion, useReducedMotion } from 'framer-motion';
 import { ShieldCheck } from 'lucide-react';
 
 /**
- * A full-screen wait with the ClassGuard shield: signing in, signing out and loading the session. The shield
+ * A full-screen wait with the Guardix shield: signing in, signing out and loading the session. The shield
  * breathes inside a turning guard ring and two pulses; reduced motion keeps the shield still.
  */
 export function GuardLoader({ label }: { label: string }) {
@@ -44,7 +44,7 @@ export function GuardLoader({ label }: { label: string }) {
             <ShieldCheck className="size-9" strokeWidth={2.1} />
           </motion.span>
         </div>
-        <span className="mt-6 text-lg font-semibold tracking-tight text-foreground">ClassGuard</span>
+        <span className="mt-6 text-lg font-semibold tracking-tight text-foreground">Guardix</span>
         <span className="mt-1 flex items-center gap-1 text-sm text-muted-foreground">
           {label}
           {!still && (

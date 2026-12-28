@@ -1,4 +1,4 @@
-# ClassGuard — Phase 04 Preparation Report
+# Guardix — Phase 04 Preparation Report
 
 | Field | Value |
 |---|---|

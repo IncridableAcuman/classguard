@@ -58,7 +58,7 @@ export function softwareProblem(failure: unknown): string {
 
 /**
  * Map 9.8, D-286: installs a ready package on every computer that has an earlier version of the program from
- * ClassGuard; the answer is the sentence for the toast.
+ * Guardix; the answer is the sentence for the toast.
  */
 export async function updateEarlier(packageId: string): Promise<string> {
   try {
@@ -435,9 +435,9 @@ export function DeployDialog({ kind, pkg, packages, onClose, onDone }: {
         )}
         <p className="text-muted-foreground text-sm">
           {kind === 'install'
-            ? `${level === 'earlier' ? `${t('Only computers where ClassGuard installed an earlier version that is still there get it; a newer version is never replaced.')} ` : ''}${t('Computers that are off get the task when they connect, within 7 days.')}`
+            ? `${level === 'earlier' ? `${t('Only computers where Guardix installed an earlier version that is still there get it; a newer version is never replaced.')} ` : ''}${t('Computers that are off get the task when they connect, within 7 days.')}`
             : kind === 'file'
-              ? t('The file is saved in the ClassGuard folder (Public Documents on Windows, /srv/classguard/files on Linux) and replaces a file of the same name. Computers that are off get it within 7 days.')
+              ? t('The file is saved in the Guardix folder (Public Documents on Windows, /srv/classguard/files on Linux) and replaces a file of the same name. Computers that are off get it within 7 days.')
               : t('Only programs with a silent removal are removed; others are reported as refused.')}
         </p>
         {problem && <FormError>{problem}</FormError>}

@@ -3,7 +3,7 @@
   "private": true,
   "version": "0.1.0",
   "type": "module",
-  "description": "ClassGuard web console (ADR-003): React and TypeScript, delivered by the server",
+  "description": "Guardix web console (ADR-003): React and TypeScript, delivered by the server",
   "scripts": {
     "dev:build": "vite build --watch",
     "build": "tsc --noEmit && vite build",

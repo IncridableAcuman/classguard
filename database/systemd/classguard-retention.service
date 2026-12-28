@@ -1,9 +1,9 @@
-# ClassGuard retention: deletes failed sign-ins older than 24 hours (D-41, D-53).
+# Guardix retention: deletes failed sign-ins older than 24 hours (D-41, D-53).
 # LOCAL M1 ONLY (D-144): installed by database/scripts/install-maintenance.sh on a developer computer; this is not
 # a production unit. Runs as its own restricted system user; the password and the database authority come from
 # files in /etc/classguard/retention (directory 700 of the user; password 600). Started daily by classguard-retention.timer.
 [Unit]
-Description=ClassGuard retention (local M1)
+Description=Guardix retention (local M1)
 After=network-online.target docker.service
 Wants=network-online.target
 

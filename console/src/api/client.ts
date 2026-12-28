@@ -163,7 +163,7 @@ export function describeError(error: unknown): string {
     case 'code_refused':
       return t('The code was not accepted. Wait for the next code in your authenticator app and try again.');
     case 'organization_suspended':
-      return t('Your organization is suspended. Contact ClassGuard support or your organization owner.');
+      return t('Your organization is suspended. Contact Guardix support or your organization owner.');
     case 'not_found':
       return t('Not found. It may have been removed, or it belongs to another organization.');
     case 'subscription_expired':
@@ -186,9 +186,9 @@ export function describeError(error: unknown): string {
         ? t('Too many requests. Try again in {count} seconds.', { count: error.retryAfter })
         : t('Too many requests. Try again later.');
     case 'maintenance':
-      return t('ClassGuard is in maintenance. You can look at everything, but changes are not possible right now.');
+      return t('Guardix is in maintenance. You can look at everything, but changes are not possible right now.');
     case 'feature_disabled':
-      return t('This part of ClassGuard is turned off for your organization.');
+      return t('This part of Guardix is turned off for your organization.');
     case 'overloaded':
       return t('The server is busy or storage is full. Nothing was changed. Try again later.');
     case 'already_online':

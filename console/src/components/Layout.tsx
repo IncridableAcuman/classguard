@@ -451,7 +451,7 @@ export function Layout() {
             <Menu aria-hidden="true" />
           </Button>
           <div className="flex min-w-0 items-center gap-1.5 text-sm text-muted-foreground" aria-hidden="true">
-            <span className="hidden sm:inline">{me?.organization?.name ?? 'ClassGuard'}</span>
+            <span className="hidden sm:inline">{me?.organization?.name ?? 'Guardix'}</span>
             {current && (
               <>
                 <ChevronRight className="hidden size-4 sm:inline" />
@@ -492,7 +492,7 @@ export function Layout() {
       </div>
       <AnimatePresence>
         {confirmSignOut && me && (
-          <Dialog title={t('Sign out of ClassGuard?')} onClose={() => setConfirmSignOut(false)}>
+          <Dialog title={t('Sign out of Guardix?')} onClose={() => setConfirmSignOut(false)}>
             <div className="mb-5 flex items-center gap-3 rounded-xl border bg-muted/40 px-3 py-2.5">
               <Avatar name={me.user.name} />
               <span className="min-w-0">

@@ -1,4 +1,4 @@
-# ClassGuard — local development (M1)
+# Guardix — local development (M1)
 
 This text leads from a clean **Ubuntu 24.04** computer to:
 - a migrated local database;

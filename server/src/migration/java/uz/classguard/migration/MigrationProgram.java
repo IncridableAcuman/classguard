@@ -27,7 +27,7 @@ import uz.classguard.platform.internal.storage.StructureVersion;
 import uz.classguard.platform.internal.storage.TestMark;
 
 /**
- * The migration program of ClassGuard (M1 part 4, D-94): an own small program of the same build with its own entry
+ * The migration program of Guardix (M1 part 4, D-94): an own small program of the same build with its own entry
  * point. It applies the change files (D-95) with the migration account, forward only (ADR-006), and ends with an
  * error unless every file was applied and the structure version is {@link StructureVersion#EXPECTED}. The server
  * never migrates; it refuses to start on another version.

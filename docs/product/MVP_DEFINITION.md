@@ -1,4 +1,4 @@
-# ClassGuard — MVP Definition
+# Guardix — MVP Definition
 
 | Field | Value |
 |---|---|

@@ -1,5 +1,5 @@
 #!/usr/bin/env bash
-# Runs ClassGuard on this computer to try it (test data only, no sudo, no Docker):
+# Runs Guardix on this computer to try it (test data only, no sudo, no Docker):
 #   scripts/local/start.sh            start (builds the first time)
 #   scripts/local/start.sh --build    build the server and the console again, then start
 #   scripts/local/start.sh --reset    empty the database (a new test school), then start

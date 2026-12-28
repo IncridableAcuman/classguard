@@ -1,4 +1,4 @@
-# ClassGuard — Backup and Restore Security Review
+# Guardix — Backup and Restore Security Review
 
 | Field | Value |
 |---|---|
@@ -14,7 +14,7 @@
 
 ## 2. Tested cases
 
-Tested with PostgreSQL 18.1 in temporary databases without real data; all were deleted. Commands and data were artificial: devices, sessions, and tokens were simple tables. **No ClassGuard program was tested.**
+Tested with PostgreSQL 18.1 in temporary databases without real data; all were deleted. Commands and data were artificial: devices, sessions, and tokens were simple tables. **No Guardix program was tested.**
 
 | No. | Case | Without mandatory target | With mandatory target |
 |---|---|---|---|
@@ -80,7 +80,7 @@ Closed means: users and devices get 503. There is no command "open anyway."
 | AT-131 | Archive storage unreachable | NOT_TESTED |
 | AT-139 | Wrong recovery point | NOT_TESTED |
 
-All tests are proposals; no product exists. The experiments show how the database behaves, not that ClassGuard is safe.
+All tests are proposals; no product exists. The experiments show how the database behaves, not that Guardix is safe.
 
 ## 6. Limits
 

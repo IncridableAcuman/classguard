@@ -1,4 +1,4 @@
-# ClassGuard — Phase 01 Audit Report
+# Guardix — Phase 01 Audit Report
 
 | Field | Value |
 |---|---|
@@ -33,7 +33,7 @@
 1. **Demand is unproven.** No buyer was interviewed, and team size and budget are unknown. The scope cannot be called realistic.
 2. **The MVP is both too broad and missing key value.** It lists 59 capabilities but leaves out software installation and patching, which the project's own personas and competitor analysis expect.
 3. **The leading differentiator is overstated.** Microsoft documentation already in the source list describes management methods that differ by device ownership.
-4. **Some competitor facts are wrong or out of date**, including two that supported "opportunities" for ClassGuard.
+4. **Some competitor facts are wrong or out of date**, including two that supported "opportunities" for Guardix.
 5. **Foundational items are missing**: administrator recovery, key and secret management, consent records, and device import.
 
 ## 2. Document Inventory
@@ -283,7 +283,7 @@ All ten requested products are covered. Most sources are official vendor pages. 
 | No reviewed product has a consistent ownership model | Contradicted in part by S02 and S25 (F-04) |
 | JumpCloud patch and platform details | S09 could not be retrieved in this audit |
 | Positioning chart coordinates | Author's opinion, labeled as an assumption |
-| Fleet managed-cloud threshold is an opening for ClassGuard | Reasonable inference; no buyer evidence |
+| Fleet managed-cloud threshold is an opening for Guardix | Reasonable inference; no buyer evidence |
 
 ### 6.5 New research in this audit
 
@@ -309,7 +309,7 @@ Accessed 2026-12-24. These sources are not part of the original documents.
 | Auditability and administrative accountability | PASS at discovery level | AUD-01, IAM-06, RMT-06 |
 | Remote command authorization | WARNING | IAM-04 and AUT-02 exist; second approval arrives after scripts (F-05) |
 | Secure communication | WARNING | One phrase in AGT-02. No statement on server-to-server or relay traffic. |
-| Zero-trust principles | WARNING | Not named as a ClassGuard principle; partly present through PP-03 and AGT-02 |
+| Zero-trust principles | WARNING | Not named as a Guardix principle; partly present through PP-03 and AGT-02 |
 | Secrets management | FAIL | Only the words "secrets handling" in PP-05 |
 | Data protection | FAIL | No requirement for encryption of stored data or backups |
 | Privacy | WARNING | Strong boundaries; no consent record or process for personal-data requests |
@@ -350,8 +350,8 @@ G-1 to G-3 belong in the first usable product. G-4 is required before BYOD is of
 |---|---|
 | **Official source, read through an extraction tool in Russian (N-2)** | Law ZRU-1125 of 26 March 2026 restates Article 27¹. Storage in Uzbekistan is mandatory for biometric data, genetic data, and data of users of telecom operators working in the country. Other personal data may be stored and processed abroad if one of three conditions is met: a country recognized as adequate; standard contractual clauses or binding corporate rules that meet official requirements; or international standards from an approved list. Databases under mandatory local storage must be registered in the State Register. |
 | **Secondary sources only (S45)** | The list of 49 countries; breach notification within 24 and 72 hours. |
-| **Unverified assumptions** | That private customers therefore have no legal need for local hosting. That public bodies follow the same rule. That ClassGuard will hold no data in the mandatory categories. |
-| **Requires qualified counsel** | Role of ClassGuard as operator or processor; children's data; employee monitoring; public-sector rules; the condition that applies to hosting outside the country. |
+| **Unverified assumptions** | That private customers therefore have no legal need for local hosting. That public bodies follow the same rule. That Guardix will hold no data in the mandatory categories. |
+| **Requires qualified counsel** | Role of Guardix as operator or processor; children's data; employee monitoring; public-sector rules; the condition that applies to hosting outside the country. |
 
 This table reports text. It is not legal advice.
 
@@ -392,7 +392,7 @@ This table reports text. It is not legal advice.
 
 1. Security products block or quarantine the agent.
 2. Misuse by vendor staff or theft of a vendor account. It is described in the stakeholder document but absent from the register.
-3. Vendor continuity: what happens to customers if ClassGuard stops operating.
+3. Vendor continuity: what happens to customers if Guardix stops operating.
 4. Loss or expiry of a customer's Apple push certificate, which can require re-enrollment.
 5. Delay in obtaining signing identities or platform accounts for the company's jurisdiction.
 

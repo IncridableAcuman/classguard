@@ -1,4 +1,4 @@
-# ClassGuard — Phase 01 Corrections Report
+# Guardix — Phase 01 Corrections Report
 
 | Field | Value |
 |---|---|
@@ -149,7 +149,7 @@ All sources were accessed on 2026-12-24.
 | Management of Windows Home | Microsoft pages differ (S02 compared with S42 and S51) |
 | JumpCloud platform details (S09) | The page could not be opened during the audit and was not rechecked |
 
-### 5.3 Status of ClassGuard's possible advantages
+### 5.3 Status of Guardix's possible advantages
 
 | Group | Items |
 |---|---|

@@ -21,8 +21,8 @@ const part: Part = {
     'Test delivered (HTTP {status}).': 'Sinov yetkazildi (HTTP {status}).',
     'Test failed: {reason}': "Sinov muvaffaqiyatsiz bo'ldi: {reason}",
     Webhooks: 'Webhooklar',
-    "ClassGuard sends the chosen events as JSON in a POST request to each address, signed with its secret in the X-ClassGuard-Signature header (t=time,v1=HMAC-SHA-256 of \"time.body\"). A failed delivery is tried six times within about nine hours.":
-      "ClassGuard tanlangan hodisalarni har bir manzilga POST so'rovida JSON ko'rinishida yuboradi va ularni manzil siri bilan X-ClassGuard-Signature sarlavhasida imzolaydi (t=vaqt,v1=\"vaqt.body\" ning HMAC-SHA-256 qiymati). Yetkazilmagan hodisa taxminan to'qqiz soat ichida olti marta qayta yuboriladi.",
+    "Guardix sends the chosen events as JSON in a POST request to each address, signed with its secret in the X-ClassGuard-Signature header (t=time,v1=HMAC-SHA-256 of \"time.body\"). A failed delivery is tried six times within about nine hours.":
+      "Guardix tanlangan hodisalarni har bir manzilga POST so'rovida JSON ko'rinishida yuboradi va ularni manzil siri bilan X-ClassGuard-Signature sarlavhasida imzolaydi (t=vaqt,v1=\"vaqt.body\" ning HMAC-SHA-256 qiymati). Yetkazilmagan hodisa taxminan to'qqiz soat ichida olti marta qayta yuboriladi.",
     'Loading webhooks': 'Webhooklar yuklanmoqda',
     'No webhooks yet': "Hali webhooklar yo'q",
     'Addresses you add appear here.': "Siz qo'shgan manzillar shu yerda ko'rinadi.",
@@ -105,8 +105,8 @@ const part: Part = {
     'Test delivered (HTTP {status}).': 'Тест доставлен (HTTP {status}).',
     'Test failed: {reason}': 'Тест не удался: {reason}',
     Webhooks: 'Вебхуки',
-    "ClassGuard sends the chosen events as JSON in a POST request to each address, signed with its secret in the X-ClassGuard-Signature header (t=time,v1=HMAC-SHA-256 of \"time.body\"). A failed delivery is tried six times within about nine hours.":
-      'ClassGuard отправляет выбранные события в формате JSON POST-запросом на каждый адрес и подписывает их секретом адреса в заголовке X-ClassGuard-Signature (t=время,v1=HMAC-SHA-256 от "время.body"). Недоставленное событие отправляется повторно шесть раз примерно за девять часов.',
+    "Guardix sends the chosen events as JSON in a POST request to each address, signed with its secret in the X-ClassGuard-Signature header (t=time,v1=HMAC-SHA-256 of \"time.body\"). A failed delivery is tried six times within about nine hours.":
+      'Guardix отправляет выбранные события в формате JSON POST-запросом на каждый адрес и подписывает их секретом адреса в заголовке X-ClassGuard-Signature (t=время,v1=HMAC-SHA-256 от "время.body"). Недоставленное событие отправляется повторно шесть раз примерно за девять часов.',
     'Loading webhooks': 'Загрузка вебхуков',
     'No webhooks yet': 'Вебхуков пока нет',
     'Addresses you add appear here.': 'Добавленные адреса появятся здесь.',

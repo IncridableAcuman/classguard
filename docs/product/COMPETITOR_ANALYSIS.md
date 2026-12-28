@@ -1,4 +1,4 @@
-# ClassGuard — Competitor Analysis
+# Guardix — Competitor Analysis
 
 | Field | Value |
 |---|---|
@@ -33,15 +33,15 @@ The comparison includes six named products from the brief and four additional al
 
 ## 2. Executive findings
 
-| ID | Finding | Evidence | Implication for ClassGuard | Finding type | Status |
+| ID | Finding | Evidence | Implication for Guardix | Finding type | Status |
 |---|---|---|---|---|---|
-| CF-01 | **Guardo PC is not a full UEM platform in its current public positioning.** Its official site markets classroom control: blocking websites and games, room/branch rules, live status, and tamper-resistant rules for Windows 10/11. | `VERIFIED: S01` | Do not treat Guardo as the UEM benchmark. Confirm whether the brief intended this product or a different product. Position ClassGuard as a broader UEM platform, not a one-for-one Guardo replacement. | Analysis | `OPEN` (OQ-001) |
-| CF-02 | **Deployment flexibility is real in the market, but not universal.** ManageEngine, Fleet, and Ivanti offer self-hosted or deployment-flexible options. Intune, JumpCloud, Miradore, Action1, NinjaOne, and Iru are cloud-based in the reviewed sources. | `VERIFIED: S03, S06, S07, S12, S13, S16, S19, S20, S25, S30, S32` | "Self-hosted" alone is not a unique differentiator. ClassGuard must prove parity and usability across deployment modes. | Analysis | `PROPOSED` |
+| CF-01 | **Guardo PC is not a full UEM platform in its current public positioning.** Its official site markets classroom control: blocking websites and games, room/branch rules, live status, and tamper-resistant rules for Windows 10/11. | `VERIFIED: S01` | Do not treat Guardo as the UEM benchmark. Confirm whether the brief intended this product or a different product. Position Guardix as a broader UEM platform, not a one-for-one Guardo replacement. | Analysis | `OPEN` (OQ-001) |
+| CF-02 | **Deployment flexibility is real in the market, but not universal.** ManageEngine, Fleet, and Ivanti offer self-hosted or deployment-flexible options. Intune, JumpCloud, Miradore, Action1, NinjaOne, and Iru are cloud-based in the reviewed sources. | `VERIFIED: S03, S06, S07, S12, S13, S16, S19, S20, S25, S30, S32` | "Self-hosted" alone is not a unique differentiator. Guardix must prove parity and usability across deployment modes. | Analysis | `PROPOSED` |
 | CF-03 | **The cloud UEM leaders win on ecosystem integration and bundling, not on deployment choice.** Intune is tied to Microsoft Entra ID and Microsoft 365 licensing; JumpCloud combines device management with identity. | `VERIFIED: S03, S04, S05, S09, S10` | Avoid head-on ecosystem fights. Target mixed-identity fleets, organizations outside the Microsoft bundle, and customers with data-location constraints. | Analysis | `PROPOSED` |
-| CF-04 | **Endpoint Central is the closest broad, low-cost, deployment-flexible benchmark.** It lists cloud and on-premise editions, a wide OS matrix, and entry pricing from $1.32 per endpoint per month for 50 endpoints. | `VERIFIED: S06, S07` | ClassGuard cannot differentiate on feature count or lowest price. It needs a sharper value proposition. Candidates to test are fixed privacy limits (USP-02), simpler operations, transparent packaging, support quality, and proven parity. | Analysis | `PROPOSED` |
-| CF-05 | **There is a gap between "patch and IT operations" tools and full UEM.** Action1 and NinjaOne are strong in patching, monitoring, and automation, but the reviewed sources do not show the full mixed-OS UEM scope proposed for ClassGuard. NinjaOne does adapt some actions to the ownership model. | `VERIFIED: S18, S19, S21, S24, S25` | Do not drift into becoming only an RMM or patch tool. Integrate with those workflows where useful; keep UEM breadth and ownership models as the core. | Analysis | `PROPOSED` |
+| CF-04 | **Endpoint Central is the closest broad, low-cost, deployment-flexible benchmark.** It lists cloud and on-premise editions, a wide OS matrix, and entry pricing from $1.32 per endpoint per month for 50 endpoints. | `VERIFIED: S06, S07` | Guardix cannot differentiate on feature count or lowest price. It needs a sharper value proposition. Candidates to test are fixed privacy limits (USP-02), simpler operations, transparent packaging, support quality, and proven parity. | Analysis | `PROPOSED` |
+| CF-05 | **There is a gap between "patch and IT operations" tools and full UEM.** Action1 and NinjaOne are strong in patching, monitoring, and automation, but the reviewed sources do not show the full mixed-OS UEM scope proposed for Guardix. NinjaOne does adapt some actions to the ownership model. | `VERIFIED: S18, S19, S21, S24, S25` | Do not drift into becoming only an RMM or patch tool. Integrate with those workflows where useful; keep UEM breadth and ownership models as the core. | Analysis | `PROPOSED` |
 | CF-06 | **The SMB and education segment is price-sensitive and has meaningful free tiers.** Action1 offers 200 endpoints free; Miradore offers up to 50 devices free; Endpoint Central offers a free edition for up to 25 endpoints. | `VERIFIED: S06, S15, S18` | "Cheap" cannot be the only wedge. The commercial model must show value beyond a free tier or a narrow low-cost blocker. Preserve a viable free trial without building the business on an unlimited free tier. | Analysis | `PROPOSED` |
-| CF-07 | **Price models differ: per endpoint, per device, per user, and quote-only.** ClassGuard's choice of license metric will materially affect shared, kiosk, and BYOD economics. | `VERIFIED: S05, S06, S10, S11, S15, S18, S24, S27` | Decide the license metric before packaging. Per-device fits endpoint management; shared/kiosk and BYOD need policy tests. See OQ-012. | Analysis | `OPEN` |
+| CF-07 | **Price models differ: per endpoint, per device, per user, and quote-only.** Guardix's choice of license metric will materially affect shared, kiosk, and BYOD economics. | `VERIFIED: S05, S06, S10, S11, S15, S18, S24, S27` | Decide the license metric before packaging. Per-device fits endpoint management; shared/kiosk and BYOD need policy tests. See OQ-012. | Analysis | `OPEN` |
 | CF-08 | **Microsoft is widening its bundle.** Its pricing page states that from July 2026 Remote Help, Advanced Analytics, and Intune Plan 2 capabilities move into Microsoft 365 E3; E5 additionally receives Endpoint Privilege Management, Cloud PKI, and Enterprise Application Management. | `VERIFIED: S05` | Organizations already on E3/E5 are poor first targets. Focus on mixed estates, education, and self-hosting needs. See RSK-05. | Analysis | `PROPOSED` |
 
 ## 3. Reference product analysis — Guardo PC
@@ -70,13 +70,13 @@ The official homepage title translates as "Blocking sites and games in a compute
 
 ### 3.2 What is not shown on the reviewed official site
 
-The following capabilities are part of the ClassGuard brief and UEM category, but were **not found** on the reviewed Guardo PC page: hardware and software inventory, asset lifecycle, operating-system patch management, third-party application patching, application packaging and deployment, disk-encryption management, device control, vulnerability management, mobile device management, server management, remote desktop control, compliance frameworks, automation workflows, API or webhook integrations, custom reporting, multi-tenant delegated administration, or self-hosted deployment. Finding type: analysis, based on `VERIFIED: S01`
+The following capabilities are part of the Guardix brief and UEM category, but were **not found** on the reviewed Guardo PC page: hardware and software inventory, asset lifecycle, operating-system patch management, third-party application patching, application packaging and deployment, disk-encryption management, device control, vulnerability management, mobile device management, server management, remote desktop control, compliance frameworks, automation workflows, API or webhook integrations, custom reporting, multi-tenant delegated administration, or self-hosted deployment. Finding type: analysis, based on `VERIFIED: S01`
 
 This does not prove the vendor has no other products or unpublished capabilities. It does show that Guardo PC cannot be used as the primary benchmark for a commercial UEM platform. Finding type: analysis.
 
-### 3.3 What ClassGuard can learn from Guardo PC
+### 3.3 What Guardix can learn from Guardo PC
 
-| Observation | Lesson for ClassGuard | Status |
+| Observation | Lesson for Guardix | Status |
 |---|---|---|
 | The offer is simple to understand: block distractions in a classroom, in minutes. | Keep the first-use experience outcome-focused. A buyer should understand the first valuable task quickly. | `PROPOSED` |
 | Pricing is per connected computer, with no hidden fees, and billing follows actual connected computers. | Per-device pricing is intuitive for endpoint management and aligns cost with value. Validate the model for shared and BYOD devices. | `PROPOSED` |
@@ -86,7 +86,7 @@ This does not prove the vendor has no other products or unpublished capabilities
 
 ### 3.4 Reference conclusion
 
-**ClassGuard should be positioned as an adjacent, broader UEM platform — not as a direct Guardo clone and not as a "Guardo replacement" for every customer.** Guardo validates a narrow education pain and a simple commercial model. It does not validate the full UEM product described in the brief. `PROPOSED`
+**Guardix should be positioned as an adjacent, broader UEM platform — not as a direct Guardo clone and not as a "Guardo replacement" for every customer.** Guardo validates a narrow education pain and a simple commercial model. It does not validate the full UEM product described in the brief. `PROPOSED`
 
 Before the vision is frozen, the product owner must confirm whether `guardo.uz` is the intended reference or whether the brief refers to another product. `OPEN` (OQ-001)
 
@@ -158,7 +158,7 @@ This table is a market-orientation aid, not a procurement specification. Verify 
 
 ## 6. Limitations and opportunities by competitor
 
-| Product | Main limitations observed in reviewed sources | Opportunity for ClassGuard | Finding type | Evidence | Status |
+| Product | Main limitations observed in reviewed sources | Opportunity for Guardix | Finding type | Evidence | Status |
 |---|---|---|---|---|---|
 | **Guardo PC** | Narrow classroom web-control scope; Windows 10/11 only; Chrome/Edge main browsers; cloud panel only; app/game blocking not yet available; no UEM domains listed. | Offer a broader UEM platform with ownership-aware, offline-capable web control as one capability. Keep the simple first-use experience and clear per-device pricing. Do not attack a narrow product as if it were a full suite. | Analysis | `VERIFIED: S01` | `ASSUMPTION` |
 | **Microsoft Intune** | Cloud-only; depends on Microsoft Entra ID and often on Microsoft 365 licensing; advanced capabilities are split across plans and add-ons; Windows Server is supported only as a non-production Insider Preview; value is strongest inside the Microsoft ecosystem. | Serve mixed-identity and non-Microsoft environments; provide true self-hosted or hybrid options; simplify packaging; cover Linux and servers without requiring a productivity-suite bundle. | Analysis | `VERIFIED: S02, S03, S04, S05` | `ASSUMPTION` |
@@ -171,13 +171,13 @@ This table is a market-orientation aid, not a procurement specification. Verify 
 | **Iru (formerly Kandji)** | Quote-only annual contracts; cloud-based; strongest heritage is Apple; Linux management is announced as "Coming soon," not as available; the current platform expansion is in transition from the Kandji brand. | Offer transparent pricing, proven mixed-OS depth (the Linux gap is likely to close), self-hosted or hybrid deployment, and a simpler path for cost-sensitive and public-sector buyers. | Analysis | `VERIFIED: S27, S28, S29, S52` | `ASSUMPTION` |
 | **Ivanti** | Large, multi-product portfolio; quote-only pricing; migration from legacy on-premises tools and configuration complexity can increase delivery effort; feature availability depends on product and deployment mode. | Offer a more coherent, easier-to-adopt product with clear packaging, modern onboarding, and deployment parity. Target mid-market and public-sector buyers who do not need a multi-product enterprise estate, and enterprises that want a simpler secondary control plane. | Analysis | `VERIFIED: S30, S31, S32, S33` | `ASSUMPTION` |
 
-## 7. Competitive implications for ClassGuard
+## 7. Competitive implications for Guardix
 
 ### 7.1 Table-stakes capabilities
 
-These capabilities are widely available in the reviewed UEM market. ClassGuard must deliver them reliably before it can compete on differentiators. `PROPOSED`
+These capabilities are widely available in the reviewed UEM market. Guardix must deliver them reliably before it can compete on differentiators. `PROPOSED`
 
-| Table-stakes area | Evidence from competitors | Consequence for ClassGuard |
+| Table-stakes area | Evidence from competitors | Consequence for Guardix |
 |---|---|---|
 | Cross-OS enrollment and inventory | Intune, Endpoint Central, JumpCloud, Fleet, Miradore, NinjaOne, and Iru all manage multiple operating systems. | A Windows-only or macOS-only release is not competitive in the stated UEM category. Each supported OS must meet a published baseline. |
 | Policy and configuration management | Present in all broad UEM and MDM products reviewed. | Policy authoring, targeting, delivery evidence, and exceptions are mandatory in MVP. |
@@ -185,12 +185,12 @@ These capabilities are widely available in the reviewed UEM market. ClassGuard m
 | Remote support and administration | Endpoint Central, JumpCloud, Miradore, Action1, NinjaOne, and Intune list remote support or remote access. | Script and command execution should be in MVP. Remote desktop, file transfer, and session audit should follow in Release 2. |
 | Security posture and compliance evidence | Most broad products list compliance, encryption, security settings, or reporting. | Baseline posture, continuous compliance state, audit logs, and exports are required in MVP. |
 | Automation and integrations | Endpoint Central, Fleet, Miradore, Action1, NinjaOne, JumpCloud, and Iru list automation, API, or workflow features. | API access, webhooks, scheduled actions, and integration paths must be on the roadmap from the start, even if the full workflow builder comes later. |
-| Mobile management | Intune, Endpoint Central, JumpCloud, Fleet, Miradore, NinjaOne, and Ivanti list mobile management. | Mobile cannot be permanently deferred if ClassGuard claims to be a UEM platform. Release 3 is a reasonable first mobile commitment. |
-| On-premises or flexible deployment | Endpoint Central, Fleet, and Ivanti offer on-premises or flexible deployment. | Self-hosting is already a market option. ClassGuard must be clear about what is available in each deployment mode and at which release. |
+| Mobile management | Intune, Endpoint Central, JumpCloud, Fleet, Miradore, NinjaOne, and Ivanti list mobile management. | Mobile cannot be permanently deferred if Guardix claims to be a UEM platform. Release 3 is a reasonable first mobile commitment. |
+| On-premises or flexible deployment | Endpoint Central, Fleet, and Ivanti offer on-premises or flexible deployment. | Self-hosting is already a market option. Guardix must be clear about what is available in each deployment mode and at which release. |
 
 ### 7.2 Possible differentiators (not validated)
 
-| Potential differentiator | Why competitors do not close it completely | Proof ClassGuard needs | Status |
+| Potential differentiator | Why competitors do not close it completely | Proof Guardix needs | Status |
 |---|---|---|---|
 | Deployment parity for the core product | Flexible competitors still show edition and feature differences across deployment modes. | A tested parity matrix per release, not a promise that every feature is identical. | `PROPOSED` |
 | Fixed privacy limits by ownership model (narrowed USP-02) | **Partly closed already.** Intune offers separate methods for personal and organization-owned devices, and app-only management with selective wipe for BYOD. `VERIFIED: S02, S03` NinjaOne states that wipe depends on the ownership model. `VERIFIED: S25` What was not found in the reviewed sources is a published list of actions that no administrator can enable. Absence is not proof. | Buyer interviews, a detailed comparison, a published model, and an independent privacy review. | `ASSUMPTION` |
@@ -201,7 +201,7 @@ These capabilities are widely available in the reviewed UEM market. ClassGuard m
 
 **Caution:** Each differentiator is a hypothesis until buyer research and product evidence confirm it. Competitors can copy features; execution, trust, and distribution are harder to copy. `ASSUMPTION`
 
-### 7.3 Price benchmarks (not ClassGuard pricing)
+### 7.3 Price benchmarks (not Guardix pricing)
 
 | Product | Public benchmark on 2026-12-24 | Billing unit | Notes |
 |---|---|---|---|
@@ -216,7 +216,7 @@ These capabilities are widely available in the reviewed UEM market. ClassGuard m
 | Iru (formerly Kandji) | Quote only | User/device-based quote | Annual contracts; 14-day trial. `VERIFIED: S27` |
 | Ivanti | Quote only | Not published on reviewed pages | Product-family and edition complexity. `VERIFIED: S30, S31, S33` |
 
-These numbers are external benchmarks, not approved ClassGuard prices. Do not convert Guardo's price into another currency for positioning without a defined exchange-rate date and local price research. `OPEN` (OQ-012)
+These numbers are external benchmarks, not approved Guardix prices. Do not convert Guardo's price into another currency for positioning without a defined exchange-rate date and local price research. `OPEN` (OQ-012)
 
 ### 7.4 Competitive watch list
 
@@ -235,8 +235,8 @@ These numbers are external benchmarks, not approved ClassGuard prices. Do not co
 | Question | Why it matters | Status |
 |---|---|---|
 | Is `guardo.uz` definitely the reference product, given its narrower public scope? | The positioning and differentiation sections depend on this answer. | `OPEN` (OQ-001) |
-| Is ClassGuard expected to replace existing endpoint tools, or coexist with them? | Coexistence changes integration and migration requirements; replacement sets a higher parity bar. | `OPEN` (OQ-021) |
-| Will ClassGuard integrate with Microsoft Intune, or compete with it directly? | This affects MVP integrations, migration tooling, and messaging. | `OPEN` (OQ-021) |
+| Is Guardix expected to replace existing endpoint tools, or coexist with them? | Coexistence changes integration and migration requirements; replacement sets a higher parity bar. | `OPEN` (OQ-021) |
+| Will Guardix integrate with Microsoft Intune, or compete with it directly? | This affects MVP integrations, migration tooling, and messaging. | `OPEN` (OQ-021) |
 | Which three competitors will appear in the most deals for the chosen beachhead? | Research cannot be prioritised without the beachhead segment. | `OPEN` (OQ-002) |
 | What is the minimum acceptable evidence for a competitive claim? | Prevents unverified public claims and legal risk. | `PROPOSED` rule in §1.2; approval needed. |
 
@@ -313,10 +313,10 @@ S48 is the official text, but it was read in Russian through a tool and has not 
 
 - **Vendor documentation** (S02, S03, S04, S07, S14, S17, S25, S28) is used for supported platforms, architecture, and feature limits where vendors describe their own products precisely. These are still vendor claims, not independent tests. `PROPOSED`
 - **Vendor pricing pages** are authoritative for list prices on the access date, but they are dynamic and may show regional or promotional amounts. `PROPOSED`
-- **Vendor product pages** are marketing material. Capability claims from these pages should be validated in a trial or proof of concept before they become ClassGuard requirements or public comparison claims. `PROPOSED`
+- **Vendor product pages** are marketing material. Capability claims from these pages should be validated in a trial or proof of concept before they become Guardix requirements or public comparison claims. `PROPOSED`
 - No third-party analyst reports or review-site ratings are used. Their omission is intentional: this baseline distinguishes official vendor claims from independent analysis, and no independent analysis has been commissioned yet. `PROPOSED`
 - Guardo PC's page is in Uzbek. The translations in §3 are working translations, not certified translations. Finding type: analysis.
 
 ## 10. Revision requirement
 
-This document must be revised when any of the following happens: the product owner resolves OQ-001 or OQ-002; a competitor changes pricing or packaging; a new competitor enters the chosen beachhead; or ClassGuard begins external comparison claims. `PROPOSED`
+This document must be revised when any of the following happens: the product owner resolves OQ-001 or OQ-002; a competitor changes pricing or packaging; a new competitor enters the chosen beachhead; or Guardix begins external comparison claims. `PROPOSED`

@@ -1,4 +1,4 @@
-# ClassGuard — Threat Model
+# Guardix — Threat Model
 
 | Field | Value |
 |---|---|

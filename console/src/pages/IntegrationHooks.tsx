@@ -94,7 +94,7 @@ export function WebhooksSection() {
     <section aria-labelledby="webhooks-title" className="mb-8">
       <h2 id="webhooks-title">{t('Webhooks')}</h2>
       <p className="text-muted-foreground mb-3 text-sm">
-        {t('ClassGuard sends the chosen events as JSON in a POST request to each address, signed with its secret in the X-ClassGuard-Signature header (t=time,v1=HMAC-SHA-256 of "time.body"). A failed delivery is tried six times within about nine hours.')}
+        {t('Guardix sends the chosen events as JSON in a POST request to each address, signed with its secret in the X-ClassGuard-Signature header (t=time,v1=HMAC-SHA-256 of "time.body"). A failed delivery is tried six times within about nine hours.')}
       </p>
       {secret ? (
         <SecretReveal hook={secret} onDone={() => setSecret(null)} />

@@ -250,8 +250,8 @@ function Reveal({ tokens, onDone }: { tokens: CreatedEnrollmentToken[]; onDone: 
       <h2 id="reveal-title">{tokens.length === 1 ? t('New enrollment token') : t('{count} new enrollment tokens', { count: tokens.length })}</h2>
       <Alert as="p" variant="warning" role="alert">
         {tokens.length === 1
-          ? t('Copy this token now. It is shown only this once and cannot be viewed again; ClassGuard stores only a fingerprint. Treat each token like a password: whoever has it can enroll one device into this organization until it ends or is cancelled.')
-          : t('Copy these tokens now. They are shown only this once and cannot be viewed again; ClassGuard stores only a fingerprint. Treat each token like a password: whoever has it can enroll one device into this organization until it ends or is cancelled.')}
+          ? t('Copy this token now. It is shown only this once and cannot be viewed again; Guardix stores only a fingerprint. Treat each token like a password: whoever has it can enroll one device into this organization until it ends or is cancelled.')
+          : t('Copy these tokens now. They are shown only this once and cannot be viewed again; Guardix stores only a fingerprint. Treat each token like a password: whoever has it can enroll one device into this organization until it ends or is cancelled.')}
       </Alert>
       <ul className="my-4 grid list-none gap-2 p-0">
         {tokens.map((tok, index) => (

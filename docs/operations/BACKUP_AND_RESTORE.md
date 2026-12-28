@@ -66,7 +66,7 @@ afterwards.
 
 Use this when the database is lost or damaged, or the server must be rebuilt.
 
-1. **Only one server.** Stop the ClassGuard server and keep the old database from being reached: stop its container,
+1. **Only one server.** Stop the Guardix server and keep the old database from being reached: stop its container,
    take away its address.
 2. On the new or repaired server: install PostgreSQL 18 programs and `classguard-backup`, and mount the backup folder.
    On a new server, restore the configuration first (step 7).
@@ -80,7 +80,7 @@ Use this when the database is lost or damaged, or the server must be rebuilt.
 5. As the administrator: `psql -v ON_ERROR_STOP=1 -1 -f database/backup/after-restore.sql`. This ends every
    session, open invitation, enrollment token, room enrollment code, password reset, setup link and known browser.
    Users sign in again; open codes are made again.
-6. Remove the `restore_command` lines from `postgresql.auto.conf`, take the key away, and start the ClassGuard server.
+6. Remove the `restore_command` lines from `postgresql.auto.conf`, take the key away, and start the Guardix server.
    It checks the structure version at start.
 7. Configuration: decrypt the newest configuration backup with the private key. Put back only what is needed, with
    the same owners and modes:
@@ -96,6 +96,6 @@ Use this when the database is lost or damaged, or the server must be rebuilt.
 - Data written after the last archived log is lost: under a minute normally, at most 5 minutes (D-22). Zero loss is
   not claimed.
 - Only one backup folder; S3-compatible storage is a later addition (D-213).
-- Extra tablespaces are not supported (ClassGuard uses none).
+- Extra tablespaces are not supported (Guardix uses none).
 - Not tested on a production server or a NAS yet. The full cycle was tested on PostgreSQL 18 on a developer computer
   (`backup/internal/ops/e2e_test.go`).

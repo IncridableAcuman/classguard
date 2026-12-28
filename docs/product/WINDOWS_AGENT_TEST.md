@@ -16,13 +16,13 @@ LAN address answers, and only agent routes; the console stays on `https://localh
 | Step | Who | Command |
 |---|---|---|
 | 1 | developer (done 2026-12-27) | `database/lan-test/prepare-certificates.sh agent.classguard.lan 10.100.14.37` — test authority, certificates for the database, the console and the agent name, the rules signing key (`rules.key`, its public half `rules-public.pem` goes into the MSI), secrets in `~/.config/classguard/lan-test`. After a change of network: move `agent.crt` and `agent.key` away and run it again with the new address |
-| 2 | **Product Owner, sudo** | `sudo database/lan-test/install.sh ~/.config/classguard/lan-test <Windows address>` — the address of the Windows computer (`ipconfig` there), for example `10.100.14.52`; the whole network `10.100.14.0/24` is also accepted but opens the agent port to every computer of it — user `classguard-server` (not in docker, sudo, adm), program in `/opt/classguard/server`, secrets in `/etc/classguard/server`, the cluster's TLS certificate (valid for 127.0.0.1 and localhost) and two `hostssl` lines for the ClassGuard accounts only (a copy `pg_hba.conf.before-classguard` is kept), ufw rule for that network if ufw is active, the systemd unit enabled but not started |
+| 2 | **Product Owner, sudo** | `sudo database/lan-test/install.sh ~/.config/classguard/lan-test <Windows address>` — the address of the Windows computer (`ipconfig` there), for example `10.100.14.52`; the whole network `10.100.14.0/24` is also accepted but opens the agent port to every computer of it — user `classguard-server` (not in docker, sudo, adm), program in `/opt/classguard/server`, secrets in `/etc/classguard/server`, the cluster's TLS certificate (valid for 127.0.0.1 and localhost) and two `hostssl` lines for the Guardix accounts only (a copy `pg_hba.conf.before-classguard` is kept), ufw rule for that network if ufw is active, the systemd unit enabled but not started |
 | 3 | developer | `database/lan-test/prepare-database.sh` — database, roles, test mark, migration, the test school `sinov` with `owner@sinov.test` (password in `~/.config/classguard/lan-test/owner-password`) |
 | 4 | **Product Owner, sudo** | `sudo systemctl start classguard-server`; check with `systemctl status classguard-server` |
 | 5 | Product Owner | Console `https://localhost:8443` (trust `ca.crt` in the browser or accept the warning): organization `sinov`, then Devices → Enrollment tokens → one token, saved as `token.txt`; copy `ca.crt` and `classguard-agent.exe` (built with `GOOS=windows go build ./cmd/classguard-agent` in `agent/`) to the Windows computer |
 
 Note for step 2: a client of another database in that cluster that checks the server certificate by the computer's
-name (`sslmode=verify-full`) would now see the ClassGuard test certificate; clients with the default `prefer` or
+name (`sslmode=verify-full`) would now see the Guardix test certificate; clients with the default `prefer` or
 `require` are not affected.
 
 ## 2. On the Windows computer (PowerShell as administrator)
@@ -30,9 +30,9 @@ name (`sslmode=verify-full`) would now see the ClassGuard test certificate; clie
 Windows 10 22H2 or Windows 11, 64-bit (D-28). The program is not signed yet (D-177): Windows may warn once.
 
 ```powershell
-New-Item -ItemType Directory "C:\Program Files\ClassGuard" | Out-Null
+New-Item -ItemType Directory "C:\Program Files\Guardix" | Out-Null
 # copy classguard-agent.exe, ca.crt and token.txt into that folder, then:
-cd "C:\Program Files\ClassGuard"
+cd "C:\Program Files\Guardix"
 .\classguard-agent.exe enroll -server agent.classguard.lan:8444 -address 10.100.14.37:8444 -ca ca.crt -token-file token.txt
 Remove-Item token.txt
 .\classguard-agent.exe install
@@ -40,7 +40,7 @@ Start-Service ClassGuardAgent
 ```
 
 `-address` is needed only while the name is not in the network's DNS; the certificate is still checked against the
-name. The key and state are in `C:\ProgramData\ClassGuard`, readable only by SYSTEM. `enroll` and `install` open the
+name. The key and state are in `C:\ProgramData\Guardix`, readable only by SYSTEM. `enroll` and `install` open the
 folder to the administrators while they run and close it to SYSTEM again at the end; the service closes it again at
 every start. A folder that someone else made in advance (every user may make folders in `C:\ProgramData`), a link or
 junction in its place, or a folder whose access list lets anyone other than SYSTEM or Administrators in is refused
@@ -76,12 +76,12 @@ Expected: the computer appears in that room as `pending`, then `active`; the cod
 finds nothing. Installing the same version again (`/fa`) or a newer one keeps the device (no new device in the
 console). A wrong or used-up code: the installation is rolled back (exit code 1603).
 
-Removal needs the one-time removal code (map 6.15, D-267). Windows settings show no Uninstall button for ClassGuard.
+Removal needs the one-time removal code (map 6.15, D-267). Windows settings show no Uninstall button for Guardix.
 
 | Step | Expected |
 |---|---|
-| `msiexec /x ClassGuardAgent-0.2.0.msi /qn /l*v x.log` without a code | Refused, exit code 1603 (`x.log`: RemoveAgent failed, then the rollback; Windows Installer does not log what the program printed); the service keeps running. The message itself: `& "C:\Program Files\ClassGuard\classguard-agent.exe" uninstall` prints "removal needs the removal code" |
-| Device page → Agent removal → Create removal code (asks for the authenticator code), wait 30 s | The code `XXXX-XXXX-XXXX` and both commands are shown once; `C:\ProgramData\ClassGuard\removal.json` appears |
+| `msiexec /x ClassGuardAgent-0.2.0.msi /qn /l*v x.log` without a code | Refused, exit code 1603 (`x.log`: RemoveAgent failed, then the rollback; Windows Installer does not log what the program printed); the service keeps running. The message itself: `& "C:\Program Files\Guardix\classguard-agent.exe" uninstall` prints "removal needs the removal code" |
+| Device page → Agent removal → Create removal code (asks for the authenticator code), wait 30 s | The code `XXXX-XXXX-XXXX` and both commands are shown once; `C:\ProgramData\Guardix\removal.json` appears |
 | The same with a wrong code `REMOVALCODE=AAAA-AAAA-AAAA` | Refused (1603); nothing removed; `classguard-agent.exe uninstall -code AAAA-AAAA-AAAA` prints "removal refused: the removal code is wrong" |
 | Network cable or Wi-Fi off, then `msiexec /x ClassGuardAgent-0.2.0.msi /qn REMOVALCODE=<code> /l*v x.log` | Removed offline too: the service and the browser policies are gone; the data folder with the device key stays; `Select-String x.log -Pattern <code>` finds nothing |
 | Cancel code in the console before removing (other computer) | After the next heartbeat `removal.json` is gone and the code is refused (1603) | The package is
@@ -96,17 +96,17 @@ not signed yet (D-177): use a test signature and test computers only.
 | Sign out (sign-in screen) | After the next heartbeat: "Nobody reported" |
 | `Stop-Service ClassGuardAgent` | The device is offline after 90 s |
 | Revoke the device in the console | The agent is refused (401); nothing else changes on the computer |
-| Before enrolling, as an ordinary (student) account: `New-Item -ItemType Directory C:\ProgramData\ClassGuard`; then `enroll` as administrator | Refused with "data directory is not private"; no `device.key` written; works after the folder is removed |
-| `Get-Acl C:\ProgramData\ClassGuard \| Format-List` after `install` and after the service started | Only `NT AUTHORITY\SYSTEM` with full control, inheritance off |
+| Before enrolling, as an ordinary (student) account: `New-Item -ItemType Directory C:\ProgramData\Guardix`; then `enroll` as administrator | Refused with "data directory is not private"; no `device.key` written; works after the folder is removed |
+| `Get-Acl C:\ProgramData\Guardix \| Format-List` after `install` and after the service started | Only `NT AUTHORITY\SYSTEM` with full control, inheritance off |
 
 ## 4. Remove after the test
 
 ```powershell
 Stop-Service ClassGuardAgent
 # an enrolled computer needs the removal code from the device page (map 6.15, D-267)
-& "C:\Program Files\ClassGuard\classguard-agent.exe" uninstall -code XXXX-XXXX-XXXX
-takeown /f C:\ProgramData\ClassGuard /r /d y; icacls C:\ProgramData\ClassGuard /grant Administrators:F /t
-Remove-Item -Recurse C:\ProgramData\ClassGuard, "C:\Program Files\ClassGuard"
+& "C:\Program Files\Guardix\classguard-agent.exe" uninstall -code XXXX-XXXX-XXXX
+takeown /f C:\ProgramData\Guardix /r /d y; icacls C:\ProgramData\Guardix /grant Administrators:F /t
+Remove-Item -Recurse C:\ProgramData\Guardix, "C:\Program Files\Guardix"
 ```
 
 On Linux (sudo): stop the test server and give the cluster its earlier settings back.

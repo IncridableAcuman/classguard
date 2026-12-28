@@ -1,4 +1,4 @@
-# ClassGuard — Open Questions
+# Guardix — Open Questions
 
 | Field | Value |
 |---|---|
@@ -38,7 +38,7 @@ Every question has the status `OPEN`. "Urgency" uses the levels in §1. "Recomme
 | ID | Question | Status | Urgency | Why it matters | If the decision is delayed | Recommendation | Recommended owner |
 |---|---|---|---|---|---|---|---|
 | OQ-012 | What are the license metric, editions, and price? | `OPEN` | 2 | Affects shared and BYOD economics. | No price test; metering rules may change late. | Per managed device; one license per shared device. Test before publishing. | Product Owner, Commercial |
-| OQ-017 | Is the name "ClassGuard" available and suitable beyond education? | `OPEN` | 3 | A conflict would force a rename. The current name is temporary. | Rebranding becomes more expensive with each public use. | Start the search now because it is inexpensive; decide before branding. Needed: before public launch. | Product Owner, Legal |
+| OQ-017 | Is the name "Guardix" available and suitable beyond education? | `OPEN` | 3 | A conflict would force a rename. The current name is temporary. | Rebranding becomes more expensive with each public use. | Start the search now because it is inexpensive; decide before branding. Needed: before public launch. | Product Owner, Legal |
 | OQ-019 | What are the support hours, languages, and channels, and who supports self-hosted customers? | `OPEN` | 2 | Cost and promise. | Pilot customers get unclear promises. | Start with launch-market languages and business hours. | Commercial, Support |
 | OQ-020 | Which certifications are pursued, and when? | `OPEN` | 3 | Enterprise and public buyers often ask for certificates. | Enterprise and public sales start later. | Security test before launch; certification according to buyer demand. Needed: before enterprise sales. | Product Owner, Commercial |
 | OQ-025 | Is an MSP or partner role needed? | `OPEN` | 3 | Affects tenant design and sales channels. | Tenant design may need later changes. | Defer, but keep tenant design open to it. Needed: R2 planning. | Product Owner, Commercial |
@@ -89,7 +89,7 @@ Every question has the status `OPEN`. "Urgency" uses the levels in §1. "Recomme
 
 | ID | Question | Status | Urgency | Why it matters | If the decision is delayed | Recommendation | Recommended owner |
 |---|---|---|---|---|---|---|---|
-| OQ-021 | Must ClassGuard replace existing tools or coexist with them? | `OPEN` | 2 | Windows permits one management server through its built-in client. `VERIFIED: S42` | Pilot planning may fail on devices that are already managed. | Coexist at MVP; offer replacement from R2.1. | Product Owner |
+| OQ-021 | Must Guardix replace existing tools or coexist with them? | `OPEN` | 2 | Windows permits one management server through its built-in client. `VERIFIED: S42` | Pilot planning may fail on devices that are already managed. | Coexist at MVP; offer replacement from R2.1. | Product Owner |
 | OQ-029 | Which IoT use case justifies Release 4? | `OPEN` | 3 | Release 4 has no confirmed customer need. | None before the Release 4 gate. | None documented yet; require three committed customers. Needed: R4 gate. | Product Owner |
 | OQ-035 | Are external testers and pilot customers available? | `OPEN` | 2 | One developer cannot test every device type, and cannot confirm demand alone. | The product may be built without evidence of demand. | List possible contacts for each segment before choosing the beachhead. | Product Owner |
 

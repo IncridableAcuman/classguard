@@ -263,7 +263,7 @@ class DeviceTasksDatabaseTest {
         return ((SoftwarePackages.Change.Done) packages.complete(school.admin(), started.id(), "r", "192.0.2.1")).pkg();
     }
 
-    /** Map 9.8, D-286: a newer version goes to the computers whose last ClassGuard install was an earlier one. */
+    /** Map 9.8, D-286: a newer version goes to the computers whose last Guardix install was an earlier one. */
     @Test
     void aNewerVersionUpdatesOnlyComputersWithAnEarlierVersionStillInstalled() {
         SoftwarePackages packages = new SoftwarePackages(storage, audit, () -> false, new DeviceAgentIdentity(storage),

@@ -1,5 +1,5 @@
 [Unit]
-Description=ClassGuard Agent
+Description=Guardix Agent
 Wants=network-online.target
 After=network-online.target
 

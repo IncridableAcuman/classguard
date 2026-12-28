@@ -34,7 +34,7 @@ const ERRORS: { status: number; code: string; meaning: string }[] = [
   { status: 429, code: 'limit_reached', meaning: L('More than 300 requests in a minute; wait the seconds in Retry-After.') },
 ];
 
-/** How another program reads ClassGuard: token, header, pages, limits and errors. */
+/** How another program reads Guardix: token, header, pages, limits and errors. */
 export function ApiGuideSection() {
   const origin = typeof window === 'undefined' ? 'https://classguard.example' : window.location.origin;
   return (

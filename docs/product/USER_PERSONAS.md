@@ -1,4 +1,4 @@
-# ClassGuard — User Personas
+# Guardix — User Personas
 
 | Field | Value |
 |---|---|
@@ -12,7 +12,7 @@
 
 ## 1. Why these personas
 
-The six personas cover the main buyer, operator, and user viewpoints required by the brief: a small-business IT administrator, an enterprise IT administrator, a security administrator, a school IT administrator, an employee using a BYOD device, and an organization owner. Together they test whether ClassGuard can be simple enough for a small team, controlled enough for an enterprise, safe enough for a security team, practical enough for a school, respectful enough for a BYOD user, and accountable enough for an owner who signs the contract. `PROPOSED`
+The six personas cover the main buyer, operator, and user viewpoints required by the brief: a small-business IT administrator, an enterprise IT administrator, a security administrator, a school IT administrator, an employee using a BYOD device, and an organization owner. Together they test whether Guardix can be simple enough for a small team, controlled enough for an enterprise, safe enough for a security team, practical enough for a school, respectful enough for a BYOD user, and accountable enough for an owner who signs the contract. `PROPOSED`
 
 Each persona includes goals, frustrations, responsibilities, expected workflows, product implications, and a definition of success. They are intended to drive user stories and acceptance criteria in Phase 02.
 

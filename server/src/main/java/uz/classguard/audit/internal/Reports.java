@@ -48,7 +48,7 @@ import uz.classguard.platform.api.StorageSession;
  * are kept {@link #KEEP_RUNS}. Creating, changing and removing a schedule are audited.</li>
  * <li>D-237: a schedule may name up to {@link #MAX_RECIPIENTS} users who get each run's CSV by the organization's own
  * e-mail (D-225). A recipient is an active user of the whole organization with the report's permission and
- * {@code data.export} (e-mailing a CSV takes it out of ClassGuard like a download); this is checked when the
+ * {@code data.export} (e-mailing a CSV takes it out of Guardix like a download); this is checked when the
  * recipients are chosen and again at every run. Only a user with {@code data.export} chooses recipients. Each run
  * e-mailed is audited as {@code report.emailed}.</li>
  * </ul>
@@ -663,7 +663,7 @@ public class Reports implements AutoCloseable {
         String language = ServerText.language(s, organization);
         String day = b.generatedAt().toString().substring(0, 10);
         String title = ServerText.of(language, b.source().title());
-        String subject = ServerText.of(language, "ClassGuard report: {title} ({day})",
+        String subject = ServerText.of(language, "Guardix report: {title} ({day})",
                 Map.of("title", title, "day", day));
         StringBuilder body = new StringBuilder();
         body.append(title).append("\n\n");
@@ -674,7 +674,7 @@ public class Reports implements AutoCloseable {
         body.append(ServerText.of(language, "Built: {time}", Map.of("time", b.generatedAt()))).append('\n');
         body.append(ServerText.of(language, "Rows: {count}", Map.of("count", b.rows()))).append("\n\n");
         body.append(ServerText.of(language, "The report is attached as a CSV file. You receive it because {name}"
-                + " scheduled it in ClassGuard; a user with the export permission can change the recipients on the"
+                + " scheduled it in Guardix; a user with the export permission can change the recipients on the"
                 + " Reports page.", Map.of("name", createdBy))).append('\n');
         Instant now = clock.instant().truncatedTo(ChronoUnit.MICROS);
         for (Row u : receiving) {

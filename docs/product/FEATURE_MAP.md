@@ -1,4 +1,4 @@
-# ClassGuard feature map
+# Guardix feature map
 
 The Product Owner's feature map: each section lists functions with their state. A change that builds or completes a
 function updates its line here in the same commit. Decisions are in
@@ -105,7 +105,7 @@ Tashkilot ichidagi xodimlar, o‘qituvchilar va operatorlarni boshqarish.
 
 ## 5. Device Management
 
-ClassGuard'ning asosiy modullaridan biri.
+Guardix'ning asosiy modullaridan biri.
 
 | № | Funksiya | Holati | Izoh |
 |---|---|---|---|
@@ -226,7 +226,7 @@ run on a real Windows computer. Software deployment was chosen by the PO on 2026
 | 9.5 | Application version tracking | 🟢 | Each program's version; the device history names version changes |
 | 9.6 | Unauthorized software detection | 🟢 | Computers with unwanted software listed on the Unwanted software page (APP-01). Detection only |
 | 9.7 | Software installation | 🟢 | Software page: an admin uploads an .msi or .exe installer (at most 128 MiB, in parts; the server checks the file type and records its SHA-256) and installs it silently on a computer, room, branch or the whole organization (D-258). Each computer gets a signed install task naming the package and its SHA-256; the agent downloads it, refuses another file, and runs msiexec /qn or the fixed switches of the installer kind (NSIS, Inno Setup, /quiet). No free arguments. Computers that are off get it within 7 days. Not run on a real Windows computer yet |
-| 9.8 | Software update | 🟢 | A newer version is uploaded as another package and installed over the old one (9.7). Automatic update (D-286, not accepted): "Update the computers that have an earlier version" at upload, or "Where: computers with an earlier version", sends the new version to every computer whose last ClassGuard install of that program was older and still there; never a downgrade. Only programs installed through ClassGuard are known; not run on a real Windows computer yet |
+| 9.8 | Software update | 🟢 | A newer version is uploaded as another package and installed over the old one (9.7). Automatic update (D-286, not accepted): "Update the computers that have an earlier version" at upload, or "Where: computers with an earlier version", sends the new version to every computer whose last Guardix install of that program was older and still there; never a downgrade. Only programs installed through Guardix are known; not run on a real Windows computer yet |
 | 9.9 | Software removal | 🟢 | "Remove a program" or "Remove" of a package: a signed uninstall task names the program as Windows lists it; the agent uses msiexec /x for Windows Installer programs or the program's own silent removal command, and refuses programs without one (D-258). Windows only |
 | 9.10 | Package repository management | 🟢 | Packages of the organization with name, version, file, silent switches, SHA-256 and uploader; archive keeps history and stops new deployments; a name and version are unique (D-258) |
 | 9.11 | Deployment status | 🟢 | Deployments list the computers per state (waiting, running, done, failed, expired) and, per computer, the agent's result such as the installer's exit code (D-258) |
@@ -282,7 +282,7 @@ whether tasks are signed.
 | 11.7 | Remote screen viewing | 🟢 | "Ask to see the screen" on the device page (device.manage, fresh verification): the person at the computer gets a question with the viewer's name and must accept; while it runs a banner with a stop button stays on top (D-270). About one picture a second; the server keeps only the latest picture in memory, nothing is recorded; only the viewer who asked sees it. Ends after 60 minutes, when the viewer leaves, or when the person stops it; every request, answer and end is audited. Windows only; not run on a real Windows computer yet |
 | 11.8 | Remote assistance | 🟢 | Screen viewing (11.7) or control (11.9) with consent while the IT person guides the person at the computer (D-270, D-272) |
 | 11.9 | Remote desktop | 🟢 | "Also control the mouse and keyboard" in the screen request (D-272): the question and the banner on the computer name the control. Clicks, double clicks, right clicks, scrolling, typed text and a fixed list of keys (Enter, Tab, arrows, Ctrl+C/V/X/Z/Y/A/S/F, Alt+Tab, Alt+F4 and a few more); no Windows key, no Ctrl+Alt+Del, and Windows keeps the inputs away from administrator windows. Typed text is never stored; the session records only how many inputs were sent. Windows only; not run on a real Windows computer yet |
-| 11.10 | Remote file transfer | 🟢 | Files page: an admin uploads a file (at most 128 MiB) and sends it to a computer, room, branch or the whole organization (D-269). Only server → computer. Each computer gets a signed task with the file's name, size and SHA-256; the agent refuses another file and saves it in the fixed ClassGuard folder (Public Documents\ClassGuard on Windows, /srv/classguard/files on Linux), replacing a file of the same name, and never runs it. Per computer status and audit as for software deployment. Not run on a real Windows computer yet |
+| 11.10 | Remote file transfer | 🟢 | Files page: an admin uploads a file (at most 128 MiB) and sends it to a computer, room, branch or the whole organization (D-269). Only server → computer. Each computer gets a signed task with the file's name, size and SHA-256; the agent refuses another file and saves it in the fixed Guardix folder (Public Documents\Guardix on Windows, /srv/classguard/files on Linux), replacing a file of the same name, and never runs it. Per computer status and audit as for software deployment. Not run on a real Windows computer yet |
 | 11.11 | Remote troubleshooting | 🟢 | Read-only checks: network interfaces, DNS and connection to the server, disks; output shown on the device page (D-200) |
 | 11.12 | Wake-on-LAN | 🟢 | "Turn on" for a computer that is off, on the device page, for the room or for several computers of the Devices page (D-280, not accepted). The packet cannot cross the internet, so the server gives the task to another computer that is online on the same network (same /24 in its last inventory), else in the same room; that computer sends the magic packet for the hardware addresses the agent reported (5.17) as broadcasts. Needs Wake-on-LAN switched on in the computer's BIOS and network card; not run on real computers yet |
 | 11.13 | Screen lock for attention | 🟢 | "Lock the screen" with a time (1 to 240 minutes, 45 by default) and an optional notice, and "Unlock", for a computer, the room or several selected computers (D-280, not accepted). A full-screen notice covers every screen and the keyboard is taken (Ctrl+Alt+Del stays with Windows); it is not the Windows lock, no password opens it, and it ends by itself when the time is over. Kept across restarts and a new sign-in. Windows only; not run on a real Windows computer yet |
@@ -382,7 +382,7 @@ not run.
 
 ## 17. Subscription & Licensing
 
-Kelajakda ClassGuard tijoriy mahsulot sifatida sotilishi uchun.
+Kelajakda Guardix tijoriy mahsulot sifatida sotilishi uchun.
 
 | № | Funksiya | Holati | Izoh |
 |---|---|---|---|
@@ -494,7 +494,7 @@ emotion detection is not built (D-276). Cameras and sensors connect through the 
 
 ## 23. AI-powered IT Operations
 
-Our own engine on the ClassGuard server: statistics and rules on the computers' own measurements, nothing sent to an
+Our own engine on the Guardix server: statistics and rules on the computers' own measurements, nothing sent to an
 outside service; every finding names its numbers; a fix runs only after an administrator confirms it (D-278). An
 outside LLM for free-form questions may be switched on later by the Platform Operator.
 

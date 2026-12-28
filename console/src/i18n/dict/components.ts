@@ -37,8 +37,8 @@ const part: Part = {
     Actor: 'Bajaruvchi',
     'Audit chain value': 'Audit zanjiri qiymati',
     'Loading the audit chain value': 'Audit zanjiri qiymati yuklanmoqda',
-    'Every record is linked to the one before. Copy this value now and then and keep it outside ClassGuard: if an older record is ever changed or removed, the value will no longer match.':
-      "Har bir yozuv oldingisiga bog'langan. Bu qiymatni vaqti-vaqti bilan nusxalab, ClassGuard'dan tashqarida saqlang: agar eski yozuv o'zgartirilsa yoki o'chirilsa, qiymat endi mos kelmaydi.",
+    'Every record is linked to the one before. Copy this value now and then and keep it outside Guardix: if an older record is ever changed or removed, the value will no longer match.':
+      "Har bir yozuv oldingisiga bog'langan. Bu qiymatni vaqti-vaqti bilan nusxalab, Guardix'dan tashqarida saqlang: agar eski yozuv o'zgartirilsa yoki o'chirilsa, qiymat endi mos kelmaydi.",
     Position: 'Pozitsiya',
     'newest record {time}': 'eng yangi yozuv: {time}',
     'Copy value': 'Qiymatni nusxalash',
@@ -192,8 +192,8 @@ const part: Part = {
     Actor: 'Исполнитель',
     'Audit chain value': 'Значение цепочки аудита',
     'Loading the audit chain value': 'Загрузка значения цепочки аудита',
-    'Every record is linked to the one before. Copy this value now and then and keep it outside ClassGuard: if an older record is ever changed or removed, the value will no longer match.':
-      'Каждая запись связана с предыдущей. Время от времени копируйте это значение и храните его вне ClassGuard: если старую запись изменят или удалят, значение перестанет совпадать.',
+    'Every record is linked to the one before. Copy this value now and then and keep it outside Guardix: if an older record is ever changed or removed, the value will no longer match.':
+      'Каждая запись связана с предыдущей. Время от времени копируйте это значение и храните его вне Guardix: если старую запись изменят или удалят, значение перестанет совпадать.',
     Position: 'Позиция',
     'newest record {time}': 'последняя запись {time}',
     'Copy value': 'Скопировать значение',

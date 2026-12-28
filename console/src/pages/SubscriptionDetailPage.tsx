@@ -140,7 +140,7 @@ function ActionsCard({ organizationId, plans, onChanged, onCode }: {
         ))}
       </div>
       <p className="text-muted-foreground text-sm">
-        {action === 'apply' ? t('The plan applies at once, for example after a payment outside ClassGuard. Before the end of the same plan it extends from the end, otherwise from now.')
+        {action === 'apply' ? t('The plan applies at once, for example after a payment outside Guardix. Before the end of the same plan it extends from the end, otherwise from now.')
           : action === 'code' ? t('The owner enters the code on the Subscription page; then the plan applies. Valid 30 days, shown once.')
             : t('The invoice waits for payment. When you record the payment, its plan applies.')}
       </p>

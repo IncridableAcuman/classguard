@@ -149,7 +149,7 @@ public class SiemExport {
             return new Result.NotConfigured();
         }
         IntegrationEvents.Event event = new IntegrationEvents.Event("test:" + UUID.randomUUID(), "test", now(),
-                "info", Map.of("message", "A test from ClassGuard"));
+                "info", Map.of("message", "A test from Guardix"));
         try {
             write(settings, organization, List.of(event));
             return new Result.Tested(true, null);

@@ -1,4 +1,4 @@
-# ClassGuard — Product Risks
+# Guardix — Product Risks
 
 | Field | Value |
 |---|---|
@@ -77,11 +77,11 @@
 
 | ID | Risk | L | I | Priority | Mitigation | Early sign | Owner |
 |---|---|---|---|---|---|---|---|
-| RSK-20 | **Unlawful or excessive monitoring** by a customer using ClassGuard. | M | H | High | "Never" boundaries (`DEVICE_LIFECYCLE.md` §4.3); transparency view; safe defaults | Requests for hidden monitoring | Legal / Privacy |
+| RSK-20 | **Unlawful or excessive monitoring** by a customer using Guardix. | M | H | High | "Never" boundaries (`DEVICE_LIFECYCLE.md` §4.3); transparency view; safe defaults | Requests for hidden monitoring | Legal / Privacy |
 | RSK-21 | **Children's data** is handled without the required basis. | M | H | High | Counsel review before school pilots; device-level instead of student-level events | School cannot name its legal basis | Legal / Privacy |
 | RSK-22 | **Wrong reading of data-location law.** Uzbek rules changed in 2026. The official text was read through a tool (S48), but no lawyer has interpreted it. The registration duty for locally stored databases could be overlooked. | M | M | Medium | Obtain a legal interpretation of S48, including registration and public-sector rules; keep hosting regions flexible (OQ-013) | Regulator guidance differs | Legal / Privacy |
 | RSK-23 | **Personal data lost by a wipe** on a personal device. | L | H | Medium | Full wipe is not available for BYOD; ownership change requires re-enrollment | Ownership errors found in audits | Product Architect |
-| RSK-24 | **Name or design conflict.** "ClassGuard" is unchecked and shares the "guard" element with the reference product. | M | M | Medium | Trademark search before branding (OQ-017); independent design (AD-06) | Conflict found in search | Legal |
+| RSK-24 | **Name or design conflict.** "Guardix" is unchecked and shares the "guard" element with the reference product. | M | M | Medium | Trademark search before branding (OQ-017); independent design (AD-06) | Conflict found in search | Legal |
 
 ### 3.6 Operational risks
 
@@ -91,7 +91,7 @@
 | RSK-26 | **One person holds all knowledge.** One developer covers three operating systems, security, operations, and support (AD-10). Illness or absence stops everything. | H | H | Critical | One operating system in depth first; written recovery instructions; external specialist review for security; no service promise that needs a second person | Fixes wait for one person | Product Owner |
 | RSK-27 | **SaaS outage or data loss** removes control over customer fleets. | M | H | High | Offline policy, tested restore, status page, realistic service commitments | Restore drill fails | Operations Lead |
 | RSK-28 | **Procurement barriers.** Public buyers and enterprises ask for certifications and references that a new vendor lacks. | H | M | High | Certification plan (OQ-020); start with smaller buyers; prepare security documentation | Rejected at pre-qualification | Commercial Lead |
-| RSK-31 | **Vendor continuity.** If ClassGuard stops operating, customers could lose control of managed devices. | M | H | High | Data export from the MVP; documented agent removal; published end-of-service terms | Funding or team gaps | Product Owner |
+| RSK-31 | **Vendor continuity.** If Guardix stops operating, customers could lose control of managed devices. | M | H | High | Data export from the MVP; documented agent removal; published end-of-service terms | Funding or team gaps | Product Owner |
 | RSK-32 | **Loss or expiry of a customer's Apple push certificate.** It must be renewed every year with the same account. `VERIFIED: S34` Enrollment may have to be repeated. | M | M | Medium | Expiry warnings; recorded account owner; CORE-10 | Certificate close to expiry | Support Lead |
 | RSK-33 | **Delay in signing identities or platform accounts** for the company's legal form or country. | M | H | High | Confirm requirements now; start applications early; keep an agent-only fallback | Application needs unexpected documents | Product Owner |
 | RSK-34 | **Too much trust in AI-generated work.** Claude Ultra can speed up work, but errors in security-sensitive parts may stay unnoticed when one person requests and accepts them. | M | H | High | Human review of every change; tests written from requirements; independent review of agent, identity, and isolation; no customer data or secrets in prompts | Changes accepted without understanding | Product Owner |

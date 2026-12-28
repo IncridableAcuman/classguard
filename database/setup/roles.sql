@@ -1,4 +1,4 @@
--- One-time setup of the ClassGuard database, M1 parts 3, 4, 7 and 8 (DATABASE_ARCHITECTURE.md §3.3; part 3 package
+-- One-time setup of the Guardix database, M1 parts 3, 4, 7 and 8 (DATABASE_ARCHITECTURE.md §3.3; part 3 package
 -- §B4.3, §C4). Runs as the administrator inside the container, in the database classguard:
 --   database/scripts/setup.sh
 -- It can run again: every statement leaves the same state.

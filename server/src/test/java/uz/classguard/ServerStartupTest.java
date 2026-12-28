@@ -121,7 +121,7 @@ class ServerStartupTest {
         arguments.removeIf(argument -> argument.startsWith("--classguard.database.application.password-file="));
         assertThatThrownBy(() -> start(arguments).close())
                 .satisfies(e -> assertThat(rootOf(e)).isInstanceOf(ConfigurationException.class)
-                        .hasMessage("ClassGuard configuration refused: "
+                        .hasMessage("Guardix configuration refused: "
                                 + "classguard.database.application.password-file: missing"));
         assertNoSecret(output);
     }

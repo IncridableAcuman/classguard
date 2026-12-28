@@ -14,7 +14,7 @@ trap 'rm -rf "$WORK"' EXIT
 cd "$WORK"
 printf 'basicConstraints=CA:FALSE\nkeyUsage=critical,digitalSignature\nextendedKeyUsage=serverAuth\nsubjectAltName=IP:127.0.0.1,DNS:localhost\n' > server.ext
 openssl req -x509 -newkey ec -pkeyopt ec_paramgen_curve:P-256 -nodes -keyout ca.key -out ca.crt -days 30 \
-    -subj "/CN=ClassGuard local database CA" -addext basicConstraints=critical,CA:TRUE \
+    -subj "/CN=Guardix local database CA" -addext basicConstraints=critical,CA:TRUE \
     -addext keyUsage=critical,keyCertSign 2>/dev/null
 openssl req -newkey ec -pkeyopt ec_paramgen_curve:P-256 -nodes -keyout server.key -out server.csr \
     -subj "/CN=localhost" 2>/dev/null

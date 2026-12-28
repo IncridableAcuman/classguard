@@ -3,7 +3,7 @@
 //
 //   - block: a program whose file name or folder is listed is stopped;
 //   - allow_only: in the signed-in user's session only listed programs run; programs of the operating system (the
-//     Windows folder and a few fixed system folders) and ClassGuard itself are never stopped. Linux supports block
+//     Windows folder and a few fixed system folders) and Guardix itself are never stopped. Linux supports block
 //     only and reports allow_only as not supported.
 //
 // Programs outside a user's session (services, the system) are never touched. The rules come from the signed rules
@@ -37,7 +37,7 @@ type System interface {
 	Stop(pid int) error
 	// AllowOnly tells whether allow_only can be enforced here.
 	AllowOnly() bool
-	// Protected tells whether a path belongs to the operating system or ClassGuard and is never stopped in
+	// Protected tells whether a path belongs to the operating system or Guardix and is never stopped in
 	// allow_only.
 	Protected(path string) bool
 }

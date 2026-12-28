@@ -50,7 +50,7 @@ export function UnwantedSoftwarePage() {
         <div>
           <h1 id="unwanted-title">{t('Unwanted software')}</h1>
           <p className="text-muted-foreground">
-            {t('Find games and other programs that should not be on school computers. ClassGuard only shows where they are installed; it does not block or remove them.')}
+            {t('Find games and other programs that should not be on school computers. Guardix only shows where they are installed; it does not block or remove them.')}
           </p>
         </div>
       </PageHeader>

@@ -74,7 +74,7 @@ export function IntegrationsPage() {
         <div>
           <h1 id="integrations-title">{t('Integrations')}</h1>
           <p className="text-muted-foreground">
-            {t('Connect other programs to ClassGuard: read data through the REST API with a token.')}
+            {t('Connect other programs to Guardix: read data through the REST API with a token.')}
           </p>
         </div>
       </PageHeader>
@@ -255,7 +255,7 @@ function Reveal({ token, onDone }: { token: CreatedApiToken; onDone: () => void 
     <Card as="section" className="mb-5 border-warning/40 ring-4 ring-warning/10" aria-labelledby="token-reveal-title">
       <h3 id="token-reveal-title">{t('New API token “{name}”', { name: token.name })}</h3>
       <Alert as="p" variant="warning" role="alert">
-        {t("Copy this token now. It is shown only this once; ClassGuard stores only a fingerprint. Whoever has it can read this organization's data with its permissions until {time} or until it is revoked.", { time: dateTime(token.expiresAt) })}
+        {t("Copy this token now. It is shown only this once; Guardix stores only a fingerprint. Whoever has it can read this organization's data with its permissions until {time} or until it is revoked.", { time: dateTime(token.expiresAt) })}
       </Alert>
       <div className="my-4 flex flex-wrap items-center gap-2.5 rounded-lg border bg-muted/40 p-2">
         <code className="rounded-md border bg-card px-3 py-1.5 font-mono text-sm break-all select-all" aria-label={t('Token value')}>{token.value}</code>

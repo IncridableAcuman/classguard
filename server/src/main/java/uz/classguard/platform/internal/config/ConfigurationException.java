@@ -13,7 +13,7 @@ public final class ConfigurationException extends RuntimeException {
     private final transient List<String> problems;
 
     public ConfigurationException(List<String> problems) {
-        super("ClassGuard configuration refused: " + String.join("; ", problems), null, false, false);
+        super("Guardix configuration refused: " + String.join("; ", problems), null, false, false);
         this.problems = List.copyOf(problems);
     }
 

@@ -37,7 +37,7 @@ class AuditController {
 
     /**
      * FR-AUD-002 main flow 5: the owner sees the present value of the own chain to copy it and keep it outside
-     * ClassGuard; a later check against that copy is independent of the operator.
+     * Guardix; a later check against that copy is independent of the operator.
      */
     @GetMapping(path = "/api/v1/audit-chain", produces = MediaType.APPLICATION_JSON_VALUE)
     ResponseEntity<?> chain(@AuthenticationPrincipal ConsolePrincipal principal) {

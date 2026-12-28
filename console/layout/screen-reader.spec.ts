@@ -114,7 +114,7 @@ for (const language of LANGUAGES) {
         }
         const name = (await heading.innerText()).replace(/\s+/g, ' ').trim();
         // WCAG 2.4.2: the title names the page, in the chosen language.
-        await expect(page, path).toHaveTitle(`${name} · ClassGuard`);
+        await expect(page, path).toHaveTitle(`${name} · Guardix`);
         const nodes = await tree(page);
         // WCAG 1.3.1 / 2.4.1: one main area, the menu and the top bar to jump between; one top heading.
         if (count(nodes, 'main') !== 1) problems.push(`${path}: ${count(nodes, 'main')} main areas`);
@@ -148,7 +148,7 @@ for (const language of LANGUAGES) {
       await expect(page).toHaveURL(/\/alerts$/);
       const heading = page.locator('main h1');
       await expect(heading).toBeFocused();
-      await expect(page).toHaveTitle(`${(await heading.innerText()).trim()} · ClassGuard`);
+      await expect(page).toHaveTitle(`${(await heading.innerText()).trim()} · Guardix`);
     });
 
     test('on a phone the closed menu is out of reach and the opened one takes focus', async ({ page }) => {
@@ -180,7 +180,7 @@ for (const language of LANGUAGES) {
       const heading = page.getByRole('heading', { level: 1 });
       await expect(heading).toBeVisible();
       await page.waitForLoadState('networkidle');
-      await expect(page).toHaveTitle(`${(await heading.innerText()).trim()} · ClassGuard`);
+      await expect(page).toHaveTitle(`${(await heading.innerText()).trim()} · Guardix`);
       const nodes = await tree(page);
       expect(unnamed(nodes)).toEqual([]);
       keep(language, 'sign-in', transcript(nodes));

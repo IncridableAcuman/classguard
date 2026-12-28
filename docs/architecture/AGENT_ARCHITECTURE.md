@@ -1,4 +1,4 @@
-# ClassGuard — Agent Architecture
+# Guardix — Agent Architecture
 
 | Field | Value |
 |---|---|
@@ -26,8 +26,8 @@ The launcher is separate because a broken worker cannot repair itself (ADR-016).
 |---|---|---|---|
 | Service | systemd, user root, restricted by service settings | Windows service, LocalSystem | Launch daemon |
 | Package | Single signed `.deb` **without a permanent package source** on the device, so that a system update cannot install a stopped version (AR-18) | MSI with trusted signature | Notarized package |
-| Program files | `/opt/classguard/versions/<version>` | `Program Files\ClassGuard\versions\<version>` | To be decided |
-| State | `/var/lib/classguard`, root only (0700) | `ProgramData\ClassGuard`, SYSTEM and administrators only | To be decided |
+| Program files | `/opt/classguard/versions/<version>` | `Program Files\Guardix\versions\<version>` | To be decided |
+| State | `/var/lib/classguard`, root only (0700) | `ProgramData\Guardix`, SYSTEM and administrators only | To be decided |
 | Device key | File 0600; TPM later | System key store, not exportable; TPM if available | Keychain or secure hardware |
 | Disk encryption | Root file system on an encrypted device | BitLocker state | FileVault state |
 | Firewall | `ufw`; "unknown" if another tool manages the rules | Built-in firewall, all profiles | Read-only |

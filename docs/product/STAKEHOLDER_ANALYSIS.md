@@ -1,4 +1,4 @@
-# ClassGuard — Stakeholder Analysis
+# Guardix — Stakeholder Analysis
 
 | Field | Value |
 |---|---|
@@ -12,7 +12,7 @@
 
 ## 1. Purpose
 
-This document identifies the people and roles that interact with ClassGuard, what they are responsible for, and how they depend on each other. It exists to prevent a common UEM design failure: treating every administrator as equivalent and giving the platform broad access because "IT needs it." `PROPOSED`
+This document identifies the people and roles that interact with Guardix, what they are responsible for, and how they depend on each other. It exists to prevent a common UEM design failure: treating every administrator as equivalent and giving the platform broad access because "IT needs it." `PROPOSED`
 
 The stakeholder list comes from the Phase 01 brief. Supporting roles such as identity-provider administrators, legal/privacy officers, and procurement are included as adjacent stakeholders because they influence requirements even though they are not primary platform users. `PROPOSED`
 
@@ -67,7 +67,7 @@ This diagram shows primary relationships. It does not define permissions or data
 |---|---|---|---|---|---|
 | SH-01 | Platform Super Admin | Vendor | Keep the platform healthy, secure, and correctly provisioned across tenants. | Platform infrastructure, tenant lifecycle metadata, service health, support tooling. | Must not silently read or change customer endpoint data. |
 | SH-02 | Organization Owner | Customer | Achieve the business outcome, control cost and risk, and remain accountable for the account. | Whole tenant, plan, billing, owner assignment, legal settings. | Does not perform routine device operations by default. |
-| SH-03 | Organization Administrator | Customer | Configure and run the organization's ClassGuard workspace safely. | Tenant settings, structure, users, roles, identity integration, delegation. | Not automatically allowed to perform every endpoint action. |
+| SH-03 | Organization Administrator | Customer | Configure and run the organization's Guardix workspace safely. | Tenant settings, structure, users, roles, identity integration, delegation. | Not automatically allowed to perform every endpoint action. |
 | SH-04 | IT Administrator | Customer | Keep devices enrolled, configured, updated, and working. | Device groups, enrollment, policies, software, monitoring, remote actions within scope. | Destructive or high-privilege actions need explicit permission and safeguards. |
 | SH-05 | Security Administrator | Customer | Reduce endpoint risk and produce evidence of control. | Security policies, web filtering, application control, vulnerability response, security reports. | Investigative access to personal data must respect ownership boundaries. |
 | SH-06 | Auditor | Customer or external | Verify that controls operated as described. | Read-only evidence, audit logs, reports, policy history, exceptions. | No production changes; access is scoped and time-bound where required. |
@@ -79,7 +79,7 @@ This diagram shows primary relationships. It does not define permissions or data
 
 ### SH-01 — Platform Super Admin
 
-**Who they are.** A vendor-side operator responsible for the ClassGuard platform as a service and, where applicable, the vendor's own self-hosted reference operation. This role belongs to the vendor, not the customer. `PROPOSED`
+**Who they are.** A vendor-side operator responsible for the Guardix platform as a service and, where applicable, the vendor's own self-hosted reference operation. This role belongs to the vendor, not the customer. `PROPOSED`
 
 **Responsibilities**
 
@@ -106,7 +106,7 @@ This diagram shows primary relationships. It does not define permissions or data
 
 ### SH-02 — Organization Owner
 
-**Who they are.** The person or role holding commercial and legal accountability for the ClassGuard tenant. In a small business this may be the founder or office manager. In a larger organization it may be an IT director with delegated budget. `PROPOSED`
+**Who they are.** The person or role holding commercial and legal accountability for the Guardix tenant. In a small business this may be the founder or office manager. In a larger organization it may be an IT director with delegated budget. `PROPOSED`
 
 **Responsibilities**
 
@@ -118,7 +118,7 @@ This diagram shows primary relationships. It does not define permissions or data
 
 **Interactions**
 
-- With ClassGuard commercial and support contacts.
+- With Guardix commercial and support contacts.
 - With the Organization Administrator for delegated operation.
 - With procurement, finance, legal, and privacy officers.
 - With department leaders for adoption and scope.
@@ -132,7 +132,7 @@ This diagram shows primary relationships. It does not define permissions or data
 
 ### SH-03 — Organization Administrator
 
-**Who they are.** The customer-side administrator who configures the ClassGuard tenant and delegates work. This is often the IT manager or a senior IT administrator in a medium or large organization. `PROPOSED`
+**Who they are.** The customer-side administrator who configures the Guardix tenant and delegates work. This is often the IT manager or a senior IT administrator in a medium or large organization. `PROPOSED`
 
 **Responsibilities**
 
@@ -161,7 +161,7 @@ This diagram shows primary relationships. It does not define permissions or data
 
 ### SH-04 — IT Administrator
 
-**Who they are.** The hands-on operator who enrolls devices, configures policies, deploys software, responds to alerts, and supports end users. This is the most frequent daily user of ClassGuard. `PROPOSED`
+**Who they are.** The hands-on operator who enrolls devices, configures policies, deploys software, responds to alerts, and supports end users. This is the most frequent daily user of Guardix. `PROPOSED`
 
 **Responsibilities**
 
@@ -345,7 +345,7 @@ This diagram shows primary relationships. It does not define permissions or data
 
 These roles are not primary platform users but directly affect requirements. `PROPOSED`
 
-| Stakeholder | Why they matter | ClassGuard interaction |
+| Stakeholder | Why they matter | Guardix interaction |
 |---|---|---|
 | Identity provider administrator | Owns SSO, groups, and user lifecycle; changes can break access or sync. | SCIM/SSO configuration, group mapping, error visibility, change communication. |
 | Legal, privacy, or data-protection officer | Sets lawful basis, retention, monitoring limits, and cross-border rules. | Data inventory, retention controls, consent records, processor terms, data export, DPIA support. |

@@ -22,7 +22,7 @@ class LandingFilesTest {
 
     private MockMvc landing() throws Exception {
         Path site = Files.createDirectories(root.resolve("landing"));
-        Files.writeString(site.resolve("index.html"), "<!doctype html><title>ClassGuard</title>");
+        Files.writeString(site.resolve("index.html"), "<!doctype html><title>Guardix</title>");
         Files.writeString(site.resolve("main.js"), "1");
         Files.writeString(site.resolve("styles.css"), "body{}");
         Files.writeString(site.resolve("README.md"), "notes");
@@ -40,7 +40,7 @@ class LandingFilesTest {
         mvc.perform(get("/welcome")).andExpect(status().isFound()).andExpect(header().string("Location", "/welcome/"));
         mvc.perform(get("/welcome/")).andExpect(status().isOk())
                 .andExpect(header().string("Content-Type", "text/html;charset=UTF-8"))
-                .andExpect(content().string(org.hamcrest.Matchers.containsString("ClassGuard")));
+                .andExpect(content().string(org.hamcrest.Matchers.containsString("Guardix")));
         mvc.perform(get("/welcome/main.js")).andExpect(status().isOk())
                 .andExpect(header().string("Content-Type", "text/javascript;charset=UTF-8"));
         mvc.perform(get("/welcome/styles.css")).andExpect(status().isOk())

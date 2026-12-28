@@ -1,6 +1,6 @@
-# Daily start of the ClassGuard base backup and of the configuration backup (map section 16).
+# Daily start of the Guardix base backup and of the configuration backup (map section 16).
 [Unit]
-Description=Daily ClassGuard backup
+Description=Daily Guardix backup
 
 [Timer]
 OnCalendar=*-*-* 02:00:00

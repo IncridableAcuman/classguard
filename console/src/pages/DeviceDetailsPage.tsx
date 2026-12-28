@@ -103,7 +103,7 @@ export function DeviceDetailsPage() {
       {d.suspectedCopy && (
         <Alert variant="warning" role="alert" data-testid="suspected-copy">
           <strong>{t('Suspected copy.')}</strong>{' '}
-          {t('The counter this device sends with each contact went back: two computers may use its credential, or a snapshot of the system was restored. ClassGuard cannot tell which computer is the real one, so it sends this device no new rules and no tasks. Revoke it and enroll the real computer again.')}
+          {t('The counter this device sends with each contact went back: two computers may use its credential, or a snapshot of the system was restored. Guardix cannot tell which computer is the real one, so it sends this device no new rules and no tasks. Revoke it and enroll the real computer again.')}
           {d.possibleEarlierDevice && (
             <> {t('Possible earlier device:')} <Link to={`/devices/${d.possibleEarlierDevice}`}>{t('open')}</Link>.</>
           )}

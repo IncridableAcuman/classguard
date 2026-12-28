@@ -42,7 +42,7 @@ const (
 // Kinds are the task kinds the agent knows.
 // inventory (D-239) sends the inventory report at once (FR-INV-001 "on request").
 // install and uninstall (D-258) install a signed package or remove a program by name.
-// file (D-269) writes a signed file into the ClassGuard folder; screen (D-270) asks the person at the computer to
+// file (D-269) writes a signed file into the Guardix folder; screen (D-270) asks the person at the computer to
 // let one viewer see the screen. wake (D-280) sends the Wake-on-LAN packet for another computer of the same network;
 // screen_lock and screen_unlock (D-280) cover the screen with a notice for the signed minutes, or end it.
 var Kinds = []string{"lock", "restart", "shutdown", "sign_out", "diagnose", "command", "inventory", "install",

@@ -8,7 +8,7 @@ set -e
 case "$1" in
     remove|deconfigure)
         if ! printf '%s\n' "${CLASSGUARD_REMOVAL_CODE:-}" | /opt/classguard/classguard-agent uninstall -code-file -; then
-            echo "ClassGuard Agent was not removed. Run: sudo CLASSGUARD_REMOVAL_CODE=<removal code from the console> apt remove classguard-agent" >&2
+            echo "Guardix Agent was not removed. Run: sudo CLASSGUARD_REMOVAL_CODE=<removal code from the console> apt remove classguard-agent" >&2
             exit 1
         fi ;;
     upgrade|failed-upgrade)

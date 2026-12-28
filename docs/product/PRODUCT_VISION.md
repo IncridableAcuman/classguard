@@ -1,4 +1,4 @@
-# ClassGuard — Product Vision
+# Guardix — Product Vision
 
 | Field | Value |
 |---|---|
@@ -12,7 +12,7 @@
 
 ## 1. Purpose
 
-This document defines the long-term intent, boundaries, principles, and strategic objectives of **ClassGuard**. It gives every later phase one stable reference for what the product is meant to become, what it must not become, and how success will be judged.
+This document defines the long-term intent, boundaries, principles, and strategic objectives of **Guardix**. It gives every later phase one stable reference for what the product is meant to become, what it must not become, and how success will be judged.
 
 This is a discovery document. It does not select an architecture, technology stack, hosting provider, or implementation approach. `APPROVED`
 
@@ -27,7 +27,7 @@ The following items form the Phase 01 baseline. Items marked `APPROVED` are fixe
 | AD-03 | Product direction is a Universal Endpoint Management platform. Core responsibilities are centralized device management, endpoint security, application management, web filtering, policy management, device monitoring, remote administration, software deployment, compliance management, and automation. | `APPROVED` | Phase 01 brief | Not recorded |
 | AD-04 | Long-term device scope includes desktops/laptops (Windows, Linux, macOS), servers (Windows Server, Linux Server), mobile (Android, iOS/iPadOS), and future IoT where commercially and technically feasible. Initial implementation focus is Windows, Linux, and macOS endpoints. | `APPROVED` | Phase 01 brief | Not recorded |
 | AD-05 | Ownership models are corporate-owned, BYOD, shared, and kiosk. Each model must eventually have different management permissions and privacy boundaries. | `PROPOSED` | Phase 01 brief §3.5. Not in the later lists of approved decisions; the latest Product Owner brief keeps it `PROPOSED` (OQ-032). | Not recorded |
-| AD-06 | Guardo PC at `https://guardo.uz/#features` is the reference product named in the Phase 01 brief. Its role as the main benchmark is not confirmed. In any case, ClassGuard must analyze its positioning but must not copy its branding, UI, implementation, or proprietary features. | `OPEN` | Phase 01 brief. The finalization brief of 2026-12-24 lists the benchmark role as `OPEN` (OQ-001). | Not recorded |
+| AD-06 | Guardo PC at `https://guardo.uz/#features` is the reference product named in the Phase 01 brief. Its role as the main benchmark is not confirmed. In any case, Guardix must analyze its positioning but must not copy its branding, UI, implementation, or proprietary features. | `OPEN` | Phase 01 brief. The finalization brief of 2026-12-24 lists the benchmark role as `OPEN` (OQ-001). | Not recorded |
 | AD-07 | Proposed release frame: MVP (Windows, Linux, macOS desktop/laptop), Release 2 (advanced endpoint management, software deployment, server management, additional security), Release 3 (Android and iOS/iPadOS), Release 4 (IoT and Edge). Stages are proposed, not rigid commitments. | `PROPOSED` | Phase 01 brief, which describes the stages as proposed, not as commitments | Not recorded |
 | AD-08 | Phase 01 is documentation-only. It must not create application code, projects, agents, migrations, containers, APIs, production configuration, or commits. | `APPROVED` | Phase 01 brief | Not recorded |
 | AD-09 | The eight customer groups listed in AD-01 are all in scope. No segment is excluded at the product-definition level. | `APPROVED` | Phase 01 brief | Not recorded |
@@ -39,9 +39,9 @@ The following items form the Phase 01 baseline. Items marked `APPROVED` are fixe
 
 **Vision and first implementation are separate.** AD-10 to AD-12 limit the speed and size of the first implementation. They do not reduce the long-term scope in AD-01 to AD-04 and AD-09.
 
-## 3. What ClassGuard is — and what it is not
+## 3. What Guardix is — and what it is not
 
-| ClassGuard IS (target state) | ClassGuard IS NOT (near-term non-goal) |
+| Guardix IS (target state) | Guardix IS NOT (near-term non-goal) |
 |---|---|
 | A commercial UEM platform for mixed-OS endpoints, with one control plane and ownership-aware management. `PROPOSED` | A single-purpose website blocker, classroom control tool, or parental-control product. `PROPOSED` |
 | A deployment-flexible product available as SaaS, self-hosted, and hybrid, with documented differences where full parity is not practical. `PROPOSED` | A cloud-only product with an occasional on-premise copy. `PROPOSED` |
@@ -75,16 +75,16 @@ The mission has four commitments:
 
 **For** IT administrators, security administrators, and organization owners in small, medium, and large organizations, schools, universities, training centers, and public institutions,  
 **who** must manage mixed Windows, Linux, and macOS fleets across corporate, personal, shared, and kiosk devices,  
-**ClassGuard** is a **Universal Endpoint Management platform**  
+**Guardix** is a **Universal Endpoint Management platform**  
 **that** provides asset, configuration, policy, security-posture, monitoring, and remote-operations control from one product, and can run as cloud SaaS, self-hosted, or hybrid.  
 **Unlike** cloud-only endpoint tools, or suites that depend on a specific identity or productivity ecosystem,  
-**ClassGuard** is designed around deployment choice, ownership-aware privacy, and transparent commercial terms. `PROPOSED`
+**Guardix** is designed around deployment choice, ownership-aware privacy, and transparent commercial terms. `PROPOSED`
 
 Positioning must be validated with target buyers before public use. The category label "UEM" must be earned by delivered capability, not by messaging alone. `OPEN`
 
 ## 7. Core value proposition
 
-ClassGuard must create measurable value in six areas.
+Guardix must create measurable value in six areas.
 
 | Value area | Customer problem | Intended outcome | Primary beneficiaries |
 |---|---|---|---|
@@ -140,7 +140,7 @@ These principles guide trade-offs when requirements conflict.
 | PP-07 | Offline resilience must be explicit. | Devices keep enforcing the last valid policy within defined limits; the product shows when a device is stale and when an action cannot be guaranteed. | `PROPOSED` |
 | PP-08 | The agent is visible and explainable. | End users and auditors can see what the agent manages, what it collects, and what it does not collect. | `PROPOSED` |
 | PP-09 | Simple by default, powerful on demand. | Core tasks are usable by a small IT team; advanced controls are progressively disclosed, not removed. | `PROPOSED` |
-| PP-10 | Open interfaces and portability. | Supported APIs, export formats, and integration points avoid forced lock-in to ClassGuard or to a third-party ecosystem. | `PROPOSED` |
+| PP-10 | Open interfaces and portability. | Supported APIs, export formats, and integration points avoid forced lock-in to Guardix or to a third-party ecosystem. | `PROPOSED` |
 | PP-11 | Evidence over claims. | A platform or feature is "supported" only when it has a capability matrix, test evidence, and documented limitations. | `PROPOSED` |
 | PP-12 | Scope discipline before feature breadth. | No advanced domain starts at the cost of core reliability, security, or support quality. | `PROPOSED` |
 
@@ -198,11 +198,11 @@ The MVP should prove one trustworthy core: identity and access, tenant and site 
 
 The open questions listed in `OPEN_QUESTIONS.md` are part of this vision baseline. The most material items for the vision are:
 
-- Whether the reference product is correctly identified and whether ClassGuard should position as an adjacent expansion rather than a direct replacement. `OPEN` (OQ-001)
+- Whether the reference product is correctly identified and whether Guardix should position as an adjacent expansion rather than a direct replacement. `OPEN` (OQ-001)
 - Which customer segment and geography will be the initial commercial beachhead. `OPEN` (OQ-002)
 - Which deployment model is required at MVP general availability. `OPEN` (OQ-003)
 - Which operating-system versions and capability levels define "supported" for each release. `OPEN` (OQ-005)
-- Which endpoint-security capabilities ClassGuard will build versus integrate. `OPEN` (OQ-007)
+- Which endpoint-security capabilities Guardix will build versus integrate. `OPEN` (OQ-007)
 
 ## 16. Document approval
 

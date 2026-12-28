@@ -1,4 +1,4 @@
-# ClassGuard — Phase 01 Finalization Report
+# Guardix — Phase 01 Finalization Report
 
 | Field | Value |
 |---|---|

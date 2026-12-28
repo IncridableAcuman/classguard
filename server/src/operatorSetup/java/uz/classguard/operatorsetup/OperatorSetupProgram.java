@@ -35,7 +35,7 @@ import uz.classguard.platform.internal.storage.StructureVersion;
 import uz.classguard.platform.internal.storage.TestMark;
 
 /**
- * The operator setup command of ClassGuard (D-64 as changed by the PO on 2026-12-27, D-246): the only way to make a
+ * The operator setup command of Guardix (D-64 as changed by the PO on 2026-12-27, D-246): the only way to make a
  * Platform Operator account. It has no network route; the server administrator runs it on the server with the database
  * account {@code classguard_operator_setup}:
  * <pre>

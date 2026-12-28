@@ -7,7 +7,7 @@ import { tmpdir } from 'node:os';
 import { join } from 'node:path';
 
 // M4-1: real device enrollment (FR-DEV-002, D-110 A, D-156, D-158, D-159, D-160, PA-11) against the running server
-// and PostgreSQL. The "agent" here is a test client, not the ClassGuard agent (which does not exist, M4-2): it makes
+// and PostgreSQL. The "agent" here is a test client, not the Guardix agent (which does not exist, M4-2): it makes
 // its own P-256 device key, presents it as a self-signed certificate in TLS on the agent name, and posts the token.
 // Nothing is mocked. The network limit of D-159 is in memory: a second run needs a restarted server.
 const accounts = process.env.CLASSGUARD_E2E_ACCOUNTS;

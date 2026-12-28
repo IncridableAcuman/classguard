@@ -158,7 +158,7 @@ class DeviceAlertsDatabaseTest {
             assertThat(r.auth()).isEqualTo("\0mailer\0Pa55-word");
             assertThat(r.to()).isEqualTo("<u-" + boss + "@example.org>");
             // D-236: a new organization writes in Uzbek.
-            assertThat(r.data()).contains("Subject: ClassGuard ogohlantirishi: Mail-PC-01: tizim diski deyarli"
+            assertThat(r.data()).contains("Subject: Guardix ogohlantirishi: Mail-PC-01: tizim diski deyarli"
                     + " to'lgan (jiddiy)");
         });
         assertThat(org(m, "SELECT state || attempts FROM app.email_message;")).isEqualTo("sent1");
@@ -174,7 +174,7 @@ class DeviceAlertsDatabaseTest {
         assertThat(org(m, "SELECT count(*) FROM app.email_message WHERE reason = 'alert_escalated' AND recipient = 'u-"
                 + boss + "@example.org';")).isEqualTo("1");
         assertThat(org(m, "SELECT subject || ' / ' || split_part(body, E'\\n', 3) FROM app.email_message"
-                + " WHERE reason = 'alert_escalated';")).startsWith("ClassGuard: оповещение не обработано")
+                + " WHERE reason = 'alert_escalated';")).startsWith("Guardix: оповещение не обработано")
                 .contains("/ - Mail-PC-01: системный диск почти заполнен (критично)");
         assertThat(mailing.list(admin, "open").items()).singleElement()
                 .satisfies(x -> assertThat(x.escalatedAt()).isNotNull());

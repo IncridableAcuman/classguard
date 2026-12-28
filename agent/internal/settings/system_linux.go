@@ -167,7 +167,7 @@ func (s linux) Write(ctx context.Context, setting, state string) error {
 		if err := s.profile(); err != nil {
 			return err
 		}
-		keys := fmt.Sprintf("# Written by the ClassGuard agent: the screen-lock time of the school's policy.\n"+
+		keys := fmt.Sprintf("# Written by the Guardix agent: the screen-lock time of the organization's policy.\n"+
 			"[org/gnome/desktop/session]\nidle-delay=uint32 %d\n\n"+
 			"[org/gnome/desktop/screensaver]\nlock-enabled=true\nlock-delay=uint32 0\n", secs)
 		locks := "/org/gnome/desktop/session/idle-delay\n/org/gnome/desktop/screensaver/lock-enabled\n" +

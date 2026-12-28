@@ -75,7 +75,7 @@ export function SignInPage() {
           <span className="inline-grid size-10 place-items-center rounded-xl bg-white/10 ring-1 ring-white/20 backdrop-blur">
             <ShieldCheck className="size-5" aria-hidden="true" />
           </span>
-          <span className="text-lg font-semibold tracking-tight">ClassGuard</span>
+          <span className="text-lg font-semibold tracking-tight">Guardix</span>
         </div>
         <motion.div
           className="relative mt-auto max-w-md"
@@ -107,7 +107,7 @@ export function SignInPage() {
             })}
           </ul>
         </motion.div>
-        <p className="relative mt-12 text-xs text-white/50">© ClassGuard</p>
+        <p className="relative mt-12 text-xs text-white/50">© Guardix</p>
       </aside>
 
       <div className="relative flex items-center justify-center p-6 sm:p-12">
@@ -137,7 +137,7 @@ export function SignInPage() {
             {operator ? t('Operator sign-in') : t('Sign in')}
           </h1>
           <p className="text-muted-foreground mb-8 text-sm">
-            {operator ? t('Sign in to manage the ClassGuard platform.') : t("Welcome back. Sign in to your organization's console.")}
+            {operator ? t('Sign in to manage the Guardix platform.') : t("Welcome back. Sign in to your organization's console.")}
           </p>
           {sessionEnded && (
             <Alert as="p" role="status">
@@ -215,7 +215,7 @@ export function SignInPage() {
           <p className="mt-2 text-center text-xs">
             <a className="text-muted-foreground inline-flex items-center gap-1 underline-offset-4 hover:underline" href={LANDING_URL}>
               <ArrowLeft className="size-3" aria-hidden="true" />
-              {t('Back to the ClassGuard website')}
+              {t('Back to the Guardix website')}
             </a>
           </p>
           <PublicSupportContact className="text-muted-foreground mt-6 text-center text-xs" />

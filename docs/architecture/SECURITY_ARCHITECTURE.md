@@ -1,4 +1,4 @@
-# ClassGuard — Security Architecture
+# Guardix — Security Architecture
 
 | Field | Value |
 |---|---|

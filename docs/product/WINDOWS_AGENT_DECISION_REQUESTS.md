@@ -4,7 +4,7 @@
 |---|---|
 | Date | 2026-12-26 |
 | Status | **All answered** on 2026-12-26 (register §1.27 to §1.30): W1 A (D-169), W2 B (D-157), W3 A (D-28), W4 A (D-170), W5 B (D-171), W6 A (D-172), W7 A (D-173), W8 A (D-174), W9 A (D-176), W10 A (D-177), W11 A (D-161), W12 A (D-175), W13 A (D-178). Nothing of the agent is built. |
-| Why | ClassGuard is an alternative to Guardo PC (`guardo.uz`). Register §1.26: education first (D-165), Windows agent first (D-167), only the signed-in account (D-166), lesson schedules (D-168). Without an agent no rule is applied on a computer: this is the critical path. |
+| Why | Guardix is an alternative to Guardo PC (`guardo.uz`). Register §1.26: education first (D-165), Windows agent first (D-167), only the signed-in account (D-166), lesson schedules (D-168). Without an agent no rule is applied on a computer: this is the critical path. |
 | Replaces | `docs/implementation/M4_2_DECISION_REQUESTS.md` (written for Linux) as the next agent sheet; its Linux answers stay valid for the later Linux agent. Takes in CT-1 to CT-5 of `CLASSROOM_TRACK.md` §4 |
 | Server today | `POST /agent/v1/enroll` with a device key in TLS (M4-1, accepted server side, D-164); branches and rooms (C-1); website rule sets (C-2, in progress) |
 
@@ -61,7 +61,7 @@ key in TLS (ADR-009), checked against the credential on every request (D-156 con
 - **A.** In the Windows key store (CNG), not exportable; in the TPM through the Microsoft Platform Crypto Provider if the
   computer has one, else the software provider. `keyProtection = "hardware"` or `"os_store"`. The agent signs the TLS
   handshake through CNG (own code over `x/sys/windows`).
-- **B.** A key file in `C:\ProgramData\ClassGuard`, readable by SYSTEM only and encrypted with the machine's DPAPI;
+- **B.** A key file in `C:\ProgramData\Guardix`, readable by SYSTEM only and encrypted with the machine's DPAPI;
   `keyProtection = "file"`. TPM later.
 
 **Recommendation: B for C-5a, A before the pilot.** B is quick and safe against students (no read right); A also protects
@@ -102,7 +102,7 @@ A local administrator can stop any agent (SRS §10).
 
 ### W9. Room code for installation (CT-5)
 
-Guardo installs many computers with one room code. Today a ClassGuard token is used once, within 24 hours (D-155).
+Guardo installs many computers with one room code. Today a Guardix token is used once, within 24 hours (D-155).
 
 - **A.** A **room enrollment code**: created for one room, usable up to N times (default 50, at most 500) within 7 days,
   each use recorded, cancellable; the device lands directly in the room. Changes D-155 for this kind of code only.

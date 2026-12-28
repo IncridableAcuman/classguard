@@ -1,4 +1,4 @@
-# ClassGuard — Deployment Models
+# Guardix — Deployment Models
 
 | Field | Value |
 |---|---|
@@ -90,12 +90,12 @@ The most dangerous row is **security fixes in self-hosted installations**. Attac
 
 ## 4. Data residency and legal context
 
-ClassGuard processes personal data in every model: administrator accounts, device users, activity events, and possibly data about minors.
+Guardix processes personal data in every model: administrator accounts, device users, activity events, and possibly data about minors.
 
 | Topic | Finding | Status |
 |---|---|---|
 | Uzbekistan: localization | Law ZRU-1125 of 26 March 2026 restates Article 27¹. Storage in Uzbekistan is mandatory for biometric data, genetic data, and data of users of telecom operators working in the country. Other personal data may be stored abroad if one of three conditions is met: the country is recognized as adequate; standard contractual clauses or binding corporate rules are followed; or listed international standards are followed. | Official text, S48, read in Russian through a tool. Legal interpretation is `OPEN`. |
-| Uzbekistan: registration | Databases that fall under mandatory local storage must be registered in the State Register of Personal Databases. | Official text, S48. Whether ClassGuard or a customer would ever hold such data is `OPEN`. |
+| Uzbekistan: registration | Databases that fall under mandatory local storage must be registered in the State Register of Personal Databases. | Official text, S48. Whether Guardix or a customer would ever hold such data is `OPEN`. |
 | Uzbekistan: transfers | A July 2026 resolution reportedly lists 49 countries with adequate protection, including the United States, the United Kingdom, Germany, and Singapore. Breaches in cross-border transfers reportedly require notice within 24 hours. | Third-party source S45; the resolution itself was not reviewed. `OPEN` |
 | European Union | Personas UP-05 and UP-06 assume EU customers. Processor terms, transfer rules, and employee-monitoring rules will apply. | Not researched in Phase 01. `OPEN` |
 | Children's data | Schools raise duties in every jurisdiction. | Not researched in Phase 01. `OPEN` |
@@ -121,7 +121,7 @@ These preferences are hypotheses taken from `TARGET_MARKET_AND_CUSTOMER_SEGMENTS
 
 ## 6. Parity policy
 
-Competitors show that parity is difficult. Endpoint Central's cloud and on-premises editions differ, for example in EDR availability. `VERIFIED: S06, S07` ClassGuard should therefore promise **published parity**, not identical products. `PROPOSED`
+Competitors show that parity is difficult. Endpoint Central's cloud and on-premises editions differ, for example in EDR availability. `VERIFIED: S06, S07` Guardix should therefore promise **published parity**, not identical products. `PROPOSED`
 
 | Class | Rule | Examples |
 |---|---|---|

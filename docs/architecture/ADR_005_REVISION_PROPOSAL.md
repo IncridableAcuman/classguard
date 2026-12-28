@@ -1,4 +1,4 @@
-# ClassGuard — ADR-005, Revision Proposal
+# Guardix — ADR-005, Revision Proposal
 
 | Field | Value |
 |---|---|

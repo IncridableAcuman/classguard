@@ -22,7 +22,7 @@ describe('sign-in with the second factor (D-181)', () => {
       'POST /api/v1/session': { status: 200, body: { nextStep: 'register_factor' } },
       'POST /api/v1/session/factor/registration': {
         status: 200,
-        body: { secret: 'GEZDGNBVGY3TQOJQGEZDGNBVGY3TQOJQ', otpauthUri: 'otpauth://totp/ClassGuard:a?secret=X' },
+        body: { secret: 'GEZDGNBVGY3TQOJQGEZDGNBVGY3TQOJQ', otpauthUri: 'otpauth://totp/Guardix:a?secret=X' },
       },
       'POST /api/v1/session/factor': (call) => {
         if ((call.body as { code: string }).code !== '287082') return error(401, 'code_refused', 'code');
@@ -69,7 +69,7 @@ describe('sign-in with the second factor (D-181)', () => {
   it('leads back to the landing page', async () => {
     fakeServer({ 'GET /api/v1/me': error(401, 'session_ended') });
     renderAt('/sign-in');
-    expect(await screen.findByRole('link', { name: /Back to the ClassGuard website/ })).toHaveAttribute('href', '/welcome/');
+    expect(await screen.findByRole('link', { name: /Back to the Guardix website/ })).toHaveAttribute('href', '/welcome/');
   });
 
   it('names a suspended organization (D-192)', async () => {

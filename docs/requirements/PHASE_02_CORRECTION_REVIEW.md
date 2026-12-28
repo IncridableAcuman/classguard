@@ -1,4 +1,4 @@
-# ClassGuard — Phase 02 Correction Review
+# Guardix — Phase 02 Correction Review
 
 | Field | Value |
 |---|---|

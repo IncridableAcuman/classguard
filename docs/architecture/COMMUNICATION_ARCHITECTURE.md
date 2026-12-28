@@ -1,4 +1,4 @@
-# ClassGuard — Communication Architecture
+# Guardix — Communication Architecture
 
 | Field | Value |
 |---|---|

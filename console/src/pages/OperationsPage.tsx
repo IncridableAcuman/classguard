@@ -60,7 +60,7 @@ export function OperationsPage() {
       <PageHeader>
         <div>
           <h1 id="operations-title">{t('Operations')}</h1>
-          <p className="text-muted-foreground">{t('Whether ClassGuard works: database, background jobs, backup and use.')}</p>
+          <p className="text-muted-foreground">{t('Whether Guardix works: database, background jobs, backup and use.')}</p>
         </div>
         <PageActions>
           <Button variant="outline" asChild><Link to="/operations/log">{t('Server log')}</Link></Button>

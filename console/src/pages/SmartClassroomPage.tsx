@@ -36,7 +36,7 @@ function num(v: number, digits = 0): string {
 /**
  * AI Smart Classroom overview (D-277, D-276): per room what its devices report: people now and the occupancy share,
  * entries and exits today, temperature, humidity, CO2, light, and warnings. Rooms, never people: no picture, face or
- * name exists anywhere in ClassGuard.
+ * name exists anywhere in Guardix.
  */
 export function SmartClassroomPage() {
   const { can } = useAuth();
@@ -49,7 +49,7 @@ export function SmartClassroomPage() {
         <div>
           <h1 id="classroom-title">{t('Rooms now')}</h1>
           <p className="text-muted-foreground">
-            {t('What the room devices report: people, occupancy, entries and exits, temperature, humidity, CO2 and light. Devices send only numbers; no video, picture, face or name reaches ClassGuard.')}
+            {t('What the room devices report: people, occupancy, entries and exits, temperature, humidity, CO2 and light. Devices send only numbers; no video, picture, face or name reaches Guardix.')}
           </p>
         </div>
         <Button variant="outline" asChild><Link to="/room-sensors">{t('Room devices')}</Link></Button>

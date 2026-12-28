@@ -1,4 +1,4 @@
-# ClassGuard — Test Strategy and Acceptance Tests (MVP)
+# Guardix — Test Strategy and Acceptance Tests (MVP)
 
 | Field | Value |
 |---|---|

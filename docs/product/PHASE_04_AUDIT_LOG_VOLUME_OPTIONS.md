@@ -1,4 +1,4 @@
-# ClassGuard — Volume of the Audit Log: Variants for D-60
+# Guardix — Volume of the Audit Log: Variants for D-60
 
 | Field | Value |
 |---|---|

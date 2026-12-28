@@ -1,4 +1,4 @@
-# ClassGuard — Requirements Traceability (MVP)
+# Guardix — Requirements Traceability (MVP)
 
 | Field | Value |
 |---|---|

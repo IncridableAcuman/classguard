@@ -198,7 +198,7 @@ final class SmtpClient {
      */
     static String message(String from, String to, String subject, String body, Attachment attachment) {
         StringBuilder out = new StringBuilder();
-        out.append("From: ClassGuard <").append(from).append(">\r\n");
+        out.append("From: Guardix <").append(from).append(">\r\n");
         out.append("To: <").append(to).append(">\r\n");
         out.append("Subject: ").append(subjectHeader(subject)).append("\r\n");
         out.append("Date: ").append(DateTimeFormatter.RFC_1123_DATE_TIME.format(ZonedDateTime.now())).append("\r\n");

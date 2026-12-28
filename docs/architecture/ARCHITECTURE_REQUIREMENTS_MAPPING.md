@@ -1,4 +1,4 @@
-# ClassGuard — Architecture and Requirements Mapping
+# Guardix — Architecture and Requirements Mapping
 
 | Field | Value |
 |---|---|

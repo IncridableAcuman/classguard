@@ -1,7 +1,7 @@
-# ClassGuard backup, daily run: base backup checked with pg_verifybackup, 30-day retention, verification of every
+# Guardix backup, daily run: base backup checked with pg_verifybackup, 30-day retention, verification of every
 # file and of the log chain (map section 16, D-213 to D-215). Started by classguard-backup-daily.timer.
 [Unit]
-Description=ClassGuard daily backup
+Description=Guardix daily backup
 After=network-online.target docker.service classguard-backup-stream.service
 Wants=network-online.target
 

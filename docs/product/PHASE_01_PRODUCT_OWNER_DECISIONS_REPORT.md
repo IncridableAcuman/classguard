@@ -1,4 +1,4 @@
-# ClassGuard — Phase 01 Product Owner Decisions Report
+# Guardix — Phase 01 Product Owner Decisions Report
 
 | Field | Value |
 |---|---|

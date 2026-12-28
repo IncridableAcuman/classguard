@@ -135,7 +135,7 @@ export function UsersPage() {
         query ? (
           <EmptyState title={t('No user matches')}>{t('Change the search text.')}</EmptyState>
         ) : (
-          <EmptyState title={t('No users yet')}>{t('Add the people who work with ClassGuard.')}</EmptyState>
+          <EmptyState title={t('No users yet')}>{t('Add the people who work with Guardix.')}</EmptyState>
         )
       ) : (
         <>
@@ -351,7 +351,7 @@ function AddUserDialog({ roles, branches, onClose, onCreated }: {
         </div>
         <ScopePicker branches={branches} draft={scope} onChange={setScope} ownerRole={role === 'owner'} disabled={busy} />
         <p className="mt-3 text-xs text-muted-foreground">
-          {t('ClassGuard creates a one-time password. The person signs in with it, sets up the authenticator and then chooses their own password.')}
+          {t('Guardix creates a one-time password. The person signs in with it, sets up the authenticator and then chooses their own password.')}
         </p>
         {error && <FormError>{error}</FormError>}
         <div className="mt-6 flex flex-wrap justify-end gap-2">

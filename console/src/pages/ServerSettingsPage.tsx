@@ -141,7 +141,7 @@ function SettingsForm({ settings, manage, onSaved }: { settings: ServiceSettings
           <div className="grid gap-x-4 sm:grid-cols-2">
             <Field>
               <span>{t('Support name')}</span>
-              <Input value={supportName} maxLength={200} placeholder={t('For example: ClassGuard help desk')}
+              <Input value={supportName} maxLength={200} placeholder={t('For example: Guardix help desk')}
                 onChange={(e) => setSupportName(e.target.value)} />
             </Field>
             <Field>

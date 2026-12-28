@@ -1,5 +1,5 @@
 #!/usr/bin/env bash
-# Builds the ClassGuard Agent Debian package (map 6.4, D-254) for one ClassGuard server: Ubuntu, Debian, Mint and
+# Builds the Guardix Agent Debian package (map 6.4, D-254) for one Guardix server: Ubuntu, Debian, Mint and
 # other distributions with dpkg and systemd.
 #
 #   agent/packaging/linux/build-deb.sh --server agent.school.uz --ca server-ca.pem --rules-key rules-key.pem \
@@ -100,15 +100,15 @@ cat > "$root/DEBIAN/control" <<CONTROL
 Package: classguard-agent
 Version: $version
 Architecture: $arch
-Maintainer: ClassGuard <support@classguard.invalid>
+Maintainer: Guardix <support@classguard.invalid>
 Section: admin
 Priority: optional
 Depends: systemd
 Recommends: smartmontools
 Installed-Size: $size_kb
-Description: ClassGuard Agent for the server $server
+Description: Guardix Agent for the server $server
  Applies the website rules, the timetable and the device settings of the
- school's ClassGuard server on this computer and reports its state.
+ organization's Guardix server on this computer and reports its state.
 CONTROL
 dpkg-deb --root-owner-group -Zxz --build "$root" "$out" >/dev/null
 echo "built $out (version $version, $arch, server $server${address:+ at $address}, update keys: ${update_key:+primary}${reserve_key:+ reserve}${no_update:+none}; not signed)"

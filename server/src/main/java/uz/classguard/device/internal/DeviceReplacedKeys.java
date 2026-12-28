@@ -25,7 +25,7 @@ import uz.classguard.platform.api.StorageSession;
  * <li>the device is pending or active and the successor was first used less than {@link #WINDOW} ago: the device is
  * marked as a suspected copy, once, with a history entry and the record {@code device.suspected_copy}
  * ({@code reason = replaced_key}). A copy renewed first and the real computer still has the earlier key, or the
- * other way round; ClassGuard cannot tell which one is real;</li>
+ * other way round; Guardix cannot tell which one is real;</li>
  * <li>an older key, or a key of a revoked or retired device: only refused and recorded as a history entry
  * {@code replaced_key_refused}, at most once per device and hour (an agent retries a refused key at most once per
  * hour, FR-AGENT-004, but a copy may not follow that).</li>
@@ -121,7 +121,7 @@ public class DeviceReplacedKeys {
         s.update("INSERT INTO app.device_event (organization_id, id, device_id, occurred_at, type, summary)"
                 + " VALUES (?, ?, ?, ?, 'suspected_copy', ?)", organization, UUID.randomUUID(), device, now,
                 "Suspected copy: a device key that a renewal replaced was used again. Two computers may use this"
-                + " device's credential, or a snapshot of the system was restored. ClassGuard cannot tell which"
+                + " device's credential, or a snapshot of the system was restored. Guardix cannot tell which"
                 + " computer is the real one; it sends no new rules and no tasks. Revoke the device and enroll the"
                 + " real computer again.");
         String name = deviceName.length() > 200 ? deviceName.substring(0, 200) : deviceName;

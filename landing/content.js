@@ -1,14 +1,14 @@
-// ClassGuard landing page: every text of the page in three languages, and the contact details.
+// Guardix landing page: every text of the page in three languages, and the contact details.
 // Fill in SITE (contacts) and the founders (names, roles, bio) here; nothing else needs to change.
 // Loaded as a plain script, so index.html also opens straight from the disk.
-// Facts on this page describe what ClassGuard does today; keep them true when you edit.
+// Facts on this page describe what Guardix does today; keep them true when you edit.
 
 const SITE = {
-  // Address of the ClassGuard server that receives the contact form (POST /api/v1/inquiries), for example
+  // Address of the Guardix server that receives the contact form (POST /api/v1/inquiries), for example
   // 'https://console.classguard.uz'. Empty: the same address as this page. The server must list this page's address
   // in classguard.inquiry.allowed-origins.
   api: '',
-  // Address of the ClassGuard web console that the "Sign in" button opens, for example 'https://console.classguard.uz'.
+  // Address of the Guardix web console that the "Sign in" button opens, for example 'https://console.classguard.uz'.
   // Empty: the same server as `api` (or this page's own address when `api` is empty too).
   console: '',
   // Contact details: leave a value empty to show it as "to be added".
@@ -24,7 +24,7 @@ const FOUNDER_PHOTOS = ['assets/founder-1', 'assets/founder-2'];
 const TEXT = {
   uz: {
     meta: {
-      title: "ClassGuard — sinf kompyuterlarini boshqarish tizimi",
+      title: "Guardix — sinf kompyuterlarini boshqarish tizimi",
       description: "Dars jadvali bo'yicha sayt qoidalari, masofaviy boshqaruv, inventar, monitoring va audit — maktab va o'quv markazlari uchun bitta konsolda.",
     },
     nav: { features: "Imkoniyatlar", how: "Qanday ishlaydi", setup: "Sozlash", download: "Yuklab olish", pricing: "Narx", faq: "FAQ", founders: "Asoschilar", contact: "Bog'lanish", cta: "Pilotga yozilish", menu: "Menyu", signIn: "Kirish", theme: "Mavzu", light: "Yorug'", dark: "Qorong'i", system: "Tizim" },
@@ -32,7 +32,7 @@ const TEXT = {
       badge: "Maktablar va o'quv markazlari uchun",
       title1: "Dars vaqtida\u00a0—",
       title2: "faqat dars.",
-      lead: "ClassGuard sinf kompyuterlarini bitta konsoldan boshqaradi: dars jadvali bo'yicha saytlarni cheklaydi, butun xonani bir bosishda bloklaydi, har bir kompyuterning holati va dasturlarini ko'rsatadi.",
+      lead: "Guardix sinf kompyuterlarini bitta konsoldan boshqaradi: dars jadvali bo'yicha saytlarni cheklaydi, butun xonani bir bosishda bloklaydi, har bir kompyuterning holati va dasturlarini ko'rsatadi.",
       primary: "Bepul pilotni boshlash",
       secondary: "Qanday ishlaydi?",
       points: ["Ekran faqat rozilik bilan", "Imzolangan qoidalar", "Uch tilda"],
@@ -84,7 +84,7 @@ const TEXT = {
       lead: "Siz konsolda qoida belgilaysiz, server uni imzolaydi, har bir kompyuterdagi agent imzoni tekshirib qo'llaydi.",
       nodes: [
         { t: "Konsol", d: "Brauzerda ochiladi. Xonalar, qoidalar, jadval va hisobotlar shu yerda." },
-        { t: "ClassGuard server", d: "Qoidalarni raqamli imzolaydi, har bir tashkilot ma'lumotini alohida saqlaydi." },
+        { t: "Guardix server", d: "Qoidalarni raqamli imzolaydi, har bir tashkilot ma'lumotini alohida saqlaydi." },
         { t: "Agent", d: "Har bir kompyuterda. Har 30 soniyada bog'lanadi, qoidani qo'llaydi, holatni yuboradi." },
       ],
       notes: [
@@ -114,7 +114,7 @@ const TEXT = {
     },
     download: {
       eyebrow: "Yuklab olish",
-      title: "ClassGuard agentini yuklab oling",
+      title: "Guardix agentini yuklab oling",
       lead: "Agent har bir boshqariladigan kompyuterga o'rnatiladi va fonda xizmat sifatida ishlaydi. Kompyuter faqat administrator bergan xona kodi bilan ulanadi.",
       windows: "Windows 10 / 11 (64-bit)",
       linux: "Linux (Ubuntu, Debian · amd64)",
@@ -128,7 +128,7 @@ const TEXT = {
       steps: [
         "Konsolda xona sahifasida «O'rnatish kodlari» bo'limidan ulash kodini yarating.",
         "Kompyuterda o'rnatuvchini administrator sifatida oching.",
-        "O'rnatishdan keyin chiqqan ClassGuard oynasiga ulash kodini kiriting — kompyuter o'z xonasida paydo bo'ladi.",
+        "O'rnatishdan keyin chiqqan Guardix oynasiga ulash kodini kiriting — kompyuter o'z xonasida paydo bo'ladi.",
         "Shundan keyin konsoldan uni boshqarasiz: qulflash, qayta yoqish, o'chirish, ekranni ko'rish va boshqalar.",
       ],
       silentTitle: "Ko'p kompyuterga jimgina o'rnatish",
@@ -165,7 +165,7 @@ const TEXT = {
     founders: {
       eyebrow: "Asoschilar",
       title: "Loyiha ortidagi jamoa",
-      lead: "ClassGuard O'zbekistondagi maktab va o'quv markazlari uchun ishlab chiqilmoqda.",
+      lead: "Guardix O'zbekistondagi maktab va o'quv markazlari uchun ishlab chiqilmoqda.",
       prev: "Oldingi", next: "Keyingi", slide: "Asoschi",
       people: [
         { n: "Izzatbek Abdusharipov", r: "Asoschi · Software Engineer", b: "", github: "IncridableAcuman" },
@@ -185,7 +185,7 @@ const TEXT = {
 
   ru: {
     meta: {
-      title: "ClassGuard — система управления компьютерами в классах",
+      title: "Guardix — система управления компьютерами в классах",
       description: "Правила сайтов по расписанию уроков, удалённое управление, инвентаризация, мониторинг и аудит — для школ и учебных центров в одной консоли.",
     },
     nav: { features: "Возможности", how: "Как работает", setup: "Настройка", download: "Скачать", pricing: "Цены", faq: "FAQ", founders: "Основатели", contact: "Контакты", cta: "Записаться на пилот", menu: "Меню", signIn: "Войти", theme: "Тема", light: "Светлая", dark: "Тёмная", system: "Системная" },
@@ -193,7 +193,7 @@ const TEXT = {
       badge: "Для школ и учебных центров",
       title1: "На уроке\u00a0—",
       title2: "только урок.",
-      lead: "ClassGuard управляет компьютерами классов из одной консоли: ограничивает сайты по расписанию уроков, блокирует весь класс одним нажатием и показывает состояние и программы каждого компьютера.",
+      lead: "Guardix управляет компьютерами классов из одной консоли: ограничивает сайты по расписанию уроков, блокирует весь класс одним нажатием и показывает состояние и программы каждого компьютера.",
       primary: "Начать бесплатный пилот",
       secondary: "Как это работает?",
       points: ["Экран только с согласия", "Подписанные правила", "На трёх языках"],
@@ -245,7 +245,7 @@ const TEXT = {
       lead: "Вы задаёте правило в консоли, сервер подписывает его, агент на каждом компьютере проверяет подпись и применяет.",
       nodes: [
         { t: "Консоль", d: "Открывается в браузере. Кабинеты, правила, расписание и отчёты — здесь." },
-        { t: "Сервер ClassGuard", d: "Подписывает правила цифровой подписью, хранит данные каждой организации отдельно." },
+        { t: "Сервер Guardix", d: "Подписывает правила цифровой подписью, хранит данные каждой организации отдельно." },
         { t: "Агент", d: "На каждом компьютере. Связывается каждые 30 секунд, применяет правило, отправляет состояние." },
       ],
       notes: [
@@ -275,7 +275,7 @@ const TEXT = {
     },
     download: {
       eyebrow: "Скачать",
-      title: "Скачайте агент ClassGuard",
+      title: "Скачайте агент Guardix",
       lead: "Агент устанавливается на каждый управляемый компьютер и работает в фоне как служба. Компьютер подключается только по коду кабинета, который дал администратор.",
       windows: "Windows 10 / 11 (64-bit)",
       linux: "Linux (Ubuntu, Debian · amd64)",
@@ -289,7 +289,7 @@ const TEXT = {
       steps: [
         "В консоли на странице кабинета создайте код в разделе «Коды установки».",
         "На компьютере откройте установщик от имени администратора.",
-        "После установки введите код в окно ClassGuard — компьютер появится в своём кабинете.",
+        "После установки введите код в окно Guardix — компьютер появится в своём кабинете.",
         "Дальше управляете им из консоли: блокировка, перезагрузка, выключение, просмотр экрана и другое.",
       ],
       silentTitle: "Тихая установка на много компьютеров",
@@ -326,7 +326,7 @@ const TEXT = {
     founders: {
       eyebrow: "Основатели",
       title: "Команда проекта",
-      lead: "ClassGuard создаётся для школ и учебных центров Узбекистана.",
+      lead: "Guardix создаётся для школ и учебных центров Узбекистана.",
       prev: "Предыдущий", next: "Следующий", slide: "Основатель",
       people: [
         { n: "Иззатбек Абдушарипов", r: "Основатель · Software Engineer", b: "", github: "IncridableAcuman" },
@@ -346,7 +346,7 @@ const TEXT = {
 
   en: {
     meta: {
-      title: "ClassGuard — classroom computer management",
+      title: "Guardix — classroom computer management",
       description: "Website rules by lesson timetable, remote control, inventory, monitoring and audit — for schools and learning centres, in one console.",
     },
     nav: { features: "Features", how: "How it works", setup: "Setup", download: "Download", pricing: "Pricing", faq: "FAQ", founders: "Founders", contact: "Contact", cta: "Join the pilot", menu: "Menu", signIn: "Sign in", theme: "Theme", light: "Light", dark: "Dark", system: "System" },
@@ -354,7 +354,7 @@ const TEXT = {
       badge: "For schools and learning centres",
       title1: "During the lesson\u00a0—",
       title2: "only the lesson.",
-      lead: "ClassGuard manages classroom computers from one console: it limits websites by the lesson timetable, locks a whole room in one click and shows the state and software of every computer.",
+      lead: "Guardix manages classroom computers from one console: it limits websites by the lesson timetable, locks a whole room in one click and shows the state and software of every computer.",
       primary: "Start a free pilot",
       secondary: "How does it work?",
       points: ["Screen only with consent", "Signed rules", "Three languages"],
@@ -406,7 +406,7 @@ const TEXT = {
       lead: "You set a rule in the console, the server signs it, and the agent on every computer checks the signature and applies it.",
       nodes: [
         { t: "Console", d: "Opens in the browser. Rooms, rules, timetables and reports live here." },
-        { t: "ClassGuard server", d: "Signs the rules digitally and keeps each organization's data apart." },
+        { t: "Guardix server", d: "Signs the rules digitally and keeps each organization's data apart." },
         { t: "Agent", d: "On every computer. Checks in every 30 seconds, applies the rule, reports its state." },
       ],
       notes: [
@@ -436,7 +436,7 @@ const TEXT = {
     },
     download: {
       eyebrow: "Download",
-      title: "Download the ClassGuard agent",
+      title: "Download the Guardix agent",
       lead: "The agent is installed on every managed computer and runs in the background as a service. A computer joins only with the room code an administrator gave.",
       windows: "Windows 10 / 11 (64-bit)",
       linux: "Linux (Ubuntu, Debian · amd64)",
@@ -450,7 +450,7 @@ const TEXT = {
       steps: [
         "In the console, create a code on the room's page under “Installation codes”.",
         "On the computer, open the installer as an administrator.",
-        "After the installation, type the code into the ClassGuard window — the computer appears in its room.",
+        "After the installation, type the code into the Guardix window — the computer appears in its room.",
         "From then on you manage it from the console: lock, restart, shut down, view the screen and more.",
       ],
       silentTitle: "Silent installation on many computers",
@@ -487,7 +487,7 @@ const TEXT = {
     founders: {
       eyebrow: "Founders",
       title: "The team behind the project",
-      lead: "ClassGuard is built for schools and learning centres in Uzbekistan.",
+      lead: "Guardix is built for schools and learning centres in Uzbekistan.",
       prev: "Previous", next: "Next", slide: "Founder",
       people: [
         { n: "Izzatbek Abdusharipov", r: "Founder · Software Engineer", b: "", github: "IncridableAcuman" },

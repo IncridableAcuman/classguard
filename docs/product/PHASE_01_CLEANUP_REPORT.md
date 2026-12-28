@@ -1,4 +1,4 @@
-# ClassGuard — Phase 01 Cleanup Report
+# Guardix — Phase 01 Cleanup Report
 
 | Field | Value |
 |---|---|
@@ -55,7 +55,7 @@ SEC-02 and SEC-11, and WEB-03 and WEB-07, look similar but are intentional split
 | Cloud-first launch | Stated without a status in the discovery report | Marked `PROPOSED` (OQ-003) |
 | Patching timing | The competitor analysis did not mention the open MVP decision | Linked to OQ-031 |
 | USP-02 | Marked as a hypothesis in the vision, but presented as a clear advantage in several other places | These places now call it untested or unvalidated |
-| Product name | "Unified" was used for ClassGuard, while AD-03 says "Universal" | ClassGuard is "Universal." "Unified" remains only as the market's category name. |
+| Product name | "Unified" was used for Guardix, while AD-03 says "Universal" | Guardix is "Universal." "Unified" remains only as the market's category name. |
 
 **How statuses work together.** A decision has its status in `PRODUCT_VISION.md` §2. Its question in `OPEN_QUESTIONS.md` stays `OPEN` until the Product Owner answers. These two labels do not conflict.
 

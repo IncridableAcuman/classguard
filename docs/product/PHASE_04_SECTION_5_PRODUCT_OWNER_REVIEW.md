@@ -1,4 +1,4 @@
-# ClassGuard — Phase 04: Review of the Ten Rules in §5
+# Guardix — Phase 04: Review of the Ten Rules in §5
 
 | Field | Value |
 |---|---|

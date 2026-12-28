@@ -166,8 +166,8 @@ func RunWindow() error {
 			case reply == "ok":
 				finished = true
 				_, _, _ = procMessageBox.Call(w,
-					text("Kompyuter ClassGuard'ga ulandi.\nКомпьютер подключён к ClassGuard."),
-					text("ClassGuard"), mbIconInfo|mbTopMost)
+					text("Kompyuter Guardix'ga ulandi.\nКомпьютер подключён к Guardix."),
+					text("Guardix"), mbIconInfo|mbTopMost)
 				_, _, _ = procDestroyWindow.Call(w)
 			case reply == "gone":
 				finished = true
@@ -204,15 +204,15 @@ func RunWindow() error {
 	x, y := (int32(sw)-width)/2, (int32(sh)-height)/2
 	var err error
 	hwnd, _, err = procCreateWindowEx.Call(exTopMost, uintptr(unsafe.Pointer(class)),
-		text("ClassGuard — ulash kodi · код подключения"), wsOverlap|wsVisible,
+		text("Guardix — ulash kodi · код подключения"), wsOverlap|wsVisible,
 		uintptr(x), uintptr(y), width, height, 0, 0, instance, 0)
 	if hwnd == 0 {
 		return fmt.Errorf("window: %w", err)
 	}
 	font, _, _ := procGetStockObject.Call(17) // DEFAULT_GUI_FONT
 	label, _, _ := procCreateWindowEx.Call(0, text("STATIC"),
-		text("Bu kompyuterni ClassGuard'ga ulash uchun administrator bergan xona kodini kiriting.\n"+
-			"Введите код комнаты, который дал администратор, чтобы подключить компьютер к ClassGuard."),
+		text("Bu kompyuterni Guardix'ga ulash uchun administrator bergan xona kodini kiriting.\n"+
+			"Введите код комнаты, который дал администратор, чтобы подключить компьютер к Guardix."),
 		wsChild|wsVisible, 16, 14, width-48, 48, hwnd, 0, instance, 0)
 	edit, _, _ = procCreateWindowEx.Call(exEdge, text("EDIT"), 0, wsChild|wsVisible|wsTabStop|esUpper|esAutoH,
 		16, 70, width-48, 26, hwnd, 0, instance, 0)

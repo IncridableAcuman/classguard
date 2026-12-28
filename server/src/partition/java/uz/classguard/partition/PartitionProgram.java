@@ -23,7 +23,7 @@ import uz.classguard.platform.internal.storage.DataSourceFactory;
 import uz.classguard.platform.internal.storage.PoolSettings;
 
 /**
- * The part maintenance program of ClassGuard (DATABASE_ARCHITECTURE §3 row "Partition maintenance", D-72, D-143):
+ * The part maintenance program of Guardix (DATABASE_ARCHITECTURE §3 row "Partition maintenance", D-72, D-143):
  * a separate program with its own account and system user, started daily by a timer and by command; the server never
  * runs it.
  * <p>

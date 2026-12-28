@@ -77,8 +77,8 @@ func Install(exe, dataDir string) error {
 		return fmt.Errorf("service %s: %w", Name, ErrExists)
 	}
 	s, err := m.CreateService(Name, exe, mgr.Config{
-		DisplayName: "ClassGuard Agent",
-		Description: "Applies the rules of the school's ClassGuard server on this computer.",
+		DisplayName: "Guardix Agent",
+		Description: "Applies the rules of the organization's Guardix server on this computer.",
 		StartType:   mgr.StartAutomatic,
 	}, "launch", "-data", dataDir)
 	if err != nil {

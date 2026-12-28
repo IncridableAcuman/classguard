@@ -24,7 +24,7 @@ content). Earlier reading: `COMPETITOR_ANALYSIS.md` §3.
 | Not yet | Blocking of programs and games ("coming soon") |
 | Price | 5,000 UZS per computer per month, at least 10, 7 days free |
 
-## 2. Where ClassGuard is better by design
+## 2. Where Guardix is better by design
 
 - Tenant isolation in the database (row-level security), an audit chain, recent verification for risky actions.
 - Device identity by a key in TLS (D-156), not a reusable code alone; enrollment refusals recorded and limited.
@@ -135,7 +135,7 @@ the MSI with `ROOMCODE=` and `SERVER=` is C-7b.
 
 **C-7b built** (2026-12-26, not accepted, **not yet run on Windows**): the MSI (D-177). `agent/packaging/windows/
 classguard-agent.wxs` and `build-msi.sh --server NAME --ca FILE --rules-key FILE [--version V]` (Go and wixl; checked
-here with wixl 0.103: x64 package, program, server CA and rules key in `Program Files\ClassGuard\Agent`).
+here with wixl 0.103: x64 package, program, server CA and rules key in `Program Files\Guardix\Agent`).
 `msiexec /i … /qn ROOMCODE=… [SERVER=…] [ADDRESS=…]` runs `classguard-agent.exe setup` as LocalSystem: enroll with the
 room code once (skipped on an enrolled computer, so a reinstall or a newer version keeps the device, D-178), install or
 update the service and start it. Upgrades stop the old service first (`classguard-agent stop`); removal runs

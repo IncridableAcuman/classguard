@@ -1,4 +1,4 @@
-# ClassGuard — User Stories (MVP)
+# Guardix — User Stories (MVP)
 
 | Field | Value |
 |---|---|
@@ -31,7 +31,7 @@ The acceptance criteria of a story are those of its requirements in `SRS.md` §3
 | US-018 | As an IT Administrator, I want to group devices, so that I can manage many at once. | FR-DEV-007 | — |
 | US-019 | As an Owner, I want to know that each device has its own protected and renewed credential, so that one stolen key does not endanger the others. | FR-AGENT-002, FR-AGENT-003, FR-AGENT-004 | Yes |
 | US-020 | As an IT Administrator, I want to have devices reconnect by themselves, so that short network failures need no work. | FR-AGENT-005 | Yes |
-| US-021 | As an Owner, I want to be sure that ClassGuard cannot run free commands, so that the platform cannot become an attack tool. | FR-AGENT-006 | — |
+| US-021 | As an Owner, I want to be sure that Guardix cannot run free commands, so that the platform cannot become an attack tool. | FR-AGENT-006 | — |
 | US-022 | As an IT Administrator, I want to see agent version and local errors, so that I can solve problems. | FR-AGENT-007 | — |
 | US-023 | As a Platform Operator, I want to update agents in stages and stop a bad version, so that one mistake does not disable all devices. | FR-AGENT-008, FR-AGENT-009 | — |
 | US-024 | As a Device user, I want to see that my computer is managed and what is collected, so that I know what my employer can see. | FR-AGENT-011, FR-INV-003 | — |

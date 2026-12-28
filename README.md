@@ -1,6 +1,6 @@
-# ClassGuard
+# Guardix
 
-ClassGuard is planned as a **Universal Endpoint Management (UEM)** platform for organizations of
+Guardix is planned as a **Universal Endpoint Management (UEM)** platform for organizations of
 different sizes and types: SMB, enterprise, education and the public sector. Despite the working name
 (temporary), it is not only a classroom-management product.
 

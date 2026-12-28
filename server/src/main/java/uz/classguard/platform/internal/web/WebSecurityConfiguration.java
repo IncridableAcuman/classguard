@@ -33,7 +33,7 @@ class WebSecurityConfiguration {
 
     /**
      * No user of Spring Security exists. Without this bean Spring Boot would create a default user with a generated
-     * password and write it to the log: a default credential, which ClassGuard never has.
+     * password and write it to the log: a default credential, which Guardix never has.
      */
     @Bean
     org.springframework.security.core.userdetails.UserDetailsService noUsers() {

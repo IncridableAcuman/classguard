@@ -95,7 +95,7 @@ describe('authentication and protected routes', () => {
     const user = userEvent.setup();
     await user.click(await screen.findByRole('button', { name: 'Sign out' }));
     // A confirmation first: Cancel keeps the session.
-    const dialog = await screen.findByRole('dialog', { name: 'Sign out of ClassGuard?' });
+    const dialog = await screen.findByRole('dialog', { name: 'Sign out of Guardix?' });
     await user.click(within(dialog).getByRole('button', { name: 'Cancel' }));
     expect(screen.queryByRole('dialog')).not.toBeInTheDocument();
     expect(server.callsTo('DELETE /api/v1/session')).toHaveLength(0);

@@ -1,4 +1,4 @@
-# ClassGuard — Phase 01 Discovery Report
+# Guardix — Phase 01 Discovery Report
 
 | Field | Value |
 |---|---|
@@ -11,7 +11,7 @@
 
 ## 1. Conclusion
 
-ClassGuard is **worth validating, but its viability is not shown**. The working hypothesis is that it can succeed if it starts narrow. `ASSUMPTION` The approved strategy covers eight customer groups, three deployment models, and four device classes. The market already has capable products in every one of these areas, including products that can be self-hosted.
+Guardix is **worth validating, but its viability is not shown**. The working hypothesis is that it can succeed if it starts narrow. `ASSUMPTION` The approved strategy covers eight customer groups, three deployment models, and four device classes. The market already has capable products in every one of these areas, including products that can be self-hosted.
 
 The position to test is a deployment-flexible UEM for mixed Windows, macOS, and Linux estates with privacy limits that administrators cannot switch off. It is unproven. No customer has been interviewed, and no effort has been estimated.
 
@@ -58,7 +58,7 @@ The position to test is a deployment-flexible UEM for mixed Windows, macOS, and 
 ## 4. Competitor findings
 
 1. **Guardo PC is a classroom web blocker, not a UEM.** It supports Windows 10/11 and costs 5,000 UZS per computer per month. `VERIFIED: S01` It is a good example of simplicity, not a benchmark for scope.
-2. **ManageEngine Endpoint Central is the closest benchmark.** It offers cloud and on-premises editions from $1.32 per endpoint per month. `VERIFIED: S06` ClassGuard is unlikely to win on price or number of features. `ASSUMPTION`
+2. **ManageEngine Endpoint Central is the closest benchmark.** It offers cloud and on-premises editions from $1.32 per endpoint per month. `VERIFIED: S06` Guardix is unlikely to win on price or number of features. `ASSUMPTION`
 3. **Self-hosting is not unique.** Fleet and Ivanti offer it too. `VERIFIED: S12, S32`
 4. **Microsoft is widening its bundle** in Microsoft 365 E3 and E5 from July 2026. `VERIFIED: S05` Customers already paying for it are difficult first targets.
 5. **Fleet offers managed cloud only from 700 hosts.** `VERIFIED: S11` Smaller customers without server skills are a possible opening. `ASSUMPTION`

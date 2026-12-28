@@ -1,4 +1,4 @@
-# ClassGuard — Product Capability Map
+# Guardix — Product Capability Map
 
 | Field | Value |
 |---|---|
@@ -82,7 +82,7 @@ flowchart TB
 | CORE-06 | Customer data export | Export the organization's data in documented formats. | Exit assurance; supports PP-01. | SH-02, SH-03 | IAM-02 | P1 | MVP |
 | CORE-07 | Platform operations view | Health, capacity, and release state of the service without exposing customer content. | Keeps service levels without breaching tenant trust. | SH-01 | — | P0 | MVP |
 | CORE-08 | Self-hosted lifecycle | Supported install, upgrade, backup, and restore procedures for a customer-run instance. | Makes self-hosting a product, not a consulting project. | SH-03 | — | P1 | MVP |
-| CORE-09 | Webhooks and connectors | Send events to ITSM, SIEM, and chat systems. | Fits ClassGuard into existing processes. | SH-03, SH-05 | CORE-03 | P1 | R2 |
+| CORE-09 | Webhooks and connectors | Send events to ITSM, SIEM, and chat systems. | Fits Guardix into existing processes. | SH-03, SH-05 | CORE-03 | P1 | R2 |
 | CORE-10 | Key and secret management | Protect, rotate, revoke, and recover signing keys, Apple push certificates, integration secrets, and later recovery keys, with audited access. | Loss or theft of one key can affect every device. | SH-01, SH-03, SH-05 | — | P0 | MVP |
 | CORE-11 | Protection of stored data and backups | Protect stored customer data and backups against unauthorized reading, and prove that backups can be restored. | Basis of customer trust in any deployment model. | SH-01, SH-02, SH-05 | CORE-10 | P0 | MVP |
 | CORE-12 | Security advisories and incident process | Receive vulnerability reports, publish advisories, and inform affected customers. | Self-hosted customers must know when to patch; SaaS customers must know when they are affected. | SH-01, SH-02, SH-05 | — | P1 | MVP |
@@ -351,7 +351,7 @@ The same capability will not behave identically on every OS (PP-11). This table 
 | Management route | Agent and/or the built-in Windows management client, which can talk to third-party servers. `VERIFIED: S42` | Agent alone is expected to be insufficient for enforced settings; Apple's management channel is needed. | Agent; there is no common management framework across distributions. |
 | Edition limits | Pro, Enterprise, and Education editions are supported. `VERIFIED: S42, S51` **Windows Home: NOT VERIFIED.** Both pages omit it, but Intune lists Windows 11 Home as supported. `VERIFIED: S02` | Depth depends on the enrollment method. | Depends on distribution, desktop, and package system. |
 | Enrollment rights | Standard users and the built-in administrator account cannot enroll through the built-in client; an administrator account is needed. `VERIFIED: S47` | Depends on the enrollment method; to be tested. | Installing an agent is expected to need administrator rights. |
-| Coexistence | Only one management server per device through the built-in client. `VERIFIED: S42` A device already in Intune cannot also use that route for ClassGuard. | Assume one management server per device. | No platform restriction expected. |
+| Coexistence | Only one management server per device through the built-in client. `VERIFIED: S42` A device already in Intune cannot also use that route for Guardix. | Assume one management server per device. | No platform restriction expected. |
 | External dependency | None identified for agent-based functions. | Apple's push service must be reachable by server and devices; its certificate is renewed yearly. `VERIFIED: S34` | Package sources reachable or mirrored. |
 | Posture visibility | High | High | Medium; varies by distribution |
 | Settings enforcement | High on supported editions | High with the management channel, low without | Medium |

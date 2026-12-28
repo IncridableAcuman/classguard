@@ -12,7 +12,7 @@ const NO_SIEM = {
 };
 
 const DESCRIPTION: ApiDescription = {
-  info: { title: 'ClassGuard console API', version: '1' },
+  info: { title: 'Guardix console API', version: '1' },
   paths: {
     '/api/v1/devices': {
       get: {

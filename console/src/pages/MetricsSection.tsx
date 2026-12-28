@@ -106,7 +106,7 @@ export function MetricsSection({ deviceId }: { deviceId: string }) {
           {m.health && m.health.disks.length > 0 && <DiskHistorySection deviceId={deviceId} />}
           {m.latest ? <LatestFacts latest={m.latest} /> : (
             <p className="mt-3 text-muted-foreground" data-testid="metrics-none">
-              {t('No metrics yet. The ClassGuard agent sends them every 5 minutes once the computer is active.')}
+              {t('No metrics yet. The Guardix agent sends them every 5 minutes once the computer is active.')}
             </p>
           )}
           {m.points.length > 0 && (

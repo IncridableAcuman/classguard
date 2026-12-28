@@ -1,4 +1,4 @@
-# ClassGuard — Phase 02 Missing Requirements
+# Guardix — Phase 02 Missing Requirements
 
 | Field | Value |
 |---|---|

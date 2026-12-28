@@ -88,8 +88,8 @@ public final class ServerText {
 
     static {
         // Security notice e-mails (map 1.17, D-244); the sentences are those of the console's notice bell.
-        text("ClassGuard: security notice", "ClassGuard: xavfsizlik bildirishnomasi",
-                "ClassGuard: уведомление безопасности");
+        text("Guardix: security notice", "Guardix: xavfsizlik bildirishnomasi",
+                "Guardix: уведомление безопасности");
         text("Unusual sign-in of {email} from a new browser ({browser}) and a new network ({network}).",
                 "{email} hisobiga yangi brauzer ({browser}) va yangi tarmoqdan ({network}) g'ayrioddiy kirish.",
                 "Необычный вход в учётную запись {email} из нового браузера ({browser}) и новой сети ({network}).");
@@ -117,20 +117,20 @@ public final class ServerText {
         text("All your sessions were ended by {by}.", "Barcha seanslaringiz {by} tomonidan tugatildi.",
                 "Все ваши сеансы завершил(а) {by}.");
         text("All your sessions were ended.", "Barcha seanslaringiz tugatildi.", "Все ваши сеансы завершены.");
-        text("There is a new security notice in the ClassGuard console.",
-                "ClassGuard konsolida yangi xavfsizlik bildirishnomasi bor.",
-                "В консоли ClassGuard новое уведомление безопасности.");
-        text("If this was not you, sign in to the ClassGuard console and change your password, or tell an owner of"
+        text("There is a new security notice in the Guardix console.",
+                "Guardix konsolida yangi xavfsizlik bildirishnomasi bor.",
+                "В консоли Guardix новое уведомление безопасности.");
+        text("If this was not you, sign in to the Guardix console and change your password, or tell an owner of"
                 + " your organization.",
-                "Agar bu siz bo'lmasangiz, ClassGuard konsoliga kiring va parolingizni o'zgartiring yoki tashkilotingiz"
+                "Agar bu siz bo'lmasangiz, Guardix konsoliga kiring va parolingizni o'zgartiring yoki tashkilotingiz"
                         + " egasiga xabar bering.",
-                "Если это были не вы, войдите в консоль ClassGuard и смените пароль или сообщите владельцу вашей"
+                "Если это были не вы, войдите в консоль Guardix и смените пароль или сообщите владельцу вашей"
                         + " организации.");
-        text("You get this e-mail because ClassGuard sends the security notices of your account to your address. The"
+        text("You get this e-mail because Guardix sends the security notices of your account to your address. The"
                 + " same notice is in the console (the bell at the top).",
-                "Bu xat sizga ClassGuard hisobingizning xavfsizlik bildirishnomalarini manzilingizga yuborgani uchun"
+                "Bu xat sizga Guardix hisobingizning xavfsizlik bildirishnomalarini manzilingizga yuborgani uchun"
                         + " keldi. Xuddi shu bildirishnoma konsolda ham bor (yuqoridagi qo'ng'iroqcha).",
-                "Вы получили это письмо, потому что ClassGuard отправляет уведомления безопасности вашей учётной"
+                "Вы получили это письмо, потому что Guardix отправляет уведомления безопасности вашей учётной"
                         + " записи на ваш адрес. То же уведомление есть в консоли (колокольчик вверху).");
         text("{by} reset the second factor of {email} soon after its password. The reset takes effect at {time}"
                 + " (UTC) unless the user or an owner stops it in the console.",
@@ -161,31 +161,31 @@ public final class ServerText {
                 "{email} uchun kirishni tiklash yakunlandi (yo'qolgan: {lost}).",
                 "Восстановление доступа {email} завершено (утрачено: {lost}).");
         // E-mail verification (map 1.16, D-243)
-        text("ClassGuard: your confirmation code", "ClassGuard: tasdiqlash kodingiz",
-                "ClassGuard: ваш код подтверждения");
-        text("Your code to confirm this e-mail address in ClassGuard: {code}",
-                "ClassGuard'da ushbu e-pochta manzilini tasdiqlash kodingiz: {code}",
-                "Ваш код для подтверждения этого адреса электронной почты в ClassGuard: {code}");
-        text("The code is valid for 15 minutes. Enter it in the ClassGuard console where you asked for it. If you did"
-                + " not sign in to ClassGuard, ignore this e-mail and tell an owner of your organization.",
-                "Kod 15 daqiqa amal qiladi. Uni so'ragan joyingizda, ClassGuard konsolida kiriting. Agar siz"
-                        + " ClassGuard'ga kirmagan bo'lsangiz, bu xatga e'tibor bermang va tashkilotingiz egasiga xabar"
+        text("Guardix: your confirmation code", "Guardix: tasdiqlash kodingiz",
+                "Guardix: ваш код подтверждения");
+        text("Your code to confirm this e-mail address in Guardix: {code}",
+                "Guardix'da ushbu e-pochta manzilini tasdiqlash kodingiz: {code}",
+                "Ваш код для подтверждения этого адреса электронной почты в Guardix: {code}");
+        text("The code is valid for 15 minutes. Enter it in the Guardix console where you asked for it. If you did"
+                + " not sign in to Guardix, ignore this e-mail and tell an owner of your organization.",
+                "Kod 15 daqiqa amal qiladi. Uni so'ragan joyingizda, Guardix konsolida kiriting. Agar siz"
+                        + " Guardix'ga kirmagan bo'lsangiz, bu xatga e'tibor bermang va tashkilotingiz egasiga xabar"
                         + " bering.",
-                "Код действует 15 минут. Введите его в консоли ClassGuard там, где вы его запросили. Если вы не входили"
-                        + " в ClassGuard, не обращайте внимания на это письмо и сообщите владельцу вашей организации.");
+                "Код действует 15 минут. Введите его в консоли Guardix там, где вы его запросили. Если вы не входили"
+                        + " в Guardix, не обращайте внимания на это письмо и сообщите владельцу вашей организации.");
         // Alert e-mails (map 12.7, D-225, D-226)
-        text("ClassGuard alert: {line}", "ClassGuard ogohlantirishi: {line}", "Оповещение ClassGuard: {line}");
-        text("ClassGuard: {count} new alerts", "ClassGuard: {count} ta yangi ogohlantirish",
-                "ClassGuard: {count} новое оповещение|ClassGuard: {count} новых оповещения|ClassGuard: {count} новых"
+        text("Guardix alert: {line}", "Guardix ogohlantirishi: {line}", "Оповещение Guardix: {line}");
+        text("Guardix: {count} new alerts", "Guardix: {count} ta yangi ogohlantirish",
+                "Guardix: {count} новое оповещение|Guardix: {count} новых оповещения|Guardix: {count} новых"
                         + " оповещений");
         text("New alerts on computers you look after:", "Siz kuzatadigan kompyuterlarda yangi ogohlantirishlar:",
                 "Новые оповещения на компьютерах, за которыми вы следите:");
         // Room alerts (map 22.3, 22.5, D-283).
-        text("ClassGuard room alert: {line}", "ClassGuard xona ogohlantirishi: {line}",
-                "ClassGuard: оповещение кабинета: {line}");
-        text("ClassGuard: {count} new room alerts", "ClassGuard: {count} ta yangi xona ogohlantirishi",
-                "ClassGuard: {count} новое оповещение кабинетов|ClassGuard: {count} новых оповещения кабинетов"
-                        + "|ClassGuard: {count} новых оповещений кабинетов");
+        text("Guardix room alert: {line}", "Guardix xona ogohlantirishi: {line}",
+                "Guardix: оповещение кабинета: {line}");
+        text("Guardix: {count} new room alerts", "Guardix: {count} ta yangi xona ogohlantirishi",
+                "Guardix: {count} новое оповещение кабинетов|Guardix: {count} новых оповещения кабинетов"
+                        + "|Guardix: {count} новых оповещений кабинетов");
         text("New alerts in rooms you look after:", "Siz kuzatadigan xonalarda yangi ogohlantirishlar:",
                 "Новые оповещения в кабинетах, за которыми вы следите:");
         text("a camera reported a safety event", "kamera xavfsizlik hodisasini xabar qildi",
@@ -197,29 +197,29 @@ public final class ServerText {
         text("too warm", "juda issiq", "слишком жарко");
         text("air too dry", "havo juda quruq", "воздух слишком сухой");
         text("air too humid", "havo juda nam", "воздух слишком влажный");
-        text("You get this e-mail because you turned on alert e-mails in the ClassGuard console (Alerts page, My"
+        text("You get this e-mail because you turned on alert e-mails in the Guardix console (Alerts page, My"
                 + " notifications).",
-                "Bu xat sizga ClassGuard konsolida ogohlantirish xatlarini yoqqaningiz uchun keldi (Ogohlantirishlar"
+                "Bu xat sizga Guardix konsolida ogohlantirish xatlarini yoqqaningiz uchun keldi (Ogohlantirishlar"
                         + " sahifasi, Mening bildirishnomalarim).",
-                "Вы получили это письмо, потому что включили письма об оповещениях в консоли ClassGuard (страница"
+                "Вы получили это письмо, потому что включили письма об оповещениях в консоли Guardix (страница"
                         + " «Оповещения», «Мои уведомления»).");
-        text("ClassGuard: alert not handled for {minutes} minutes",
-                "ClassGuard: ogohlantirish {minutes} daqiqa davomida ko'rib chiqilmadi",
-                "ClassGuard: оповещение не обработано в течение {minutes} мин");
-        text("ClassGuard: {count} alerts not handled for {minutes} minutes",
-                "ClassGuard: {count} ta ogohlantirish {minutes} daqiqa davomida ko'rib chiqilmadi",
-                "ClassGuard: {count} оповещение не обработано в течение {minutes} мин|ClassGuard: {count}"
-                        + " оповещения не обработаны в течение {minutes} мин|ClassGuard: {count} оповещений не"
+        text("Guardix: alert not handled for {minutes} minutes",
+                "Guardix: ogohlantirish {minutes} daqiqa davomida ko'rib chiqilmadi",
+                "Guardix: оповещение не обработано в течение {minutes} мин");
+        text("Guardix: {count} alerts not handled for {minutes} minutes",
+                "Guardix: {count} ta ogohlantirish {minutes} daqiqa davomida ko'rib chiqilmadi",
+                "Guardix: {count} оповещение не обработано в течение {minutes} мин|Guardix: {count}"
+                        + " оповещения не обработаны в течение {minutes} мин|Guardix: {count} оповещений не"
                         + " обработано в течение {minutes} мин");
         text("Nobody acknowledged these alerts for {minutes} minutes:",
                 "Bu ogohlantirishlarni {minutes} daqiqa davomida hech kim tasdiqlamadi:",
                 "Эти оповещения никто не подтвердил за {minutes} мин:");
         text("You get this e-mail as an owner of the organization. Acknowledge the alerts on the Alerts page of the"
-                + " ClassGuard console.",
-                "Bu xat sizga tashkilot egasi sifatida keldi. Ogohlantirishlarni ClassGuard konsolining"
+                + " Guardix console.",
+                "Bu xat sizga tashkilot egasi sifatida keldi. Ogohlantirishlarni Guardix konsolining"
                         + " Ogohlantirishlar sahifasida tasdiqlang.",
                 "Вы получили это письмо как владелец организации. Подтвердите оповещения на странице «Оповещения»"
-                        + " консоли ClassGuard.");
+                        + " консоли Guardix.");
         text("and {count} more", "va yana {count} ta", "и ещё {count}");
         text("unknown computer", "noma'lum kompyuter", "неизвестный компьютер");
         text("{device}: {problem}", "{device}: {problem}", "{device}: {problem}");
@@ -246,26 +246,26 @@ public final class ServerText {
                 "устройство похоже на копию другого");
 
         // Test e-mail (map 12.7)
-        text("ClassGuard: test e-mail", "ClassGuard: sinov xati", "ClassGuard: тестовое письмо");
-        text("This is a test e-mail from ClassGuard.\n\nThe SMTP server of your organization works: alert e-mails will"
+        text("Guardix: test e-mail", "Guardix: sinov xati", "Guardix: тестовое письмо");
+        text("This is a test e-mail from Guardix.\n\nThe SMTP server of your organization works: alert e-mails will"
                 + " reach the users who turned them on.\n",
-                "Bu ClassGuard'dan sinov xati.\n\nTashkilotingizning SMTP serveri ishlayapti: ogohlantirish xatlari"
+                "Bu Guardix'dan sinov xati.\n\nTashkilotingizning SMTP serveri ishlayapti: ogohlantirish xatlari"
                         + " ularni yoqqan foydalanuvchilarga yetib boradi.\n",
-                "Это тестовое письмо от ClassGuard.\n\nSMTP-сервер вашей организации работает: письма об оповещениях"
+                "Это тестовое письмо от Guardix.\n\nSMTP-сервер вашей организации работает: письма об оповещениях"
                         + " дойдут до пользователей, которые их включили.\n");
 
         // Report e-mails (map 15.8, D-237)
-        text("ClassGuard report: {title} ({day})", "ClassGuard hisoboti: {title} ({day})",
-                "Отчёт ClassGuard: {title} ({day})");
+        text("Guardix report: {title} ({day})", "Guardix hisoboti: {title} ({day})",
+                "Отчёт Guardix: {title} ({day})");
         text("Period: {from} to {to} (UTC)", "Davr: {from} dan {to} gacha (UTC)", "Период: с {from} по {to} (UTC)");
         text("Built: {time}", "Tuzilgan: {time}", "Построен: {time}");
         text("Rows: {count}", "Qatorlar: {count}", "Строк: {count}");
-        text("The report is attached as a CSV file. You receive it because {name} scheduled it in ClassGuard; a user"
+        text("The report is attached as a CSV file. You receive it because {name} scheduled it in Guardix; a user"
                 + " with the export permission can change the recipients on the Reports page.",
-                "Hisobot CSV fayl sifatida ilova qilingan. Siz uni {name} ClassGuard'da rejalashtirgani uchun"
+                "Hisobot CSV fayl sifatida ilova qilingan. Siz uni {name} Guardix'da rejalashtirgani uchun"
                         + " olyapsiz; eksport huquqi bor foydalanuvchi oluvchilarni Hisobotlar sahifasida o'zgartira"
                         + " oladi.",
-                "Отчёт приложен файлом CSV. Вы получили его, потому что его отправку в ClassGuard запланировал"
+                "Отчёт приложен файлом CSV. Вы получили его, потому что его отправку в Guardix запланировал"
                         + " пользователь {name}; изменить получателей на странице «Отчёты» может пользователь с"
                         + " правом экспорта.");
 

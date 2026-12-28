@@ -328,13 +328,13 @@ public class DeviceAlerts implements AutoCloseable {
             if (lines.isEmpty()) {
                 continue;
             }
-            String subject = lines.size() == 1 ? ServerText.of(language, "ClassGuard alert: {line}",
+            String subject = lines.size() == 1 ? ServerText.of(language, "Guardix alert: {line}",
                     Map.of("line", lines.get(0)))
-                    : ServerText.of(language, "ClassGuard: {count} new alerts", Map.of("count", lines.size()));
+                    : ServerText.of(language, "Guardix: {count} new alerts", Map.of("count", lines.size()));
             AlertMail.queue(s, organization, "alert_opened", u.getString("email"), subject,
                     body(ServerText.of(language, "New alerts on computers you look after:"), lines,
                             ServerText.of(language, "You get this e-mail because you turned on alert e-mails in the"
-                                    + " ClassGuard console (Alerts page, My notifications)."), language), now);
+                                    + " Guardix console (Alerts page, My notifications)."), language), now);
         }
     }
 
@@ -365,11 +365,11 @@ public class DeviceAlerts implements AutoCloseable {
         if (email) {
             Map<String, Object> values = Map.of("count", due.size(), "minutes", minutes);
             String subject = due.size() == 1
-                    ? ServerText.of(language, "ClassGuard: alert not handled for {minutes} minutes", values)
-                    : ServerText.of(language, "ClassGuard: {count} alerts not handled for {minutes} minutes", values);
+                    ? ServerText.of(language, "Guardix: alert not handled for {minutes} minutes", values)
+                    : ServerText.of(language, "Guardix: {count} alerts not handled for {minutes} minutes", values);
             String body = body(ServerText.of(language, "Nobody acknowledged these alerts for {minutes} minutes:",
                     values), lines, ServerText.of(language, "You get this e-mail as an owner of the organization."
-                            + " Acknowledge the alerts on the Alerts page of the ClassGuard console."), language);
+                            + " Acknowledge the alerts on the Alerts page of the Guardix console."), language);
             for (Row o : owners) {
                 AlertMail.queue(s, organization, "alert_escalated", o.getString("email"), subject, body, now);
             }

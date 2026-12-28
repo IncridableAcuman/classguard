@@ -38,9 +38,9 @@ class TotpTest {
     void base32AndUri() {
         assertThat(Totp.base32("12345678901234567890".getBytes(StandardCharsets.US_ASCII)))
                 .isEqualTo("GEZDGNBVGY3TQOJQGEZDGNBVGY3TQOJQ");
-        assertThat(Totp.uri("ClassGuard", "a@b.uz (school)", RFC))
-                .isEqualTo("otpauth://totp/ClassGuard:a%40b.uz%20%28school%29?secret=GEZDGNBVGY3TQOJQGEZDGNBVGY3TQOJQ"
-                        + "&issuer=ClassGuard&algorithm=SHA1&digits=6&period=30");
+        assertThat(Totp.uri("Guardix", "a@b.uz (school)", RFC))
+                .isEqualTo("otpauth://totp/Guardix:a%40b.uz%20%28school%29?secret=GEZDGNBVGY3TQOJQGEZDGNBVGY3TQOJQ"
+                        + "&issuer=Guardix&algorithm=SHA1&digits=6&period=30");
     }
 
     @Test

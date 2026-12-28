@@ -1,4 +1,4 @@
-# ClassGuard — D-60: Review Package for the Product Owner
+# Guardix — D-60: Review Package for the Product Owner
 
 | Field | Value |
 |---|---|

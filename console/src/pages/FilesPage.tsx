@@ -19,7 +19,7 @@ import { DeployDialog, DeploymentsCard, mib, softwareProblem } from './SoftwareP
 
 /**
  * Files to computers (map section 11, item 8, D-269): only from the server to the computer, into the fixed
- * ClassGuard folder, with the SHA-256 in a signed task. The agent writes the file and never runs it.
+ * Guardix folder, with the SHA-256 in a signed task. The agent writes the file and never runs it.
  */
 
 /** The translated sentence of a refusal of a file upload. */
@@ -63,7 +63,7 @@ export function FilesPage() {
         <div>
           <h1 id="files-title">{t('Files')}</h1>
           <p className="text-muted-foreground">
-            {t('Send files such as lesson materials to computers, rooms or branches. They are saved in the ClassGuard folder; the agent checks the signed checksum and never runs a file.')}
+            {t('Send files such as lesson materials to computers, rooms or branches. They are saved in the Guardix folder; the agent checks the signed checksum and never runs a file.')}
           </p>
         </div>
         <PageActions>

@@ -1,4 +1,4 @@
-# ClassGuard — Backend Architecture
+# Guardix — Backend Architecture
 
 | Field | Value |
 |---|---|

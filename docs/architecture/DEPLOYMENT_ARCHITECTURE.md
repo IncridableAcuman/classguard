@@ -1,4 +1,4 @@
-# ClassGuard — Deployment Architecture
+# Guardix — Deployment Architecture
 
 | Field | Value |
 |---|---|
@@ -9,7 +9,7 @@
 
 The launch model is an open Product Owner decision (OQ-003). Cloud-first is **not** approved.
 
-| | Hosted by ClassGuard (SaaS) | Installed at the customer | Hybrid with relay |
+| | Hosted by Guardix (SaaS) | Installed at the customer | Hybrid with relay |
 |---|---|---|---|
 | Customer effort | Lowest | Server, updates, backups | Highest |
 | Developer effort | Operation and availability for all | Support for different environments and versions | Both, plus a new component |

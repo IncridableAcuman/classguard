@@ -176,7 +176,7 @@ function KeyDialog({ sensor, onClose }: { sensor: RoomSensor & { key: string }; 
   const example = `curl -X PUT https://<server>/room-devices/v1/readings -H "Authorization: Bearer ${sensor.key}" -H "Content-Type: application/json" -d '{"people": 24, "entries": 3, "exits": 1}'`;
   return (
     <Dialog title={t('Key of {name}', { name: sensor.name })} onClose={onClose} size="lg">
-      <p className="text-sm">{t('Copy the key into the device or its gateway now. It is shown only once; ClassGuard keeps only a fingerprint of it.')}</p>
+      <p className="text-sm">{t('Copy the key into the device or its gateway now. It is shown only once; Guardix keeps only a fingerprint of it.')}</p>
       <pre className="mt-3 overflow-x-auto rounded bg-muted p-3 text-sm" data-testid="sensor-key">{sensor.key}</pre>
       <p className="text-muted-foreground mt-3 text-sm">{t('The device sends its readings like this:')}</p>
       <pre className="mt-1 overflow-x-auto rounded bg-muted p-3 text-xs">{example}</pre>

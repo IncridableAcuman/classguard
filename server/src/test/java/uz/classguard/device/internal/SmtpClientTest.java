@@ -38,13 +38,13 @@ class SmtpClientTest {
     void sendsOverStarttlsWithAuthentication() throws Exception {
         try (FakeSmtpServer smtp = new FakeSmtpServer(material, false)) {
             smtp.client(material).send(server("starttls", "mailer", "s3cret"), "aziza@school.example",
-                    "ClassGuard alert: Lab-PC-01", "Line one\n.dot line\nO'zbekcha: ʻ");
+                    "Guardix alert: Lab-PC-01", "Line one\n.dot line\nO'zbekcha: ʻ");
             assertThat(smtp.received()).hasSize(1);
             FakeSmtpServer.Received r = smtp.received().get(0);
             assertThat(r.auth()).isEqualTo("\0mailer\0s3cret");
             assertThat(r.from()).isEqualTo("<alerts@school.example>");
             assertThat(r.to()).isEqualTo("<aziza@school.example>");
-            assertThat(r.data()).contains("Subject: ClassGuard alert: Lab-PC-01\n", "Auto-Submitted: auto-generated");
+            assertThat(r.data()).contains("Subject: Guardix alert: Lab-PC-01\n", "Auto-Submitted: auto-generated");
             assertThat(body(r.data())).isEqualTo("Line one\r\n.dot line\r\nO'zbekcha: ʻ");
         }
     }

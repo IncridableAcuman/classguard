@@ -53,7 +53,7 @@ func Run(func(ctx context.Context)) error { return errors.New("not a Windows ser
 // unitText is the unit for a program outside the package: the launcher as root, restarted after a failure.
 func unitText(exe, dataDir string) string {
 	return "# Written by classguard-agent install; the Debian package brings its own unit.\n" +
-		"[Unit]\nDescription=ClassGuard Agent\nWants=network-online.target\nAfter=network-online.target\n\n" +
+		"[Unit]\nDescription=Guardix Agent\nWants=network-online.target\nAfter=network-online.target\n\n" +
 		"[Service]\nExecStart=" + strconv.Quote(exe) + " launch -data " + strconv.Quote(dataDir) + "\n" +
 		"Restart=always\nRestartSec=5\nTimeoutStopSec=30\n\n" +
 		"[Install]\nWantedBy=multi-user.target\n"

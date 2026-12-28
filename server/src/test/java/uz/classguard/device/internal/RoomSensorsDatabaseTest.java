@@ -252,7 +252,7 @@ class RoomSensorsDatabaseTest {
         });
         assertThat(sql("SELECT reason || ' ' || recipient || ' ' || subject FROM app.email_message WHERE"
                 + " organization_id = '" + org.value() + "';").strip())
-                .isEqualTo("room_alert_opened teacher@x.test ClassGuard xona ogohlantirishi: 105: juda issiq");
+                .isEqualTo("room_alert_opened teacher@x.test Guardix xona ogohlantirishi: 105: juda issiq");
 
         // Back within the limits: the alert closes and is listed as closed.
         sensors.read(air, air(21.0, 45.0, 800, null));

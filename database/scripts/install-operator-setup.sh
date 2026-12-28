@@ -33,7 +33,7 @@ secrets=/etc/classguard/operator-setup
 install -d -o root -g root -m 755 /opt/classguard /etc/classguard
 if ! id "$user" >/dev/null 2>&1; then
     useradd --system --user-group --no-create-home --home-dir /nonexistent --shell /usr/sbin/nologin \
-        --comment "ClassGuard operator setup command" "$user"
+        --comment "Guardix operator setup command" "$user"
 fi
 for group in docker sudo adm; do
     if id -nG "$user" | tr ' ' '\n' | grep -qx "$group"; then
@@ -58,7 +58,7 @@ fi
 
 cat > /usr/local/sbin/classguard-operator-setup.new <<WRAPPER
 #!/bin/sh
-# D-246: the operator setup command of ClassGuard, for root only (installed by install-operator-setup.sh).
+# D-246: the operator setup command of Guardix, for root only (installed by install-operator-setup.sh).
 # Usage: classguard-operator-setup --action=create --email=<address> --name=<name>
 #        classguard-operator-setup --action=reissue --email=<address>
 [ "\$(id -u)" = 0 ] || { echo "run as root (sudo)" >&2; exit 1; }

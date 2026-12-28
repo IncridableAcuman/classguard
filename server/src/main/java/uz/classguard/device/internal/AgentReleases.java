@@ -666,11 +666,11 @@ public class AgentReleases {
                 if (limit) {
                     String text = "Stopped by the server: " + failed + " of " + c.fetched()
                             + " devices of the stage failed.";
-                    stopNow(s, releaseId, text, now, "ClassGuard");
+                    stopNow(s, releaseId, text, now, "Guardix");
                     TreeMap<String, String> details = new TreeMap<>();
                     details.put("reason", text);
                     details.put("stage", r.getInteger("stage").toString());
-                    audit.recordInPlatform(s, new AuditRecord(null, ActorKind.SYSTEM, null, "ClassGuard", null,
+                    audit.recordInPlatform(s, new AuditRecord(null, ActorKind.SYSTEM, null, "Guardix", null,
                             "agent.release_stopped", AuditResult.SUCCESS, "agent_release", releaseId, name(r),
                             details));
                 }

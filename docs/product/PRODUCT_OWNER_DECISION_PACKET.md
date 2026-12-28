@@ -1,4 +1,4 @@
-# ClassGuard — Product Owner Decision Packet
+# Guardix — Product Owner Decision Packet
 
 | Field | Value |
 |---|---|
@@ -859,7 +859,7 @@ These texts can be written only after D-02. "Extended" and "corrected" mean that
 
 ## 7. Backup and restore
 
-The experiments show how PostgreSQL 18.1 behaves with artificial data. They do **not** show that ClassGuard is safe; no ClassGuard program exists.
+The experiments show how PostgreSQL 18.1 behaves with artificial data. They do **not** show that Guardix is safe; no Guardix program exists.
 
 | Problem | Seen in the experiment | Proposed protection | Not shown |
 |---|---|---|---|

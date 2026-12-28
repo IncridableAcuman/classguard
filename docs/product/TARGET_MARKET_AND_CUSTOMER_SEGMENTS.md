@@ -1,4 +1,4 @@
-# ClassGuard — Target Market and Customer Segments
+# Guardix — Target Market and Customer Segments
 
 | Field | Value |
 |---|---|
@@ -80,7 +80,7 @@ The size ranges are planning proxies, not approved market definitions. `ASSUMPTI
 | Purchasing motivation | Save time, stop relying on manual work, avoid a costly incident, and satisfy a customer or insurer requirement for basic controls. |
 | Deployment preference | SaaS by default. Self-hosted only if a trusted adviser or an industry requirement demands local data. |
 | Buying risk | Low tolerance for setup effort, unclear value, or features that need an expert to operate. |
-| What ClassGuard must prove | First value within a short trial; transparent price; reliable baseline controls; no requirement for a full-time administrator. |
+| What Guardix must prove | First value within a short trial; transparent price; reliable baseline controls; no requirement for a full-time administrator. |
 | Priority | `PROPOSED` early commercial segment; not a source of complex custom requirements. |
 
 ### SEG-02 — Medium-sized business
@@ -95,7 +95,7 @@ The size ranges are planning proxies, not approved market definitions. `ASSUMPTI
 | Purchasing motivation | Reduce risk and administrative cost; replace fragmented tools; pass a customer security review; enable hybrid work; avoid an enterprise-only price or implementation project. |
 | Deployment preference | SaaS is acceptable for most. Hybrid or self-hosted is chosen when data location, network, or integration requirements demand it. |
 | Buying risk | Fear of a long migration, poor cross-platform depth, missing integrations, or a product that cannot grow with the organization. |
-| What ClassGuard must prove | Deployment flexibility without extra cost; reliable mixed-OS workflows; ownership-aware BYOD; integration with the existing identity and ITSM tools; a clear migration path. |
+| What Guardix must prove | Deployment flexibility without extra cost; reliable mixed-OS workflows; ownership-aware BYOD; integration with the existing identity and ITSM tools; a clear migration path. |
 | Priority | `PROPOSED` primary beachhead segment. |
 
 ### SEG-03 — Enterprise organization
@@ -110,7 +110,7 @@ The size ranges are planning proxies, not approved market definitions. `ASSUMPTI
 | Purchasing motivation | Reduce risk, pass audits, consolidate vendors, standardize controls, support mergers and regional teams, and satisfy data-sovereignty or exit-strategy requirements. |
 | Deployment preference | Hybrid or self-hosted for regulated or global units; SaaS accepted where policy allows. |
 | Buying risk | Vendor viability, security of the agent, tenant isolation, support depth, product-roadmap uncertainty, and ability to exit without losing data. |
-| What ClassGuard must prove | Scale evidence, independent security assessments, enterprise support, roadmap credibility, migration approach, and deployment parity. Do not pursue full enterprise replacement before these exist. |
+| What Guardix must prove | Scale evidence, independent security assessments, enterprise support, roadmap credibility, migration approach, and deployment parity. Do not pursue full enterprise replacement before these exist. |
 | Priority | `PROPOSED` expansion segment after mid-market and regulated-sector proof. |
 
 ### SEG-04 — School
@@ -125,7 +125,7 @@ The size ranges are planning proxies, not approved market definitions. `ASSUMPTI
 | Purchasing motivation | Improve lesson focus, reduce IT workload, meet child-safety and data-protection duties, and avoid the cost and complexity of enterprise tools. |
 | Deployment preference | SaaS for single schools and small groups; self-hosted or hybrid for districts or public networks with data-localisation or connectivity constraints. |
 | Buying risk | Privacy and child-data concerns, low budget, low tolerance for classroom disruption, and procurement requirements that a small vendor may not meet. |
-| What ClassGuard must prove | Safe defaults for minors, strong ownership boundaries, offline classroom control, simple setup, and a price that fits education budgets. |
+| What Guardix must prove | Safe defaults for minors, strong ownership boundaries, offline classroom control, simple setup, and a price that fits education budgets. |
 | Priority | `PROPOSED` education beachhead segment, with additional privacy review. |
 
 ### SEG-05 — University
@@ -140,7 +140,7 @@ The size ranges are planning proxies, not approved market definitions. `ASSUMPTI
 | Purchasing motivation | Reduce duplication across faculties, improve security consistency without removing local control, support diverse research environments, and meet audit and data-protection requirements. |
 | Deployment preference | Hybrid or self-hosted is common for central or regulated data; SaaS may be accepted for some departments. Multiple deployment modes may coexist. |
 | Buying risk | Central control versus faculty autonomy, integration with federated identity, cost allocation, procurement complexity, and support for niche research software. |
-| What ClassGuard must prove | Delegation that respects local authority, strong group integration, Linux and macOS depth, server management, and clear tenancy and data-residency choices. |
+| What Guardix must prove | Delegation that respects local authority, strong group integration, Linux and macOS depth, server management, and clear tenancy and data-residency choices. |
 | Priority | `PROPOSED` education expansion after school and mid-market proof. |
 
 ### SEG-06 — IT training center
@@ -155,7 +155,7 @@ The size ranges are planning proxies, not approved market definitions. `ASSUMPTI
 | Purchasing motivation | Protect teaching time, reduce manual setup, keep computers usable, and control cost per classroom. |
 | Deployment preference | SaaS with optional local enforcement. Self-hosted is unlikely unless required by a public customer or network constraint. |
 | Buying risk | Price sensitivity, low technical capacity, and comparison with narrow classroom tools such as Guardo PC. |
-| What ClassGuard must prove | Simplicity comparable to a specialist classroom tool, plus a clear reason to choose a broader platform: reliability, ownership-aware management, more platform coverage, and growth path. |
+| What Guardix must prove | Simplicity comparable to a specialist classroom tool, plus a clear reason to choose a broader platform: reliability, ownership-aware management, more platform coverage, and growth path. |
 | Priority | `PROPOSED` fast-entry education segment; useful design-partner source for usability and offline behavior. |
 
 ### SEG-07 — Government and public institution
@@ -170,7 +170,7 @@ The size ranges are planning proxies, not approved market definitions. `ASSUMPTI
 | Purchasing motivation | Meet legal and audit obligations, replace unsupported legacy tools, reduce operational risk, and prove accountability to oversight bodies. |
 | Deployment preference | Self-hosted or hybrid; air-gapped for classified or isolated networks. SaaS only when policy explicitly allows it. |
 | Buying risk | Vendor security, procurement eligibility, data-location guarantees, long support commitments, and ability to exit. Certifications and local presence may be mandatory. |
-| What ClassGuard must prove | Security architecture review, deployment evidence, support commitments, product roadmap stability, and compliance with the buyer's legal and procurement requirements. Do not claim compliance without local legal review. |
+| What Guardix must prove | Security architecture review, deployment evidence, support commitments, product roadmap stability, and compliance with the buyer's legal and procurement requirements. Do not claim compliance without local legal review. |
 | Priority | `PROPOSED` regulated-sector beachhead, but only with a realistic support and compliance plan. |
 
 ### SEG-08 — Distributed endpoint infrastructure organization
@@ -185,7 +185,7 @@ The size ranges are planning proxies, not approved market definitions. `ASSUMPTI
 | Purchasing motivation | Reduce travel and downtime, standardize remote sites, remove VPN bottlenecks, and gain a single view of a dispersed estate. |
 | Deployment preference | SaaS or hybrid; self-hosted at a central data center when local execution or network boundaries require it. |
 | Buying risk | Connectivity gaps, bandwidth cost, local legal constraints, partner access, and whether offline behavior is truly reliable. |
-| What ClassGuard must prove | Offline behavior, clear staleness indicators, low-bandwidth operation, site-level delegation, and remote support that works without inbound network access. |
+| What Guardix must prove | Offline behavior, clear staleness indicators, low-bandwidth operation, site-level delegation, and remote support that works without inbound network access. |
 | Priority | `PROPOSED` cross-cutting priority that validates hybrid deployment and offline design. |
 
 ## 5. Cross-segment requirements
@@ -222,7 +222,7 @@ Use these criteria to compare opportunities when resources are limited:
 
 1. **Pain intensity** — does the segment have a costly, frequent, or compliance-driven problem? `PROPOSED`
 2. **Fit with approved strategy** — does the opportunity need mixed-OS, ownership-aware, or deployment-flexible management? `PROPOSED`
-3. **Ability to serve** — can ClassGuard support the segment without unapproved custom work? `PROPOSED`
+3. **Ability to serve** — can Guardix support the segment without unapproved custom work? `PROPOSED`
 4. **Time to value** — can the customer reach a useful outcome quickly? `PROPOSED`
 5. **Willingness and ability to pay** — is there a budget and a clear approval path? `PROPOSED`
 6. **Reference value** — will success help win other customers in the same or adjacent segment? `PROPOSED`

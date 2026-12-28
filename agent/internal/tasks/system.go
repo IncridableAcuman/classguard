@@ -14,7 +14,7 @@ import (
 )
 
 // Warning is shown to the person at the computer 60 seconds before a restart or shutdown (D-200).
-const Warning = "ClassGuard: kompyuter 60 soniyadan keyin o'chiriladi / qayta yoqiladi. Ishingizni saqlang." +
+const Warning = "Guardix: kompyuter 60 soniyadan keyin o'chiriladi / qayta yoqiladi. Ishingizni saqlang." +
 	" This computer will shut down or restart in 60 seconds. Save your work."
 
 // System carries out tasks on this computer with fixed programs and fixed arguments only.

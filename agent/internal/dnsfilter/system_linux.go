@@ -53,7 +53,7 @@ func (l Linux) Take(own []string) ([]string, error) {
 	}
 	up := upstreams(orig.Servers, own)
 	var b strings.Builder
-	b.WriteString("# Written by the ClassGuard agent (DNS filter). The original is put back when the filter ends.\n")
+	b.WriteString("# Written by the Guardix agent (DNS filter). The original is put back when the filter ends.\n")
 	n := 0
 	for _, o := range own {
 		if n < maxServers {

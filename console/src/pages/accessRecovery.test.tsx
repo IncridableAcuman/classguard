@@ -118,7 +118,7 @@ describe('access recovery by the Platform Operator (FR-IAM-006, D-247)', () => {
       'POST /api/v1/session': { status: 200, body: { nextStep: 'verify_factor' } },
       'POST /api/v1/session/factor': { status: 200, body: { nextStep: 'register_factor' } },
       'POST /api/v1/session/factor/registration': {
-        status: 200, body: { secret: 'GEZDGNBVGY3TQOJQGEZDGNBVGY3TQOJQ', otpauthUri: 'otpauth://totp/ClassGuard:a?secret=X' },
+        status: 200, body: { secret: 'GEZDGNBVGY3TQOJQGEZDGNBVGY3TQOJQ', otpauthUri: 'otpauth://totp/Guardix:a?secret=X' },
       },
     });
     renderAt('/sign-in');

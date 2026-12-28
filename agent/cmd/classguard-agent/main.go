@@ -1,4 +1,4 @@
-// Command classguard-agent is the ClassGuard endpoint agent, first step C-5a (D-169): it enrolls the computer with
+// Command classguard-agent is the Guardix endpoint agent, first step C-5a (D-169): it enrolls the computer with
 // an enrollment token, then sends a heartbeat every 30 s (D-157) with the system version and the account signed in
 // now (D-173, D-174). On Windows it runs as the service ClassGuardAgent under LocalSystem. C-5b: with a rules public
 // key installed it fetches the signed website rules, evaluates the room's timetable itself and applies the active

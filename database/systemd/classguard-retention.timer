@@ -1,6 +1,6 @@
 # Daily start of classguard-retention.service. LOCAL M1 ONLY (D-144); not a production unit.
 [Unit]
-Description=Daily ClassGuard retention (local M1)
+Description=Daily Guardix retention (local M1)
 
 [Timer]
 OnCalendar=daily

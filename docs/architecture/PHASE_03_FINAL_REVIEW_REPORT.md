@@ -1,4 +1,4 @@
-# ClassGuard — Phase 03 Final Review Report
+# Guardix — Phase 03 Final Review Report
 
 | Field | Value |
 |---|---|

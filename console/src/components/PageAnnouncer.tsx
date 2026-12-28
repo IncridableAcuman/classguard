@@ -1,7 +1,7 @@
 import { useEffect, useRef, useState, type RefObject } from 'react';
 import { useLocation } from 'react-router';
 
-const PRODUCT = 'ClassGuard';
+const PRODUCT = 'Guardix';
 
 /** The page's top heading: inside main when the console layout is shown, else the first h1 (sign-in pages). */
 function topHeading(): HTMLHeadingElement | null {

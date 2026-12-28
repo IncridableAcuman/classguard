@@ -126,7 +126,7 @@ class FactorRouteTest {
         HttpResponse<String> registration = post("/api/v1/session/factor/registration", step, null);
         assertThat(registration.statusCode()).isEqualTo(200);
         JsonNode r = JSON.readTree(registration.body());
-        assertThat(r.get("otpauthUri").asText()).startsWith("otpauth://totp/ClassGuard:").contains("digits=6");
+        assertThat(r.get("otpauthUri").asText()).startsWith("otpauth://totp/Guardix:").contains("digits=6");
         byte[] secret = base32(r.get("secret").asText());
         HttpResponse<String> done = post("/api/v1/session/factor", step,
                 "{\"code\":\"" + Totp.code(secret, Totp.step(Instant.now())) + "\"}");

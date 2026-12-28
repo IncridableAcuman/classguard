@@ -102,7 +102,7 @@ export function SecondStepForm({ step, onRestart, onRegister }: {
       {step === 'register_factor' ? (
         <>
           <p className="text-muted-foreground mb-4 text-sm">
-            {t('ClassGuard needs a second factor for every account. Add this key to an authenticator app (for example Google Authenticator, Microsoft Authenticator or Aegis), then enter the 6-digit code it shows.')}
+            {t('Guardix needs a second factor for every account. Add this key to an authenticator app (for example Google Authenticator, Microsoft Authenticator or Aegis), then enter the 6-digit code it shows.')}
           </p>
           {registration ? (
             <div className="mb-4 rounded-xl border bg-muted/40 p-4">
@@ -168,7 +168,7 @@ function RecoveryCodes({ codes, onContinue }: { codes: string[]; onContinue: () 
   const [message, setMessage] = useState<string | null>(null);
 
   function download() {
-    const blob = new Blob([`ClassGuard recovery codes\n\n${codes.join('\n')}\n`], { type: 'text/plain' });
+    const blob = new Blob([`Guardix recovery codes\n\n${codes.join('\n')}\n`], { type: 'text/plain' });
     const link = document.createElement('a');
     link.href = URL.createObjectURL(blob);
     link.download = 'classguard-recovery-codes.txt';

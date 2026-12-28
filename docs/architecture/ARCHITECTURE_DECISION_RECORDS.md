@@ -1,4 +1,4 @@
-# ClassGuard — Architecture Decision Records
+# Guardix — Architecture Decision Records
 
 | Field | Value |
 |---|---|

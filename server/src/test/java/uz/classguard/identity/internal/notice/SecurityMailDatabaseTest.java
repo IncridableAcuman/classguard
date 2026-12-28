@@ -138,7 +138,7 @@ class SecurityMailDatabaseTest {
         assertThat(job.send(m)).isEqualTo(2);
         assertThat(mail.queued).extracting(q -> q[0]).containsOnly("security_notice");
         assertThat(mail.queued).extracting(q -> q[1]).containsOnly("u-" + umida + "@example.org");
-        assertThat(mail.queued).extracting(q -> q[2]).containsOnly("ClassGuard: security notice");
+        assertThat(mail.queued).extracting(q -> q[2]).containsOnly("Guardix: security notice");
         assertThat(mail.queued).extracting(q -> q[3]).anySatisfy(body -> assertThat(body)
                 .startsWith("All your sessions were ended by Olim Owner.\n\nIf this was not you"))
                 .anySatisfy(body -> assertThat(body)
@@ -172,7 +172,7 @@ class SecurityMailDatabaseTest {
         assertThat(job.runJob()).isFalse();
         assertThat(mail.queued).filteredOn(q -> q[1].equals("u-" + user + "@example.org")).singleElement()
                 .satisfies(q -> {
-                    assertThat(q[2]).isEqualTo("ClassGuard: xavfsizlik bildirishnomasi");
+                    assertThat(q[2]).isEqualTo("Guardix: xavfsizlik bildirishnomasi");
                     assertThat(q[3]).startsWith("Parolingiz o'zgartirildi.");
                 });
     }
@@ -219,7 +219,7 @@ class SecurityMailDatabaseTest {
         assertThat(verification.send(p, "r", "192.0.2.1")).isInstanceOf(EmailVerification.Sent.CodeSent.class);
         assertThat(verification.send(p, "r", "192.0.2.1")).isInstanceOf(EmailVerification.Sent.TooSoon.class);
         String body = mail.queued.getLast()[3];
-        String code = body.replaceAll("(?s).*ClassGuard: ([0-9]{6}).*", "$1");
+        String code = body.replaceAll("(?s).*Guardix: ([0-9]{6}).*", "$1");
         assertThat(code).matches("[0-9]{6}");
         assertThat(mail.queued.getLast()[0]).isEqualTo("email_verification");
         assertThat(mail.queued.getLast()[1]).isEqualTo("u-" + user + "@example.org");
@@ -230,7 +230,7 @@ class SecurityMailDatabaseTest {
         // A new code a minute later ends the first one.
         now.set(now.get().plusSeconds(61));
         assertThat(verification.send(p, "r", "192.0.2.1")).isInstanceOf(EmailVerification.Sent.CodeSent.class);
-        String second = mail.queued.getLast()[3].replaceAll("(?s).*ClassGuard: ([0-9]{6}).*", "$1");
+        String second = mail.queued.getLast()[3].replaceAll("(?s).*Guardix: ([0-9]{6}).*", "$1");
         String wrong = second.equals("000000") ? "000001" : "000000";
         if (!code.equals(second)) {
             assertThat(verification.confirm(p, code, "r", "192.0.2.1"))

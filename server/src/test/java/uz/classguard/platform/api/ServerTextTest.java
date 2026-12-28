@@ -72,7 +72,7 @@ class ServerTextTest {
     @Test
     void everyTextHasUzbekAndRussian() throws IOException {
         List<String> used = usedTexts();
-        assertThat(used).contains("ClassGuard: test e-mail", "the system disk is almost full",
+        assertThat(used).contains("Guardix: test e-mail", "the system disk is almost full",
                 "Nobody acknowledged these alerts for {minutes} minutes:", "Devices", "generated {time}",
                 "Every computer with its state, connection, room, hardware, free disk space and open alerts.",
                 "Failed and unusual sign-ins, refused access, suspected copies, revoked devices and account resets.");
@@ -104,12 +104,12 @@ class ServerTextTest {
     void writesInTheLanguageFillsValuesAndChoosesRussianForms() {
         assertThat(ServerText.of("en", "Rows: {count}", Map.of("count", 3))).isEqualTo("Rows: 3");
         assertThat(ServerText.of("uz", "Rows: {count}", Map.of("count", 3))).isEqualTo("Qatorlar: 3");
-        assertThat(ServerText.of("ru", "ClassGuard: {count} new alerts", Map.of("count", 1)))
-                .isEqualTo("ClassGuard: 1 новое оповещение");
-        assertThat(ServerText.of("ru", "ClassGuard: {count} new alerts", Map.of("count", 3)))
-                .isEqualTo("ClassGuard: 3 новых оповещения");
-        assertThat(ServerText.of("ru", "ClassGuard: {count} new alerts", Map.of("count", 12)))
-                .isEqualTo("ClassGuard: 12 новых оповещений");
+        assertThat(ServerText.of("ru", "Guardix: {count} new alerts", Map.of("count", 1)))
+                .isEqualTo("Guardix: 1 новое оповещение");
+        assertThat(ServerText.of("ru", "Guardix: {count} new alerts", Map.of("count", 3)))
+                .isEqualTo("Guardix: 3 новых оповещения");
+        assertThat(ServerText.of("ru", "Guardix: {count} new alerts", Map.of("count", 12)))
+                .isEqualTo("Guardix: 12 новых оповещений");
         assertThat(ServerText.of("uz", "a text without translation")).isEqualTo("a text without translation");
     }
 }

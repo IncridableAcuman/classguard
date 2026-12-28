@@ -52,7 +52,7 @@ fi
 
 if ! id "$USER_NAME" >/dev/null 2>&1; then
     useradd --system --user-group --no-create-home --home-dir /nonexistent --shell /usr/sbin/nologin \
-        --comment "ClassGuard backup program" "$USER_NAME"
+        --comment "Guardix backup program" "$USER_NAME"
 fi
 for group in docker sudo adm; do
     if id -nG "$USER_NAME" | tr ' ' '\n' | grep -qx "$group"; then echo "$USER_NAME is in group $group; refused" >&2; exit 1; fi

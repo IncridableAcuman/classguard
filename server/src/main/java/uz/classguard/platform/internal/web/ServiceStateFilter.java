@@ -65,13 +65,13 @@ class ServiceStateFilter extends OncePerRequestFilter {
             Optional<String> feature = feature(path);
             if (feature.isPresent() && !service.enabled(user.organization(), feature.get())) {
                 ApiErrorWriter.write(response, 403, "feature_disabled",
-                        "This part of ClassGuard is turned off for your organization.");
+                        "This part of Guardix is turned off for your organization.");
                 return;
             }
             if (CHANGES.contains(request.getMethod()) && !isSignOut(request) && service.maintenance().isPresent()) {
                 response.setHeader("Retry-After", "300");
                 ApiErrorWriter.write(response, 503, "maintenance",
-                        "ClassGuard is in maintenance. Changes are not possible right now.");
+                        "Guardix is in maintenance. Changes are not possible right now.");
                 return;
             }
         }

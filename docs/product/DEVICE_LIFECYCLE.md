@@ -1,4 +1,4 @@
-# ClassGuard — Device Lifecycle
+# Guardix — Device Lifecycle
 
 | Field | Value |
 |---|---|
@@ -151,13 +151,13 @@ Security response can start in any managed state. It is a path, not a twelfth st
 |---|---|---|---|---|
 | 1. Detect | An alert, user report, or external tool signals a problem | SH-04, SH-05, SH-09 | MON-03; SEC-09 later | MVP; tool integration in R2 |
 | 2. Assess | Review device record, ownership model, and recent actions | SH-05 | DEV-04, AUD-01 | MVP |
-| 3. Contain | Mark as Suspended, lock, and revoke the device's access to ClassGuard | SH-04, SH-05 | RMT-02, AGT-02 | MVP |
+| 3. Contain | Mark as Suspended, lock, and revoke the device's access to Guardix | SH-04, SH-05 | RMT-02, AGT-02 | MVP |
 | 4. Correct | Run an approved action or re-enroll | SH-04 | RMT-01 within its interim limits; SEC-04, SWD-02 later | Limited at MVP |
 | 5. Erase, if required | Wipe organization-owned devices; remove only work data on personal devices | SH-05 with approval | DEV-07, IAM-09, MDM-06 | R2 and R3 |
 | 6. Recover | Return to Active after a verified check, or retire | SH-04, SH-05 | CMP-01, DEV-05 | MVP |
 | 7. Record | Keep the timeline and evidence | SH-05, SH-06 | AUD-01, CMP-02 | MVP |
 
-**Limit at MVP:** ClassGuard can support a response, but it cannot isolate a device from the network (SEC-10, `DEFERRED`) or wipe it. Customers need another tool for that.
+**Limit at MVP:** Guardix can support a response, but it cannot isolate a device from the network (SEC-10, `DEFERRED`) or wipe it. Customers need another tool for that.
 
 ## 5. Key scenarios
 
@@ -167,7 +167,7 @@ Security response can start in any managed state. It is a path, not a twelfth st
 sequenceDiagram
     actor U as Device owner
     actor A as IT Administrator
-    participant C as ClassGuard
+    participant C as Guardix
     participant D as Personal device
     A->>C: Create BYOD invitation
     C->>U: Send invitation

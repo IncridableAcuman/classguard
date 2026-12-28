@@ -134,13 +134,13 @@ public final class EmailVerification {
                     + " VALUES (?, ?, ?, ?, ?)", principal.organization(), principal.actor(),
                     hash(principal.actor(), code), now, expires);
             String language = ServerText.language(s, principal.organization());
-            String body = ServerText.of(language, "Your code to confirm this e-mail address in ClassGuard: {code}",
+            String body = ServerText.of(language, "Your code to confirm this e-mail address in Guardix: {code}",
                     Map.of("code", code)) + "\n\n" + ServerText.of(language, "The code is valid for 15 minutes."
-                    + " Enter it in the ClassGuard console where you asked for it. If you did not sign in to ClassGuard,"
+                    + " Enter it in the Guardix console where you asked for it. If you did not sign in to Guardix,"
                     + " ignore this e-mail and tell an owner of your organization.") + "\n";
             String email = account.getString("email");
             mail.queueMessage(s, principal.organization(), "email_verification", email,
-                    ServerText.of(language, "ClassGuard: your confirmation code"), body, now);
+                    ServerText.of(language, "Guardix: your confirmation code"), body, now);
             audit.recordInOrganization(s, new AuditRecord(requestId, ActorKind.USER, principal.actor(),
                     principal.actorName(), address, "user.email_code_sent", AuditResult.SUCCESS, "user",
                     principal.actor(), email, new TreeMap<>()));

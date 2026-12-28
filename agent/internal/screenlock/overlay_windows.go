@@ -237,7 +237,7 @@ func RunHelper() error {
 	if r, _, err := procRegisterClassEx.Call(uintptr(unsafe.Pointer(&wc))); r == 0 {
 		return err
 	}
-	title, _ := windows.UTF16PtrFromString("ClassGuard")
+	title, _ := windows.UTF16PtrFromString("Guardix")
 	hwnd, _, err := procCreateWindowEx.Call(exTopMost|exToolWin, uintptr(unsafe.Pointer(className)),
 		uintptr(unsafe.Pointer(title)), wsPopup|wsVisible, uintptr(x), uintptr(y), uintptr(w), uintptr(h), 0, 0,
 		instance, 0)

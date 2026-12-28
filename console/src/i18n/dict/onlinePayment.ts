@@ -8,16 +8,16 @@ const part: Part = {
     'Opening…': 'Ochilmoqda…',
     'This invoice is already paid or cancelled. Reload the page.':
       "Bu hisob allaqachon to'langan yoki bekor qilingan. Sahifani yangilang.",
-    'Pay an open invoice online: the plan applies as soon as the payment is confirmed. Card details are entered on the payment service, never in ClassGuard.':
-      "Ochiq hisobni onlayn to'lang: to'lov tasdiqlanishi bilan tarif qo'llanadi. Karta ma'lumotlari ClassGuard'da emas, to'lov xizmatida kiritiladi.",
+    'Pay an open invoice online: the plan applies as soon as the payment is confirmed. Card details are entered on the payment service, never in Guardix.':
+      "Ochiq hisobni onlayn to'lang: to'lov tasdiqlanishi bilan tarif qo'llanadi. Karta ma'lumotlari Guardix'da emas, to'lov xizmatida kiritiladi.",
   },
   ru: {
     'Pay with {provider}': 'Оплатить через {provider}',
     'Pay invoice {number} with {provider}': 'Оплатить счёт {number} через {provider}',
     'Opening…': 'Открывается…',
     'This invoice is already paid or cancelled. Reload the page.': 'Этот счёт уже оплачен или отменён. Обновите страницу.',
-    'Pay an open invoice online: the plan applies as soon as the payment is confirmed. Card details are entered on the payment service, never in ClassGuard.':
-      'Оплатите открытый счёт онлайн: тариф применяется сразу после подтверждения оплаты. Данные карты вводятся в платёжном сервисе, а не в ClassGuard.',
+    'Pay an open invoice online: the plan applies as soon as the payment is confirmed. Card details are entered on the payment service, never in Guardix.':
+      'Оплатите открытый счёт онлайн: тариф применяется сразу после подтверждения оплаты. Данные карты вводятся в платёжном сервисе, а не в Guardix.',
   },
 };
 

@@ -1,4 +1,4 @@
-// Command classguard-backup backs up the ClassGuard database and configuration to a folder outside the server,
+// Command classguard-backup backs up the Guardix database and configuration to a folder outside the server,
 // encrypted with a public key, and restores it (map section 16; D-06, D-22, D-213 to D-217).
 //
 //	classguard-backup keygen KEYFILE           make a key pair: private key to KEYFILE (keep it offline), public key printed
@@ -77,7 +77,7 @@ func keygen(args []string) error {
 	if err != nil {
 		return fmt.Errorf("private key file (never overwritten): %w", err)
 	}
-	if _, err := fmt.Fprintf(f, "# ClassGuard backup private key. Keep it offline; needed for every restore.\n# public key: %s\n%s\n",
+	if _, err := fmt.Fprintf(f, "# Guardix backup private key. Keep it offline; needed for every restore.\n# public key: %s\n%s\n",
 		id.Recipient(), id); err != nil {
 		f.Close()
 		return err

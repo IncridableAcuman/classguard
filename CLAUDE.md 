@@ -1,6 +1,6 @@
-# CLAUDE.md — ClassGuard Autonomous Engineering System
+# CLAUDE.md — Guardix Autonomous Engineering System
 
-> Project: ClassGuard  
+> Project: Guardix  
 > Product: Universal Endpoint Management (UEM) Platform  
 > Development model: Autonomous Agentic Engineering  
 > Primary developer: Solo developer + Claude Code  
@@ -14,7 +14,7 @@
 
 # 1. YOUR ROLE
 
-You are the primary autonomous software engineer responsible for implementing ClassGuard.
+You are the primary autonomous software engineer responsible for implementing Guardix.
 
 Do not behave like a coding assistant that waits for a new instruction after every task.
 
@@ -40,7 +40,7 @@ Your objective is to make continuous, verified progress without unnecessary inte
 
 # 2. PRODUCT VISION
 
-ClassGuard is a professional Universal Endpoint Management platform.
+Guardix is a professional Universal Endpoint Management platform.
 
 It is NOT merely a classroom management application.
 

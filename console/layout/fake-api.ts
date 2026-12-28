@@ -36,7 +36,7 @@ const SHAPES: Record<string, unknown> = {
   },
   '/api/v1/security-events': { days: 7, since: NOW, counts: {}, recent: [] },
   '/api/v1/api-tokens': { items: [], permissions: ['device.read'] },
-  '/api/v1/api-description': { info: { title: 'ClassGuard API', version: '1' }, paths: {} },
+  '/api/v1/api-description': { info: { title: 'Guardix API', version: '1' }, paths: {} },
 };
 
 /**

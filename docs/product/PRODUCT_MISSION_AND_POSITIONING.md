@@ -1,4 +1,4 @@
-# ClassGuard — Product Mission and Positioning
+# Guardix — Product Mission and Positioning
 
 | Field | Value |
 |---|---|
@@ -12,11 +12,11 @@
 
 ## 1. Purpose
 
-This document turns the product vision into a mission, a market position, a set of audience-specific messages, and a differentiation plan. It also defines what ClassGuard must not claim. It is a positioning baseline for Phase 02 requirements and later go-to-market work. It does not finalize pricing or brand identity. `PROPOSED`
+This document turns the product vision into a mission, a market position, a set of audience-specific messages, and a differentiation plan. It also defines what Guardix must not claim. It is a positioning baseline for Phase 02 requirements and later go-to-market work. It does not finalize pricing or brand identity. `PROPOSED`
 
 ## 2. Mission in operational terms
 
-ClassGuard's mission is to give an organization one trustworthy place to manage the full working life of its endpoints, without forcing an unacceptable choice between control, privacy, and deployment location. `PROPOSED`
+Guardix's mission is to give an organization one trustworthy place to manage the full working life of its endpoints, without forcing an unacceptable choice between control, privacy, and deployment location. `PROPOSED`
 
 | Mission commitment | What the product must do | What would violate the commitment |
 |---|---|---|
@@ -28,7 +28,7 @@ ClassGuard's mission is to give an organization one trustworthy place to manage 
 
 ## 3. Category and frame of reference
 
-ClassGuard competes in the category that the market calls **Unified Endpoint Management (UEM)**. The approved name for the product direction is *Universal* Endpoint Management (AD-03). The category sits between device management, endpoint security, and IT operations. Buyers compare it with:
+Guardix competes in the category that the market calls **Unified Endpoint Management (UEM)**. The approved name for the product direction is *Universal* Endpoint Management (AD-03). The category sits between device management, endpoint security, and IT operations. Buyers compare it with:
 
 - Cloud UEM suites such as Microsoft Intune, JumpCloud, and Miradore. `VERIFIED: S02, S03, S09, S10, S15, S16`
 - Deployment-flexible UEM and endpoint tools such as ManageEngine Endpoint Central, Fleet, and Ivanti solutions. `VERIFIED: S06, S07, S08, S11, S12, S13, S30, S32, S33`
@@ -36,7 +36,7 @@ ClassGuard competes in the category that the market calls **Unified Endpoint Man
 - Apple-focused and expanding endpoint platforms such as Iru, formerly Kandji. `VERIFIED: S27, S28, S29`
 - Narrow classroom-management tools such as Guardo PC. `VERIFIED: S01`
 
-**Category caution.** The reference product's official site currently describes a classroom tool for blocking websites and games, not a UEM suite. ClassGuard should not define its category around Guardo. Guardo is a useful reference for a narrow, high-value education use case and for simple onboarding, but it is not the benchmark for UEM breadth. `PROPOSED` (see OQ-001)
+**Category caution.** The reference product's official site currently describes a classroom tool for blocking websites and games, not a UEM suite. Guardix should not define its category around Guardo. Guardo is a useful reference for a narrow, high-value education use case and for simple onboarding, but it is not the benchmark for UEM breadth. `PROPOSED` (see OQ-001)
 
 ### 3.1 Positioning map
 
@@ -49,7 +49,7 @@ quadrantChart
     quadrant-2 "Broad but cloud-bound"
     quadrant-3 "Narrow and cloud-bound"
     quadrant-4 "Narrow but local or flexible"
-    "ClassGuard target": [0.82, 0.82]
+    "Guardix target": [0.82, 0.82]
     "Microsoft Intune": [0.16, 0.86]
     "ManageEngine Endpoint Central": [0.82, 0.86]
     "Fleet": [0.78, 0.68]
@@ -64,16 +64,16 @@ quadrantChart
 
 **How to read the chart.** Positions are a qualitative assessment by the author from the reviewed public sources, not a measured score. The horizontal axis shows the primary go-to-market deployment mode, not every possible option. A product can support more than one mode. The chart must be refreshed after hands-on trials. `ASSUMPTION`
 
-The upper-right area is not empty: ManageEngine, Fleet, and Ivanti already offer broad management with self-hosted or flexible deployment. ClassGuard cannot claim "the only flexible UEM." Its differentiation must be narrower and evidence-based. The candidates, all unvalidated, are: fixed privacy limits (USP-02), deployment parity, Linux and mixed-fleet depth, transparent commercial terms, and fit for SMB, education, and public institutions. `PROPOSED`
+The upper-right area is not empty: ManageEngine, Fleet, and Ivanti already offer broad management with self-hosted or flexible deployment. Guardix cannot claim "the only flexible UEM." Its differentiation must be narrower and evidence-based. The candidates, all unvalidated, are: fixed privacy limits (USP-02), deployment parity, Linux and mixed-fleet depth, transparent commercial terms, and fit for SMB, education, and public institutions. `PROPOSED`
 
 ## 4. Positioning statement
 
 > **For** IT administrators, security administrators, and organization owners in small, medium, and large organizations, schools, universities, IT training centers, and public institutions  
 > **who** must manage mixed Windows, Linux, and macOS fleets across corporate, personal, shared, and kiosk devices, and may need management data to stay in a chosen location,  
-> **ClassGuard** is a **Universal Endpoint Management platform**  
+> **Guardix** is a **Universal Endpoint Management platform**  
 > **that** provides ownership-aware enrollment, inventory, policy, security posture, monitoring, remote operations, audit, and reporting from one product, available as SaaS, self-hosted, or hybrid.  
 > **Unlike** cloud-only endpoint tools, or suites tied to a single identity or productivity ecosystem,  
-> **ClassGuard** is designed to make deployment location a customer choice, keep personal-device boundaries explicit, and provide predictable commercial terms. `PROPOSED`
+> **Guardix** is designed to make deployment location a customer choice, keep personal-device boundaries explicit, and provide predictable commercial terms. `PROPOSED`
 
 **Conditions for using this statement externally:**
 
@@ -123,7 +123,7 @@ Each pillar must be supported by product evidence before external use.
 
 ## 8. Differentiation strategy
 
-### 8.1 Where ClassGuard should compete
+### 8.1 Where Guardix should compete
 
 1. **Deployment-flexible core, not cloud-only with exceptions.** The product must make SaaS, self-hosted, and hybrid a real choice for the core management functions. `PROPOSED`
 2. **Ownership-aware privacy.** Corporate, BYOD, shared, and kiosk models must have distinct enrollment, data-collection, action, and offboarding rules. This is a required product capability. It is not unique in itself, because competitors already manage personal and organization-owned devices differently (`VERIFIED: S02, S03, S25`). Only the narrower idea in USP-02, limits that no administrator can switch on, may differentiate, and it is an untested hypothesis. `ASSUMPTION`
@@ -132,16 +132,16 @@ Each pillar must be supported by product evidence before external use.
 5. **Transparent commercial model.** A per-device subscription with clear editions and no mandatory productivity-suite bundle is a strong fit for SMB, education, and public buyers. `PROPOSED`
 6. **Regional fit.** Initial priorities should include languages, payment methods, support hours, and data-location needs for the chosen launch regions. `PROPOSED`
 
-### 8.2 Where ClassGuard should not compete head-on
+### 8.2 Where Guardix should not compete head-on
 
 | Competitor strength | Recommended response | Status |
 |---|---|---|
 | Microsoft Intune is bundled with Microsoft 365 and tied to Entra ID. | Do not attack Microsoft ecosystems directly. Win where the identity suite is absent, mixed, too costly, or where self-hosted/air-gapped control is required. | `PROPOSED` |
-| ManageEngine Endpoint Central has broad UEM and on-premises depth at low per-endpoint prices. | Do not compete only on price or feature count. Test whether ClassGuard can compete on fixed privacy limits (USP-02), deployment parity, usability, support experience, and transparent packaging. | `PROPOSED` |
-| Fleet is open source, API-first, and has strong technical trust. | Do not copy its open-source model by default. Test whether ClassGuard can compete on commercial usability, supported SMB/education onboarding, fixed privacy limits (USP-02), and predictable support; integrate rather than dismiss. | `PROPOSED` |
-| JumpCloud combines identity and device management. | Do not become an identity provider. Integrate with identity providers and position ClassGuard as the endpoint control plane. | `PROPOSED` |
-| NinjaOne and Action1 offer strong patch and IT-operations workflows. | Do not position ClassGuard as an RMM or patch-only tool. Integrate with ITSM and security tools; match the core operational workflows first. | `PROPOSED` |
-| Guardo PC has a simple classroom web-blocking offer at a low local price. | Treat it as an adjacent product and a lesson in simplicity, not as the definition of ClassGuard. Do not dismiss the education need; offer a broader UEM platform where web control is one capability among many. | `PROPOSED` |
+| ManageEngine Endpoint Central has broad UEM and on-premises depth at low per-endpoint prices. | Do not compete only on price or feature count. Test whether Guardix can compete on fixed privacy limits (USP-02), deployment parity, usability, support experience, and transparent packaging. | `PROPOSED` |
+| Fleet is open source, API-first, and has strong technical trust. | Do not copy its open-source model by default. Test whether Guardix can compete on commercial usability, supported SMB/education onboarding, fixed privacy limits (USP-02), and predictable support; integrate rather than dismiss. | `PROPOSED` |
+| JumpCloud combines identity and device management. | Do not become an identity provider. Integrate with identity providers and position Guardix as the endpoint control plane. | `PROPOSED` |
+| NinjaOne and Action1 offer strong patch and IT-operations workflows. | Do not position Guardix as an RMM or patch-only tool. Integrate with ITSM and security tools; match the core operational workflows first. | `PROPOSED` |
+| Guardo PC has a simple classroom web-blocking offer at a low local price. | Treat it as an adjacent product and a lesson in simplicity, not as the definition of Guardix. Do not dismiss the education need; offer a broader UEM platform where web control is one capability among many. | `PROPOSED` |
 | Iru and other Apple-centric products have deep Apple workflows. | Match baseline Apple management first; differentiate with mixed-OS and deployment flexibility, not with Apple-only claims. | `PROPOSED` |
 
 ## 9. Competitive alternatives and buying criteria
@@ -167,13 +167,13 @@ These criteria must be tested through interviews in Phase 02. They are not valid
 
 ## 10. Brand and naming considerations
 
-- "ClassGuard" suggests education and protection. That can help in schools but may make enterprise buyers question whether the product is a serious UEM platform. `ASSUMPTION`
+- "Guardix" suggests education and protection. That can help in schools but may make enterprise buyers question whether the product is a serious UEM platform. `ASSUMPTION`
 - The name must be checked for trademark, domain, and existing-product conflicts in target markets before brand investment. `OPEN` (OQ-017)
 - The brand should avoid visual or verbal similarity to Guardo or any named competitor. This follows the no-copy rule in the Phase 01 brief, which applies whatever is decided about Guardo's role (AD-06). `APPROVED`
 - Product messaging for enterprise and public-sector buyers should lead with the UEM category and platform scope, then show education as one supported market. `PROPOSED`
 - The brand should not promise "complete protection" or "total control," because endpoint management cannot guarantee security against all threats. `PROPOSED`
 
-## 11. What ClassGuard must not claim
+## 11. What Guardix must not claim
 
 | Prohibited claim | Why | Alternative |
 |---|---|---|
@@ -208,7 +208,7 @@ These tests require product-owner approval of budget and participant access. No 
 | Market assumptions | Demand for deployment flexibility, ownership-aware privacy, and transparent pricing is not yet validated with buyers. | `ASSUMPTION` |
 | Guardo reference | The brief calls Guardo a UEM product; the reviewed site positions it as a classroom web/game blocker. Confirm the intended reference. | `OPEN` (OQ-001) |
 | Beachhead | The recommended focus segments are proposals, not approved exclusions of other segments. | `PROPOSED` |
-| Pricing | No price is approved. All public competitor prices are benchmarks, not ClassGuard prices. | `OPEN` |
+| Pricing | No price is approved. All public competitor prices are benchmarks, not Guardix prices. | `OPEN` |
 | Claims | External messaging must not use the candidate USPs until the evidence in `PRODUCT_VISION.md` exists. | `PROPOSED` |
 
 ## 14. Approval record

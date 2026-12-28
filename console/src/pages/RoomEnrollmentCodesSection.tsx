@@ -229,8 +229,8 @@ function Reveal({ code, onDone }: { code: CreatedRoomEnrollmentCode; onDone: () 
       <h3 id="code-reveal-title">{t('New installation code')}</h3>
       <Alert as="p" variant="warning" role="alert">
         {code.maxUses === 1
-          ? t('Copy this code now. It is shown only this once; ClassGuard stores only a fingerprint. Whoever has it can enroll up to {count} computer into this room until {time} or until you cancel it.', { count: 1, time: dateTime(code.expiresAt) })
-          : t('Copy this code now. It is shown only this once; ClassGuard stores only a fingerprint. Whoever has it can enroll up to {count} computers into this room until {time} or until you cancel it.', { count: code.maxUses, time: dateTime(code.expiresAt) })}
+          ? t('Copy this code now. It is shown only this once; Guardix stores only a fingerprint. Whoever has it can enroll up to {count} computer into this room until {time} or until you cancel it.', { count: 1, time: dateTime(code.expiresAt) })
+          : t('Copy this code now. It is shown only this once; Guardix stores only a fingerprint. Whoever has it can enroll up to {count} computers into this room until {time} or until you cancel it.', { count: code.maxUses, time: dateTime(code.expiresAt) })}
       </Alert>
       <div className="my-3 flex flex-wrap items-center gap-2.5">
         <code className="rounded-md border bg-card px-3 py-1.5 font-mono text-base tracking-wide select-all"

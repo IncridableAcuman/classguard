@@ -39,7 +39,7 @@ import uz.classguard.platform.api.StorageSession;
  */
 public final class SecondFactorStep {
 
-    public static final String ISSUER = "ClassGuard";
+    public static final String ISSUER = "Guardix";
     static final int VERIFY_FAILURES = 5;
     static final Duration VERIFY_WINDOW = Duration.ofMinutes(15);
 

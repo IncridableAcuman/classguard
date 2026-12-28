@@ -1,4 +1,4 @@
-# ClassGuard — Database Architecture
+# Guardix — Database Architecture
 
 | Field | Value |
 |---|---|

@@ -3,9 +3,9 @@ import { partBase64 } from './agentReleases';
 
 /** Software deployment (map 9.7 to 9.12, D-258). */
 export type SilentKind = 'msi' | 'nsis' | 'inno' | 'quiet';
-/** {@code earlier} (map 9.8, D-286): every computer that has an earlier version of the program from ClassGuard. */
+/** {@code earlier} (map 9.8, D-286): every computer that has an earlier version of the program from Guardix. */
 export type DeployLevel = 'device' | 'room' | 'branch' | 'organization' | 'earlier';
-/** file (D-269): a plain file into the ClassGuard folder of the computer. */
+/** file (D-269): a plain file into the Guardix folder of the computer. */
 export type DeployKind = 'install' | 'uninstall' | 'file';
 
 export interface SoftwarePackage {

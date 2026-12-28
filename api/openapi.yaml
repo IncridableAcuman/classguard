@@ -1,6 +1,6 @@
 openapi: 3.1.0
 info:
-  title: ClassGuard console API
+  title: Guardix console API
   version: "1"
   description: >-
     Routes of M1 part 8 (ADR-024, D-134) and of slice steps 1 and 2 (M2). The version is in the path. Console routes need a session
@@ -5470,7 +5470,7 @@ paths:
         inno or quiet for .exe files (fixed switches, no free arguments); programName is the name in the Windows list of
         installed programs, for removal. size at most 128 MiB. 409 name_used for a name and version in use. D-269:
         with purpose file only fileName (a plain file name, no folder, no reserved Windows name) and size; the file is
-        sent with deployments of kind file into the ClassGuard folder of computers.
+        sent with deployments of kind file into the Guardix folder of computers.
       security:
         - userSession: []
       parameters:
@@ -5623,7 +5623,7 @@ paths:
         device.manage with a fresh verification. kind install needs a ready packageId; kind uninstall needs programName
         or a packageId with a program name; kind file (D-269) needs a ready plain-file packageId. level device, room or branch with targetId, or organization (only for a
         person of the whole organization). level earlier (map 9.8, D-286, kind install only, no targetId) updates every
-        reached computer whose last successful ClassGuard install of a program with the package's name was an earlier
+        reached computer whose last successful Guardix install of a program with the package's name was an earlier
         version and that has not removed it since. One signed task per active computer (at most 2000), living 7 days; inactive
         computers and suspected copies are skipped. 409 device_not_active when none is left. Audit device.task_created.
       security:
@@ -8726,7 +8726,7 @@ paths:
       summary: The present value of the own audit chain (FR-AUD-002 main flow 5)
       description: >-
         organization.manage (owners), whole organization. The position and value of the newest record of the chain of
-        the organization. An owner copies it and keeps it outside ClassGuard; a later comparison with that copy is
+        the organization. An owner copies it and keeps it outside Guardix; a later comparison with that copy is
         independent of the operator.
       security:
         - userSession: []

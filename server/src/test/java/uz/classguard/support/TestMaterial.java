@@ -106,7 +106,7 @@ public final class TestMaterial implements AutoCloseable {
             Files.writeString(ext, "basicConstraints=CA:FALSE\nkeyUsage=critical,digitalSignature\n"
                     + "extendedKeyUsage=serverAuth\nsubjectAltName=" + names + "\n");
             run(tls, "openssl", "req", "-x509", "-newkey", "ec", "-pkeyopt", "ec_paramgen_curve:P-256", "-nodes",
-                    "-keyout", "ca.key", "-out", "ca.crt", "-days", "1", "-subj", "/CN=ClassGuard local test CA",
+                    "-keyout", "ca.key", "-out", "ca.crt", "-days", "1", "-subj", "/CN=Guardix local test CA",
                     "-addext", "basicConstraints=critical,CA:TRUE", "-addext", "keyUsage=critical,keyCertSign");
             run(tls, "openssl", "req", "-newkey", "ec", "-pkeyopt", "ec_paramgen_curve:P-256", "-nodes",
                     "-keyout", "server.key", "-out", "server.csr", "-subj", "/CN=" + serverName);

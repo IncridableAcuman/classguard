@@ -1,4 +1,4 @@
-# ClassGuard — Product Owner Decision Validation Report
+# Guardix — Product Owner Decision Validation Report
 
 | Field | Value |
 |---|---|

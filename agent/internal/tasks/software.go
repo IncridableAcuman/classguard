@@ -75,7 +75,7 @@ func SafeFileName(name string) bool {
 	return true
 }
 
-// Place downloads a plain file of a signed file task and writes it under its name into the ClassGuard folder,
+// Place downloads a plain file of a signed file task and writes it under its name into the Guardix folder,
 // replacing a file of the same name. The file is never run (D-269).
 func (in *Installer) Place(ctx context.Context, p Package) (string, error) {
 	if in.Files == "" {

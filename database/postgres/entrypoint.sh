@@ -1,5 +1,5 @@
 #!/bin/sh
-# Start of the PostgreSQL container of ClassGuard (M1 part 3). Runs as root inside the container, before
+# Start of the PostgreSQL container of Guardix (M1 part 3). Runs as root inside the container, before
 # PostgreSQL. It copies the secret files to a private memory directory owned by the PostgreSQL user, because
 # Compose gives file secrets with the owner and mode of the host (the server cannot read a 600 file of the
 # developer), and then starts the official entry point with TLS only (P3-7 A).

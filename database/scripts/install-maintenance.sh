@@ -39,7 +39,7 @@ for name in partition retention; do
     dist="$BUILD/$name-dist"
     if ! id "$user" >/dev/null 2>&1; then
         useradd --system --user-group --no-create-home --home-dir /nonexistent --shell /usr/sbin/nologin \
-            --comment "ClassGuard $name program (local M1)" "$user"
+            --comment "Guardix $name program (local M1)" "$user"
     fi
     for group in docker sudo adm; do
         if id -nG "$user" | tr ' ' '\n' | grep -qx "$group"; then

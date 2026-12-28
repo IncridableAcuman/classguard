@@ -98,7 +98,7 @@ func (w *Waiter) Wait(ctx context.Context) bool {
 		poll = 10 * time.Second
 	}
 	if w.Launch != nil {
-		w.log().Info("waiting for a room code: the person at the computer types it into the ClassGuard window")
+		w.log().Info("waiting for a room code: the person at the computer types it into the Guardix window")
 	} else {
 		w.log().Info("waiting for a room code: run classguard-enroll <code> on this computer")
 	}

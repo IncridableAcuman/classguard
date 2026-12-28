@@ -1,4 +1,4 @@
-# ClassGuard — Phase 02 Traceability Audit
+# Guardix — Phase 02 Traceability Audit
 
 | Field | Value |
 |---|---|

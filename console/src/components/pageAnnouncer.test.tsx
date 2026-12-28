@@ -23,9 +23,9 @@ describe('page announcements for screen readers (map 20.15)', () => {
     fakeServer({ 'GET /api/v1/me': { status: 200, body: me(IT_ADMIN) } });
     render(<PageTitle />);
     renderAt('/devices');
-    await waitFor(() => expect(document.title).toBe('Qurilmalar · ClassGuard'));
-    expect(titleFor(null)).toBe('ClassGuard');
-    expect(titleFor('  Server\n settings ')).toBe('Server settings · ClassGuard');
+    await waitFor(() => expect(document.title).toBe('Qurilmalar · Guardix'));
+    expect(titleFor(null)).toBe('Guardix');
+    expect(titleFor('  Server\n settings ')).toBe('Server settings · Guardix');
   });
 
   it('moves focus to the new page heading after a move from the menu, not on the first page', async () => {

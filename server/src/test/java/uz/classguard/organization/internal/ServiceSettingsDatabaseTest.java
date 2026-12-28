@@ -86,11 +86,11 @@ class ServiceSettingsDatabaseTest {
         ServiceState.Settings before = state.settings();
         assertThat(before.defaultLanguage()).isEqualTo("uz");
         Instant until = Instant.now().plusSeconds(86_400);
-        assertThat(operations.setSettings(change("  ClassGuard support ", "Update tonight at 22:00", "warning", until,
+        assertThat(operations.setSettings(change("  Guardix support ", "Update tonight at 22:00", "warning", until,
                 "ru", before.revision()), OPERATOR)).isEqualTo(new Operations.Result.Done());
 
         ServiceState.Settings after = state.settings();
-        assertThat(after.support()).isEqualTo(new ServiceState.Support("ClassGuard support", "help@example.org",
+        assertThat(after.support()).isEqualTo(new ServiceState.Support("Guardix support", "help@example.org",
                 "+998 71 200-00-00", "https://t.me/classguard_help"));
         assertThat(after.announcement()).hasValueSatisfying(a -> {
             assertThat(a.message()).isEqualTo("Update tonight at 22:00");
@@ -102,10 +102,10 @@ class ServiceSettingsDatabaseTest {
         assertThat(after.changedByName()).isEqualTo("Olim Operator");
         assertThat(sql("SELECT details->>'support_name' || '|' || (details ? 'default_language')::text"
                 + " FROM audit.platform_record WHERE action = 'service.settings_changed' AND request_id ="
-                + " 'req-settings' ORDER BY position DESC LIMIT 1;")).isEqualTo("ClassGuard support|true");
+                + " 'req-settings' ORDER BY position DESC LIMIT 1;")).isEqualTo("Guardix support|true");
 
         // The same values again: nothing changes, no new revision.
-        assertThat(operations.setSettings(change("ClassGuard support", "Update tonight at 22:00", "warning", until,
+        assertThat(operations.setSettings(change("Guardix support", "Update tonight at 22:00", "warning", until,
                 "ru", after.revision()), OPERATOR)).isEqualTo(new Operations.Result.Done());
         assertThat(state.settings().revision()).isEqualTo(after.revision());
 

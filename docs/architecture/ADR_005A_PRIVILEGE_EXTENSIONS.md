@@ -1,4 +1,4 @@
-# ClassGuard — ADR-005A: Additional Privilege Rules
+# Guardix — ADR-005A: Additional Privilege Rules
 
 | Field | Value |
 |---|---|

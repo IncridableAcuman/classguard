@@ -1,4 +1,4 @@
-# ClassGuard — Requirements Correction Proposal
+# Guardix — Requirements Correction Proposal
 
 | Field | Value |
 |---|---|

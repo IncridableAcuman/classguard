@@ -1,4 +1,4 @@
-// ClassGuard landing page: light, dark or the system's theme. Loaded in <head> before the page is drawn, so the page
+// Guardix landing page: light, dark or the system's theme. Loaded in <head> before the page is drawn, so the page
 // never flashes in the wrong theme. The choice is saved in the browser (key classguard.theme); "system" follows the
 // operating system and changes with it.
 (function () {

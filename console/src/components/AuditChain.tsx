@@ -22,7 +22,7 @@ export interface AuditCheck {
 }
 
 /**
- * For owners: the present value of the organization's audit chain, to copy and keep outside ClassGuard. A later
+ * For owners: the present value of the organization's audit chain, to copy and keep outside Guardix. A later
  * comparison with a kept copy shows whether older records were changed, even by the operator of the service.
  */
 export function AuditChainCard() {
@@ -31,7 +31,7 @@ export function AuditChainCard() {
 
   async function copy(value: string, position: number) {
     try {
-      await navigator.clipboard.writeText(`ClassGuard audit chain, position ${position}: ${value}`);
+      await navigator.clipboard.writeText(`Guardix audit chain, position ${position}: ${value}`);
       setCopied(true);
     } catch {
       setCopied(false);
@@ -48,7 +48,7 @@ export function AuditChainCard() {
       ) : head.data ? (
         <>
           <p className="text-muted-foreground">
-            {t('Every record is linked to the one before. Copy this value now and then and keep it outside ClassGuard: if an older record is ever changed or removed, the value will no longer match.')}
+            {t('Every record is linked to the one before. Copy this value now and then and keep it outside Guardix: if an older record is ever changed or removed, the value will no longer match.')}
           </p>
           <p>
             {t('Position')} <strong data-testid="chain-position">{head.data.position}</strong>

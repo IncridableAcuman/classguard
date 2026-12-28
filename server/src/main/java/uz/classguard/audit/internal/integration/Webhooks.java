@@ -256,7 +256,7 @@ public class Webhooks {
                 body.put("type", "test");
                 body.put("occurredAt", now.toString());
                 body.put("organizationId", organization.value().toString());
-                body.put("data", Map.of("message", "A test from ClassGuard by " + cut(admin.actorName())));
+                body.put("data", Map.of("message", "A test from Guardix by " + cut(admin.actorName())));
                 s.update("INSERT INTO app.webhook_delivery (organization_id, id, endpoint_id, event_key, event_type,"
                         + " payload, created_at, state, next_attempt_at) VALUES (?, ?, ?, ?, 'test', ?, ?, 'queued',"
                         + " ?)",

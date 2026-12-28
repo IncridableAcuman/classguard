@@ -1,4 +1,4 @@
-# ClassGuard — Phase 02 Report
+# Guardix — Phase 02 Report
 
 | Field | Value |
 |---|---|

@@ -258,7 +258,7 @@ export function OneTimePasswordPanel({ title, signInName, email, password, note 
         {title}
       </p>
       <Alert as="p" variant="warning" className="my-2">
-        {note} {t('It is shown only this once; ClassGuard keeps only a fingerprint.')}
+        {note} {t('It is shown only this once; Guardix keeps only a fingerprint.')}
       </Alert>
       <dl className="my-3 grid grid-cols-[auto_1fr] gap-x-4 gap-y-1 text-sm">
         {signInName && (

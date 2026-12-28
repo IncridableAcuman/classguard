@@ -194,7 +194,7 @@ function OrderForm({ status, providers, onOrdered }: {
             <PayButtons invoice={ordered} providers={providers} />
           ) : (
             <p className="text-muted-foreground">
-              {t('Online payment is not set up on this server yet: send the invoice number to ClassGuard to pay by bank transfer.')}
+              {t('Online payment is not set up on this server yet: send the invoice number to Guardix to pay by bank transfer.')}
             </p>
           )}
         </div>
@@ -240,7 +240,7 @@ function ActivationForm({ onActivated }: { onActivated: () => void }) {
     <Card as="form" className="mb-5 grid gap-3" onSubmit={onSubmit} noValidate aria-label={t('Enter an activation code')}>
       <h2 className="mb-0">{t('Enter an activation code')}</h2>
       <p className="text-muted-foreground text-sm">
-        {t('ClassGuard gives you a code after the payment. It applies the plan at once; before the end of the same plan it extends from the end.')}
+        {t('Guardix gives you a code after the payment. It applies the plan at once; before the end of the same plan it extends from the end.')}
       </p>
       <div className="flex flex-wrap items-end gap-3 [&>label]:mb-0">
         <Field className="min-w-72 flex-1">
@@ -262,7 +262,7 @@ export function invoiceState(i: Invoice) {
   return <Badge variant={INVOICE_TONE[i.state]}>{t(INVOICE_LABEL[i.state])}</Badge>;
 }
 
-/** Map 17.7 (D-245): opens the provider's payment page for an issued invoice; the provider confirms to ClassGuard. */
+/** Map 17.7 (D-245): opens the provider's payment page for an issued invoice; the provider confirms to Guardix. */
 function PayButtons({ invoice, providers }: { invoice: Invoice; providers: PaymentProvider[] }) {
   const [busy, setBusy] = useState<PaymentProvider | null>(null);
   const toast = useToast();
@@ -330,7 +330,7 @@ function InvoiceTable({ invoices, providers, onChanged }: {
       <h2 id="invoices-title">{t('Invoices')}</h2>
       {payable && (
         <p className="text-muted-foreground text-sm">
-          {t('Pay an open invoice online: the subscription applies as soon as the payment is confirmed. Card details are entered on the payment service, never in ClassGuard.')}
+          {t('Pay an open invoice online: the subscription applies as soon as the payment is confirmed. Card details are entered on the payment service, never in Guardix.')}
         </p>
       )}
       {invoices.length === 0 ? (

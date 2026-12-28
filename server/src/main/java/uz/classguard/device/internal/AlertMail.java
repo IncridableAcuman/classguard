@@ -227,8 +227,8 @@ public class AlertMail implements uz.classguard.platform.api.OrganizationMail {
         }
         String language = storage.inOrganization(organization, Access.READ_ONLY,
                 s -> ServerText.language(s, organization));
-        String subject = ServerText.of(language, "ClassGuard: test e-mail");
-        String body = ServerText.of(language, "This is a test e-mail from ClassGuard.\n\nThe SMTP server of your"
+        String subject = ServerText.of(language, "Guardix: test e-mail");
+        String body = ServerText.of(language, "This is a test e-mail from Guardix.\n\nThe SMTP server of your"
                 + " organization works: alert e-mails will reach the users who turned them on.\n");
         String failure = prepared.failure();
         if (failure == null) {

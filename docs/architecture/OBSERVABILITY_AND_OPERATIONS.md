@@ -1,4 +1,4 @@
-# ClassGuard — Observability and Operations
+# Guardix — Observability and Operations
 
 | Field | Value |
 |---|---|
@@ -48,7 +48,7 @@ The log filter for secrets is a list of **permitted** fields, not a list of forb
 1. Confirm the state in the telemetry: kind "table for counting full", start, number of refused requests per hour. It names no account.
 2. Never remove rows that a limit still needs (younger than 24 hours, D-53). Nobody has `TRUNCATE`. Do not lower or switch off a sign-in limit.
 3. Start the deletion of failed sign-ins by command (own program and account). It removes only rows that are no longer used.
-4. If the table stays at its limit, the attack goes on. Either wait, because every row expires after at most 24 hours, or raise the limit of the table as a setting, only after checking free storage against the sizes of K-4; the server checks settings at its start, so this needs a restart. Blocking source addresses outside ClassGuard is possible, but not part of the product.
+4. If the table stays at its limit, the attack goes on. Either wait, because every row expires after at most 24 hours, or raise the limit of the table as a setting, only after checking free storage against the sizes of K-4; the server checks settings at its start, so this needs a restart. Blocking source addresses outside Guardix is possible, but not part of the product.
 5. Sign-in returns by itself when the table is below the end mark. Check in the telemetry that the state has ended, and compare the counts.
 6. While the state holds, nobody can sign in, also no operator. A device can then not be revoked through the console: same effect as D-69 (`OPEN`, blocker before the pilot).
 

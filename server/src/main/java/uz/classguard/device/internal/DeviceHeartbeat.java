@@ -270,7 +270,7 @@ public class DeviceHeartbeat {
         s.update("INSERT INTO app.device_event (organization_id, id, device_id, occurred_at, type, summary)"
                 + " VALUES (?, ?, ?, ?, 'suspected_copy', ?)", organization, UUID.randomUUID(), device, now,
                 "Suspected copy: the heartbeat counter went back (" + counter + " after " + highest + "). Two"
-                + " computers may use this device's credential, or a snapshot of the system was restored. ClassGuard"
+                + " computers may use this device's credential, or a snapshot of the system was restored. Guardix"
                 + " cannot tell which computer is the real one; it sends no new rules and no tasks. Revoke the device"
                 + " and enroll the real computer again.");
         String name = shortName(deviceName);

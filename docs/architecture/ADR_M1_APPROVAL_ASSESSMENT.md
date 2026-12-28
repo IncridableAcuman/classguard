@@ -1,4 +1,4 @@
-# ClassGuard — Assessment of the Decision Records for M1 Parts 1 to 5
+# Guardix — Assessment of the Decision Records for M1 Parts 1 to 5
 
 | Field | Value |
 |---|---|

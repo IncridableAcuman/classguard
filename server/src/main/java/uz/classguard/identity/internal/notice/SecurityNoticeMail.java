@@ -138,12 +138,12 @@ public final class SecurityNoticeMail implements AutoCloseable {
                 Map<String, Object> details = SecurityNotices.parse(n.getString("details"));
                 String sentence = sentence(language, n.getString("kind"), details);
                 String body = sentence + "\n\n" + ServerText.of(language, "If this was not you, sign in to the"
-                        + " ClassGuard console and change your password, or tell an owner of your organization.")
-                        + "\n\n" + ServerText.of(language, "You get this e-mail because ClassGuard sends the security"
+                        + " Guardix console and change your password, or tell an owner of your organization.")
+                        + "\n\n" + ServerText.of(language, "You get this e-mail because Guardix sends the security"
                         + " notices of your account to your address. The same notice is in the console (the bell at"
                         + " the top).") + "\n";
                 mail.queueMessage(s, organization, "security_notice", n.getString("email"),
-                        ServerText.of(language, "ClassGuard: security notice"), body, n.getInstant("created_at"));
+                        ServerText.of(language, "Guardix: security notice"), body, n.getInstant("created_at"));
                 queued.add(n.getUuid("id"));
             }
             mark(s, queued, "queued");
@@ -221,7 +221,7 @@ public final class SecurityNoticeMail implements AutoCloseable {
             case SecurityNotices.ACCESS_RECOVERY_COMPLETED -> ServerText.of(language,
                     "The access recovery of {email} was completed (lost: {lost}).",
                     Map.of("email", email == null ? "" : email, "lost", or(details.get("lost"))));
-            default -> ServerText.of(language, "There is a new security notice in the ClassGuard console.");
+            default -> ServerText.of(language, "There is a new security notice in the Guardix console.");
         };
     }
 

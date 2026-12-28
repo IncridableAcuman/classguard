@@ -9,7 +9,7 @@ set -euo pipefail
 [ "$(id -u)" = 0 ] || { echo "run as root (sudo)" >&2; exit 1; }
 [ $# -eq 0 ] || { echo "usage: sudo database/scripts/uninstall-maintenance.sh (no options)" >&2; exit 2; }
 PHRASE="uninstall classguard-maintenance"
-echo "This removes the ClassGuard maintenance timers, services, programs, secrets and the users"
+echo "This removes the Guardix maintenance timers, services, programs, secrets and the users"
 echo "classguard-partition and classguard-retention. The database and the migration user stay."
 printf 'Type "%s" to continue: ' "$PHRASE"
 IFS= read -r answer || answer=""

@@ -78,7 +78,7 @@ export function ServerLogPage() {
     const url = URL.createObjectURL(blob);
     const a = document.createElement('a');
     a.href = url;
-    a.download = `classguard-server-log-${new Date().toISOString().slice(0, 19).replace(/:/g, '-')}.jsonl`;
+    a.download = `guardix-server-log-${new Date().toISOString().slice(0, 19).replace(/:/g, '-')}.jsonl`;
     a.click();
     URL.revokeObjectURL(url);
   }

@@ -1,4 +1,4 @@
-// ClassGuard landing page: fills the page from content.js, switches language, runs the FAQ and the contact form.
+// Guardix landing page: fills the page from content.js, switches language, runs the FAQ and the contact form.
 (function () {
   'use strict';
   const { SITE, FOUNDER_PHOTOS, TEXT } = window.CLASSGUARD;
@@ -258,7 +258,7 @@
       .catch(() => { delete installers[system]; const m = card.querySelector('[data-meta]'); m.textContent = ''; });
   });
 
-  // "Sign in": the ClassGuard console (SITE.console, else the server in SITE.api, else this page's own server).
+  // "Sign in": the Guardix console (SITE.console, else the server in SITE.api, else this page's own server).
   const consoleBase = (SITE.console || SITE.api || '').replace(/\/$/, '');
   $('#console-link').href = consoleBase + '/dashboard';
 
@@ -314,7 +314,7 @@
   addEventListener('scroll', onScroll, { passive: true });
   onScroll();
 
-  // Contact form: sent to the ClassGuard server (POST /api/v1/inquiries); the operator sees it under Inquiries.
+  // Contact form: sent to the Guardix server (POST /api/v1/inquiries); the operator sees it under Inquiries.
   const FIELD_NAMES = { name: 'name', organization: 'org', phone: 'phone', computers: 'pcs', message: 'message' };
   $('#form').addEventListener('submit', async (e) => {
     e.preventDefault();

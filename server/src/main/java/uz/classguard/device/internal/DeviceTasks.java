@@ -60,11 +60,11 @@ public class DeviceTasks {
     public static final Duration LIFETIME = Duration.ofMinutes(15);
     /** D-258: install and uninstall tasks wait 7 days for a computer that is off. */
     public static final Duration SOFTWARE_LIFETIME = Duration.ofDays(7);
-    /** D-258 install and uninstall; D-269 file puts a file into the ClassGuard folder of the computer. */
+    /** D-258 install and uninstall; D-269 file puts a file into the Guardix folder of the computer. */
     public static final Set<String> SOFTWARE_KINDS = Set.of("install", "uninstall", "file");
     /**
      * Where a software deployment goes; {@code earlier} (map 9.8, D-286) installs a newer version on every computer
-     * where ClassGuard last installed an earlier version of the same program and it was not removed since.
+     * where Guardix last installed an earlier version of the same program and it was not removed since.
      */
     public static final Set<String> LEVELS = Set.of("device", "room", "branch", "organization", "earlier");
     static final int MAX_DEPLOY_DEVICES = 2000;
@@ -568,7 +568,7 @@ public class DeviceTasks {
     }
 
     /**
-     * Map 9.8, D-286: the computers the actor reaches whose last successful ClassGuard install of a program with the
+     * Map 9.8, D-286: the computers the actor reaches whose last successful Guardix install of a program with the
      * package's name was an earlier version, with no successful removal of that program after it and no open install
      * task of this package. A computer whose last install was the same or a newer version is left alone.
      */

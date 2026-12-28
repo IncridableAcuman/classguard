@@ -1,9 +1,9 @@
-# ClassGuard backup: receives the database log continuously and writes it encrypted to the backup folder at least
+# Guardix backup: receives the database log continuously and writes it encrypted to the backup folder at least
 # every 30 seconds (map section 16, D-06, D-22, D-213, D-214). Runs as its own system user classguard-backup through
 # the replication role classguard_backup; settings in /etc/classguard/backup/backup.json, password in the pgpass file
 # there. Installed by database/scripts/install-backup.sh.
 [Unit]
-Description=ClassGuard backup log stream
+Description=Guardix backup log stream
 After=network-online.target docker.service
 Wants=network-online.target
 # The backup folder must be mounted (another disk or a NAS share): set RequiresMountsFor in a drop-in if needed.

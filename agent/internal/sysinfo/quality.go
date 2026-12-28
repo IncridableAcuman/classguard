@@ -8,7 +8,7 @@ import (
 	"time"
 )
 
-// Network quality (D-281): how long a connection to the ClassGuard server takes and how many attempts fail, and the
+// Network quality (D-281): how long a connection to the Guardix server takes and how many attempts fail, and the
 // same for an echo to the local gateway. It tells a slow network from a slow computer. Three small attempts each, at
 // most a few seconds; nothing about sites or traffic.
 

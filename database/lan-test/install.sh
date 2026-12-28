@@ -7,7 +7,7 @@
 # - /opt/classguard/server: the insecure-test server and the console (root:classguard-server, 750/640);
 # - /etc/classguard/server: its certificates and secrets (classguard-server, 700/600);
 # - PostgreSQL 18 cluster on 5432 (D-180): the database certificate for 127.0.0.1 and localhost, hostssl lines only
-#   for the ClassGuard accounts and the database classguard_lan (a copy of pg_hba.conf is kept), then a reload;
+#   for the Guardix accounts and the database classguard_lan (a copy of pg_hba.conf is kept), then a reload;
 # - firewall: if ufw is active, the agent port 8444 only from WINDOWS_IP_OR_NETWORK;
 # - the systemd unit classguard-server.service, enabled but NOT started (run step 3 first).
 # Can run again. Shows no secret.
@@ -32,7 +32,7 @@ USER_NAME=classguard-server
 
 if ! id "$USER_NAME" >/dev/null 2>&1; then
     useradd --system --user-group --no-create-home --home-dir /nonexistent --shell /usr/sbin/nologin \
-        --comment "ClassGuard server (LAN test)" "$USER_NAME"
+        --comment "Guardix server (LAN test)" "$USER_NAME"
 fi
 for group in docker sudo adm; do
     if id -nG "$USER_NAME" | tr ' ' '\n' | grep -qx "$group"; then echo "$USER_NAME is in $group; refused" >&2; exit 1; fi
@@ -59,7 +59,7 @@ install -o postgres -g postgres -m 600 "$SRC/database.crt" "$PGCONF/classguard-t
 install -o postgres -g postgres -m 600 "$SRC/database.key" "$PGCONF/classguard-tls/server.key"
 if ! grep -q "classguard-lan-test (D-180)" "$PGCONF/pg_hba.conf"; then
     cp -p "$PGCONF/pg_hba.conf" "$PGCONF/pg_hba.conf.before-classguard"
-    { echo "# classguard-lan-test (D-180): only the ClassGuard accounts, only their database, TLS and SCRAM"
+    { echo "# classguard-lan-test (D-180): only the Guardix accounts, only their database, TLS and SCRAM"
       echo "hostssl classguard_lan classguard_app,classguard_migration 127.0.0.1/32 scram-sha-256"
       cat "$PGCONF/pg_hba.conf.before-classguard"; } > "$PGCONF/pg_hba.conf"
     chown postgres:postgres "$PGCONF/pg_hba.conf"; chmod 640 "$PGCONF/pg_hba.conf"
@@ -74,8 +74,8 @@ sleep 2
     || { echo "PostgreSQL did not take the certificate; see /var/log/postgresql" >&2; exit 1; }
 
 if ufw status 2>/dev/null | grep -q "Status: active"; then
-    ufw allow from "$WINDOWS_IP" to "$AGENT_IP" port 8444 proto tcp comment "ClassGuard agent (LAN test)"
-    ufw deny to "$AGENT_IP" port 8444 proto tcp comment "ClassGuard agent (LAN test)"
+    ufw allow from "$WINDOWS_IP" to "$AGENT_IP" port 8444 proto tcp comment "Guardix agent (LAN test)"
+    ufw deny to "$AGENT_IP" port 8444 proto tcp comment "Guardix agent (LAN test)"
 else
     echo "NOTE: ufw is not active, so port 8444 on $AGENT_IP is open to the whole local network (agent routes only)."
 fi

@@ -1,4 +1,4 @@
-# ClassGuard — Security Review Findings
+# Guardix — Security Review Findings
 
 | Field | Value |
 |---|---|

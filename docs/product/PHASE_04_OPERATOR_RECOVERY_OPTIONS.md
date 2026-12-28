@@ -1,4 +1,4 @@
-# ClassGuard — Recovery of a Platform Operator: Variants for D-57
+# Guardix — Recovery of a Platform Operator: Variants for D-57
 
 | Field | Value |
 |---|---|

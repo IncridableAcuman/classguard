@@ -1,9 +1,9 @@
 {
-  // ClassGuard on this computer for trying it (scripts/local/start.sh): Terminal → Run Task…
+  // Guardix on this computer for trying it (scripts/local/start.sh): Terminal → Run Task…
   "version": "2.0.0",
   "tasks": [
     {
-      "label": "ClassGuard: start",
+      "label": "Guardix: start",
       "type": "shell",
       "command": "${workspaceFolder}/scripts/local/start.sh",
       "isBackground": true,
@@ -11,7 +11,7 @@
       "presentation": { "reveal": "always", "panel": "dedicated" }
     },
     {
-      "label": "ClassGuard: build again and start",
+      "label": "Guardix: build again and start",
       "type": "shell",
       "command": "${workspaceFolder}/scripts/local/start.sh --build",
       "isBackground": true,
@@ -19,7 +19,7 @@
       "presentation": { "reveal": "always", "panel": "dedicated" }
     },
     {
-      "label": "ClassGuard: empty the database and start",
+      "label": "Guardix: empty the database and start",
       "type": "shell",
       "command": "${workspaceFolder}/scripts/local/start.sh --reset",
       "isBackground": true,
@@ -27,7 +27,7 @@
       "presentation": { "reveal": "always", "panel": "dedicated" }
     },
     {
-      "label": "ClassGuard: stop the database",
+      "label": "Guardix: stop the database",
       "type": "shell",
       "command": "${workspaceFolder}/scripts/local/stop.sh",
       "problemMatcher": []

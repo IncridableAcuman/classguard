@@ -1,6 +1,6 @@
 <?xml version="1.0" encoding="utf-8"?>
 <!--
-  ClassGuard Agent MSI (classroom track C-7b, D-177). Built by build-msi.sh with wixl (msitools) or the WiX Toolset 3.
+  Guardix Agent MSI (classroom track C-7b, D-177). Built by build-msi.sh with wixl (msitools) or the WiX Toolset 3.
 
   Silent installation on many computers of one room (D-176 room code):
     msiexec /i ClassGuardAgent.msi /qn ROOMCODE=XXXX-XXXX-XXXX-XXXX-XXXX-XXXX-XXXX-XXXX
@@ -25,10 +25,10 @@
   hidden from the installer log like ROOMCODE.
 -->
 <Wix xmlns="http://schemas.microsoft.com/wix/2006/wi">
-  <Product Id="*" Name="ClassGuard Agent" Language="1033" Version="$(var.Version)" Manufacturer="ClassGuard"
+  <Product Id="*" Name="Guardix Agent" Language="1033" Version="$(var.Version)" Manufacturer="Guardix"
            UpgradeCode="3e0b6a3c-5d7e-4c1e-9a44-6f2f1d8b9c21">
     <Package InstallerVersion="500" Compressed="yes" InstallScope="perMachine"
-             Description="ClassGuard Agent $(var.Version)" Comments="Applies the rules of the school's ClassGuard server." />
+             Description="Guardix Agent $(var.Version)" Comments="Applies the rules of the organization's Guardix server." />
     <Media Id="1" Cabinet="agent.cab" EmbedCab="yes" />
 
     <Property Id="SERVER" Value="$(var.Server)" />
@@ -44,8 +44,8 @@
                       Property="OLDERFOUND" />
       <UpgradeVersion Minimum="$(var.Version)" IncludeMinimum="no" OnlyDetect="yes" Property="NEWERFOUND" />
     </Upgrade>
-    <Condition Message="A newer ClassGuard Agent is already installed.">NOT NEWERFOUND</Condition>
-    <Condition Message="ClassGuard Agent needs a 64-bit Windows 10 or 11.">VersionNT64</Condition>
+    <Condition Message="A newer Guardix Agent is already installed.">NOT NEWERFOUND</Condition>
+    <Condition Message="Guardix Agent needs a 64-bit Windows 10 or 11.">VersionNT64</Condition>
 
     <Directory Id="TARGETDIR" Name="SourceDir">
       <Directory Id="ProgramFiles64Folder">
@@ -65,7 +65,7 @@
       </Directory>
     </Directory>
 
-    <Feature Id="Agent" Title="ClassGuard Agent" Level="1">
+    <Feature Id="Agent" Title="Guardix Agent" Level="1">
       <ComponentRef Id="AgentProgram" />
       <ComponentRef Id="ServerAuthority" />
       <ComponentRef Id="RulesKey" />

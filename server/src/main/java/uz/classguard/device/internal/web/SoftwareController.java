@@ -43,7 +43,7 @@ import uz.classguard.platform.api.RouteRules;
  * <li>{@code GET /api/v1/software-packages} ({@code device.read}): the packages and the part size.</li>
  * <li>{@code POST /api/v1/software-packages} {@code {name, version, fileName, silent?, programName?, size}}
  * ({@code device.manage}, fresh verification): starts an upload, 201; 409 {@code name_used}. With
- * {@code purpose: "file"} (D-269) only {@code fileName} and {@code size}: a plain file for the ClassGuard folder.
+ * {@code purpose: "file"} (D-269) only {@code fileName} and {@code size}: a plain file for the Guardix folder.
  * {@code PUT .../{id}/parts/{part}} {@code {data}} (base64, 512 KiB); {@code POST .../{id}/completion} (409
  * {@code parts_missing}, {@code not_msi}, {@code not_exe}, {@code state_conflict}); {@code DELETE .../{id}} archives
  * a ready package or deletes an unfinished upload.</li>

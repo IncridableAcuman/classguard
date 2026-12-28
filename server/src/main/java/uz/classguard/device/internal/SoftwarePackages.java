@@ -45,7 +45,7 @@ import uz.classguard.platform.api.StorageSession;
  * <li>The agent downloads a package only while its device has an open install task for it.</li>
  * </ul>
  * <li>D-269: a package may also be a plain file ({@code fileType} {@code file}, {@link #startFile}): a device task of
- * kind {@code file} writes it under its name into the fixed ClassGuard folder of the computer.</li>
+ * kind {@code file} writes it under its name into the fixed Guardix folder of the computer.</li>
  * {@code device.read} lists the packages. Every change writes one audit record.
  */
 public class SoftwarePackages {

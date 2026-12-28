@@ -1,4 +1,4 @@
-# ClassGuard — Technology Comparison
+# Guardix — Technology Comparison
 
 | Field | Value |
 |---|---|

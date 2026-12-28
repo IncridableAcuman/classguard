@@ -34,7 +34,7 @@ import uz.classguard.platform.internal.storage.StructureVersion;
 import uz.classguard.platform.internal.storage.TestMark;
 
 /**
- * The retention program of ClassGuard (DATABASE_ARCHITECTURE §3: separate program, daily, own account and system
+ * The retention program of Guardix (DATABASE_ARCHITECTURE §3: separate program, daily, own account and system
  * user). It deletes failed sign-ins after 24 hours (D-41, D-53) and enrollment tokens 30 days after their end (SRS
  * §7.1, one organization after the other), and records each run in the audit log. It is
  * started by command (later by a daily timer) and in tests; the server never runs it.

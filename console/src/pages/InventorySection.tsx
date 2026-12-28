@@ -54,7 +54,7 @@ export function InventorySection({ deviceId, canRequest = false }: { deviceId: s
         <ErrorState message={describeError(load.error)} onRetry={load.reload} />
       ) : !inv ? (
         <p className="text-muted-foreground" data-testid="inventory-none">
-          {t('Not reported yet. The ClassGuard agent reports hardware and system after it starts and every 24 hours, once the computer is active.')}
+          {t('Not reported yet. The Guardix agent reports hardware and system after it starts and every 24 hours, once the computer is active.')}
         </p>
       ) : (
         <>

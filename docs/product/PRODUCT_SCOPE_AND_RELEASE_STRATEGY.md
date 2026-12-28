@@ -1,4 +1,4 @@
-# ClassGuard — Product Scope and Release Strategy
+# Guardix — Product Scope and Release Strategy
 
 | Field | Value |
 |---|---|
@@ -18,7 +18,7 @@
 3. **Launch the MVP on SaaS**, with self-hosted as a limited design-partner preview. This is a recommendation; the decision is `OPEN` (OQ-003).
 4. **Decide on education now.** Schools buy web filtering, which is not in the core MVP. If they are in the first wave, the complete classroom scenario in §4.1 is needed; MVP-E alone does not cover it. If not, remove them from the first wave. `PROPOSED` (OQ-008)
 5. **Split Release 2 into three waves.** With 51 capabilities it is too large to deliver safely in one step. `PROPOSED`
-6. **Start external approvals early.** Apple and Google control access that ClassGuard cannot obtain by engineering effort alone. `PROPOSED`
+6. **Start external approvals early.** Apple and Google control access that Guardix cannot obtain by engineering effort alone. `PROPOSED`
 
 The team is one developer (AD-10, AD-11), supported by an AI assistant (AD-12). The budget (OQ-018) and the timeline (OQ-033) are unknown, so no dates or costs are given.
 
@@ -76,7 +76,7 @@ Seven of these 66 were added or separated after the Phase 01 audit. Six fill fou
 | Server management | R2.3 | Keep current tools. Do not market server support, even if the agent installs. |
 | Mobile | R3 | Keep the current mobile product |
 
-**Commercial consequence.** Competitors list patching and software deployment as standard (`COMPETITOR_ANALYSIS.md` §7.1). At MVP, ClassGuard can win design partners and small customers, but it cannot replace a mature UEM. Sales must position it accordingly until R2.1. `PROPOSED`
+**Commercial consequence.** Competitors list patching and software deployment as standard (`COMPETITOR_ANALYSIS.md` §7.1). At MVP, Guardix can win design partners and small customers, but it cannot replace a mature UEM. Sales must position it accordingly until R2.1. `PROPOSED`
 
 ### 3.3 If the MVP must be smaller
 
@@ -136,7 +136,7 @@ The long-term scope and the release plan do not change. This section recommends 
 | Step | Goal | Capabilities |
 |---|---|---|
 | **0. Prototypes** | Answer the riskiest technical questions with test devices only | AGT-01, AGT-02, AGT-03, CORE-02; FC-1 to FC-3 |
-| **1. Visibility** | A small pilot sees its devices and their security state. ClassGuard changes no settings. | CORE-01, CORE-02, CORE-07, CORE-10, CORE-11, IAM-01, IAM-02, IAM-04, IAM-10, TEN-01 to TEN-04, DEV-01 to DEV-05, AGT-01 to AGT-03, SEC-01, SEC-03, MON-01, AUD-01 |
+| **1. Visibility** | A small pilot sees its devices and their security state. Guardix changes no settings. | CORE-01, CORE-02, CORE-07, CORE-10, CORE-11, IAM-01, IAM-02, IAM-04, IAM-10, TEN-01 to TEN-04, DEV-01 to DEV-05, AGT-01 to AGT-03, SEC-01, SEC-03, MON-01, AUD-01 |
 | **2. Baseline control** | A few reversible settings, one operating system first | POL-01, POL-02, POL-03, POL-05, AGT-04, SEC-02 |
 | **3. Commercial MVP** | Daily use, reports, and support functions | The items marked MVP LATER in the decisions report |
 
@@ -251,7 +251,7 @@ These are investigations, not product development. Each needs separate approval.
 | ID | Question | If the answer is no |
 |---|---|---|
 | FC-1 | Can macOS baseline settings be enforced through Apple's channel in SaaS and self-hosted? | Ship macOS as visibility only and say so (OQ-006) |
-| FC-2 | How does ClassGuard behave on a Windows device already managed by Intune? Only one management server is allowed. `VERIFIED: S42` Which functions work on Windows Home, and how can users without administrator rights enroll? `VERIFIED: S47` for the restriction | Use the agent only on such devices; publish the reduced scope |
+| FC-2 | How does Guardix behave on a Windows device already managed by Intune? Only one management server is allowed. `VERIFIED: S42` Which functions work on Windows Home, and how can users without administrator rights enroll? `VERIFIED: S47` for the restriction | Use the agent only on such devices; publish the reduced scope |
 | FC-3 | Which Linux distributions can meet a common baseline? | Narrow the supported list (OQ-005) |
 | FC-4 | Can domain filtering resist bypass by standard users in the main browsers? (MVP-E) | Limit the claim or defer MVP-E |
 | FC-5 | Can one general administrator install and upgrade a self-hosted instance? | Delay self-hosted availability |

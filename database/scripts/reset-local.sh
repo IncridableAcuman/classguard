@@ -44,7 +44,7 @@ if [ "$has_volume" = false ] && [ -z "$containers" ]; then
     exit 0
 fi
 
-echo "WARNING: this deletes the local ClassGuard development database and ALL its data:"
+echo "WARNING: this deletes the local Guardix development database and ALL its data:"
 [ -n "$containers" ] && echo "  containers: $(echo "$containers" | tr '\n' ' ')"
 [ "$has_volume" = true ] && echo "  volume:     $VOLUME (organizations, accounts, sessions, audit records)"
 echo "It cannot be undone. Secrets and system users stay."

@@ -25,7 +25,7 @@ const part: Part = {
     'Support contact': "Qo'llab-quvvatlash aloqasi",
     'Shown on the sign-in page and on every user’s profile page. Leave a field empty to hide it.':
       "Kirish sahifasida va har bir foydalanuvchining profil sahifasida ko'rsatiladi. Yashirish uchun maydonni bo'sh qoldiring.",
-    'For example: ClassGuard help desk': "Masalan: ClassGuard yordam xizmati",
+    'For example: Guardix help desk': "Masalan: Guardix yordam xizmati",
     'A banner for every signed-in user of every organization. Unlike maintenance mode it blocks nothing. Leave the text empty to remove it.':
       "Barcha tashkilotlarning tizimga kirgan har bir foydalanuvchisi uchun banner. Texnik xizmat rejimidan farqli o'laroq, u hech narsani to'smaydi. Olib tashlash uchun matnni bo'sh qoldiring.",
     'This announcement has ended and is no longer shown.': "Bu e'lon muddati tugagan va endi ko'rsatilmaydi.",
@@ -67,7 +67,7 @@ const part: Part = {
     'Support contact': 'Контакт поддержки',
     'Shown on the sign-in page and on every user’s profile page. Leave a field empty to hide it.':
       'Показывается на странице входа и в профиле каждого пользователя. Оставьте поле пустым, чтобы скрыть его.',
-    'For example: ClassGuard help desk': 'Например: служба поддержки ClassGuard',
+    'For example: Guardix help desk': 'Например: служба поддержки Guardix',
     'A banner for every signed-in user of every organization. Unlike maintenance mode it blocks nothing. Leave the text empty to remove it.':
       'Баннер для каждого вошедшего пользователя всех организаций. В отличие от режима обслуживания ничего не блокирует. Оставьте текст пустым, чтобы убрать его.',
     'This announcement has ended and is no longer shown.': 'Срок этого объявления истёк, оно больше не показывается.',

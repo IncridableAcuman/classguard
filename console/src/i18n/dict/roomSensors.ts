@@ -30,8 +30,8 @@ const part: Part = {
     'For example: door counter': 'Masalan: eshik hisoblagichi',
     'This kind sends: {values}.': 'Bu turdagi qurilma yuboradi: {values}.',
     'Key of {name}': '{name} kaliti',
-    'Copy the key into the device or its gateway now. It is shown only once; ClassGuard keeps only a fingerprint of it.':
-      "Kalitni hozir qurilmaga yoki uning shlyuziga nusxalang. U faqat bir marta ko'rsatiladi; ClassGuard faqat uning izini saqlaydi.",
+    'Copy the key into the device or its gateway now. It is shown only once; Guardix keeps only a fingerprint of it.':
+      "Kalitni hozir qurilmaga yoki uning shlyuziga nusxalang. U faqat bir marta ko'rsatiladi; Guardix faqat uning izini saqlaydi.",
     'The device sends its readings like this:': "Qurilma o'lchovlarini shunday yuboradi:",
     'Safety event in the last 24 hours': "So'nggi 24 soatda xavfsizlik hodisasi",
     'More people than the room is meant for': "Xona mo'ljallanganidan ko'p odam",
@@ -42,8 +42,8 @@ const part: Part = {
     'Air too humid': 'Havo juda nam',
     'Fall detected': 'Yiqilish aniqlandi',
     'Unusual event detected': 'Noodatiy hodisa aniqlandi',
-    'What the room devices report: people, occupancy, entries and exits, temperature, humidity, CO2 and light. Devices send only numbers; no video, picture, face or name reaches ClassGuard.':
-      "Xona qurilmalari xabar beradigan ma'lumotlar: odamlar, bandlik, kirish va chiqishlar, harorat, namlik, CO2 va yorug'lik. Qurilmalar faqat raqamlarni yuboradi; video, rasm, yuz yoki ism ClassGuard'ga yetib bormaydi.",
+    'What the room devices report: people, occupancy, entries and exits, temperature, humidity, CO2 and light. Devices send only numbers; no video, picture, face or name reaches Guardix.':
+      "Xona qurilmalari xabar beradigan ma'lumotlar: odamlar, bandlik, kirish va chiqishlar, harorat, namlik, CO2 va yorug'lik. Qurilmalar faqat raqamlarni yuboradi; video, rasm, yuz yoki ism Guardix'ga yetib bormaydi.",
     'Loading the rooms': 'Xonalar yuklanmoqda',
     'No room has a device yet. Add a people counter, an environment sensor or a camera with its own counting on the Room devices page.':
       "Hozircha hech bir xonada qurilma yo'q. Xona qurilmalari sahifasida odam hisoblagich, muhit sensori yoki o'zi hisoblaydigan kamerani qo'shing.",
@@ -94,8 +94,8 @@ const part: Part = {
     'For example: door counter': 'Например: счётчик у двери',
     'This kind sends: {values}.': 'Устройство этого типа отправляет: {values}.',
     'Key of {name}': 'Ключ {name}',
-    'Copy the key into the device or its gateway now. It is shown only once; ClassGuard keeps only a fingerprint of it.':
-      'Скопируйте ключ в устройство или его шлюз сейчас. Он показывается один раз; ClassGuard хранит только его отпечаток.',
+    'Copy the key into the device or its gateway now. It is shown only once; Guardix keeps only a fingerprint of it.':
+      'Скопируйте ключ в устройство или его шлюз сейчас. Он показывается один раз; Guardix хранит только его отпечаток.',
     'The device sends its readings like this:': 'Устройство отправляет показания так:',
     'Safety event in the last 24 hours': 'Событие безопасности за последние 24 часа',
     'More people than the room is meant for': 'Людей больше, чем рассчитан кабинет',
@@ -106,8 +106,8 @@ const part: Part = {
     'Air too humid': 'Слишком влажный воздух',
     'Fall detected': 'Обнаружено падение',
     'Unusual event detected': 'Обнаружено необычное событие',
-    'What the room devices report: people, occupancy, entries and exits, temperature, humidity, CO2 and light. Devices send only numbers; no video, picture, face or name reaches ClassGuard.':
-      'Что сообщают устройства кабинетов: люди, заполненность, входы и выходы, температура, влажность, CO2 и освещённость. Устройства отправляют только числа; видео, изображения, лица и имена в ClassGuard не попадают.',
+    'What the room devices report: people, occupancy, entries and exits, temperature, humidity, CO2 and light. Devices send only numbers; no video, picture, face or name reaches Guardix.':
+      'Что сообщают устройства кабинетов: люди, заполненность, входы и выходы, температура, влажность, CO2 и освещённость. Устройства отправляют только числа; видео, изображения, лица и имена в Guardix не попадают.',
     'Loading the rooms': 'Загрузка кабинетов',
     'No room has a device yet. Add a people counter, an environment sensor or a camera with its own counting on the Room devices page.':
       'Ни в одном кабинете пока нет устройств. Добавьте счётчик людей, датчик среды или камеру со встроенным подсчётом на странице «Устройства кабинетов».',

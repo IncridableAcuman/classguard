@@ -152,10 +152,10 @@ function FactorCard() {
   }
 
   function download(list: string[]) {
-    const blob = new Blob([`ClassGuard recovery codes\n\n${list.join('\n')}\n`], { type: 'text/plain' });
+    const blob = new Blob([`Guardix recovery codes\n\n${list.join('\n')}\n`], { type: 'text/plain' });
     const link = document.createElement('a');
     link.href = URL.createObjectURL(blob);
-    link.download = 'classguard-recovery-codes.txt';
+    link.download = 'guardix-recovery-codes.txt';
     link.click();
     URL.revokeObjectURL(link.href);
   }

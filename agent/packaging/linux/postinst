@@ -18,7 +18,7 @@ elif [ -n "${CLASSGUARD_ROOM_CODE:-}" ]; then
     fi
     [ -z "${failed:-}" ] || echo "classguard-agent: enrollment failed; run: sudo classguard-enroll <room code>" >&2
 else
-    echo "ClassGuard Agent installed. Enroll this computer with the room code from the console:"
+    echo "Guardix Agent installed. Enroll this computer with the room code from the console:"
     echo "    sudo classguard-enroll <room code>"
 fi
 exit 0

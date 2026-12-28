@@ -1,4 +1,4 @@
-# ClassGuard — System Architecture
+# Guardix — System Architecture
 
 | Field | Value |
 |---|---|
@@ -7,7 +7,7 @@
 
 ## 1. Summary
 
-ClassGuard is **one server program, one web console, one PostgreSQL database, and one agent per computer**.
+Guardix is **one server program, one web console, one PostgreSQL database, and one agent per computer**.
 
 - The server is a modular monolith in Java 21 with Spring Boot (ADR-001, ADR-002). It contains the console files (ADR-003) and needs only PostgreSQL (ADR-004).
 - The agent is written in Go. One OpenAPI file describes the protocol: agent and console use generated types, and contract tests check the server (ADR-024). It always starts the connection (ADR-007).
@@ -23,7 +23,7 @@ Not used: microservices, Kubernetes, message broker, separate cache, second data
 flowchart LR
     OW["Owner, IT Administrator,<br/>Read-only Operator"]
     OP["Platform Operator"]
-    CG["ClassGuard server"]
+    CG["Guardix server"]
     DEV["Managed computers<br/>with agent"]
     SIGN["Offline signing computer"]
     BK["Backup storage<br/>outside the server"]
@@ -48,7 +48,7 @@ flowchart TB
         WEB["Web console<br/>TypeScript, React"]
     end
     subgraph Host["Server side, Linux"]
-        subgraph Proc["ClassGuard server process, Java 21 and Spring Boot"]
+        subgraph Proc["Guardix server process, Java 21 and Spring Boot"]
             CAPI["Console API"]
             AAPI["Agent API"]
             MOD["Business modules"]

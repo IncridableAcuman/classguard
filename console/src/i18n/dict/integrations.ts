@@ -4,8 +4,8 @@ import type { Part } from '../types';
 const part: Part = {
   uz: {
     // Integrations page
-    'Connect other programs to ClassGuard: read data through the REST API with a token.':
-      "Boshqa dasturlarni ClassGuard'ga ulang: ma'lumotlarni token bilan REST API orqali o'qing.",
+    'Connect other programs to Guardix: read data through the REST API with a token.':
+      "Boshqa dasturlarni Guardix'ga ulang: ma'lumotlarni token bilan REST API orqali o'qing.",
     'API tokens': 'API tokenlari',
     'A token reads only (GET requests), reaches the whole organization with the permissions chosen for it, and ends at its expiry or when it is revoked. Send it as {header}.':
       "Token faqat o'qiydi (GET so'rovlari), unga tanlangan ruxsatlar bilan butun tashkilotga kira oladi va muddati tugaganda yoki bekor qilinganda ishlamay qoladi. Uni {header} sifatida yuboring.",
@@ -31,8 +31,8 @@ const part: Part = {
     'Valid for (days)': 'Amal qilish muddati (kun)',
     'Create token': 'Token yaratish',
     'New API token “{name}”': '“{name}” nomli yangi API tokeni',
-    "Copy this token now. It is shown only this once; ClassGuard stores only a fingerprint. Whoever has it can read this organization's data with its permissions until {time} or until it is revoked.":
-      "Bu tokenni hozir nusxalang. U faqat shu bir marta ko'rsatiladi; ClassGuard faqat uning izini saqlaydi. Kimda u bo'lsa, {time} gacha yoki bekor qilinguncha tashkilot ma'lumotlarini uning ruxsatlari bilan o'qiy oladi.",
+    "Copy this token now. It is shown only this once; Guardix stores only a fingerprint. Whoever has it can read this organization's data with its permissions until {time} or until it is revoked.":
+      "Bu tokenni hozir nusxalang. U faqat shu bir marta ko'rsatiladi; Guardix faqat uning izini saqlaydi. Kimda u bo'lsa, {time} gacha yoki bekor qilinguncha tashkilot ma'lumotlarini uning ruxsatlari bilan o'qiy oladi.",
     'Token value': 'Token qiymati',
     'Copy token': 'Tokenni nusxalash',
     'Token revoked. Programs using it are refused from now on.':
@@ -86,8 +86,8 @@ const part: Part = {
   },
   ru: {
     // Integrations page
-    'Connect other programs to ClassGuard: read data through the REST API with a token.':
-      'Подключайте другие программы к ClassGuard: читайте данные через REST API с помощью токена.',
+    'Connect other programs to Guardix: read data through the REST API with a token.':
+      'Подключайте другие программы к Guardix: читайте данные через REST API с помощью токена.',
     'API tokens': 'API-токены',
     'A token reads only (GET requests), reaches the whole organization with the permissions chosen for it, and ends at its expiry or when it is revoked. Send it as {header}.':
       'Токен только читает (запросы GET), имеет доступ ко всей организации с выбранными для него правами и перестаёт действовать по истечении срока или после отзыва. Передавайте его как {header}.',
@@ -113,8 +113,8 @@ const part: Part = {
     'Valid for (days)': 'Срок действия (дней)',
     'Create token': 'Создать токен',
     'New API token “{name}”': 'Новый API-токен «{name}»',
-    "Copy this token now. It is shown only this once; ClassGuard stores only a fingerprint. Whoever has it can read this organization's data with its permissions until {time} or until it is revoked.":
-      'Скопируйте токен сейчас. Он показывается только один раз; ClassGuard хранит только его отпечаток. Любой, у кого он есть, может читать данные организации с его правами до {time} или до его отзыва.',
+    "Copy this token now. It is shown only this once; Guardix stores only a fingerprint. Whoever has it can read this organization's data with its permissions until {time} or until it is revoked.":
+      'Скопируйте токен сейчас. Он показывается только один раз; Guardix хранит только его отпечаток. Любой, у кого он есть, может читать данные организации с его правами до {time} или до его отзыва.',
     'Token value': 'Значение токена',
     'Copy token': 'Скопировать токен',
     'Token revoked. Programs using it are refused from now on.':

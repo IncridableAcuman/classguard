@@ -17,7 +17,7 @@ mkdir -p "$DIR"; chmod 700 "$DIR"; cd "$DIR"
 
 if [ ! -s ca.key ]; then
     openssl req -x509 -newkey ec -pkeyopt ec_paramgen_curve:P-256 -nodes -keyout ca.key -out ca.crt -days 90 \
-        -subj "/CN=ClassGuard LAN test authority" -addext "basicConstraints=critical,CA:TRUE" \
+        -subj "/CN=Guardix LAN test authority" -addext "basicConstraints=critical,CA:TRUE" \
         -addext "keyUsage=critical,keyCertSign,cRLSign" 2>/dev/null
 fi
 issue() { # name, subjectAltName

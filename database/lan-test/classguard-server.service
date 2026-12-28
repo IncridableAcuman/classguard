@@ -1,7 +1,7 @@
 # LAN test of the Windows agent (D-175, D-179): the insecure-test server as its own user (DK-A). Test data only.
 # Installed by database/lan-test/install.sh, which replaces @AGENT_NAME@ and @AGENT_IP@.
 [Unit]
-Description=ClassGuard server (insecure test build, LAN test of the Windows agent)
+Description=Guardix server (insecure test build, LAN test of the Windows agent)
 After=network-online.target postgresql.service
 Wants=network-online.target
 

@@ -118,7 +118,7 @@ describe('integrations page', () => {
     server([], {
       'GET /api/v1/api-description': {
         status: 200,
-        body: { info: { title: 'ClassGuard API', version: '1' }, paths: {
+        body: { info: { title: 'Guardix API', version: '1' }, paths: {
           '/api/v1/devices': { get: { summary: 'List computers' } },
           '/api/v1/rooms/{id}': { get: { summary: 'Read a room' }, patch: { summary: 'Change a room' } },
           '/agent/v1/heartbeat': { post: { summary: 'Agent only' } },

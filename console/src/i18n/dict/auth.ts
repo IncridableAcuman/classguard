@@ -19,7 +19,7 @@ const part: Part = {
     'Every change recorded in the audit trail': "Har bir o'zgarish audit jurnalida qayd etiladi",
     'Operator sign-in': 'Operator sifatida kirish',
     'Sign in': 'Kirish',
-    'Sign in to manage the ClassGuard platform.': 'ClassGuard platformasini boshqarish uchun tizimga kiring.',
+    'Sign in to manage the Guardix platform.': 'Guardix platformasini boshqarish uchun tizimga kiring.',
     "Welcome back. Sign in to your organization's console.": "Xush kelibsiz. Tashkilotingiz konsoliga kiring.",
     'Your session has ended. Sign in again to continue.': 'Seansingiz tugadi. Davom etish uchun qayta kiring.',
     'Organization sign-in name': 'Tashkilotning kirish nomi',
@@ -30,7 +30,7 @@ const part: Part = {
       "Himoyalangan ulanish. Parolingiz faqat bir marta yuboriladi va brauzerda saqlanmaydi.",
     'Sign in to an organization instead': 'Tashkilotga kirish',
     'Platform operator sign-in': 'Platforma operatori sifatida kirish',
-    'Back to the ClassGuard website': "ClassGuard saytiga qaytish",
+    'Back to the Guardix website': "Guardix saytiga qaytish",
 
     // Second factor
     'The sign-in step has ended (5 minutes or too many wrong codes). Sign in again.':
@@ -39,8 +39,8 @@ const part: Part = {
       "Autentifikator ilovasidagi 6 xonali kodni yoki bitta tiklash kodini kiriting.",
     'Set up your authenticator': 'Autentifikatorni sozlang',
     'Second factor': 'Ikkinchi bosqich',
-    'ClassGuard needs a second factor for every account. Add this key to an authenticator app (for example Google Authenticator, Microsoft Authenticator or Aegis), then enter the 6-digit code it shows.':
-      "ClassGuard har bir hisob uchun ikkinchi bosqichni talab qiladi. Ushbu kalitni autentifikator ilovasiga (masalan, Google Authenticator, Microsoft Authenticator yoki Aegis) qo'shing, so'ng u ko'rsatgan 6 xonali kodni kiriting.",
+    'Guardix needs a second factor for every account. Add this key to an authenticator app (for example Google Authenticator, Microsoft Authenticator or Aegis), then enter the 6-digit code it shows.':
+      "Guardix har bir hisob uchun ikkinchi bosqichni talab qiladi. Ushbu kalitni autentifikator ilovasiga (masalan, Google Authenticator, Microsoft Authenticator yoki Aegis) qo'shing, so'ng u ko'rsatgan 6 xonali kodni kiriting.",
     'Setup key': 'Sozlash kaliti',
     'Copy key': 'Kalitni nusxalash',
     'Open in authenticator app': 'Autentifikator ilovasida ochish',
@@ -152,7 +152,7 @@ const part: Part = {
     'Every change recorded in the audit trail': 'Каждое изменение записывается в журнал аудита',
     'Operator sign-in': 'Вход оператора',
     'Sign in': 'Войти',
-    'Sign in to manage the ClassGuard platform.': 'Войдите, чтобы управлять платформой ClassGuard.',
+    'Sign in to manage the Guardix platform.': 'Войдите, чтобы управлять платформой Guardix.',
     "Welcome back. Sign in to your organization's console.": 'С возвращением. Войдите в консоль вашей организации.',
     'Your session has ended. Sign in again to continue.': 'Сеанс завершён. Войдите снова, чтобы продолжить.',
     'Organization sign-in name': 'Имя организации для входа',
@@ -163,7 +163,7 @@ const part: Part = {
       'Защищённое соединение. Пароль отправляется только один раз и не сохраняется в браузере.',
     'Sign in to an organization instead': 'Войти в организацию',
     'Platform operator sign-in': 'Вход оператора платформы',
-    'Back to the ClassGuard website': 'Вернуться на сайт ClassGuard',
+    'Back to the Guardix website': 'Вернуться на сайт Guardix',
 
     'The sign-in step has ended (5 minutes or too many wrong codes). Sign in again.':
       'Шаг входа завершён (прошло 5 минут или введено слишком много неверных кодов). Войдите снова.',
@@ -171,8 +171,8 @@ const part: Part = {
       'Введите 6-значный код из приложения-аутентификатора или один код восстановления.',
     'Set up your authenticator': 'Настройте аутентификатор',
     'Second factor': 'Второй фактор',
-    'ClassGuard needs a second factor for every account. Add this key to an authenticator app (for example Google Authenticator, Microsoft Authenticator or Aegis), then enter the 6-digit code it shows.':
-      'ClassGuard требует второй фактор для каждой учётной записи. Добавьте этот ключ в приложение-аутентификатор (например, Google Authenticator, Microsoft Authenticator или Aegis), затем введите показанный 6-значный код.',
+    'Guardix needs a second factor for every account. Add this key to an authenticator app (for example Google Authenticator, Microsoft Authenticator or Aegis), then enter the 6-digit code it shows.':
+      'Guardix требует второй фактор для каждой учётной записи. Добавьте этот ключ в приложение-аутентификатор (например, Google Authenticator, Microsoft Authenticator или Aegis), затем введите показанный 6-значный код.',
     'Setup key': 'Ключ настройки',
     'Copy key': 'Скопировать ключ',
     'Open in authenticator app': 'Открыть в приложении-аутентификаторе',

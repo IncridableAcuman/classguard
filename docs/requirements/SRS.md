@@ -1,4 +1,4 @@
-# ClassGuard — Software Requirements Specification (MVP)
+# Guardix — Software Requirements Specification (MVP)
 
 | Field | Value |
 |---|---|
@@ -332,7 +332,7 @@ This document does not name a technology and contains no physical database desig
 | Preconditions | The device is active or revoked. |
 | Main flow | 1. The administrator requests retirement.<br>2. The agent reverses settings, reports the result, and removes itself.<br>3. The system ends the credential and sets "retired." |
 | Alternative flow | The device is offline: retirement stays requested for 30 days; then the state becomes "retired," the credential ends, and the record shows "removal not confirmed." A revoked device becomes retired without contact. |
-| Acceptance criteria | 1. Only these changes are possible: pending to active, pending to revoked, active to revoked, active to retired, revoked to retired. [AC-08.1]<br>2. After retirement, settings that ClassGuard changed have their original value, and agent and credential are gone. [AC-08.2]<br>3. An unconfirmed removal is shown as unconfirmed.<br>4. The history stays readable until the retention time ends. |
+| Acceptance criteria | 1. Only these changes are possible: pending to active, pending to revoked, active to revoked, active to retired, revoked to retired. [AC-08.1]<br>2. After retirement, settings that Guardix changed have their original value, and agent and credential are gone. [AC-08.2]<br>3. An unconfirmed removal is shown as unconfirmed.<br>4. The history stays readable until the retention time ends. |
 | Dependencies | FR-DEV-004, FR-AGENT-006, FR-AGENT-010, FR-POL-005 |
 | Security | A retired device has no access. |
 | Verification | AT-030, AT-031, AT-032, AT-111 |
@@ -1131,7 +1131,7 @@ All are MUST for the MVP.
 | NFR-PERF-003 | Agent resources | Over 24 hours, the agent uses on average at most 1% of the processor, 100 MB of memory, and 10 MB of traffic per day without updates. | Measurement on each supported system. | AT-090 |
 | NFR-REL-001 | Restart safety | A restart of the server loses no confirmed change and no waiting task. | Forced stop during activity. | AT-091 |
 | NFR-REL-002 | Backup and restore | Daily base backup and continuous log archiving outside the server, encrypted before transfer, together with the field encryption key, configuration, and TLS files of the server, but never a signing key or the private backup key. After loss of the server, at most 5 minutes of data are lost; restoring takes at most 4 hours. If the archive is more than 5 minutes behind, the operations view shows a warning. **After every restore:** sessions, links, open tokens, and recoveries end; releases stop; and all revocations and disabled users recorded in the archive after the chosen time are applied again before anyone is admitted. Owners are told the lost period. **Completeness:** the last confirmed archive position is stored outside the server. If the archive is not complete up to this position, the service stays closed. | Restore on an empty system before the pilot; devices enrolled before the lost period reconnect without a new enrollment. [AC-13.6] | AT-088, AT-102, AT-103, AT-108 |
-| NFR-REL-003 | Independence of devices | Failure of the ClassGuard server never prevents work on a managed computer. | Server is off for 24 hours; the test computer works normally. | AT-092 |
+| NFR-REL-003 | Independence of devices | Failure of the Guardix server never prevents work on a managed computer. | Server is off for 24 hours; the test computer works normally. | AT-092 |
 | NFR-SCALE-001 | Size of the MVP | **Mandatory:** 100 simulated devices on one server before the pilot. The Product Owner sets the approved limit from the result. More real devices than this limit are not admitted. **Design target without a mandatory test:** 20 organizations and 1,000 devices (D-27, OQ-026). | Load test with 100 simulated devices; recorded limit. Before the limit is raised, the test is repeated with the larger number. | AT-089 |
 | NFR-SCALE-002 | Return of all devices | After an outage, 100 devices reconnect within 10 minutes without a new failure. | Load test with a restart. | AT-093 |
 | NFR-PRIV-001 | Known data | Every collected data type is listed with purpose and retention in §7. | The automatic check of FR-INV-003 passes. | AT-094 |

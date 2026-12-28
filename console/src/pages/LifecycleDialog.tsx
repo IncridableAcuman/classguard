@@ -55,7 +55,7 @@ export function LifecycleDialog({
           L('Removal from the computer is recorded as not confirmed.'),
         ]
       : [
-          L('Retirement is requested. The agent removes ClassGuard at its next contact and confirms it.'),
+          L('Retirement is requested. The agent removes Guardix at its next contact and confirms it.'),
           L('Until then the device stays active and keeps its settings.'),
         ];
 

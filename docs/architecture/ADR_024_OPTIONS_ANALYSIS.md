@@ -1,4 +1,4 @@
-# ClassGuard — ADR-024 (OpenAPI): Options for M1
+# Guardix — ADR-024 (OpenAPI): Options for M1
 
 | Field | Value |
 |---|---|

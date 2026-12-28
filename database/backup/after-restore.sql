@@ -1,4 +1,4 @@
--- ClassGuard: closing step after a restore (D-217, D-31; BACKUP_RESTORE_SECURITY_REVIEW §3).
+-- Guardix: closing step after a restore (D-217, D-31; BACKUP_RESTORE_SECURITY_REVIEW §3).
 --
 -- Run once, as the database administrator, on the restored database before the server starts again:
 --   psql -v ON_ERROR_STOP=1 -1 -f database/backup/after-restore.sql "<administrator connection>"

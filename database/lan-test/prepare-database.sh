@@ -2,7 +2,7 @@
 # LAN test of the Windows agent (D-180), step 3, as the developer (a superuser of the cluster on 5432, no sudo),
 # after install.sh:
 #   database/lan-test/prepare-database.sh
-# Makes the test database classguard_lan with the ClassGuard roles (setup/roles.sql) and the test mark, sets the
+# Makes the test database classguard_lan with the Guardix roles (setup/roles.sql) and the test mark, sets the
 # passwords of classguard_app and classguard_migration as SCRAM verifiers (the passwords stay in files), applies
 # every change file with the insecure-test migration program over TLS (verify-full), and creates the test school
 # "Sinov maktabi" with the owner owner@sinov.test; its password is written to owner-password in the lan-test

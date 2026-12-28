@@ -1,5 +1,5 @@
 #!/usr/bin/env bash
-# Builds the ClassGuard Agent MSI (C-7b, D-177) for one ClassGuard server.
+# Builds the Guardix Agent MSI (C-7b, D-177) for one Guardix server.
 #
 #   agent/packaging/windows/build-msi.sh --server agent.school.uz --ca server-ca.pem --rules-key rules-key.pem \
 #       --update-key <base64> [--reserve-key <base64>] [--address host:port] [--version 0.2.0] \

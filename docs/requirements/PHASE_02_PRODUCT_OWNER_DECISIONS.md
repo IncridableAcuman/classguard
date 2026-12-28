@@ -1,4 +1,4 @@
-# ClassGuard — Phase 02 Product Owner Decisions
+# Guardix — Phase 02 Product Owner Decisions
 
 | Field | Value |
 |---|---|

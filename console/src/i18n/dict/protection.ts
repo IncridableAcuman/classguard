@@ -76,7 +76,7 @@ const part: Part = {
     'No version yet': "Hali versiya yo'q",
     'No group': "Guruh yo'q",
     'Delivered to devices': 'Qurilmalarga yetkazildi',
-    'Not available: needs the ClassGuard agent': 'Mavjud emas: ClassGuard agenti kerak',
+    'Not available: needs the Guardix agent': 'Mavjud emas: Guardix agenti kerak',
     'Applied by devices': "Qurilmalarda qo'llandi",
     'Not available: results come only from agents': 'Mavjud emas: natijalar faqat agentlardan keladi',
     'Where this policy stands': 'Siyosat holati',
@@ -281,8 +281,8 @@ const part: Part = {
 
     // Unwanted software
     '"{pattern}" removed from the list.': "\"{pattern}\" ro'yxatdan olib tashlandi.",
-    'Find games and other programs that should not be on school computers. ClassGuard only shows where they are installed; it does not block or remove them.':
-      "Maktab kompyuterlarida bo'lmasligi kerak bo'lgan o'yinlar va boshqa dasturlarni toping. ClassGuard faqat ular qayerda o'rnatilganini ko'rsatadi; ularni bloklamaydi va o'chirmaydi.",
+    'Find games and other programs that should not be on school computers. Guardix only shows where they are installed; it does not block or remove them.':
+      "Maktab kompyuterlarida bo'lmasligi kerak bo'lgan o'yinlar va boshqa dasturlarni toping. Guardix faqat ular qayerda o'rnatilganini ko'rsatadi; ularni bloklamaydi va o'chirmaydi.",
     'Listed programs': "Ro'yxatdagi dasturlar",
     'Loading the list': "Ro'yxat yuklanmoqda",
     'Nothing listed yet': "Ro'yxat hali bo'sh",
@@ -377,7 +377,7 @@ const part: Part = {
     'No version yet': 'Версии пока нет',
     'No group': 'Нет групп',
     'Delivered to devices': 'Доставлено на устройства',
-    'Not available: needs the ClassGuard agent': 'Недоступно: нужен агент ClassGuard',
+    'Not available: needs the Guardix agent': 'Недоступно: нужен агент Guardix',
     'Applied by devices': 'Применено устройствами',
     'Not available: results come only from agents': 'Недоступно: результаты приходят только от агентов',
     'Where this policy stands': 'Состояние политики',
@@ -600,8 +600,8 @@ const part: Part = {
     'No rules': 'Нет правил',
 
     '"{pattern}" removed from the list.': '«{pattern}» удалено из списка.',
-    'Find games and other programs that should not be on school computers. ClassGuard only shows where they are installed; it does not block or remove them.':
-      'Находите игры и другие программы, которым не место на школьных компьютерах. ClassGuard только показывает, где они установлены, но не блокирует и не удаляет их.',
+    'Find games and other programs that should not be on school computers. Guardix only shows where they are installed; it does not block or remove them.':
+      'Находите игры и другие программы, которым не место на школьных компьютерах. Guardix только показывает, где они установлены, но не блокирует и не удаляет их.',
     'Listed programs': 'Программы в списке',
     'Loading the list': 'Загрузка списка',
     'Nothing listed yet': 'Список пока пуст',

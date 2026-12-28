@@ -1,4 +1,4 @@
-# ClassGuard web console
+# Guardix web console
 
 React 19 + TypeScript, built with Vite, routing with React Router (ADR-003, D-148). UI: Tailwind CSS v4 with
 shadcn/ui tokens and primitives (`src/components/ui/`), framer-motion, lucide-react icons and the bundled Inter font;

@@ -1,8 +1,8 @@
-# ClassGuard configuration backup (map 16.8): the folders of /etc/classguard and the server settings, encrypted with the
+# Guardix configuration backup (map 16.8): the folders of /etc/classguard and the server settings, encrypted with the
 # public key to the backup folder. Runs as root because each secret folder is readable only by its own account; it only
 # reads those folders and writes the backup folder and the state file. Started after the daily run.
 [Unit]
-Description=ClassGuard configuration backup
+Description=Guardix configuration backup
 After=classguard-backup-daily.service
 
 [Service]

@@ -210,12 +210,12 @@ public final class RoomAlerts {
                 continue;
             }
             String subject = lines.size() == 1
-                    ? ServerText.of(language, "ClassGuard room alert: {line}", Map.of("line", lines.get(0)))
-                    : ServerText.of(language, "ClassGuard: {count} new room alerts", Map.of("count", lines.size()));
+                    ? ServerText.of(language, "Guardix room alert: {line}", Map.of("line", lines.get(0)))
+                    : ServerText.of(language, "Guardix: {count} new room alerts", Map.of("count", lines.size()));
             AlertMail.queue(s, organization, "room_alert_opened", u.getString("email"), subject,
                     DeviceAlerts.body(ServerText.of(language, "New alerts in rooms you look after:"), lines,
                             ServerText.of(language, "You get this e-mail because you turned on alert e-mails in the"
-                                    + " ClassGuard console (Alerts page, My notifications)."), language), now);
+                                    + " Guardix console (Alerts page, My notifications)."), language), now);
         }
     }
 

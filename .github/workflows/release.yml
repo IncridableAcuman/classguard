@@ -88,4 +88,4 @@ jobs:
           pre=""
           case "$V" in 0.*) pre="--prerelease" ;; esac
           { cat "docs/release/$VERSION.md"; printf '\n---\nDraft made by the release workflow from %s. Checks: ci.yml passed. Review the files and the SHA256SUMS, then publish.\n' "$GITHUB_SHA"; } > notes.md
-          gh release create "$VERSION" out/* --draft $pre --verify-tag --title "ClassGuard $V" --notes-file notes.md
+          gh release create "$VERSION" out/* --draft $pre --verify-tag --title "Guardix $V" --notes-file notes.md
