@@ -160,7 +160,16 @@ class DeviceInsightsDatabaseTest {
         assertThat(insights.roomCauses(school.admin(), school.room())).hasValueSatisfying(c ->
                 assertThat(c.name()).isEqualTo("203"));
         assertThat(insights.capacity(school.admin())).filteredOn(c -> c.roomId().equals(school.room()))
-                .singleElement().satisfies(c -> assertThat(c.needs()).contains("memory"));
+                .singleElement().satisfies(c -> assertThat(c.needs()).contains("memory").doesNotContain("computers"));
+        // Map 23.7: room 203 is meant for 5 people and has 3 computers.
+        sql("INSERT INTO app.room_condition (organization_id, room_id, capacity) VALUES ('" + school.id().value()
+                + "', '" + school.room() + "', 5);");
+        assertThat(insights.capacity(school.admin())).filteredOn(c -> c.roomId().equals(school.room()))
+                .singleElement().satisfies(c -> {
+                    assertThat(c.needs()).contains("computers");
+                    assertThat(c.seats()).isEqualTo(5);
+                    assertThat(c.missingComputers()).isEqualTo(2);
+                });
 
         // A user limited to room 204 sees nothing of room 203.
         UUID teacher = UUID.randomUUID();

@@ -367,13 +367,15 @@ function CapacityTable({ rooms }: { rooms: RoomCapacity[] }) {
           {rooms.map((r) => (
             <tr key={r.roomId} className="border-t">
               <td className="py-2">{r.roomName}</td>
-              <td>{r.devices}</td>
+              <td>{r.seats == null ? r.devices : t('{devices} of {seats} seats', { devices: String(r.devices), seats: String(r.seats) })}</td>
               <td>{r.cpu30 == null ? '—' : `${r.cpu30}%`}</td>
               <td>{r.memory30 == null ? '—' : `${r.memory30}%`}</td>
               <td>
                 {r.needs.length === 0 ? t('Enough for now') : r.needs.map((n) => (n === 'growing'
                   ? t('load is growing: the processor limit in about {days} days', { days: String(r.cpuLimitInDays ?? '') })
-                  : label(NEED, n))).join('; ')}
+                  : n === 'computers'
+                    ? t('{missing} more computers: {seats} seats, {devices} computers', { missing: String(r.missingComputers ?? ''), seats: String(r.seats ?? ''), devices: String(r.devices) })
+                    : label(NEED, n))).join('; ')}
               </td>
             </tr>
           ))}

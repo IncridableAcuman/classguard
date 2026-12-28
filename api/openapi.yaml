@@ -11362,7 +11362,7 @@ components:
     RoomCapacity:
       type: object
       additionalProperties: false
-      required: [roomId, roomName, devices, measured, cpu30, memory30, memoryPressureShare, diskShortShare, cpuLimitInDays, needs]
+      required: [roomId, roomName, devices, measured, cpu30, memory30, memoryPressureShare, diskShortShare, cpuLimitInDays, seats, missingComputers, needs]
       properties:
         roomId: {type: string, format: uuid}
         roomName: {type: string}
@@ -11373,7 +11373,9 @@ components:
         memoryPressureShare: {type: [integer, 'null']}
         diskShortShare: {type: [integer, 'null']}
         cpuLimitInDays: {type: [integer, 'null']}
-        needs: {type: array, items: {type: string, enum: [memory, processor, disk, growing, no_computers]}}
+        seats: {type: [integer, 'null'], description: 'The room capacity set on "Rooms now" (map 22.1, 23.7).'}
+        missingComputers: {type: [integer, 'null'], description: 'Seats minus active computers, at least 0.'}
+        needs: {type: array, items: {type: string, enum: [memory, processor, disk, growing, computers, no_computers]}}
     InsightAnswer:
       type: object
       additionalProperties: false

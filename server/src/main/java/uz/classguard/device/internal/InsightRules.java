@@ -142,9 +142,13 @@ public final class InsightRules {
             List<String> fixes, List<String> advice, Map<String, Object> values) {
     }
 
-    /** The resources of one room. */
+    /**
+     * The resources of one room; {@code seats} is the room's capacity (people it is meant for, map 22.1), null when not
+     * set, and {@code missingComputers} how many computers fewer than seats it has.
+     */
     public record RoomCapacity(UUID roomId, String roomName, int devices, int measured, Double cpu30, Double memory30,
-            Integer memoryPressureShare, Integer diskShortShare, Integer cpuLimitInDays, List<String> needs) {
+            Integer memoryPressureShare, Integer diskShortShare, Integer cpuLimitInDays, Integer seats,
+            Integer missingComputers, List<String> needs) {
     }
 
     private InsightRules() {
@@ -436,6 +440,11 @@ public final class InsightRules {
 
     /** The resources of one room over 30 days and the trend of its processor load. */
     static RoomCapacity capacity(UUID room, String name, List<Stats> stats, List<DeviceHealth> health) {
+        return capacity(room, name, stats, health, null);
+    }
+
+    /** As above with the room's seats: fewer active computers than seats is "too few computers" (map 23.7). */
+    static RoomCapacity capacity(UUID room, String name, List<Stats> stats, List<DeviceHealth> health, Integer seats) {
         List<Stats> measured = stats.stream().filter(s -> s.cpu30() != null).toList();
         Double cpu = average(measured.stream().map(Stats::cpu30).toList());
         Double memory = average(measured.stream().map(Stats::memory30).filter(v -> v != null).toList());
@@ -464,10 +473,14 @@ public final class InsightRules {
             if (limitIn != null && limitIn <= CAPACITY_DAYS) {
                 needs.add("growing");
             }
+            if (seats != null && n < seats) {
+                needs.add("computers");
+            }
         }
+        Integer missing = seats == null ? null : Math.max(0, seats - n);
         return new RoomCapacity(room, name, n, measured.size(), round1(cpu), round1(memory),
                 n == 0 ? null : percent((double) pressure / n), n == 0 ? null : percent((double) diskShort / n),
-                limitIn, List.copyOf(needs));
+                limitIn, seats, missing, List.copyOf(needs));
     }
 
     private static boolean has(DeviceHealth h, String kind) {

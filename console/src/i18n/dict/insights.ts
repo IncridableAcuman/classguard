@@ -26,6 +26,8 @@ const part: Part = {
     'Disk {disk} is {wear}% worn and wears {perMonth}% a month: 90% in about {days} days':
       "{disk} diski {wear}% eskirgan va oyiga {perMonth}% eskirmoqda: taxminan {days} kunda 90% ga yetadi",
     'Disks wearing fast': 'Tez eskirayotgan disklar',
+    '{missing} more computers: {seats} seats, {devices} computers': "yana {missing} ta kompyuter: {seats} o'rin, {devices} ta kompyuter",
+    '{devices} of {seats} seats': "{seats} o'rindan {devices}",
     'Disk history': 'Disk tarixi',
     'Disk history period': 'Disk tarixi davri',
     'Loading disk history': 'Disk tarixi yuklanmoqda',
@@ -185,6 +187,8 @@ const part: Part = {
     'Disk {disk} is {wear}% worn and wears {perMonth}% a month: 90% in about {days} days':
       'Диск {disk} изношен на {wear}% и изнашивается на {perMonth}% в месяц: 90% примерно через {days} дн.',
     'Disks wearing fast': 'Быстро изнашивающиеся диски',
+    '{missing} more computers: {seats} seats, {devices} computers': 'ещё {missing} компьютеров: {seats} мест, {devices} компьютеров',
+    '{devices} of {seats} seats': '{devices} из {seats} мест',
     'Disk history': 'История дисков',
     'Disk history period': 'Период истории дисков',
     'Loading disk history': 'Загрузка истории дисков',

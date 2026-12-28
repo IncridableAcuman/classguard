@@ -114,10 +114,17 @@ public class DeviceInsights {
                 byRoom.get(s.roomId()).add(s);
             }
         }
+        Map<UUID, Integer> seats = storage.inOrganization(organization(reader), Access.READ_ONLY, s -> {
+            Map<UUID, Integer> m = new HashMap<>();
+            for (Row r : s.query("SELECT room_id, capacity FROM app.room_condition WHERE capacity IS NOT NULL")) {
+                m.put(r.getUuid("room_id"), r.getInteger("capacity"));
+            }
+            return m;
+        });
         List<InsightRules.RoomCapacity> out = new ArrayList<>();
         for (Map.Entry<UUID, List<InsightRules.Stats>> e : byRoom.entrySet()) {
             List<InsightRules.DeviceHealth> h = e.getValue().stream().map(InsightRules::health).toList();
-            out.add(InsightRules.capacity(e.getKey(), names.get(e.getKey()), e.getValue(), h));
+            out.add(InsightRules.capacity(e.getKey(), names.get(e.getKey()), e.getValue(), h, seats.get(e.getKey())));
         }
         out.sort((a, b) -> a.needs().size() != b.needs().size() ? Integer.compare(b.needs().size(), a.needs().size())
                 : a.roomName().compareToIgnoreCase(b.roomName()));

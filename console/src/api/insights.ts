@@ -55,6 +55,8 @@ export interface RoomCapacity {
   memoryPressureShare: number | null;
   diskShortShare: number | null;
   cpuLimitInDays: number | null;
+  seats: number | null;
+  missingComputers: number | null;
   needs: string[];
 }
 

@@ -24,7 +24,7 @@ function server(extra: Record<string, unknown> = {}) {
   return fakeServer({
     'GET /api/v1/me': { status: 200, body: me() },
     'GET /api/v1/insights': { status: 200, body: { devices: [poor], causes: [memory] } },
-    'GET /api/v1/insights/capacity': { status: 200, body: { rooms: [{ roomId: 'r-1', roomName: '203', devices: 3, measured: 3, cpu30: 41.5, memory30: 88, memoryPressureShare: 67, diskShortShare: 0, cpuLimitInDays: 90, needs: ['memory', 'growing'] }] } },
+    'GET /api/v1/insights/capacity': { status: 200, body: { rooms: [{ roomId: 'r-1', roomName: '203', devices: 3, measured: 3, cpu30: 41.5, memory30: 88, memoryPressureShare: 67, diskShortShare: 0, cpuLimitInDays: 90, seats: 5, missingComputers: 2, needs: ['memory', 'growing', 'computers'] }] } },
     'POST /api/v1/insights/ask': { status: 200, body: answer },
     'POST /api/v1/insights/fixes': { status: 200, body: { fix: 'restart', created: 2, skipped: 0 } },
     ...extra,
@@ -61,7 +61,8 @@ describe('AI insights', () => {
     expect(await within(health).findByText('Poor: 40 of 100')).toBeInTheDocument();
     expect(within(health).getByText('The disk will be full in about 12 days (20 GB free, 1.5 GB more each day)')).toBeInTheDocument();
     const rooms = screen.getByRole('region', { name: 'Room resources' });
-    expect(await within(rooms).findByText('more memory; load is growing: the processor limit in about 90 days')).toBeInTheDocument();
+    expect(await within(rooms).findByText('more memory; load is growing: the processor limit in about 90 days; 2 more computers: 5 seats, 3 computers')).toBeInTheDocument();
+    expect(within(rooms).getByText('3 of 5 seats')).toBeInTheDocument();
   });
 
   it('says when it cannot tell what a question asks', async () => {

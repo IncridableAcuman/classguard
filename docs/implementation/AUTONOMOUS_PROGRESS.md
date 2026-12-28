@@ -1357,3 +1357,8 @@ folders, files older than 7 days, no links) and `restart_print_spooler` (net.exe
 Server: catalog and the fix `clean_temp` for low and filling disks. Console: command and fix labels. Tests: agent
 `TestCleanTempRemovesOnlyOldRegularFiles`, all agent packages, Windows vet; DeviceTasksTest, InsightRulesTest,
 DeviceInsights and DeviceTasks database tests, OpenApiContractTest; console remote actions, insights and i18n.
+
+**2026-12-28, too few computers from the room capacity (map 23.7).** `RoomCapacity` gains `seats` and
+`missingComputers`; need `computers` when a room has fewer active computers than its capacity. Console capacity table
+shows "3 of 5 seats" and "2 more computers". Tests: InsightRulesTest, DeviceInsightsDatabaseTest,
+OpenApiContractTest; console insights and i18n.

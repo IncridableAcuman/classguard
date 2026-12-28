@@ -124,6 +124,13 @@ class InsightRulesTest {
         assertThat(c.cpuLimitInDays()).isEqualTo(100);
         assertThat(c.memoryPressureShare()).isEqualTo(100);
         assertThat(InsightRules.capacity(ROOM, "204", List.of(), List.of()).needs()).containsExactly("no_computers");
+        // Map 23.7: a room meant for 3 people with 2 computers lacks one.
+        InsightRules.RoomCapacity seats = InsightRules.capacity(ROOM, "203", stats,
+                stats.stream().map(InsightRules::health).toList(), 3);
+        assertThat(seats.needs()).containsExactly("memory", "growing", "computers");
+        assertThat(seats.missingComputers()).isEqualTo(1);
+        assertThat(InsightRules.capacity(ROOM, "203", stats, stats.stream().map(InsightRules::health).toList(), 2)
+                .needs()).doesNotContain("computers");
     }
 
     @Test
