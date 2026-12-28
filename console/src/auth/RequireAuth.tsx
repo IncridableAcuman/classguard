@@ -3,7 +3,6 @@ import { Navigate, useLocation } from 'react-router';
 import { Button } from '../components/ui/button';
 import { useAuth } from './AuthContext';
 import { ErrorState } from '../components/States';
-import { GuardLoader } from '../components/GuardLoader';
 import { describeError } from '../api/client';
 import { t } from '../i18n';
 import { InitialPasswordPage } from '../pages/InitialPasswordPage';
@@ -19,7 +18,8 @@ export function RequireAuth({ children, permission, signedInOnly = false }: {
 }) {
   const { me, can, loadError, reload } = useAuth();
   const location = useLocation();
-  if (me === undefined) return <GuardLoader label={t('Loading your session')} />;
+  // The session is still loading: AuthProvider shows the shield loader over the page.
+  if (me === undefined) return null;
   if (loadError) return <ErrorState page message={describeError(loadError)} onRetry={reload} />;
   if (me === null) {
     return <Navigate to="/sign-in" replace state={{ from: location.pathname + location.search }} />;

@@ -9,7 +9,7 @@ import { setVocabularyOf, t } from '../i18n';
  * Signing in and out answer in a few milliseconds locally, so the shield loader would only flash: these steps last at
  * least this long, success or failure. Unit tests run without the wait.
  */
-const MIN_WAIT_MS = import.meta.env.MODE === 'test' ? 0 : 1100;
+const MIN_WAIT_MS = import.meta.env.MODE === 'test' ? 0 : 1600;
 
 async function atLeast<T>(work: Promise<T>): Promise<T> {
   const wait = new Promise((resolve) => setTimeout(resolve, MIN_WAIT_MS));
@@ -51,8 +51,15 @@ export function AuthProvider({ children }: { children: ReactNode }) {
   const [sessionEnded, setSessionEnded] = useState(false);
   const [loadError, setLoadError] = useState<ApiError | null>(null);
   const [attempt, setAttempt] = useState(0);
-  // Every caller leaves the console by a full page load after signing out, so the loader stays until then.
-  const [signingOut, setSigningOut] = useState(false);
+  /**
+   * The one full-screen wait of the console: signing in, the second step and signing out show the shield loader here,
+   * so it fades in and out smoothly instead of each page drawing its own.
+   */
+  const [waiting, setWaiting] = useState<string | null>(null);
+  const wait = useCallback(<T,>(label: string, work: () => Promise<T>): Promise<T> => {
+    setWaiting(label);
+    return atLeast(work()).finally(() => setWaiting(null));
+  }, []);
 
   useEffect(() => {
     const controller = new AbortController();
@@ -91,32 +98,33 @@ export function AuthProvider({ children }: { children: ReactNode }) {
     setMe(current);
   }, []);
 
-  const finishSignIn = useCallback(() => atLeast(loadMe()), [loadMe]);
+  const finishSignIn = useCallback(() => wait(t('Signing in'), loadMe), [wait, loadMe]);
 
-  const signIn = useCallback((signInName: string | null, email: string, password: string) => atLeast((async () => {
+  const signIn = useCallback((signInName: string | null, email: string, password: string) => wait(t('Signing in'), async () => {
     const answer = signInName === null
       ? await api.operatorSignIn(email, password)
       : await api.signIn(signInName, email, password);
     if (answer.nextStep !== 'none') return answer.nextStep;
     await loadMe();
     return 'signed_in' as const;
-  })()), [loadMe]);
+  }), [wait, loadMe]);
 
-  const completeSecondStep = useCallback((code: string) => atLeast((async () => {
+  const completeSecondStep = useCallback((code: string) => wait(t('Signing in'), async () => {
     const answer = await api.completeSecondStep(code);
     if (answer.nextStep === 'register_factor') return 'register_factor' as const;
     const codes = answer.recoveryCodes ?? [];
     // The recovery codes are shown before the console opens; the page calls finishSignIn afterwards.
     if (codes.length === 0) await loadMe();
     return codes;
-  })()), [loadMe]);
+  }), [wait, loadMe]);
 
   const signOut = useCallback(async () => {
-    setSigningOut(true);
+    // Every caller leaves the console by a full page load after signing out, so the loader stays until then.
+    setWaiting(t('Signing out'));
     try {
       await atLeast(api.signOut());
     } catch (error) {
-      setSigningOut(false);
+      setWaiting(null);
       throw error;
     } finally {
       setMe(null);
@@ -143,7 +151,7 @@ export function AuthProvider({ children }: { children: ReactNode }) {
   return (
     <AuthContext.Provider value={value}>
       {children}
-      {signingOut && <GuardLoader label={t('Signing out')} />}
+      <GuardLoader label={waiting ?? (me === undefined ? t('Loading your session') : null)} />
     </AuthContext.Provider>
   );
 }
