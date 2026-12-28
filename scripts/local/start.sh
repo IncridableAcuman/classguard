@@ -3,6 +3,8 @@
 #   scripts/local/start.sh            start (builds the first time)
 #   scripts/local/start.sh --build    build the server and the console again, then start
 #   scripts/local/start.sh --reset    empty the database (a new test school), then start
+#   scripts/local/start.sh --lan      listen on the local network too (agents of other computers, D-282)
+#   scripts/local/installers.sh       build and upload the agent installers (the landing page's download links)
 #   scripts/local/stop.sh             stop the database (Ctrl+C stops the server)
 # A test Platform Operator (operator@classguard.test, password in operator-password) creates organizations.
 # Everything lives in ~/.local/share/classguard-local (700): certificates and secrets (database/lan-test/
@@ -22,12 +24,13 @@ PORT="${CLASSGUARD_LOCAL_PORT:-8443}"
 AGENT_NAME=agent.classguard.local
 DIST="$ROOT/server/build/insecure-test-dist"
 CONSOLE="$ROOT/console/dist"
-BUILD=no RESET=no
+BUILD=no RESET=no LISTEN=127.0.0.1
 for a in "$@"; do
     case "$a" in
         --build) BUILD=yes ;;
         --reset) RESET=yes ;;
-        *) echo "unknown option $a (use --build or --reset)" >&2; exit 2 ;;
+        --lan) LISTEN=0.0.0.0 ;;
+        *) echo "unknown option $a (use --build, --reset or --lan)" >&2; exit 2 ;;
     esac
 done
 for tool in java openssl npm python3 "$PG/initdb" "$PG/pg_ctl"; do
@@ -156,11 +159,12 @@ cat <<INFO
              --classguard.operator-setup.ca-certificate-file=$S/ca.crt
   Stop: Ctrl+C here, then scripts/local/stop.sh for the database.
   Agent: server $AGENT_NAME:$PORT, CA $S/ca.crt, rules key $S/rules-public.pem
+  Agent installers (download links of the landing page): scripts/local/installers.sh$([ "$LISTEN" = 0.0.0.0 ] && echo " --lan")
 
 INFO
 cd "$DIST"
 exec java -Xmx512m -cp "classguard-insecure-test.jar:lib/*" uz.classguard.insecure.InsecureTestApplication \
-    --classguard.server.address=127.0.0.1 --classguard.server.port=$PORT \
+    --classguard.server.address=$LISTEN --classguard.server.port=$PORT \
     --classguard.tls.certificate-file="$S/console.crt" --classguard.tls.private-key-file="$S/console.key" \
     --classguard.agent.server-name=$AGENT_NAME \
     --classguard.agent.certificate-file="$S/agent.crt" --classguard.agent.private-key-file="$S/agent.key" \

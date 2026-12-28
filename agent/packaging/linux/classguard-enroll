@@ -15,4 +15,9 @@ if [ -z "$code" ]; then
     IFS= read -r code || true
 fi
 [ -n "$code" ] || { echo "classguard-enroll: no room code" >&2; exit 2; }
+# The address built into the package (a server name not in DNS) unless --address is given.
+case " $* " in
+    *" --address "*|*" -address "*) ;;
+    *) if [ -s "$dir/address" ]; then set -- "$@" -address "$(cat "$dir/address")"; fi ;;
+esac
 printf '%s\n' "$code" | "$dir/classguard-agent" setup -server "$(cat "$dir/server")" -room-code-file - "$@"

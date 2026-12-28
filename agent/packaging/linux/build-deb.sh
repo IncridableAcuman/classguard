@@ -3,14 +3,16 @@
 # other distributions with dpkg and systemd.
 #
 #   agent/packaging/linux/build-deb.sh --server agent.school.uz --ca server-ca.pem --rules-key rules-key.pem \
-#       --update-key <base64> [--reserve-key <base64>] [--version 0.2.0] [--arch amd64|arm64] [--out FILE.deb]
+#       --update-key <base64> [--reserve-key <base64>] [--address host:port] [--version 0.2.0] \
+#       [--arch amd64|arm64] [--out FILE.deb]
 #
 # The options are those of packaging/windows/build-msi.sh. Install on a computer, with the room code of the console:
 #
 #   sudo CLASSGUARD_ROOM_CODE=XXXX-XXXX-XXXX-XXXX-XXXX-XXXX-XXXX-XXXX apt install ./classguard-agent_0.2.0_amd64.deb
 #
 # or install it first and enroll afterwards with "sudo classguard-enroll <room code>". CLASSGUARD_ADDRESS gives
-# host:port when the server name is not in DNS. Removing the package removes the browser policies and the service;
+# host:port when the server name is not in DNS; --address builds such an address in as the default (a test server
+# on a LAN without DNS), and CLASSGUARD_ADDRESS or "classguard-enroll --address" still override it. Removing the package removes the browser policies and the service;
 # purging it also removes the device key.
 #
 # Needs Go and dpkg-deb. The package is not signed; the SHA-256 shown in the console identifies it.
@@ -18,7 +20,7 @@ set -euo pipefail
 
 here="$(cd "$(dirname "$0")" && pwd)"
 agent="$(cd "$here/../.." && pwd)"
-server="" ca="" rules_key="" version="" out="" update_key="" reserve_key="" no_update="" arch="amd64"
+server="" ca="" rules_key="" version="" out="" update_key="" reserve_key="" no_update="" arch="amd64" address=""
 while [ $# -gt 0 ]; do
     case "$1" in
         --server) server="$2"; shift 2 ;;
@@ -29,6 +31,7 @@ while [ $# -gt 0 ]; do
         --no-update) no_update=1; shift ;;
         --version) version="$2"; shift 2 ;;
         --arch) arch="$2"; shift 2 ;;
+        --address) address="$2"; shift 2 ;;
         --out) out="$2"; shift 2 ;;
         *) echo "unknown option $1" >&2; exit 2 ;;
     esac
@@ -42,6 +45,10 @@ if ! [[ "$server" =~ ^[a-z0-9]([a-z0-9.-]*[a-z0-9])?(:[0-9]{1,5})?$ ]]; then
     exit 2
 fi
 case "$arch" in amd64|arm64) ;; *) echo "--arch must be amd64 or arm64" >&2; exit 2 ;; esac
+if [ -n "$address" ] && ! [[ "$address" =~ ^[A-Za-z0-9.-]+:[0-9]{1,5}$ ]]; then
+    echo "--address must be host:port" >&2
+    exit 2
+fi
 version="${version:-$(sed -n 's/^var Version = "\(.*\)"$/\1/p' "$agent/cmd/classguard-agent/main.go")}"
 if ! [[ "$version" =~ ^[0-9]+\.[0-9]+\.[0-9]+$ ]]; then
     echo "--version must be MAJOR.MINOR.PATCH" >&2
@@ -81,6 +88,10 @@ install -m 644 "$ca" "$root/opt/classguard/server-ca.pem"
 install -m 644 "$rules_key" "$root/opt/classguard/rules-key.pem"
 printf '%s\n' "$server" > "$root/opt/classguard/server"
 chmod 644 "$root/opt/classguard/server"
+if [ -n "$address" ]; then
+    printf '%s\n' "$address" > "$root/opt/classguard/address"
+    chmod 644 "$root/opt/classguard/address"
+fi
 install -m 644 "$here/classguard-agent.service" "$root/lib/systemd/system/classguard-agent.service"
 install -m 755 "$here/classguard-enroll" "$root/usr/sbin/classguard-enroll"
 for s in postinst prerm postrm; do install -m 755 "$here/$s" "$root/DEBIAN/$s"; done
@@ -100,4 +111,4 @@ Description: ClassGuard Agent for the server $server
  school's ClassGuard server on this computer and reports its state.
 CONTROL
 dpkg-deb --root-owner-group -Zxz --build "$root" "$out" >/dev/null
-echo "built $out (version $version, $arch, server $server, update keys: ${update_key:+primary}${reserve_key:+ reserve}${no_update:+none}; not signed)"
+echo "built $out (version $version, $arch, server $server${address:+ at $address}, update keys: ${update_key:+primary}${reserve_key:+ reserve}${no_update:+none}; not signed)"

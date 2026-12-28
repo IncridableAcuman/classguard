@@ -2,9 +2,12 @@
 # Builds the ClassGuard Agent MSI (C-7b, D-177) for one ClassGuard server.
 #
 #   agent/packaging/windows/build-msi.sh --server agent.school.uz --ca server-ca.pem --rules-key rules-key.pem \
-#       --update-key <base64> [--reserve-key <base64>] [--version 0.2.0] [--out ClassGuardAgent-0.2.0.msi]
+#       --update-key <base64> [--reserve-key <base64>] [--address host:port] [--version 0.2.0] \
+#       [--out ClassGuardAgent-0.2.0.msi]
 #
 # --server     the agent TLS name of the server (optionally :port), built in as SERVER; msiexec may override it
+# --address    host:port to connect to when that name is not in DNS (a test server on a LAN), built in as the
+#              default of ADDRESS; msiexec ... ADDRESS=host:port overrides it
 # --ca         the certificate authority that signed the server's agent certificate (PEM)
 # --rules-key  the public key that signs the rules (PEM, openssl pkey -pubout of the server's signing key)
 # --update-key the public key that signs agent releases (map 6.10, ADR-019), as printed by
@@ -19,7 +22,7 @@ set -euo pipefail
 
 here="$(cd "$(dirname "$0")" && pwd)"
 agent="$(cd "$here/../.." && pwd)"
-server="" ca="" rules_key="" version="" out="" update_key="" reserve_key="" no_update=""
+server="" ca="" rules_key="" version="" out="" update_key="" reserve_key="" no_update="" address=""
 while [ $# -gt 0 ]; do
     case "$1" in
         --server) server="$2"; shift 2 ;;
@@ -29,6 +32,7 @@ while [ $# -gt 0 ]; do
         --reserve-key) reserve_key="$2"; shift 2 ;;
         --no-update) no_update=1; shift ;;
         --version) version="$2"; shift 2 ;;
+        --address) address="$2"; shift 2 ;;
         --out) out="$2"; shift 2 ;;
         *) echo "unknown option $1" >&2; exit 2 ;;
     esac
@@ -39,6 +43,10 @@ if [ -z "$server" ] || [ -z "$ca" ] || [ -z "$rules_key" ]; then
 fi
 if ! [[ "$server" =~ ^[a-z0-9]([a-z0-9.-]*[a-z0-9])?(:[0-9]{1,5})?$ ]]; then
     echo "--server must be a lower-case host name, optionally with :port" >&2
+    exit 2
+fi
+if [ -n "$address" ] && ! [[ "$address" =~ ^[A-Za-z0-9.-]+:[0-9]{1,5}$ ]]; then
+    echo "--address must be host:port" >&2
     exit 2
 fi
 version="${version:-$(sed -n 's/^var Version = "\(.*\)"$/\1/p' "$agent/cmd/classguard-agent/main.go")}"
@@ -86,4 +94,9 @@ for action in SetupAgent RemoveAgent; do
     "$msiinfo" export "$out" CustomAction | grep -q "^$action"$'\t11282\t' \
         || { echo "$action is not hidden from the installer log" >&2; rm -f "$out"; exit 1; }
 done
-echo "built $out (version $version, server $server, update keys: ${update_key:+primary}${reserve_key:+ reserve}${no_update:+none}; not signed)"
+if [ -n "$address" ]; then
+    "$msibuild" "$out" -q "INSERT INTO Property (Property, Value) VALUES ('ADDRESS', '$address')"
+    "$msiinfo" export "$out" Property | tr -d '\r' | grep -qxF "ADDRESS"$'\t'"$address" \
+        || { echo "ADDRESS is not built in" >&2; rm -f "$out"; exit 1; }
+fi
+echo "built $out (version $version, server $server${address:+ at $address}, update keys: ${update_key:+primary}${reserve_key:+ reserve}${no_update:+none}; not signed)"
