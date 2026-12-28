@@ -223,11 +223,11 @@ class DatabaseStartupTest {
     }
 
     @Test
-    void refusesADatabaseHostThatIsNotLoopback() {
+    void refusesAMalformedDatabaseHost() {
         assertThatThrownBy(() -> start(material.argumentsWithoutDatabase(0,
-                "jdbc:postgresql://db.example.org:5432/classguard")).close())
+                "jdbc:postgresql://db..example.org:5432/classguard")).close())
                 .satisfies(e -> assertThat(rootOf(e)).isInstanceOf(ConfigurationException.class)
-                        .hasMessageContaining("classguard.database.application.url: the database host must be a loopback"));
+                        .hasMessageContaining("classguard.database.application.url: not a PostgreSQL JDBC address"));
     }
 
     @Test

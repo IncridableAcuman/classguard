@@ -58,10 +58,12 @@ public final class ConfigurationValidator {
     /** M1 is local only: the server listens only on a loopback address (D-81, D-91). */
     private static final List<String> LOOPBACK = List.of("127.0.0.1", "::1");
     private static final Pattern DB_USER = Pattern.compile("[a-z_][a-z0-9_]{0,62}");
-    private static final Pattern JDBC_URL = Pattern.compile("jdbc:postgresql://[A-Za-z0-9.\\[\\]:-]+(:[0-9]{1,5})?/[A-Za-z0-9_]+");
-    /** M1 is local only: the database is reached on a loopback address (D-81; part 3, C-15). */
-    private static final Pattern LOOPBACK_JDBC_URL = Pattern.compile(
-            "jdbc:postgresql://(127\\.0\\.0\\.1|localhost|\\[::1\\])(:[0-9]{1,5})?/[A-Za-z0-9_]+");
+    /**
+     * D-287 (changes D-81 for the database): a loopback or a remote host, such as a hosted PostgreSQL; every
+     * connection still uses TLS verify-full, SCRAM and channel binding ({@code DataSourceFactory}).
+     */
+    private static final Pattern JDBC_URL = Pattern.compile(
+            "jdbc:postgresql://([A-Za-z0-9]([A-Za-z0-9-]*[A-Za-z0-9])?(\\.[A-Za-z0-9]([A-Za-z0-9-]*[A-Za-z0-9])?)*|\\[[0-9A-Fa-f:]+\\])(:[0-9]{1,5})?/[A-Za-z0-9_]+");
 
     private final SecretFilePolicy secretFiles;
 
@@ -230,9 +232,6 @@ public final class ConfigurationValidator {
                 url = null;
             } else if (!JDBC_URL.matcher(url).matches()) {
                 problems.add(urlKey + ": not a PostgreSQL JDBC address (jdbc:postgresql://host:port/database)");
-                url = null;
-            } else if (!LOOPBACK_JDBC_URL.matcher(url).matches()) {
-                problems.add(urlKey + ": the database host must be a loopback address in M1 (127.0.0.1, localhost, [::1])");
                 url = null;
             }
         }

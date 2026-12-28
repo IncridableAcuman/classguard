@@ -1375,3 +1375,9 @@ without an open task of this package. Console: "Where: computers with an earlier
 "Update the computers that have an earlier version". No change file. Tests: DeviceTasksTest (versions),
 DeviceTasksDatabaseTest (earlier, removed, newer, open task, uninstall refused, limited user), device package,
 OpenApiContractTest, RouteRulesTest; console software page and i18n tests.
+
+**2026-12-28, the database on Neon (D-287).** The five database address checks accept a remote host; TLS
+verify-full, SCRAM and channel binding unchanged. `scripts/local/start.sh --neon` makes the database `classguard` on
+Neon (roles, schemas, change files, test school) and starts the server against it. Checked: migration applied 87
+change sets on Neon (structure version 86); the server started, signed in the test owner, `/api/v1/me` 200. Tests:
+DatabaseStartupTest, migration, partition, retention, operator setup, config, insecure, startup and architecture tests.

@@ -50,8 +50,9 @@ public final class PartitionProgram {
 
     private static final Set<String> KEYS = Set.of(URL, USERNAME, PASSWORD_FILE, CA_CERTIFICATE_FILE);
     private static final Pattern DB_USER = Pattern.compile("[a-z_][a-z0-9_]{0,62}");
-    private static final Pattern LOOPBACK_JDBC_URL = Pattern.compile(
-            "jdbc:postgresql://(127\\.0\\.0\\.1|localhost|\\[::1\\])(:[0-9]{1,5})?/[A-Za-z0-9_]+");
+    /** D-287: a loopback or a remote host (such as a hosted PostgreSQL); TLS verify-full stays required. */
+    private static final Pattern DATABASE_JDBC_URL = Pattern.compile(
+            "jdbc:postgresql://([A-Za-z0-9]([A-Za-z0-9-]*[A-Za-z0-9])?(\\.[A-Za-z0-9]([A-Za-z0-9-]*[A-Za-z0-9])?)*|\\[[0-9A-Fa-f:]+\\])(:[0-9]{1,5})?/[A-Za-z0-9_]+");
 
     private PartitionProgram() {
     }
@@ -65,8 +66,8 @@ public final class PartitionProgram {
         List<String> problems = new ArrayList<>();
         Map<String, String> values = values(arguments, problems);
         String url = required(values, URL, problems);
-        if (url != null && !LOOPBACK_JDBC_URL.matcher(url).matches()) {
-            problems.add(URL + ": must be jdbc:postgresql://<loopback>:<port>/<database> in M1");
+        if (url != null && !DATABASE_JDBC_URL.matcher(url).matches()) {
+            problems.add(URL + ": must be jdbc:postgresql://<host>:<port>/<database>");
         }
         String username = required(values, USERNAME, problems);
         if (username != null && !DB_USER.matcher(username).matches()) {

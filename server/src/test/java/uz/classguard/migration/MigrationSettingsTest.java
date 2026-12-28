@@ -86,9 +86,9 @@ class MigrationSettingsTest {
     }
 
     @Test
-    void refusesADatabaseThatIsNotLoopbackOrAUrlWithParameters() {
-        assertRefused(replace(valid(), "--classguard.migration.url=", "jdbc:postgresql://db.example.org:5432/classguard"),
-                "classguard.migration.url: must be jdbc:postgresql://<loopback>");
+    void refusesABadDatabaseHostOrAUrlWithParameters() {
+        assertRefused(replace(valid(), "--classguard.migration.url=", "jdbc:postgresql://db..example.org:5432/classguard"),
+                "classguard.migration.url: must be jdbc:postgresql://<host>");
         assertRefused(replace(valid(), "--classguard.migration.url=",
                 "jdbc:postgresql://127.0.0.1:5442/classguard?sslmode=disable"), "must not contain parameters");
         assertRefused(replace(valid(), "--classguard.migration.url=",

@@ -124,10 +124,11 @@ class PartitionProgramTest {
         assertThat(app.code()).isEqualTo(PartitionProgram.CONFIGURATION);
         assertThat(app.err()).contains("must differ from the application account");
 
-        List<String> remote = new ArrayList<>(database.partitionArguments(material));
-        remote.replaceAll(a -> a.startsWith("--classguard.partition.url=")
-                ? "--classguard.partition.url=jdbc:postgresql://db.example.org:5432/classguard" : a);
-        assertThat(run(remote).code()).isEqualTo(PartitionProgram.CONFIGURATION);
+        // D-287: a remote host is allowed, a malformed one is not.
+        List<String> malformed = new ArrayList<>(database.partitionArguments(material));
+        malformed.replaceAll(a -> a.startsWith("--classguard.partition.url=")
+                ? "--classguard.partition.url=jdbc:postgresql://db..example.org:5432/classguard" : a);
+        assertThat(run(malformed).code()).isEqualTo(PartitionProgram.CONFIGURATION);
     }
 
     /** A wrong password and a database without function 1 give exit 3, without the password in the message. */
