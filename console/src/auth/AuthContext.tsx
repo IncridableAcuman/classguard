@@ -5,6 +5,21 @@ import type { Me } from '../api/types';
 import { GuardLoader } from '../components/GuardLoader';
 import { t } from '../i18n';
 
+/**
+ * Signing in and out answer in a few milliseconds locally, so the shield loader would only flash: these steps last at
+ * least this long, success or failure. Unit tests run without the wait.
+ */
+const MIN_WAIT_MS = import.meta.env.MODE === 'test' ? 0 : 1100;
+
+async function atLeast<T>(work: Promise<T>): Promise<T> {
+  const wait = new Promise((resolve) => setTimeout(resolve, MIN_WAIT_MS));
+  try {
+    return await work;
+  } finally {
+    await wait;
+  }
+}
+
 export type SignInOutcome = 'signed_in' | 'register_factor' | 'verify_factor';
 
 interface AuthState {
@@ -70,34 +85,36 @@ export function AuthProvider({ children }: { children: ReactNode }) {
     return () => onSessionEnded(null);
   }, []);
 
-  const finishSignIn = useCallback(async () => {
+  const loadMe = useCallback(async () => {
     const current = await api.me();
     setSessionEnded(false);
     setMe(current);
   }, []);
 
-  const signIn = useCallback(async (signInName: string | null, email: string, password: string) => {
+  const finishSignIn = useCallback(() => atLeast(loadMe()), [loadMe]);
+
+  const signIn = useCallback((signInName: string | null, email: string, password: string) => atLeast((async () => {
     const answer = signInName === null
       ? await api.operatorSignIn(email, password)
       : await api.signIn(signInName, email, password);
     if (answer.nextStep !== 'none') return answer.nextStep;
-    await finishSignIn();
+    await loadMe();
     return 'signed_in' as const;
-  }, [finishSignIn]);
+  })()), [loadMe]);
 
-  const completeSecondStep = useCallback(async (code: string) => {
+  const completeSecondStep = useCallback((code: string) => atLeast((async () => {
     const answer = await api.completeSecondStep(code);
     if (answer.nextStep === 'register_factor') return 'register_factor' as const;
     const codes = answer.recoveryCodes ?? [];
     // The recovery codes are shown before the console opens; the page calls finishSignIn afterwards.
-    if (codes.length === 0) await finishSignIn();
+    if (codes.length === 0) await loadMe();
     return codes;
-  }, [finishSignIn]);
+  })()), [loadMe]);
 
   const signOut = useCallback(async () => {
     setSigningOut(true);
     try {
-      await api.signOut();
+      await atLeast(api.signOut());
     } catch (error) {
       setSigningOut(false);
       throw error;

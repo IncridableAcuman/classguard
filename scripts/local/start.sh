@@ -61,7 +61,9 @@ echo "== 1/5 build"
 if [ "$BUILD" = yes ] || [ ! -f "$DIST/classguard-insecure-test.jar" ]; then
     (cd "$ROOT/server" && ./gradlew -q installInsecureTest)
 fi
-if [ "$BUILD" = yes ] || [ ! -f "$CONSOLE/index.html" ]; then
+# The console is rebuilt when its sources changed after the last build, so the browser never gets an old bundle.
+if [ "$BUILD" = yes ] || [ ! -f "$CONSOLE/index.html" ] \
+    || [ -n "$(find "$ROOT/console/src" "$ROOT/console/index.html" "$ROOT/console/package.json" -newer "$CONSOLE/index.html" -print -quit)" ]; then
     (cd "$ROOT/console" && { [ -d node_modules ] || npm ci; } && npm run -s build >/dev/null)
 fi
 
