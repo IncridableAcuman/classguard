@@ -5,7 +5,8 @@
 #   https://localhost:8443/api/v1/public/agent-installer/file?system=windows   (MSI)
 #
 #   scripts/local/installers.sh          for this computer only (the agents connect to 127.0.0.1)
-#   scripts/local/installers.sh --lan    for other computers of the local network (start the server with --lan too)
+#   scripts/local/installers.sh --lan    for other computers of the local network: the agents connect to the
+#                                        agent port (PORT+1) of start.sh --lan on this computer's network address
 #
 # Run it while the server runs. The packages hold only public things: the server's agent name, its test certificate
 # authority, the rules key and the release key of this try-out; a computer still joins only with a room code. They are
@@ -39,10 +40,10 @@ mkdir -p "$OUT"
 if [ "$LAN" = yes ]; then
     IP="$(ip -4 route get 1.1.1.1 2>/dev/null | sed -n 's/.* src \([0-9.]*\).*/\1/p')"
     [ -n "$IP" ] || { echo "no local network address found" >&2; exit 1; }
+    ADDRESS="$IP:$((PORT + 1))"
 else
-    IP=127.0.0.1
+    ADDRESS="127.0.0.1:$PORT"
 fi
-ADDRESS="$IP:$PORT"
 
 echo "== 1/4 release key of this try-out (signs agent updates)"
 if [ ! -s "$S/release-primary.key" ]; then
@@ -118,6 +119,8 @@ cat <<INFO
     $BASE/api/v1/public/agent-installer/file?system=linux
     $BASE/api/v1/public/agent-installer/file?system=windows
   The agents connect to $ADDRESS and check the server as $AGENT_NAME.
+  The links open on this computer only (the console listens on 127.0.0.1, D-81): download the files here and
+  copy them to the classroom computers (USB stick or a shared folder).
   Linux:   sudo apt install ./classguard-agent_amd64.deb, then sudo classguard-enroll <room code>
            (or in one step: sudo CLASSGUARD_ROOM_CODE=<room code> apt install ./classguard-agent_amd64.deb)
   Windows: open ClassGuardAgent.msi; after the installation a window asks for the room code (D-282).
