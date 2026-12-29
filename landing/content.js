@@ -19,7 +19,7 @@ const SITE = {
 };
 
 // Photo per founder, same order as founders.people (file name without extension; .webp and .jpg both exist).
-const FOUNDER_PHOTOS = ['assets/founder-1', 'assets/founder-2'];
+const FOUNDER_PHOTOS = ['assets/founder-1', 'assets/founder-2', 'assets/founder-3'];
 
 const TEXT = {
   uz: {
@@ -170,6 +170,7 @@ const TEXT = {
       people: [
         { n: "Izzatbek Abdusharipov", r: "Asoschi · Software Engineer", b: "", github: "IncridableAcuman" },
         { n: "Bahrom Reyimberganov", r: "Asoschi · Full-stack & Embedded Engineer", b: "ESP32, FastAPI, React, Flutter, Kotlin", github: "Baxrom0311" },
+        { n: "Ismoil Sapayev", r: "Asoschi · Backend Developer", b: "", github: "Whitehacker0905" },
       ],
     },
     contact: {
@@ -331,6 +332,7 @@ const TEXT = {
       people: [
         { n: "Иззатбек Абдушарипов", r: "Основатель · Software Engineer", b: "", github: "IncridableAcuman" },
         { n: "Бахром Рейимберганов", r: "Основатель · Full-stack & Embedded Engineer", b: "ESP32, FastAPI, React, Flutter, Kotlin", github: "Baxrom0311" },
+        { n: "Исмоил Сапаев", r: "Основатель · Backend Developer", b: "", github: "Whitehacker0905" },
       ],
     },
     contact: {
@@ -492,6 +494,7 @@ const TEXT = {
       people: [
         { n: "Izzatbek Abdusharipov", r: "Founder · Software Engineer", b: "", github: "IncridableAcuman" },
         { n: "Bahrom Reyimberganov", r: "Founder · Full-stack & Embedded Engineer", b: "ESP32, FastAPI, React, Flutter, Kotlin", github: "Baxrom0311" },
+        { n: "Ismoil Sapayev", r: "Founder · Backend Developer", b: "", github: "Whitehacker0905" },
       ],
     },
     contact: {
