@@ -26,8 +26,16 @@ type Client struct {
 	base      string
 	http      *http.Client
 	transport *http.Transport
-	mu        sync.RWMutex
-	device    tls.Certificate
+	// rt is what sends requests: transport itself, or the signing layer over it (D-289).
+	rt     http.RoundTripper
+	mu     sync.RWMutex
+	device tls.Certificate
+}
+
+// Signed tells whether this client signs each request instead of showing the device key in TLS (D-289).
+func (c *Client) Signed() bool {
+	_, ok := c.rt.(*signingTransport)
+	return ok
 }
 
 // SetCertificate makes the client present another device key (FR-AGENT-004 renewal); open connections are closed so
@@ -51,8 +59,14 @@ func (c *Client) certificate() *tls.Certificate {
 // "host:port" to connect to instead of resolving the name (a school network without DNS for the server); the
 // certificate is still checked against the server name.
 func New(server, address string, authorities []byte, device tls.Certificate) (*Client, error) {
+	signed := isSigned(authorities)
 	pool := x509.NewCertPool()
-	if !pool.AppendCertsFromPEM(authorities) {
+	if signed {
+		var err error
+		if pool, err = signedPool(authorities); err != nil {
+			return nil, err
+		}
+	} else if !pool.AppendCertsFromPEM(authorities) {
 		return nil, errors.New("no certificate authority in the given file")
 	}
 	host := server
@@ -82,8 +96,16 @@ func New(server, address string, authorities []byte, device tls.Certificate) (*C
 			return dialer.DialContext(ctx, network, address)
 		}
 	}
+	if signed {
+		// The proxy in front of the server ends TLS: no client certificate in the handshake, a signature instead.
+		config.GetClientCertificate = nil
+	}
 	c.transport = transport
-	c.http = &http.Client{Transport: transport, Timeout: 30 * time.Second}
+	c.rt = transport
+	if signed {
+		c.rt = &signingTransport{next: transport, client: c, audience: strings.ToLower(host)}
+	}
+	c.http = &http.Client{Transport: c.rt, Timeout: 30 * time.Second}
 	return c, nil
 }
 

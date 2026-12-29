@@ -7,6 +7,10 @@ Goal: a test and pilot setup that costs nothing and keeps the security architect
 127.0.0.1 only), D-91 (HTTPS only), D-179 (agent-only port), mTLS with device keys (D-156, D-158, D-161), signed rules
 and tasks (C-4, D-256), TLS `verify-full` with SCRAM to the database (D-287).
 
+**Update 2026-12-29 (D-289, PROPOSED):** the PO asked for the agents to work on the Render production at 0 USD.
+Agents now sign each request with their device key, so §2.1 "Agent mTLS: No" no longer stops them: Render carries
+the agents too (`deploy/render/README.md`, "Agent installers"). The Neon Free hours of §2.2 still apply.
+
 Decisions this plan needs from the PO are marked **FF-1 … FF-6** (§10). They get D numbers once approved.
 
 ---

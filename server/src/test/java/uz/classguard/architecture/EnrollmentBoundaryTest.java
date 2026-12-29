@@ -102,7 +102,11 @@ class EnrollmentBoundaryTest {
         assertThat(users).containsExactly("uz.classguard.enrollment.internal.EnrollmentRedemption");
     }
 
-    /** Plan §4 slice 2: the device-key trust manager is used only by the agent TLS configuration (D-156 condition 8). */
+    /**
+     * Plan §4 slice 2: the device-key trust manager is used only by the agent TLS configuration (D-156 condition 8)
+     * and by the signed agent requests of D-289, which apply its certificate check to the device certificate of a
+     * signed request on agent routes only; never on the console name.
+     */
     @Test
     void onlyTheAgentTlsConfigurationUsesTheDeviceKeyTrustManager() {
         String manager = "uz.classguard.platform.internal.web.DeviceKeyTrustManager";
@@ -111,6 +115,7 @@ class EnrollmentBoundaryTest {
                 .filter(c -> c.getDirectDependenciesFromSelf().stream()
                         .anyMatch(d -> d.getTargetClass().getName().equals(manager)))
                 .map(JavaClass::getName).distinct().sorted().toList();
-        assertThat(users).containsExactly("uz.classguard.platform.internal.web.AgentTlsConfiguration");
+        assertThat(users).containsExactly("uz.classguard.platform.internal.web.AgentTlsConfiguration",
+                "uz.classguard.platform.internal.web.SignedAgentRequestFilter");
     }
 }

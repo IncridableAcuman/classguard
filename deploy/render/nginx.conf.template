@@ -1,4 +1,4 @@
-# Filled in by entrypoint.sh: @PORT@, @CA@ and @ORIGINS@ (one "<public origin> https://localhost:8443;" per address).
+# Filled in by entrypoint.sh: @PORT@, @CA@, @AGENT_NAME@ and @ORIGINS@ (one "<public origin> https://localhost:8443;" per address).
 # Render ends the public TLS and sends plain HTTP to $PORT; nginx hands every request over TLS to the server on
 # 127.0.0.1:8443, checking its certificate against the CA made for this start.
 worker_processes 1;
@@ -29,12 +29,42 @@ http {
         keepalive 16;
     }
 
+    # Agents (D-289): the same server under its agent TLS name. An own upstream, so that a kept-alive connection made
+    # for one TLS name is never reused for the other (strictSni would refuse it).
+    upstream guardix_agent {
+        server 127.0.0.1:8443;
+        keepalive 16;
+    }
+
     server {
         listen @PORT@ default_server;
 
         # The address itself opens the public site; the web app keeps /sign-in, /dashboard and the rest.
         location = / {
             return 302 /welcome/;
+        }
+
+        # Agent routes: each request is signed with the device key (D-289), since Render ends TLS before us. The body
+        # is buffered so the server always gets its length (it refuses an agent body of unknown length).
+        location /agent/ {
+            proxy_pass https://guardix_agent;
+            proxy_http_version 1.1;
+            proxy_set_header Connection "";
+            proxy_set_header Host @AGENT_NAME@;
+            proxy_set_header Origin "";
+            proxy_set_header X-Forwarded-For $proxy_add_x_forwarded_for;
+            proxy_set_header X-Forwarded-Proto https;
+            proxy_set_header X-Forwarded-Host "";
+            proxy_set_header X-Forwarded-Port "";
+            proxy_ssl_server_name on;
+            proxy_ssl_name @AGENT_NAME@;
+            proxy_ssl_verify on;
+            proxy_ssl_trusted_certificate @CA@;
+            proxy_ssl_protocols TLSv1.3;
+            proxy_buffering off;
+            proxy_request_buffering on;
+            client_max_body_size 6m; # the inventory report, at most 5 MB (the server checks each route)
+            proxy_read_timeout 120s;
         }
 
         location / {

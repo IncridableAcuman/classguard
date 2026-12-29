@@ -38,11 +38,21 @@ public record ClassGuardConfiguration(
      * agent name is configured, and then no agent route answers (404).
      */
     public record AgentName(String serverName, Path certificateFile, Path privateKeyFile, String networkAddress,
-            Integer networkPort) {
+            Integer networkPort, java.util.Set<String> signedAudiences) {
+
+        public AgentName {
+            signedAudiences = signedAudiences == null ? java.util.Set.of() : java.util.Set.copyOf(signedAudiences);
+        }
+
+        /** Without signed requests (D-289). */
+        public AgentName(String serverName, Path certificateFile, Path privateKeyFile, String networkAddress,
+                Integer networkPort) {
+            this(serverName, certificateFile, privateKeyFile, networkAddress, networkPort, java.util.Set.of());
+        }
 
         /** Only on the server's own (loopback) port. */
         public AgentName(String serverName, Path certificateFile, Path privateKeyFile) {
-            this(serverName, certificateFile, privateKeyFile, null, null);
+            this(serverName, certificateFile, privateKeyFile, null, null, java.util.Set.of());
         }
 
         /**

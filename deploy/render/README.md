@@ -55,10 +55,25 @@ rm ~/guardix-op-db
 
 The command prints a one-time password. Sign in at `https://guardix.onrender.com/sign-in?operator`.
 
+## Agent installers (0 USD)
+
+The download buttons of the landing page and of the room codes work once an operator has uploaded the installers:
+
+```bash
+scripts/deploy/render-installers.sh            # --host <name> for another address, --rules-key <pem> for a known key
+```
+
+It builds the Windows MSI and the Linux .deb for `guardix.onrender.com` in signed mode, and makes once a release key
+and a rules key in `~/.local/share/guardix-production/secrets`. Then:
+1. put the text of `rules.key` into Render as `GUARDIX_RULES_SIGNING_KEY` (without it the rules route answers 503);
+2. sign in at `/sign-in?operator` → Agent releases → Installers, upload both files.
+
 ## Limits
 
-- **Agents cannot connect to this service.** They need a direct TLS connection with their device key, and Render
-  ends TLS at its own proxy. Devices need a server with its own address (`scripts/local/start.sh --lan` or a VM).
+- **Agents connect with signed requests (D-289).** Render ends TLS at its own proxy, so the device key cannot be shown
+  in the TLS handshake; the agent signs each request with it instead, and nginx passes `/agent/` to the server's agent
+  TLS name (`agent.guardix.internal`, made at each start). The public host names of `RENDER_EXTERNAL_URL` and
+  `GUARDIX_PUBLIC_ORIGINS` are the accepted audiences. Installers for this service: see "Agent installers" below.
 - On the free plan, Render puts a service to sleep after 15 minutes without requests. `GUARDIX_KEEP_AWAKE=yes`
   (render.yaml) makes the service ask its own address (`/welcome/`) every 10 minutes, so it stays awake; set it to
   `no` to let it sleep. One awake service uses about 744 of the 750 free instance hours a month. The server keeps

@@ -20,6 +20,25 @@ final class AgentNameFilter extends OncePerRequestFilter {
     static final String AGENT_PREFIX = "/agent/";
     /** NFR-SEC-006: the largest agent request of M4-1 (enrollment); inventory (5 MB) comes with its own route. */
     static final int MAX_AGENT_BODY = 64 * 1024;
+    /** NFR-SEC-006: an inventory report with the installed programs, at most 5 MB. */
+    static final int MAX_INVENTORY_BODY = 5 * 1024 * 1024;
+    /** D-270: one screen picture, {@code ScreenSessions.MAX_FRAME} (2 MiB), which checks it again. */
+    static final int MAX_FRAME_BODY = 2 << 20;
+
+    /**
+     * The largest body of an agent route: 64 KiB, but 5 MB for the inventory report and 2 MiB for a screen picture.
+     * Before 2026-12-29 every agent route had 64 KiB, so a long program list or a sharp picture was refused.
+     */
+    static int maxBody(String method, String path) {
+        if ("PUT".equals(method) && "/agent/v1/inventory".equals(path)) {
+            return MAX_INVENTORY_BODY;
+        }
+        if ("PUT".equals(method) && path.startsWith("/agent/v1/screen-sessions/") && path.endsWith("/frame")
+                && path.indexOf('/', "/agent/v1/screen-sessions/".length()) == path.length() - "/frame".length()) {
+            return MAX_FRAME_BODY;
+        }
+        return MAX_AGENT_BODY;
+    }
 
     private final String agentName;
     private final Integer agentPort;
@@ -59,7 +78,7 @@ final class AgentNameFilter extends OncePerRequestFilter {
         if (agentRoute) {
             long length = request.getContentLengthLong();
             boolean chunked = length < 0 && request.getHeader("Transfer-Encoding") != null;
-            if (length > MAX_AGENT_BODY || chunked) {
+            if (length > maxBody(request.getMethod(), raw) || chunked) {
                 // An agent always sends its length; an unknown or too large body is never read.
                 ApiErrorWriter.write(response, 413, "too_large", "Request too large.");
                 return;

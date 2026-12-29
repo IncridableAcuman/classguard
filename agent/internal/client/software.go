@@ -19,7 +19,7 @@ func (c *Client) SoftwarePackage(ctx context.Context, id string, w io.Writer, li
 		return err
 	}
 	req.Header.Set("Accept", "application/octet-stream")
-	download := &http.Client{Transport: c.transport}
+	download := &http.Client{Transport: c.rt}
 	resp, err := download.Do(req)
 	if err != nil {
 		return err

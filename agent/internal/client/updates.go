@@ -56,7 +56,7 @@ func (c *Client) ReleasePackage(ctx context.Context, id string, w io.Writer, lim
 	}
 	req.Header.Set("Accept", "application/octet-stream")
 	// The client's own 30 s limit is for small answers; the download has its own.
-	download := &http.Client{Transport: c.transport}
+	download := &http.Client{Transport: c.rt}
 	resp, err := download.Do(req)
 	if err != nil {
 		return err

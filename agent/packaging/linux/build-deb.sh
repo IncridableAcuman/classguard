@@ -6,7 +6,7 @@
 #       --update-key <base64> [--reserve-key <base64>] [--address host:port] [--version 0.2.0] \
 #       [--arch amd64|arm64] [--out FILE.deb]
 #
-# The options are those of packaging/windows/build-msi.sh. Install on a computer, with the room code of the console:
+# The options are those of packaging/windows/build-msi.sh (--public: a server behind Render, D-289). Install on a computer, with the room code of the console:
 #
 #   sudo CLASSGUARD_ROOM_CODE=XXXX-XXXX-XXXX-XXXX-XXXX-XXXX-XXXX-XXXX apt install ./classguard-agent_0.2.0_amd64.deb
 #
@@ -20,11 +20,12 @@ set -euo pipefail
 
 here="$(cd "$(dirname "$0")" && pwd)"
 agent="$(cd "$here/../.." && pwd)"
-server="" ca="" rules_key="" version="" out="" update_key="" reserve_key="" no_update="" arch="amd64" address=""
+server="" ca="" public="" rules_key="" version="" out="" update_key="" reserve_key="" no_update="" arch="amd64" address=""
 while [ $# -gt 0 ]; do
     case "$1" in
         --server) server="$2"; shift 2 ;;
         --ca) ca="$2"; shift 2 ;;
+        --public) public=1; shift ;;
         --rules-key) rules_key="$2"; shift 2 ;;
         --update-key) update_key="$2"; shift 2 ;;
         --reserve-key) reserve_key="$2"; shift 2 ;;
@@ -36,8 +37,8 @@ while [ $# -gt 0 ]; do
         *) echo "unknown option $1" >&2; exit 2 ;;
     esac
 done
-if [ -z "$server" ] || [ -z "$ca" ] || [ -z "$rules_key" ]; then
-    echo "needs --server, --ca and --rules-key" >&2
+if [ -z "$server" ] || { [ -z "$ca" ] && [ -z "$public" ]; } || [ -z "$rules_key" ]; then
+    echo "needs --server, --ca (or --public) and --rules-key" >&2
     exit 2
 fi
 if ! [[ "$server" =~ ^[a-z0-9]([a-z0-9.-]*[a-z0-9])?(:[0-9]{1,5})?$ ]]; then
@@ -71,7 +72,7 @@ if [ -n "$reserve_key" ] && [ "$reserve_key" = "$update_key" ]; then
     echo "--reserve-key must differ from --update-key" >&2
     exit 2
 fi
-grep -q "BEGIN CERTIFICATE" "$ca" || { echo "--ca is not a PEM certificate" >&2; exit 2; }
+[ -z "$ca" ] || grep -q "BEGIN CERTIFICATE" "$ca" || { echo "--ca is not a PEM certificate" >&2; exit 2; }
 grep -q "BEGIN PUBLIC KEY" "$rules_key" || { echo "--rules-key is not a PEM public key" >&2; exit 2; }
 out="${out:-$PWD/classguard-agent_${version}_${arch}.deb}"
 command -v dpkg-deb >/dev/null || { echo "dpkg-deb not found" >&2; exit 1; }
@@ -84,7 +85,14 @@ install -d -m 755 "$root/DEBIAN" "$root/opt/classguard" "$root/lib/systemd/syste
     -ldflags "-s -w -X main.Version=$version -X uz.classguard/agent/internal/update.PrimaryKey=$update_key -X uz.classguard/agent/internal/update.ReserveKey=$reserve_key" \
     -o "$root/opt/classguard/classguard-agent" ./cmd/classguard-agent)
 chmod 755 "$root/opt/classguard/classguard-agent"
-install -m 644 "$ca" "$root/opt/classguard/server-ca.pem"
+if [ -n "$public" ]; then
+    # D-289: the server is behind a proxy that ends TLS (Render): the agent trusts the system's public authorities
+    # (plus --ca, if given), still checks the server name, and signs each request with its device key.
+    { echo "# classguard-agent: signed-requests"; [ -z "$ca" ] || cat "$ca"; } > "$stage/server-ca.pem"
+    install -m 644 "$stage/server-ca.pem" "$root/opt/classguard/server-ca.pem"
+else
+    install -m 644 "$ca" "$root/opt/classguard/server-ca.pem"
+fi
 install -m 644 "$rules_key" "$root/opt/classguard/rules-key.pem"
 printf '%s\n' "$server" > "$root/opt/classguard/server"
 chmod 644 "$root/opt/classguard/server"

@@ -49,6 +49,11 @@ public final class ConfigurationValidator {
      */
     public static final String AGENT_NETWORK_ADDRESS = "classguard.agent.network-address";
     public static final String AGENT_NETWORK_PORT = "classguard.agent.network-port";
+    /**
+     * D-289: the public host names (space or comma separated) for which agents may sign each request instead of
+     * presenting the device key in the TLS handshake, behind a proxy that ends TLS. Needs the agent name.
+     */
+    public static final String AGENT_SIGNED_AUDIENCES = "classguard.agent.signed-audiences";
     private static final Pattern IPV4 = Pattern.compile(
             "(25[0-5]|2[0-4][0-9]|1[0-9]{2}|[1-9]?[0-9])(\\.(25[0-5]|2[0-4][0-9]|1[0-9]{2}|[1-9]?[0-9])){3}");
     /** A DNS name with at least two labels, lower case (the console name stays {@code localhost} in M1). */
@@ -120,8 +125,26 @@ public final class ConfigurationValidator {
         String name = properties.getProperty(AGENT_SERVER_NAME);
         boolean any = name != null || properties.getProperty(AGENT_CERTIFICATE_FILE) != null
                 || properties.getProperty(AGENT_PRIVATE_KEY_FILE) != null;
+        String audiencesValue = properties.getProperty(AGENT_SIGNED_AUDIENCES);
         if (!any) {
+            if (audiencesValue != null && !audiencesValue.isBlank()) {
+                problems.add(AGENT_SIGNED_AUDIENCES + ": needs " + AGENT_SERVER_NAME);
+            }
             return null;
+        }
+        java.util.Set<String> audiences = new java.util.LinkedHashSet<>();
+        if (audiencesValue != null) {
+            for (String a : audiencesValue.trim().split("[\\s,]+")) {
+                if (a.isEmpty()) {
+                    continue;
+                }
+                a = a.toLowerCase(Locale.ROOT);
+                if (!DNS_NAME.matcher(a).matches()) {
+                    problems.add(AGENT_SIGNED_AUDIENCES + ": '" + a + "' is not a DNS name with at least two labels");
+                } else {
+                    audiences.add(a);
+                }
+            }
         }
         int before = problems.size();
         String checked = required(properties, AGENT_SERVER_NAME, problems);
@@ -161,8 +184,7 @@ public final class ConfigurationValidator {
         if (problems.size() != before) {
             return null;
         }
-        return networkAddress == null ? new ClassGuardConfiguration.AgentName(checked, certificate, key)
-                : new ClassGuardConfiguration.AgentName(checked, certificate, key, networkAddress, checkedPort);
+        return new ClassGuardConfiguration.AgentName(checked, certificate, key, networkAddress, checkedPort, audiences);
     }
 
     private static String required(PropertyResolver properties, String key, List<String> problems) {

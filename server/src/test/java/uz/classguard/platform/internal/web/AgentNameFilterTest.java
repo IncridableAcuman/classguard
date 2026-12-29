@@ -104,4 +104,18 @@ class AgentNameFilterTest {
         assertThat(status(AGENT, AGENT, "POST", "/agent/v1/enroll", AgentNameFilter.MAX_AGENT_BODY + 1))
                 .isEqualTo(413);
     }
+
+    /** NFR-SEC-006, D-270: 64 KiB for agent routes, 5 MB for the inventory, 2 MiB for a screen picture. */
+    @Test
+    void theInventoryAndScreenPicturesHaveTheirOwnLimits() throws Exception {
+        assertThat(status(AGENT, AGENT, "PUT", "/agent/v1/inventory", 70_000)).isEqualTo(200);
+        assertThat(status(AGENT, AGENT, "PUT", "/agent/v1/inventory", AgentNameFilter.MAX_INVENTORY_BODY + 1))
+                .isEqualTo(413);
+        assertThat(status(AGENT, AGENT, "PUT", "/agent/v1/screen-sessions/abc/frame", 1_000_000)).isEqualTo(200);
+        assertThat(status(AGENT, AGENT, "PUT", "/agent/v1/screen-sessions/abc/frame",
+                AgentNameFilter.MAX_FRAME_BODY + 1)).isEqualTo(413);
+        assertThat(status(AGENT, AGENT, "POST", "/agent/v1/heartbeat", 70_000)).isEqualTo(413);
+        assertThat(status(AGENT, AGENT, "POST", "/agent/v1/inventory", 70_000)).isEqualTo(413);
+        assertThat(status(AGENT, AGENT, "PUT", "/agent/v1/screen-sessions/a/b/frame", 70_000)).isEqualTo(413);
+    }
 }

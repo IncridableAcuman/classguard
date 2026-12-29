@@ -44,6 +44,9 @@ if [ "$LAN" = yes ]; then
     [ -n "$LAN_IP" ] || { echo "--lan: no local network address found" >&2; exit 1; }
     AGENT_NET=(--classguard.agent.network-address="$LAN_IP" --classguard.agent.network-port=$((PORT + 1)))
 fi
+# D-289: CLASSGUARD_LOCAL_AGENT_AUDIENCES=localhost lets agents sign their requests instead of mTLS (as behind Render).
+[ -z "${CLASSGUARD_LOCAL_AGENT_AUDIENCES:-}" ] \
+    || AGENT_NET+=(--classguard.agent.signed-audiences="$CLASSGUARD_LOCAL_AGENT_AUDIENCES")
 TOOLS=(java openssl npm python3 psql)
 [ "$NEON" = yes ] || TOOLS+=("$PG/initdb" "$PG/pg_ctl")
 for tool in "${TOOLS[@]}"; do

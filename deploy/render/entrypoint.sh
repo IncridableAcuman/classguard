@@ -87,7 +87,14 @@ openssl req -newkey ec -pkeyopt ec_paramgen_curve:P-256 -nodes -subj "/CN=localh
 printf 'subjectAltName=DNS:localhost,IP:127.0.0.1\nextendedKeyUsage=serverAuth\n' > "$T/ext"
 openssl x509 -req -in "$T/server.csr" -CA "$T/ca.crt" -CAkey "$T/ca.key" -CAcreateserial -days 30 \
     -extfile "$T/ext" -out "$T/server.crt" 2>/dev/null
-rm -f "$T/ca.key" "$T/server.csr" "$T/ext"
+# The agent TLS name (D-158) behind nginx: agents reach it through Render and sign each request (D-289).
+AGENT_NAME=agent.guardix.internal
+openssl req -newkey ec -pkeyopt ec_paramgen_curve:P-256 -nodes -subj "/CN=$AGENT_NAME" \
+    -keyout "$T/agent.key" -out "$T/agent.csr" 2>/dev/null
+printf 'subjectAltName=DNS:%s\nextendedKeyUsage=serverAuth\n' "$AGENT_NAME" > "$T/ext"
+openssl x509 -req -in "$T/agent.csr" -CA "$T/ca.crt" -CAkey "$T/ca.key" -CAcreateserial -days 30 \
+    -extfile "$T/ext" -out "$T/agent.crt" 2>/dev/null
+rm -f "$T/ca.key" "$T/server.csr" "$T/agent.csr" "$T/ext"
 chmod 600 "$T"/*
 
 # 3. Database on Neon.
@@ -128,17 +135,29 @@ maintenance
 
 # 4. nginx in front of the server: Render's own address and any other public address of this service.
 ORIGINS=""
+AUDIENCES="" # D-289: the public host names agents may sign their requests for
 for origin in ${RENDER_EXTERNAL_URL:-} ${GUARDIX_PUBLIC_ORIGINS:-}; do
     origin="${origin%/}"
     [[ "$origin" =~ ^https://[a-z0-9.-]+(:[0-9]{1,5})?$ ]] || fail "public origin '$origin': expected https://host"
     [[ "$ORIGINS" == *"\"$origin\""* ]] && continue # nginx refuses a map that names one address twice
     ORIGINS+="        \"$origin\" https://localhost:8443;"$'\n'
+    host="${origin#https://}"; host="${host%%:*}"
+    AUDIENCES="${AUDIENCES:+$AUDIENCES,}$host"
 done
 [ -n "$ORIGINS" ] || log "no public address known (RENDER_EXTERNAL_URL, GUARDIX_PUBLIC_ORIGINS): sign-in will be refused"
 [[ "$PORT" =~ ^[0-9]{2,5}$ ]] || fail "PORT: not a port number"
-awk -v port="$PORT" -v ca="$T/ca.crt" -v origins="$ORIGINS" \
-    '{gsub("@PORT@", port); gsub("@CA@", ca); if ($0 == "@ORIGINS@") {printf "%s", origins; next} print}' \
+awk -v port="$PORT" -v ca="$T/ca.crt" -v origins="$ORIGINS" -v agent="$AGENT_NAME" \
+    '{gsub("@PORT@", port); gsub("@CA@", ca); gsub("@AGENT_NAME@", agent); if ($0 == "@ORIGINS@") {printf "%s", origins; next} print}' \
     "$G/nginx.conf.template" > "$HOME_DIR/nginx.conf"
+
+AGENTS=()
+if [ -n "$AUDIENCES" ]; then
+    AGENTS=(--classguard.agent.server-name="$AGENT_NAME" --classguard.agent.certificate-file="$T/agent.crt"
+        --classguard.agent.private-key-file="$T/agent.key" --classguard.agent.signed-audiences="$AUDIENCES")
+    log "agents: signed requests for $AUDIENCES"
+else
+    log "no public address known: agents cannot connect"
+fi
 
 log "server"
 # shellcheck disable=SC2086 # SERVER_JAVA holds several options
@@ -152,7 +171,7 @@ java $SERVER_JAVA -jar "$G/classguard-server.jar" \
     --classguard.database.ca-certificate-file="$DB_CA" \
     --classguard.database.connect-timeout="$DB_CONNECT_TIMEOUT" \
     --classguard.sign-in.failure-key-file="$S/failure-key" \
-    "${RULES[@]}" \
+    "${RULES[@]}" "${AGENTS[@]}" \
     --classguard.console.directory="$G/app" \
     --classguard.landing.directory="$G/site" &
 SERVER=$!

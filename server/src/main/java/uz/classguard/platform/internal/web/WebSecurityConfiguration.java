@@ -59,6 +59,8 @@ class WebSecurityConfiguration {
         uz.classguard.platform.internal.config.ClassGuardConfiguration checked = configuration.getIfAvailable();
         String agentName = checked == null ? null : checked.agentServerName().orElse(null);
         Integer agentPort = checked == null || checked.agent() == null ? null : checked.agent().networkPort();
+        java.util.Set<String> signedAudiences = checked == null || checked.agent() == null ? java.util.Set.of()
+                : checked.agent().signedAudiences();
         http.csrf(c -> c.disable())
                 .formLogin(f -> f.disable())
                 .httpBasic(b -> b.disable())
@@ -68,7 +70,9 @@ class WebSecurityConfiguration {
                 // D-158: agent routes only on the agent name, nothing else there (first, before any console check).
                 .addFilterBefore(new AgentNameFilter(agentName, agentPort), AnonymousAuthenticationFilter.class)
                 // NFR-SEC-005, D-233: the agent limit per device key, before any route work.
-                .addFilterAfter(new AgentLimitFilter(agentLimit), AgentNameFilter.class)
+                // D-289: behind a proxy that ends TLS, the device key comes with a signed request instead.
+                .addFilterAfter(new SignedAgentRequestFilter(signedAudiences), AgentNameFilter.class)
+                .addFilterAfter(new AgentLimitFilter(agentLimit), SignedAgentRequestFilter.class)
                 // The landing page's contact form from its own address (only /api/v1/inquiries).
                 .addFilterBefore(new InquiryCorsFilter(inquiryOrigins), AnonymousAuthenticationFilter.class)
                 .addFilterBefore(new ConsoleRequestFilter(inquiryOrigins), AnonymousAuthenticationFilter.class)

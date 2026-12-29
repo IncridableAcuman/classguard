@@ -24,7 +24,7 @@ class EnvironmentStartupSettings {
             "classguard.rules.signing-key-file", "classguard.rules.signing-next-key-file",
             "classguard.agent.server-name", ConfigurationValidator.AGENT_CERTIFICATE_FILE,
             ConfigurationValidator.AGENT_PRIVATE_KEY_FILE, "classguard.agent.network-address",
-            "classguard.agent.network-port",
+            "classguard.agent.network-port", ConfigurationValidator.AGENT_SIGNED_AUDIENCES,
             "classguard.monitoring.token-file",
             "classguard.audit.anchor-directory", "classguard.backup.state-file",
             "classguard.console.directory", "classguard.landing.directory",
