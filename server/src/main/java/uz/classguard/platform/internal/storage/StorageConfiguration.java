@@ -6,6 +6,7 @@ import java.sql.SQLException;
 import javax.sql.DataSource;
 import org.springframework.context.annotation.Bean;
 import org.springframework.context.annotation.Configuration;
+import org.springframework.core.env.Environment;
 import org.springframework.transaction.PlatformTransactionManager;
 import uz.classguard.platform.api.Storage;
 import uz.classguard.platform.internal.config.ClassGuardConfiguration;
@@ -18,9 +19,20 @@ import uz.classguard.platform.internal.secret.SecretFilePolicy;
 @Configuration(proxyBeanMethods = false)
 public class StorageConfiguration {
 
+    /** Optional: seconds to open one connection, TLS and sign-in included (PoolSettings#connectTimeoutProblem). */
+    static final String CONNECT_TIMEOUT = "classguard.database.connect-timeout";
+
     @Bean
-    PoolSettings poolSettings() {
-        return PoolSettings.defaults();
+    PoolSettings poolSettings(Environment environment) {
+        return poolSettingsFor(environment.getProperty(CONNECT_TIMEOUT));
+    }
+
+    static PoolSettings poolSettingsFor(String connectTimeout) {
+        String problem = PoolSettings.connectTimeoutProblem(CONNECT_TIMEOUT, connectTimeout);
+        if (problem != null) {
+            throw new DatabaseStartupException(problem, null);
+        }
+        return PoolSettings.defaults().withConnectTimeout(connectTimeout);
     }
 
     @Bean

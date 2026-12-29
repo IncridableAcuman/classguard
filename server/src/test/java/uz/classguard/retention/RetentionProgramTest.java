@@ -181,6 +181,15 @@ class RetentionProgramTest {
         assertThat(unknown.code()).isEqualTo(2);
         assertThat(unknown.err()).contains("unknown setting").contains("classguard.retention.url: missing")
                 .doesNotContain("secret-value");
+
+        List<String> slow = new ArrayList<>(database.retentionArguments(material));
+        slow.add("--classguard.retention.connect-timeout=121");
+        Run tooLong = run(slow);
+        assertThat(tooLong.code()).isEqualTo(2);
+        assertThat(tooLong.err()).contains("classguard.retention.connect-timeout: a whole number of seconds");
+        slow.set(slow.size() - 1, "--classguard.retention.connect-timeout=30");
+        Run accepted = run(slow);
+        assertThat(accepted.code()).as(accepted.err()).isZero();
     }
 
     /** The retention account has only the rights of its task: it may remove old audit records, never change one. */

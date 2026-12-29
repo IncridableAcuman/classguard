@@ -9,7 +9,8 @@
 # GUARDIX_FAILURE_KEY (render.yaml generates them), optional GUARDIX_DB_NAME (guardix), GUARDIX_RULES_SIGNING_KEY
 # (an Ed25519 PEM key), GUARDIX_PUBLIC_ORIGINS (more https:// addresses, such as an own domain), GUARDIX_DATABASE_CA,
 # GUARDIX_KEEP_AWAKE (yes: ask the own public address every GUARDIX_KEEP_AWAKE_SECONDS, 600, so the free plan never
-# puts the service to sleep after 15 idle minutes; no: let it sleep).
+# puts the service to sleep after 15 idle minutes; no: let it sleep), GUARDIX_DB_CONNECT_TIMEOUT (seconds, 30, for the
+# server, part maintenance and retention to open a connection).
 set -euo pipefail
 umask 077
 G=/opt/guardix
@@ -105,18 +106,22 @@ for pair in app-db:classguard_app migration-db:classguard_migration partition-db
 done
 rm -f "$S/owner-pgpass"
 
-tool() { # tool <name> <dist> <jar> <secret file> <role>
-    java "${TOOL_JAVA[@]}" -jar "$G/$2/$3" \
-        --classguard.$1.url="$JDBC" --classguard.$1.username="$5" \
-        --classguard.$1.password-file="$S/$4" --classguard.$1.ca-certificate-file="$DB_CA"
+DB_CONNECT_TIMEOUT="${GUARDIX_DB_CONNECT_TIMEOUT:-30}" # seconds for TLS and sign-in; 5 s is too short on a small plan
+tool() { # tool <name> <dist> <jar> <secret file> <role> [more settings…]
+    local name="$1" dist="$2" jar="$3" file="$4" role="$5"; shift 5
+    java "${TOOL_JAVA[@]}" -jar "$G/$dist/$jar" \
+        --classguard.$name.url="$JDBC" --classguard.$name.username="$role" \
+        --classguard.$name.password-file="$S/$file" --classguard.$name.ca-certificate-file="$DB_CA" "$@"
 }
 log "migration"
 retry tool migration migration-dist classguard-migrate.jar migration-db classguard_migration \
     || fail "the migration failed"
 maintenance() {
     retry tool partition partition-dist classguard-partition.jar partition-db classguard_partition_maintenance \
+        --classguard.partition.connect-timeout="$DB_CONNECT_TIMEOUT" \
         || log "part maintenance failed; it runs again in a day or at the next start"
     retry tool retention retention-dist classguard-retention.jar retention-db classguard_retention \
+        --classguard.retention.connect-timeout="$DB_CONNECT_TIMEOUT" \
         || log "retention failed; it runs again in a day or at the next start"
 }
 maintenance
@@ -145,6 +150,7 @@ java $SERVER_JAVA -jar "$G/classguard-server.jar" \
     --classguard.database.application.username=classguard_app \
     --classguard.database.application.password-file="$S/app-db" \
     --classguard.database.ca-certificate-file="$DB_CA" \
+    --classguard.database.connect-timeout="$DB_CONNECT_TIMEOUT" \
     --classguard.sign-in.failure-key-file="$S/failure-key" \
     "${RULES[@]}" \
     --classguard.console.directory="$G/app" \

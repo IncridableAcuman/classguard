@@ -50,10 +50,12 @@ public final class RetentionProgram {
     static final String USERNAME = "classguard.retention.username";
     static final String PASSWORD_FILE = "classguard.retention.password-file";
     static final String CA_CERTIFICATE_FILE = "classguard.retention.ca-certificate-file";
+    /** Optional: seconds to open the connection (PoolSettings#connectTimeoutProblem). */
+    static final String CONNECT_TIMEOUT = "classguard.retention.connect-timeout";
     static final int CONFIGURATION = 2;
     static final int DATABASE = 3;
 
-    private static final Set<String> KEYS = Set.of(URL, USERNAME, PASSWORD_FILE, CA_CERTIFICATE_FILE);
+    private static final Set<String> KEYS = Set.of(URL, USERNAME, PASSWORD_FILE, CA_CERTIFICATE_FILE, CONNECT_TIMEOUT);
     private static final Pattern DB_USER = Pattern.compile("[a-z_][a-z0-9_]{0,62}");
     /** D-287: a loopback or a remote host (such as a hosted PostgreSQL); TLS verify-full stays required. */
     private static final Pattern DATABASE_JDBC_URL = Pattern.compile(
@@ -109,19 +111,24 @@ public final class RetentionProgram {
             }
         }
         caCertificate = plainFile(values, CA_CERTIFICATE_FILE, problems);
+        String timeoutProblem = PoolSettings.connectTimeoutProblem(CONNECT_TIMEOUT, values.get(CONNECT_TIMEOUT));
+        if (timeoutProblem != null) {
+            problems.add(timeoutProblem);
+        }
         if (!problems.isEmpty()) {
             err.println("retention settings refused: " + String.join("; ", problems));
             return CONFIGURATION;
         }
         account = new DatabaseAccount(url, username, passwordFile);
+        PoolSettings settings = PoolSettings.defaults().withMaximumPoolSize(1)
+                .withConnectTimeout(values.get(CONNECT_TIMEOUT));
         try (HikariDataSource dataSource = new DataSourceFactory(new SecretFilePolicy()).create(account,
-                caCertificate, PoolSettings.defaults().withMaximumPoolSize(1))) {
+                caCertificate, settings)) {
             String refusal = refusal(dataSource, markRule);
             if (refusal != null) {
                 err.println("retention: " + refusal);
                 return DATABASE;
             }
-            PoolSettings settings = PoolSettings.defaults().withMaximumPoolSize(1);
             JdbcStorage storage = new JdbcStorage(dataSource, new DataSourceTransactionManager(dataSource), settings);
             long deleted = new SignInFailureRetention(storage, AuditLogs.jdbc(), Clock.systemUTC()).run();
             EnrollmentTokenRetention.Outcome tokens = new EnrollmentTokenRetention(storage, AuditLogs.jdbc(),

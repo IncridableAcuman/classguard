@@ -129,6 +129,16 @@ class PartitionProgramTest {
         malformed.replaceAll(a -> a.startsWith("--classguard.partition.url=")
                 ? "--classguard.partition.url=jdbc:postgresql://db..example.org:5432/classguard" : a);
         assertThat(run(malformed).code()).isEqualTo(PartitionProgram.CONFIGURATION);
+
+        // The optional connect timeout: whole seconds from 1 to 120.
+        List<String> slow = new ArrayList<>(database.partitionArguments(material));
+        slow.add("--classguard.partition.connect-timeout=0");
+        Run zero = run(slow);
+        assertThat(zero.code()).isEqualTo(PartitionProgram.CONFIGURATION);
+        assertThat(zero.err()).contains("classguard.partition.connect-timeout: a whole number of seconds");
+        slow.set(slow.size() - 1, "--classguard.partition.connect-timeout=30");
+        Run accepted = run(slow);
+        assertThat(accepted.code()).as(accepted.err()).isZero();
     }
 
     /** A wrong password and a database without function 1 give exit 3, without the password in the message. */

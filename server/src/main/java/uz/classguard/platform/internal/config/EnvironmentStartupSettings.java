@@ -20,7 +20,7 @@ class EnvironmentStartupSettings {
             ConfigurationValidator.TLS_CERTIFICATE_FILE, ConfigurationValidator.TLS_PRIVATE_KEY_FILE,
             "classguard.database.application.url", "classguard.database.application.username",
             "classguard.database.application.password-file", ConfigurationValidator.DB_CA_CERTIFICATE_FILE,
-            "classguard.sign-in.failure-key-file",
+            "classguard.database.connect-timeout", "classguard.sign-in.failure-key-file",
             "classguard.rules.signing-key-file", "classguard.rules.signing-next-key-file",
             "classguard.agent.server-name", ConfigurationValidator.AGENT_CERTIFICATE_FILE,
             ConfigurationValidator.AGENT_PRIVATE_KEY_FILE, "classguard.agent.network-address",

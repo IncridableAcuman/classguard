@@ -42,13 +42,15 @@ public final class PartitionProgram {
     static final String USERNAME = "classguard.partition.username";
     static final String PASSWORD_FILE = "classguard.partition.password-file";
     static final String CA_CERTIFICATE_FILE = "classguard.partition.ca-certificate-file";
+    /** Optional: seconds to open the connection (PoolSettings#connectTimeoutProblem). */
+    static final String CONNECT_TIMEOUT = "classguard.partition.connect-timeout";
     static final int CONFIGURATION = 2;
     static final int DATABASE = 3;
 
     /** The only statement of this program besides the catalog checks. */
     static final String CREATE_PARTS = "SELECT audit.create_parts(2)";
 
-    private static final Set<String> KEYS = Set.of(URL, USERNAME, PASSWORD_FILE, CA_CERTIFICATE_FILE);
+    private static final Set<String> KEYS = Set.of(URL, USERNAME, PASSWORD_FILE, CA_CERTIFICATE_FILE, CONNECT_TIMEOUT);
     private static final Pattern DB_USER = Pattern.compile("[a-z_][a-z0-9_]{0,62}");
     /** D-287: a loopback or a remote host (such as a hosted PostgreSQL); TLS verify-full stays required. */
     private static final Pattern DATABASE_JDBC_URL = Pattern.compile(
@@ -86,13 +88,18 @@ public final class PartitionProgram {
             }
         }
         Path caCertificate = plainFile(values, CA_CERTIFICATE_FILE, problems);
+        String timeoutProblem = PoolSettings.connectTimeoutProblem(CONNECT_TIMEOUT, values.get(CONNECT_TIMEOUT));
+        if (timeoutProblem != null) {
+            problems.add(timeoutProblem);
+        }
         if (!problems.isEmpty()) {
             err.println("partition settings refused: " + String.join("; ", problems));
             return CONFIGURATION;
         }
         DatabaseAccount account = new DatabaseAccount(url, username, passwordFile);
         try (HikariDataSource dataSource = new DataSourceFactory(new SecretFilePolicy()).create(account,
-                caCertificate, PoolSettings.defaults().withMaximumPoolSize(1));
+                caCertificate,
+                PoolSettings.defaults().withMaximumPoolSize(1).withConnectTimeout(values.get(CONNECT_TIMEOUT)));
                 Connection connection = dataSource.getConnection()) {
             String refusal = refusal(connection);
             if (refusal != null) {
