@@ -22,7 +22,7 @@ The database is **Neon** (D-287). Files: `render.yaml` (Blueprint), `Dockerfile`
 - On every start, connected as the Neon owner, the image does these steps:
   1. creates the database (`guardix`) when it is missing;
   2. applies `roles.sql` through `neon-roles.sh`;
-  3. sets the role passwords, sent as SCRAM verifiers only;
+  3. sets the role passwords over TLS (Neon takes only plain passwords and hashes them itself);
   4. runs the normal migration program;
   5. runs part maintenance and retention. While the service is up it runs them again every day.
 - Secrets reach the programs only as files with mode 0600 in `/var/lib/guardix/secrets`.

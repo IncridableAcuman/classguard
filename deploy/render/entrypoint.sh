@@ -2,8 +2,8 @@
 # Start of the Guardix image on Render (render.yaml, deploy/render/README.md). Each start:
 #   1. secrets from Render's environment into files of this user (0600): the server reads secrets only from files;
 #   2. a TLS certificate for localhost, made for this start: the server keeps HTTPS on 127.0.0.1 only (D-81, D-91);
-#   3. on Neon (D-287) as the database owner: the database, the roles (neon-roles.sh) and their passwords, sent only
-#      as SCRAM verifiers (P3-6 P-A); then the normal migration program, part maintenance and retention;
+#   3. on Neon (D-287) as the database owner: the database, the roles (neon-roles.sh) and their passwords, sent
+#      in plain over TLS verify-full (Neon refuses SCRAM verifiers); then the normal migration program, part maintenance and retention;
 #   4. the server, nginx on $PORT, and part maintenance and retention again every day while the service runs.
 # Environment: DATABASE_URL (the Neon owner's postgresql://… address, direct or pooled), GUARDIX_*_DB_PASSWORD and
 # GUARDIX_FAILURE_KEY (render.yaml generates them), optional GUARDIX_DB_NAME (guardix), GUARDIX_RULES_SIGNING_KEY
@@ -99,9 +99,9 @@ fi
 for pair in app-db:classguard_app migration-db:classguard_migration partition-db:classguard_partition_maintenance \
         retention-db:classguard_retention operator-setup-db:classguard_operator_setup; do
     file="${pair%%:*}"; role="${pair#*:}"
-    VERIFIER="$(python3 -I "$G/database/scram_verifier.py" < "$S/$file")"
-    printf "ALTER ROLE %s PASSWORD '%s';\n" "$role" "$VERIFIER" | psql_db "$DB_NAME"
-    unset VERIFIER
+    # Neon takes only a plain password (it refuses a SCRAM verifier) and hashes it itself. psql reads it from the file
+    # into a variable and quotes it: never a command line, never a log; the connection is TLS verify-full.
+    printf "\\set pw \`cat '%s'\`\nALTER ROLE %s PASSWORD :'pw';\n" "$S/$file" "$role" | psql_db "$DB_NAME"
 done
 rm -f "$S/owner-pgpass"
 

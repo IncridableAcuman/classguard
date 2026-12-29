@@ -19,5 +19,4 @@ server/src/test/
 landing/README.md
 !database/setup/roles.sql
 !database/setup/neon-roles.sh
-!database/scripts/scram_verifier.py
 !deploy/render/

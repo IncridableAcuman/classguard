@@ -30,7 +30,7 @@ RUN apt-get update \
 COPY --from=server /out/ /opt/guardix/
 COPY --from=web /src/console/dist /opt/guardix/app
 COPY landing /opt/guardix/site
-COPY database/setup/roles.sql database/setup/neon-roles.sh database/scripts/scram_verifier.py /opt/guardix/database/
+COPY database/setup/roles.sql database/setup/neon-roles.sh /opt/guardix/database/
 COPY deploy/render/entrypoint.sh deploy/render/nginx.conf.template /opt/guardix/
 USER guardix
 WORKDIR /var/lib/guardix

@@ -21,7 +21,6 @@ services:
         - server/**
         - landing/**
         - database/setup/**
-        - database/scripts/scram_verifier.py
         - deploy/render/**
       ignoredPaths:
         - "**/*.md"
