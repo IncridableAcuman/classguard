@@ -5,10 +5,10 @@
 
 const SITE = {
   // Address of the Guardix server that receives the contact form (POST /api/v1/inquiries), for example
-  // 'https://console.classguard.uz'. Empty: the same address as this page. The server must list this page's address
+  // 'https://guardix.onrender.com'. Empty: the same address as this page. The server must list this page's address
   // in classguard.inquiry.allowed-origins.
   api: '',
-  // Address of the Guardix web console that the "Sign in" button opens, for example 'https://console.classguard.uz'.
+  // Address of the Guardix web console that the "Sign in" button opens, for example 'https://guardix.onrender.com'.
   // Empty: the same server as `api` (or this page's own address when `api` is empty too).
   console: '',
   // Contact details: leave a value empty to show it as "to be added".

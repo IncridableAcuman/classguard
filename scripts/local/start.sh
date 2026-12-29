@@ -93,13 +93,8 @@ if [ "$NEON" = yes ]; then
         [ "$db" = postgres ] && db="$ADMIN_DB"
         psql -X -q -v ON_ERROR_STOP=1 "$(printf '%s' "$NEON_URL" | sed "s|/$ADMIN_DB?|/$db?|")" "$@"
     }
-    # The Neon owner is no superuser: it may not name SUPERUSER attributes or give the database to postgres, and it
-    # needs SET and INHERIT on the roles that own schemas (it made them, so it holds their ADMIN option).
-    roles_sql() {
-        sed -e "s/OWNER TO postgres/OWNER TO CURRENT_USER/" -e "s/ NOSUPERUSER//" "$ROOT/database/setup/roles.sql" |
-            awk '{print} /^\$\$;$/ && !done {print "GRANT classguard_migration, classguard_partition_owner," \
-                " classguard_lookup_owner TO CURRENT_USER WITH INHERIT TRUE, SET TRUE;"; done=1}'
-    }
+    # The Neon owner is no superuser (database/setup/neon-roles.sh).
+    roles_sql() { "$ROOT/database/setup/neon-roles.sh"; }
 else
     echo "== 3/5 database cluster on 127.0.0.1:$PGPORT"
     if [ ! -s "$DIR/pg/PG_VERSION" ]; then

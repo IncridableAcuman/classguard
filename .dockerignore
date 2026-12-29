@@ -1,0 +1,23 @@
+# Only what the Render image needs (Dockerfile): no build output, dependencies, tests, documents or secrets.
+*
+!api/openapi.yaml
+!console/package.json
+!console/package-lock.json
+!console/index.html
+!console/tsconfig.json
+!console/vite.config.ts
+!console/src/
+console/src/node_modules/
+console/src/**/*.test.ts
+console/src/**/*.test.tsx
+!server/
+server/build/
+server/.gradle/
+server/.kotlin/
+server/src/test/
+!landing/
+landing/README.md
+!database/setup/roles.sql
+!database/setup/neon-roles.sh
+!database/scripts/scram_verifier.py
+!deploy/render/

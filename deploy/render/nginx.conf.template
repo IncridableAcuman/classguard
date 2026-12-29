@@ -1,0 +1,60 @@
+# Filled in by entrypoint.sh: @PORT@, @CA@ and @ORIGINS@ (one "<public origin> https://localhost:8443;" per address).
+# Render ends the public TLS and sends plain HTTP to $PORT; nginx hands every request over TLS to the server on
+# 127.0.0.1:8443, checking its certificate against the CA made for this start.
+worker_processes 1;
+pid /tmp/nginx.pid;
+error_log stderr warn;
+events { worker_connections 512; }
+
+http {
+    access_log off; # the server logs every request itself (ADR-025)
+    server_tokens off;
+    absolute_redirect off; # Location: /welcome/, not http://<host>:$PORT/… (Render ends TLS in front of us)
+    client_max_body_size 260m; # the largest upload, a site category list, is at most 256 MiB
+    client_body_temp_path /tmp/nginx-body;
+    proxy_temp_path /tmp/nginx-proxy;
+    fastcgi_temp_path /tmp/nginx-fastcgi;
+    uwsgi_temp_path /tmp/nginx-uwsgi;
+    scgi_temp_path /tmp/nginx-scgi;
+
+    # The server accepts a changing request only from its own origin, https://localhost:8443 (ConsoleRequestFilter).
+    # Exactly the public origin(s) of this service are mapped to it; every other Origin passes unchanged and is refused.
+    map $http_origin $guardix_origin {
+        default $http_origin;
+@ORIGINS@
+    }
+
+    upstream guardix {
+        server 127.0.0.1:8443;
+        keepalive 16;
+    }
+
+    server {
+        listen @PORT@ default_server;
+
+        # The address itself opens the public site; the web app keeps /sign-in, /dashboard and the rest.
+        location = / {
+            return 302 /welcome/;
+        }
+
+        location / {
+            proxy_pass https://guardix;
+            proxy_http_version 1.1;
+            proxy_set_header Connection "";
+            proxy_set_header Host $host;
+            proxy_set_header Origin $guardix_origin;
+            proxy_set_header X-Forwarded-For $proxy_add_x_forwarded_for;
+            proxy_set_header X-Forwarded-Proto https;
+            proxy_set_header X-Forwarded-Host "";
+            proxy_set_header X-Forwarded-Port "";
+            proxy_ssl_server_name on;
+            proxy_ssl_name localhost;
+            proxy_ssl_verify on;
+            proxy_ssl_trusted_certificate @CA@;
+            proxy_ssl_protocols TLSv1.3;
+            proxy_buffering off;
+            proxy_request_buffering off;
+            proxy_read_timeout 300s;
+        }
+    }
+}
