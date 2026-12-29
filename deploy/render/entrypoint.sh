@@ -7,7 +7,9 @@
 #   4. the server, nginx on $PORT, and part maintenance and retention again every day while the service runs.
 # Environment: DATABASE_URL (the Neon owner's postgresql://… address, direct or pooled), GUARDIX_*_DB_PASSWORD and
 # GUARDIX_FAILURE_KEY (render.yaml generates them), optional GUARDIX_DB_NAME (guardix), GUARDIX_RULES_SIGNING_KEY
-# (an Ed25519 PEM key), GUARDIX_PUBLIC_ORIGINS (more https:// addresses, such as an own domain), GUARDIX_DATABASE_CA.
+# (an Ed25519 PEM key), GUARDIX_PUBLIC_ORIGINS (more https:// addresses, such as an own domain), GUARDIX_DATABASE_CA,
+# GUARDIX_KEEP_AWAKE (yes: ask the own public address every GUARDIX_KEEP_AWAKE_SECONDS, 600, so the free plan never
+# puts the service to sleep after 15 idle minutes; no: let it sleep).
 set -euo pipefail
 umask 077
 G=/opt/guardix
@@ -151,10 +153,23 @@ nginx -e stderr -c "$HOME_DIR/nginx.conf" -g 'daemon off;' &
 NGINX=$!
 ( while sleep 86400; do maintenance; done ) &
 DAILY=$!
-trap 'kill "$SERVER" "$NGINX" "$DAILY" 2>/dev/null' TERM INT
+# Keep awake: Render counts only requests that come in through its proxy, so the service asks its own public address.
+KEEP=""
+AWAKE_EVERY="${GUARDIX_KEEP_AWAKE_SECONDS:-600}"
+[[ "$AWAKE_EVERY" =~ ^[0-9]{2,5}$ ]] || fail "GUARDIX_KEEP_AWAKE_SECONDS: not a number of seconds"
+if [ "${GUARDIX_KEEP_AWAKE:-yes}" = yes ] && [ -n "${RENDER_EXTERNAL_URL:-}" ]; then
+    AWAKE_URL="${RENDER_EXTERNAL_URL%/}/welcome/"
+    log "keep awake: $AWAKE_URL every $AWAKE_EVERY s"
+    ( while sleep "$AWAKE_EVERY"; do
+        python3 -I -c 'import sys, urllib.request; urllib.request.urlopen(sys.argv[1], timeout=30).read(1)' \
+            "$AWAKE_URL" 2>/dev/null || log "keep awake: $AWAKE_URL did not answer"
+    done ) &
+    KEEP=$!
+fi
+trap 'kill "$SERVER" "$NGINX" "$DAILY" $KEEP 2>/dev/null' TERM INT
 set +e
 wait -n "$SERVER" "$NGINX"
 code=$?
-kill "$SERVER" "$NGINX" "$DAILY" 2>/dev/null
+kill "$SERVER" "$NGINX" "$DAILY" $KEEP 2>/dev/null
 wait
 exit "$code"

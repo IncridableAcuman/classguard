@@ -59,7 +59,10 @@ The command prints a one-time password. Sign in at `https://guardix.onrender.com
 
 - **Agents cannot connect to this service.** They need a direct TLS connection with their device key, and Render
   ends TLS at its own proxy. Devices need a server with its own address (`scripts/local/start.sh --lan` or a VM).
-- On the free plan, the service sleeps after 15 idle minutes, so the first request after that takes about a minute.
+- On the free plan, Render puts a service to sleep after 15 minutes without requests. `GUARDIX_KEEP_AWAKE=yes`
+  (render.yaml) makes the service ask its own address (`/welcome/`) every 10 minutes, so it stays awake; set it to
+  `no` to let it sleep. One awake service uses about 744 of the 750 free instance hours a month. The server keeps
+  its database connections open, so the Neon compute stays awake too: watch the Neon project's compute hours.
   It has 512 MB of memory. If the server runs out of memory, choose the `starter` plan, which costs money and needs
   the Product Owner's approval, or tune `GUARDIX_JAVA_OPTS`.
 - The optional `GUARDIX_RULES_SIGNING_KEY` takes an Ed25519 PEM key (`openssl genpkey -algorithm ed25519`). Without

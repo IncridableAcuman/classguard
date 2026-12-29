@@ -44,6 +44,9 @@ services:
         generateValue: true
       - key: GUARDIX_FAILURE_KEY
         generateValue: true
+      # yes: the service asks its own address every 10 minutes, so the free plan never puts it to sleep.
+      - key: GUARDIX_KEEP_AWAKE
+        value: "yes"
       # Optional: an own domain besides guardix.onrender.com, e.g. https://guardix.uz (space separated).
       - key: GUARDIX_PUBLIC_ORIGINS
         sync: false
