@@ -147,7 +147,7 @@ const part: Part = {
 
     // Line chart, logo
     Day: 'Kun',
-    Console: 'Konsol',
+    'Device management': 'Qurilmalarni boshqarish',
 
     // Policy and group texts
     Firewall: 'Tarmoqlararo ekran',
@@ -313,7 +313,7 @@ const part: Part = {
     '{count} new alerts': ['{count} новое оповещение', '{count} новых оповещения', '{count} новых оповещений'],
 
     Day: 'День',
-    Console: 'Консоль',
+    'Device management': 'Управление устройствами',
 
     Firewall: 'Брандмауэр',
     'Screen lock': 'Блокировка экрана',
