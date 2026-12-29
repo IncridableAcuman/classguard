@@ -126,6 +126,7 @@ ORIGINS=""
 for origin in ${RENDER_EXTERNAL_URL:-} ${GUARDIX_PUBLIC_ORIGINS:-}; do
     origin="${origin%/}"
     [[ "$origin" =~ ^https://[a-z0-9.-]+(:[0-9]{1,5})?$ ]] || fail "public origin '$origin': expected https://host"
+    [[ "$ORIGINS" == *"\"$origin\""* ]] && continue # nginx refuses a map that names one address twice
     ORIGINS+="        \"$origin\" https://localhost:8443;"$'\n'
 done
 [ -n "$ORIGINS" ] || log "no public address known (RENDER_EXTERNAL_URL, GUARDIX_PUBLIC_ORIGINS): sign-in will be refused"
